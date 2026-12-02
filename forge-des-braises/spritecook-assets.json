@@ -1,0 +1,113 @@
+{
+  "project_id": "3883e1a1-01f0-42b1-9188-0b34b4950e16",
+  "assets": [
+    {
+      "asset_id": "76bc4856-34ca-4e4d-bf0b-23819a6ad5ab",
+      "sha12": "32bdbcfd9607",
+      "label": "hero",
+      "file": "assets/raw/hero.png"
+    },
+    {
+      "asset_id": "ab55c368-6e18-4181-87de-8c0ca9cde3c5",
+      "sha12": "77cb3e46bad8",
+      "label": "mobs1",
+      "file": "assets/raw/mobs1.png"
+    },
+    {
+      "asset_id": "5f280c0c-d53c-4763-8451-5a45c5a3fa6e",
+      "sha12": "99b895658c7a",
+      "label": "mobs2",
+      "file": "assets/raw/mobs2.png"
+    },
+    {
+      "asset_id": "a4691ea8-200b-4fec-bebf-bed1be5c8d62",
+      "sha12": "8f3d09e06533",
+      "label": "mobs3",
+      "file": "assets/raw/mobs3.png"
+    },
+    {
+      "asset_id": "a668b263-ea9c-4f82-ab82-b1d16fe88848",
+      "sha12": "a04bd0d5f79e",
+      "label": "mobs4",
+      "file": "assets/raw/mobs4.png"
+    },
+    {
+      "asset_id": "61c117db-e699-4f45-9329-9f676aaffde9",
+      "sha12": "86ed15fa728a",
+      "label": "boss1",
+      "file": "assets/raw/boss1.png"
+    },
+    {
+      "asset_id": "a652ef6d-9b74-4085-bfa5-349011d154e8",
+      "sha12": "a877fa0e9f3b",
+      "label": "boss2",
+      "file": "assets/raw/boss2.png"
+    },
+    {
+      "asset_id": "baf44245-e07f-42c7-8733-df52ce05a4dd",
+      "sha12": "f82340215bb6",
+      "label": "boss3",
+      "file": "assets/raw/boss3.png"
+    },
+    {
+      "asset_id": "98da152f-c3e7-4937-a8b0-db6b289cbf37",
+      "sha12": "8b410d05cb06",
+      "label": "boss4",
+      "file": "assets/raw/boss4.png"
+    },
+    {
+      "asset_id": "f55e3150-47a6-4a9d-a0b8-cd6db1dda2fb",
+      "sha12": "fa2e0a9f42c5",
+      "label": "items1",
+      "file": "assets/raw/items1.png"
+    },
+    {
+      "asset_id": "8d5bf026-5260-4fbf-9f77-bea9d4ded8f6",
+      "sha12": "2dfcdac60641",
+      "label": "items2",
+      "file": "assets/raw/items2.png"
+    },
+    {
+      "asset_id": "81a242bd-4b82-4af2-94df-a6d528cea6b4",
+      "sha12": "488d244e3959",
+      "label": "items3",
+      "file": "assets/raw/items3.png"
+    },
+    {
+      "asset_id": "f2fb3aad-e245-4965-a4fa-0487a9475262",
+      "sha12": "3c320ea3a804",
+      "label": "items4",
+      "file": "assets/raw/items4.png"
+    },
+    {
+      "asset_id": "4c7b587d-dc86-48f4-8433-62bd9ace68d4",
+      "sha12": "6f549c31b3aa",
+      "label": "bg1",
+      "file": "assets/raw/bg1.png"
+    },
+    {
+      "asset_id": "7207d411-ecde-47aa-ba89-02708d13eaff",
+      "sha12": "42f19069ca83",
+      "label": "bg2",
+      "file": "assets/raw/bg2.png"
+    },
+    {
+      "asset_id": "0905e070-e40d-460d-9ad2-e63a29908570",
+      "sha12": "05423b618a24",
+      "label": "bg3",
+      "file": "assets/raw/bg3.png"
+    },
+    {
+      "asset_id": "19716053-6b90-484a-a90e-f223b9e79d1b",
+      "sha12": "116774ef98bc",
+      "label": "bg4",
+      "file": "assets/raw/bg4.png"
+    },
+    {
+      "asset_id": "dd7a58d9-c092-47a8-8371-7156de044bfa",
+      "sha12": "d70f5dbc959f",
+      "label": "anvil",
+      "file": "assets/raw/anvil.png"
+    }
+  ]
+}
