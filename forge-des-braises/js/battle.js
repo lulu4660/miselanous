@@ -45,7 +45,7 @@ G.battle = (() => {
     B.boss = St.isBossStage(st);
     B.waves = B.boss ? 1 : D.WAVES;
     const hp = heroMax();
-    B.hero = { x: HERO_X, hp, maxHp: hp, timer: 0.4, anim: -1, flash: 0, hurt: 0, chip: hp, dead: false };
+    B.hero = { x: HERO_X, hp, maxHp: hp, timer: 0.4, anim: -1, flash: 0, hurt: 0, chip: hp, dead: false, variant: 0 };
     B.slashes.length = 0;
     spawnEnemy();
     if (B.boss) {
@@ -95,6 +95,10 @@ G.battle = (() => {
     B.slashes.push({ x: ex - 4, y: ey, t: 0, crit });
     FX.float(ex + U.rand(-6, 6), ey - 10, U.fmt(dmg), crit ? "#ffd04a" : "#ffffff", { scale: crit ? 2 : 1, pop: crit, vy: crit ? -55 : -40 });
     FX.sparks(ex - 6, ey, crit ? 22 : 10, crit ? ["#fff6d3", "#ffd04a", "#ff9a3c"] : ["#fff6d3", "#c9d6de", "#ffd27a"]);
+    if (G.hero.styleOf(St.S.equip) === "smash") {
+      FX.shake(crit ? 3 : 1.6, 0.14);
+      FX.burst(ex - 8, groundY() - 2, 8, ["#8a7a70", "#5a4c48", "#b0a090"], { min: 15, max: 50, g: 90 });
+    }
     if (crit) {
       A.play("crit", { rate: U.rand(0.95, 1.05) });
       FX.shake(2.5, 0.18);
@@ -154,7 +158,8 @@ G.battle = (() => {
     const S = St.S;
     B.hero.dead = true;
     B.hero.hp = 0;
-    FX.dissolve("hero", Math.round(B.hero.x - G.img.hero.width / 2), groundY() - G.img.hero.height + 2, false, "#ff5a4a");
+    const f = G.hero.get(St.S.equip, "hurt", 0.3, 0);
+    FX.dissolve(f.c, Math.round(B.hero.x - G.hero.AX), groundY() + 1 - G.hero.AY, false, "#ff5a4a");
     A.play("defeat");
     FX.shake(4, 0.5);
     B.banner = { text: "DÉFAITE", sub: "FORGE DE MEILLEURES ARMES !", color: "#ff5a4a", t: 0, life: 2.4 };
@@ -238,6 +243,7 @@ G.battle = (() => {
         if (h.anim > 0.3) h.anim = -1;
       } else if (h.timer <= 0 && !e.dead) {
         h.anim = 0;
+        h.variant = (h.variant + 1) % 2;
         h.timer = Math.max(0.22, 1 / st.aspd);
       }
       // enemy
@@ -358,6 +364,83 @@ G.battle = (() => {
     return (skyCache[key] = c);
   }
 
+  // ---------------------------------------------------------------- animation helpers
+  function heroAnim(h, running) {
+    if (B.phase === "clear") return ["victory", (G.time / 1.2) % 1];
+    if (h.anim >= 0) return ["attack", Math.min(0.999, h.anim / 0.3)];
+    if (h.hurt > 0) return ["hurt", 1 - h.hurt / 0.25];
+    if (running) return ["run", (G.time / 0.5) % 1];
+    return ["idle", (G.time / 1.6) % 1];
+  }
+
+  const KIND = {
+    m_slime: "blob", m_magma: "blob", m_mushroom: "hop", m_wolf: "quad", m_salamander: "quad",
+    m_bat: "wing", m_imp: "wing", m_ghost: "float", b_lich: "float", b_treant: "tree",
+    b_golemking: "heavy", m_golem: "heavy", b_dragon: "dragon",
+  };
+  // Squash/stretch, lean (row shear) and ripple parameters for a monster this frame.
+  function monsterDeform(e) {
+    const kind = KIND[e.def.id] || "biped";
+    const t = Math.floor((G.time + e.bob) * 12) / 12; // stepped like hand-drawn frames
+    const big = B.boss || kind === "heavy";
+    const d = { sx: 1, sy: 1, shear: 0, wave: 0, ph: t * 5, dy: 0 };
+    // idle life
+    if (kind === "blob") { const b = Math.sin(t * 4.2); d.sx = 1 + 0.07 * b; d.sy = 1 - 0.07 * b; d.wave = 0.5; }
+    else if (kind === "hop") { d.sy = 1 + 0.045 * Math.sin(t * 3.4); d.sx = 1 - 0.03 * Math.sin(t * 3.4); d.shear = Math.sin(t * 1.7) * 1.2; }
+    else if (kind === "quad") { d.sy = 1 + 0.03 * Math.sin(t * 3.2); d.shear = Math.sin(t * 1.6) * 0.8; }
+    else if (kind === "wing") { const f = Math.sin(t * 11); d.sy = 1 + 0.09 * f; d.sx = 1 - 0.06 * f; }
+    else if (kind === "float") { d.wave = 1.2; d.ph = t * 3; d.shear = Math.sin(t * 1.4) * 1.5; d.sy = 1 + 0.03 * Math.sin(t * 2); }
+    else if (kind === "tree") { d.wave = 1.3; d.ph = t * 2; d.sy = 1 + 0.02 * Math.sin(t * 1.8); d.shear = Math.sin(t * 0.9) * 1.5; }
+    else if (kind === "dragon") { d.sy = 1 + 0.035 * Math.sin(t * 2.2); d.wave = 0.7; d.ph = t * 2.5; d.shear = Math.sin(t * 1.1) * 1.2; }
+    else if (kind === "heavy") { d.sy = 1 + 0.025 * Math.sin(t * 2); d.sx = 1 - 0.015 * Math.sin(t * 2); d.shear = Math.sin(t * 1) * 1; }
+    else { d.sy = 1 + 0.025 * Math.sin(t * 3); d.shear = Math.sin(t * 1.6) * 1.3; }
+    // walking in
+    if (B.phase === "enter" && e.x > ENEMY_X + 1) {
+      const s = Math.abs(Math.sin(t * (big ? 6 : 10)));
+      if (kind === "blob" || kind === "hop") { d.dy -= s * 7; d.sy *= 0.86 + s * 0.22; d.sx *= 1.1 - s * 0.16; }
+      else if (kind !== "wing" && kind !== "float") { d.dy -= s * (big ? 1.5 : 2.5); d.shear -= 2.5; if (big) FX.shake(0.6, 0.05); }
+      else d.shear -= 3;
+    }
+    // attack: anticipation -> lunge -> recover
+    if (e.anim >= 0) {
+      const k = e.anim, m = big ? 1.6 : 1;
+      if (k < 0.1) { const w = U.easeOutCubic(k / 0.1); d.shear += 4 * w * m; d.sy *= 1 - 0.08 * w; d.sx *= 1 + 0.07 * w; if (big) d.sy *= 1 + 0.12 * w; }
+      else if (k < 0.18) { const w = (k - 0.1) / 0.08; d.shear += (4 - 11 * w) * m; d.sx *= 1.07 + 0.08 * w; d.sy *= 0.94; }
+      else { const w = 1 - U.easeOutCubic(Math.min(1, (k - 0.18) / 0.16)); d.shear += -7 * w * m; d.sx *= 1 + 0.15 * w; d.sy *= 1 - 0.06 * w; }
+      if (kind === "blob" || kind === "hop") d.dy -= Math.sin(Math.PI * U.clamp((k - 0.04) / 0.18, 0, 1)) * 10;
+      if (kind === "wing" || kind === "float") d.dy += Math.sin(Math.PI * U.clamp((k - 0.06) / 0.2, 0, 1)) * 7;
+    }
+    // hit recoil
+    if (e.knock > 0.3) { d.shear += e.knock * 0.9; d.sy *= 1 - e.knock * 0.012; d.sx *= 1 + e.knock * 0.01; }
+    // boss roar
+    if (B.bossIntro > 0 && B.boss) { const w = Math.min(1, B.bossIntro); d.sy *= 1 + 0.07 * w * Math.abs(Math.sin(t * 9)); d.shear += (Math.floor(t * 12) % 2 ? 1 : -1) * w; }
+    return d;
+  }
+  // Draw a sprite row by row so it can bend, squash and ripple (bottom-anchored).
+  function drawDeformed(ctx, name, cx, bottom, d, flash) {
+    const img = G.img[name];
+    const w = img.width, h = img.height;
+    const Wd = Math.max(1, Math.round(w * d.sx)), Hd = Math.max(1, Math.round(h * d.sy));
+    const x0 = Math.round(cx - Wd / 2), top = Math.round(bottom - Hd + d.dy);
+    const sil = flash > 0 ? FX.silhouette(name, "#fff") : null;
+    for (let r = 0; r < Hd; r++) {
+      const j = Math.min(h - 1, Math.floor(((r + 0.5) / Hd) * h));
+      const f = 1 - r / Hd;
+      const off = Math.round(d.shear * f + d.wave * Math.sin(d.ph + j * 0.32) * f);
+      ctx.drawImage(img, 0, j, w, 1, x0 + off, top + r, Wd, 1);
+    }
+    if (sil) {
+      ctx.globalAlpha = Math.min(0.85, flash * 9);
+      for (let r = 0; r < Hd; r++) {
+        const j = Math.min(h - 1, Math.floor(((r + 0.5) / Hd) * h));
+        const f = 1 - r / Hd;
+        const off = Math.round(d.shear * f + d.wave * Math.sin(d.ph + j * 0.32) * f);
+        ctx.drawImage(sil, 0, j, w, 1, x0 + off, top + r, Wd, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function draw(ctx) {
     const a = B.area;
     const ch = St.chapterOf();
@@ -393,10 +476,10 @@ G.battle = (() => {
         ex += t < 0.1 ? t * 30 : t < 0.18 ? 3 - (t - 0.1) * 300 : -21 + (t - 0.18) * 130;
         ex = Math.min(ex, e.x + 3 + e.knock);
       }
-      const bob = Math.round(Math.sin(G.time * 3 + e.bob) * 0.8);
-      shadow(ctx, ex, gy + 1, ei.width * 0.6);
+      const d = monsterDeform(e);
+      shadow(ctx, ex, gy + 1, ei.width * 0.6 * d.sx * (1 - Math.min(0.5, -d.dy / 30)));
       if (B.boss) P.drawGlow(ctx, ex, enemyTop(e) + ei.height / 2, 40, ch.tint, 0.18 + Math.sin(G.time * 3) * 0.05);
-      drawSprite(ctx, e.def.id, ex - ei.width / 2, enemyTop(e) + bob, e.flash);
+      drawDeformed(ctx, e.def.id, ex, enemyTop(e) + ei.height, d, e.flash);
       if (!B.boss) {
         const w = 30;
         bar(ctx, e.x - w / 2, enemyTop(e) - 6, w, 3, e.hp / e.maxHp, e.chip / e.maxHp, "#e8403f", "#ff8a7a");
@@ -406,18 +489,51 @@ G.battle = (() => {
     // hero
     const h = B.hero;
     if (h && !h.dead) {
-      const hi = G.img.hero;
       let hx = h.x;
       if (h.anim >= 0) {
         const t = h.anim;
-        hx += t < 0.08 ? -t * 40 : t < 0.14 ? -3.2 + (t - 0.08) * 450 : Math.max(0, 23.8 - (t - 0.14) * 150);
+        hx += t < 0.08 ? -t * 30 : t < 0.14 ? -2.4 + (t - 0.08) * 380 : Math.max(0, 20.4 - (t - 0.14) * 130);
       }
       const running = B.phase === "enter" && e && e.x > ENEMY_X + 2;
-      const bob = running ? (Math.floor(G.time * 10) % 2) * -2 : Math.floor(G.time * 2) % 2 ? 0 : -1;
-      shadow(ctx, hx + 2, gy + 1, 34);
-      P.drawGlow(ctx, hx + 22, gy - 38, 14, "#ff6a2a", 0.3 + Math.sin(G.time * 5) * 0.08); // ember sword glow
-      drawSprite(ctx, "hero", hx - hi.width / 2, gy - hi.height + 2 + bob, Math.max(h.flash, 0), h.hurt > 0 ? "#ff4a3a" : "#fff");
-      bar(ctx, h.x - 16, gy - hi.height - 4, 32, 3, h.hp / h.maxHp, h.chip / h.maxHp, "#6fd04f", "#b8f08a");
+      const [an, u] = heroAnim(h, running);
+      const HR = G.hero;
+      const f = HR.get(St.S.equip, an, u, h.variant);
+      const L = f.look;
+      const dx = Math.round(hx - HR.AX), dy = gy + 1 - HR.AY;
+      if (B.heroKey !== L.key) {
+        if (B.heroKey) {
+          FX.burst(hx, gy - 34, 26, ["#fff6d3", "#ffd04a", L.maxR >= 0 ? D.RARITIES[L.maxR].color : "#fff"], { min: 20, max: 80, g: -10, glow: 2, lifeMax: 0.9 });
+          h.flash = Math.max(h.flash, 0.1);
+          h.equipFlash = 0.1;
+        }
+        B.heroKey = L.key;
+      }
+      shadow(ctx, hx + 2, gy + 1, 30);
+      if (L.maxR >= 4) P.drawGlow(ctx, hx, gy - 34, 30, D.RARITIES[L.maxR].color, 0.1 + Math.sin(G.time * 2.4) * 0.04);
+      ctx.drawImage(f.c, dx, dy);
+      const fl = Math.max(h.flash, 0);
+      if (fl > 0) {
+        ctx.globalAlpha = Math.min(h.equipFlash ? 0.85 : 0.55, fl * 6);
+        ctx.drawImage(HR.silhouette(f.c, h.hurt > 0 && !h.equipFlash ? "#ff4a3a" : "#fff"), dx, dy);
+        ctx.globalAlpha = 1;
+      }
+      if (h.equipFlash && fl <= 0) h.equipFlash = 0;
+      // enchanted weapon / gem glows
+      const w = L.weapon;
+      if (w && (w.r >= 4 || w.t >= 6)) {
+        const gc = w.t === 6 ? "#7fe8ff" : w.t === 7 ? "#ff7a2a" : D.RARITIES[w.r].color;
+        P.drawGlow(ctx, dx + f.tip[0], dy + f.tip[1], 10 + (w.r >= 5 ? 4 : 0), gc, 0.28 + Math.sin(G.time * 6) * 0.08);
+        if (Math.random() < G.dt * (w.r >= 5 ? 14 : 6)) {
+          const k = Math.random();
+          FX.add({ x: dx + f.hand[0] + (f.tip[0] - f.hand[0]) * (0.4 + k * 0.7), y: dy + f.hand[1] + (f.tip[1] - f.hand[1]) * (0.4 + k * 0.7),
+            vx: U.rand(-6, 6), vy: U.rand(-24, -8), color: Math.random() < 0.5 ? gc : "#fff6d3", life: U.rand(0.3, 0.7), drag: 1.5, kind: "fade", layer: "front" });
+        }
+      }
+      if (f.gem && L.amulet.r >= 3) P.drawGlow(ctx, dx + f.gem[0], dy + f.gem[1], 5, D.RARITIES[L.amulet.r].color, 0.35 + Math.sin(G.time * 4) * 0.1);
+      if (L.maxR >= 5 && Math.random() < G.dt * 8) {
+        FX.add({ x: hx + U.rand(-14, 14), y: gy - U.rand(0, 50), vx: 0, vy: U.rand(-20, -10), color: D.RARITIES[L.maxR].color, life: U.rand(0.5, 1), kind: "fade", glow: 3, layer: "front" });
+      }
+      bar(ctx, h.x - 16, gy - 78, 32, 3, h.hp / h.maxHp, h.chip / h.maxHp, "#6fd04f", "#b8f08a");
     }
 
     for (const s of B.slashes) drawSlash(ctx, s);

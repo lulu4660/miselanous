@@ -2,7 +2,7 @@
 (() => {
   const U = G.util, P = G.px, St = G.state, A = G.audio;
   const SPRITES = [
-    "hero", "anvil", "bg1", "bg2", "bg3", "bg4",
+    "anvil", "bg1", "bg2", "bg3", "bg4",
     "m_slime", "m_mushroom", "m_wolf", "m_goblin", "m_kobold", "m_bat", "m_golem", "m_skelminer",
     "m_skeleton", "m_ghost", "m_witch", "m_zombie", "m_imp", "m_magma", "m_salamander", "m_obsidian",
     "b_treant", "b_golemking", "b_lich", "b_dragon",

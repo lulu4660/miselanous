@@ -23,8 +23,9 @@ G.fx = (() => {
   }
   const pixCache = {};
   function pixels(name) {
-    if (pixCache[name]) return pixCache[name];
-    const img = G.img[name];
+    const isName = typeof name === "string";
+    if (isName && pixCache[name]) return pixCache[name];
+    const img = isName ? G.img[name] : name;
     const [c, x] = U.canvas(img.width, img.height);
     x.drawImage(img, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;
@@ -34,7 +35,9 @@ G.fx = (() => {
         const o = (j * c.width + i) * 4;
         if (d[o + 3] > 100) out.push([i, j, `rgb(${d[o]},${d[o + 1]},${d[o + 2]})`]);
       }
-    return (pixCache[name] = { w: c.width, h: c.height, px: out });
+    const res = { w: c.width, h: c.height, px: out };
+    if (isName) pixCache[name] = res;
+    return res;
   }
 
   // ---------------------------------------------------------- particles
