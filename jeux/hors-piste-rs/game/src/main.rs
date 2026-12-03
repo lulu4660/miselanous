@@ -4,6 +4,7 @@ mod bridge;
 mod car;
 mod carassets;
 mod paint;
+mod scenery;
 mod sky;
 mod terrain;
 
@@ -23,6 +24,9 @@ use terrain::{TerrainExt, TerrainMaterial, TerrainPlugin};
 
 #[derive(Resource)]
 struct Map(Arc<World>);
+
+#[derive(Resource)]
+struct Placed(hp_sim::scenery::Scenery);
 
 #[derive(PartialEq, Clone, Copy)]
 enum Mode {
@@ -49,6 +53,11 @@ fn main() {
     bridge::publish_world(&world);
     let grid = TerrainGrid::new(world.n, world.cell, world.half, world.heights.clone());
     let mut phys = Physics::new(grid, world.clone());
+    // scenery (exact port of the JS placement); its trunks, rocks and outcrops are obstacles
+    let placed = hp_sim::scenery::place_scenery(&world, &hp_sim::scenery::Quality::MEDIUM, &hp_sim::scenery::VariantTable::BUILTIN);
+    for o in &placed.obstacles {
+        phys.add_obstacle(*o);
+    }
     let player = phys.add_vehicle(vehicle("cabri").expect("cabri"), true);
     phys.car_mut(player).assist = 1.0;
     let sp = &world.spawn;
@@ -63,9 +72,10 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins((PaintPlugin, TerrainPlugin, sky::SkyPlugin))
+        .add_plugins((PaintPlugin, TerrainPlugin, sky::SkyPlugin, scenery::SceneryPlugin))
         .insert_resource(Map(world))
         .insert_resource(Sim { phys, player })
+        .insert_resource(Placed(placed))
         .insert_resource(GameState { mode: Mode::Garage, view: View::Chase })
         .insert_resource(ClearColor(Color::srgb(0.94, 0.78, 0.72)))
         .add_systems(Startup, (carassets::load_car_models, setup).chain())
@@ -82,6 +92,8 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
     mut skies: ResMut<Assets<sky::SkyMaterial>>,
     mut mtns: ResMut<Assets<sky::MountainMaterial>>,
+    mut foliage: ResMut<Assets<scenery::FoliageMaterial>>,
+    placed: Res<Placed>,
     models: Res<CarModels>,
     map: Res<Map>,
     sim: Res<Sim>,
@@ -109,6 +121,7 @@ fn setup(
     });
     terrain::spawn_terrain(&mut commands, &map.0, &mut meshes, tmat, 50);
     sky::spawn_sky(&mut commands, &map.0, &mut meshes, &mut skies, &mut mtns, noise.clone(), sun_dir);
+    scenery::spawn_scenery(&mut commands, &placed.0, 340.0, &mut meshes, &mut foliage);
     let spec = &sim.phys.car(sim.player).spec;
     car::spawn_player_model(&mut commands, &models, spec, &Livery { primary: parse_hex(spec.livery.primary).unwrap(), secondary: parse_hex(spec.livery.secondary) }, &mut paints, &mut materials);
 }
@@ -206,9 +219,11 @@ fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, 
     let flat = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::Z);
     let (want, look, fov, stiff) = match (state.mode, state.view) {
         (Mode::Garage, _) => {
-            let a = (time.elapsed_secs() * 0.12).sin() * 0.35;
+            // from behind and a little to the right, the car left of centre (the card sits on the right)
+            let a = -0.35 + (time.elapsed_secs() * 0.12).sin() * 0.2;
             let back = Quat::from_rotation_y(a) * -flat;
-            (c.translation + back * 6.2 + Vec3::Y * 2.0, c.translation + Vec3::Y * 0.7 - flat * 0.5, 46.0f32, 3.0)
+            let side = Vec3::new(flat.z, 0.0, -flat.x);
+            (c.translation + back * 8.5 + Vec3::Y * 2.6, c.translation + Vec3::Y * 0.6 - side * 2.4 + flat * 1.5, 50.0f32, 3.0)
         }
         (_, View::Chase) => (c.translation - flat * 7.5 + Vec3::Y * 3.2, c.translation + Vec3::Y * 0.9 + flat * 3.0, 58.0, 6.0),
         (_, View::High) => (c.translation - flat * 20.0 + Vec3::Y * 30.0, c.translation + flat * 7.0, 52.0, 4.0),
