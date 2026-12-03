@@ -12,7 +12,9 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const SURF_FR = ['Asphalte', 'Terre', 'Neige damée', 'Herbe', 'Sable', 'Neige', 'Rocher', 'Glace'];
 
 async function pickBuild() {
-  if (new URLSearchParams(location.search).has('gl')) return 'gl';
+  // WebGL2 by default (the build tested here); WebGPU on request (?gpu) until checked on phones
+  if (!new URLSearchParams(location.search).has('gpu')) return 'gl';
+  try { if (sessionStorage.getItem('hp-gpu-failed')) return 'gl'; } catch { /* storage off */ }
   try { if (navigator.gpu && (await navigator.gpu.requestAdapter())) return 'gpu'; } catch { /* no WebGPU */ }
   return 'gl';
 }
@@ -22,7 +24,7 @@ async function loadEngine(progress) {
   const dir = `./pkg/${build}/`;
   progress(0.1, 'Les montagnes se lèvent…');
   const mod = await import(/* @vite-ignore */ dir + 'hp.js');
-  const res = await fetch(dir + 'hp.wasm.gz');
+  const res = await fetch(dir + 'hpz.wasm');
   if (!res.ok) throw new Error('wasm ' + res.status);
   // download with progress, then gunzip in the browser
   const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), parts = [];
@@ -102,7 +104,16 @@ async function boot() {
   window.__hp = hp;
   // wait for the first frames (the world is built during the engine's start-up)
   progress(0.9, 'Le moteur chauffe…');
+  // the WebGPU build can fail on some drivers after start-up: if no frame comes, reload on WebGL2
+  const fallback = () => { try { sessionStorage.setItem('hp-gpu-failed', '1'); } catch { /* storage off */ } location.replace(location.href.replace(/([?&])gpu\b/, '$1gl')); };
+  const watchdog = build === 'gpu' ? setTimeout(fallback, 20000) : 0;
   await new Promise((res) => { const t = () => (hp.hp_hud()[7] ? res() : requestAnimationFrame(t)); t(); });
+  clearTimeout(watchdog);
+  if (build === 'gpu') { // the engine stops if the GPU device is lost: no new frame for 3 s in the first 30 s
+    let last = hp.hp_hud()[8], seen = performance.now();
+    const iv = setInterval(() => { const f = hp.hp_hud()[8]; if (f !== last) { last = f; seen = performance.now(); } else if (performance.now() - seen > 3000) { clearInterval(iv); fallback(); } }, 500);
+    setTimeout(() => clearInterval(iv), 30000);
+  }
   progress(1);
 
   const input = createInput({ wheel: $('wheel'), wheelKnob: $('wheelKnob'), pedals: $('pedals'), gas: $('gasP'), brake: $('brakeP'), hbrake: $('hbP'), horn: $('horn') });

@@ -4,6 +4,7 @@ mod bridge;
 mod car;
 mod carassets;
 mod paint;
+mod sky;
 mod terrain;
 
 use bevy::{
@@ -62,7 +63,7 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins((PaintPlugin, TerrainPlugin))
+        .add_plugins((PaintPlugin, TerrainPlugin, sky::SkyPlugin))
         .insert_resource(Map(world))
         .insert_resource(Sim { phys, player })
         .insert_resource(GameState { mode: Mode::Garage, view: View::Chase })
@@ -79,6 +80,8 @@ fn setup(
     mut paints: ResMut<Assets<PaintMaterial>>,
     mut terrain_mats: ResMut<Assets<TerrainMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    mut skies: ResMut<Assets<sky::SkyMaterial>>,
+    mut mtns: ResMut<Assets<sky::MountainMaterial>>,
     models: Res<CarModels>,
     map: Res<Map>,
     sim: Res<Sim>,
@@ -90,6 +93,7 @@ fn setup(
         Bloom::NATURAL,
         DistanceFog { color: Color::srgb(0.94, 0.78, 0.72), falloff: FogFalloff::Linear { start: 40.0, end: 420.0 }, ..default() },
         Transform::from_xyz(0.0, 4.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Projection::Perspective(PerspectiveProjection { far: 4000.0, ..default() }),
         GameCam,
     ));
     commands.spawn((
@@ -101,9 +105,10 @@ fn setup(
     let noise = images.add(terrain::noise_texture(256));
     let tmat = terrain_mats.add(TerrainMaterial {
         base: StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.95, reflectance: 0.3, ..default() },
-        extension: TerrainExt { sun: sun_dir.extend(0.0), noise },
+        extension: TerrainExt { sun: sun_dir.extend(0.0), noise: noise.clone() },
     });
     terrain::spawn_terrain(&mut commands, &map.0, &mut meshes, tmat, 50);
+    sky::spawn_sky(&mut commands, &map.0, &mut meshes, &mut skies, &mut mtns, noise.clone(), sun_dir);
     let spec = &sim.phys.car(sim.player).spec;
     car::spawn_player_model(&mut commands, &models, spec, &Livery { primary: parse_hex(spec.livery.primary).unwrap(), secondary: parse_hex(spec.livery.secondary) }, &mut paints, &mut materials);
 }
@@ -232,5 +237,6 @@ fn hud_out(time: Res<Time>, sim: Res<Sim>) {
         s.hud.heading = car.heading_yaw() as f32;
         s.hud.fps = s.hud.fps * 0.95 + fps * 0.05;
         s.hud.ready = true;
+        s.hud.frame = s.hud.frame.wrapping_add(1);
     });
 }

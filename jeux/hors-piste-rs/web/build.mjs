@@ -1,5 +1,5 @@
 // Bundles the interface (web/src/ui.js + the JS game's input/vehicle modules) into the page,
-// and lays out the artifact: dist/index.html + dist/pkg/{gl,gpu}/{hp.js,hp.wasm.gz}.
+// and lays out the artifact: dist/index.html + dist/pkg/{gl,gpu}/{hp.js,hpz.wasm}.
 // node web/build.mjs   (after tools/build-web.sh)
 import * as esbuild from '../tools/node_modules/esbuild/lib/main.js';
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync } from 'node:fs';
