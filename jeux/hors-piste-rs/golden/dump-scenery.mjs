@@ -43,7 +43,7 @@ function classify(mesh) {
   g.computeBoundingBox();
   const top = g.boundingBox.max.y;
   if (g.attributes.aSway && mesh.userData.reach === 0.45) { // grass tufts: base colour tells green from dry
-    return [g.attributes.color.array[0] > 0.1 && g.attributes.color.array[1] > g.attributes.color.array[0] * 1.3 ? 'grassGreen' : 'grassDry', ''];
+    return [g.attributes.color.array[1] > g.attributes.color.array[0] ? 'grassGreen' : 'grassDry', ''];
   }
   if (Math.abs(top - 0.95) < 0.02) return ['reflector', ''];
   if (Math.abs(top - 0.89) < 0.03) return ['fence', ''];
@@ -77,7 +77,7 @@ function dumpTier(name, seed, quality, stride) {
   const obstacles = veg.obstacles.map((o) => [o.x, o.z, o.r, o.y0, o.y1, o.kind, o.shape || 'cylinder']);
   const roadProps = [];
   placeRoadProps(world, { add: (kind, x, z, o) => roadProps.push([kind, x, z, o.yaw]) });
-  const data = { seed, quality, stride, groups: outGroups, obstacles, spots: veg.spots, roadProps };
+  const data = { seed, quality, stride, groups: outGroups, obstacles, spots: veg.spots, spotKeys: Object.keys(veg.spots), roadProps };
   writeFileSync(join(out, name + '.json'), JSON.stringify(data));
   console.log(name, 'groups', outGroups.length, 'instances', outGroups.reduce((a, g) => a + g.count, 0), 'obstacles', obstacles.length, 'roadProps', roadProps.length);
 }

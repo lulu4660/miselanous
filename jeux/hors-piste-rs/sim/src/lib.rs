@@ -7,6 +7,7 @@ pub mod noise;
 pub mod world;
 pub mod vehicles;
 pub mod physics;
+pub mod scenery;
 pub mod vehicle;
 
 pub use ground::Ground;
