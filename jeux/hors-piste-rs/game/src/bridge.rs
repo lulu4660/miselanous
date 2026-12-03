@@ -28,6 +28,8 @@ pub struct Hud {
     pub ready: bool,
     /// Frames rendered (the page watches it to detect a stopped engine).
     pub frame: u32,
+    /// Render scale (pixels per CSS pixel) chosen by the adaptive resolution.
+    pub scale: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -96,12 +98,12 @@ pub fn hp_fx(level: u32) {
     with(|s| s.commands.push(Command::Fx(level)));
 }
 
-/// [kmh, gear, surface, x, z, heading, fps, ready, frame]
+/// [kmh, gear, surface, x, z, heading, fps, ready, frame, render scale]
 #[wasm_bindgen]
 pub fn hp_hud() -> Vec<f32> {
     with(|s| {
         let h = s.hud;
-        vec![h.kmh, h.gear as f32, h.surface as f32, h.x, h.z, h.heading, h.fps, if h.ready { 1.0 } else { 0.0 }, h.frame as f32]
+        vec![h.kmh, h.gear as f32, h.surface as f32, h.x, h.z, h.heading, h.fps, if h.ready { 1.0 } else { 0.0 }, h.frame as f32, h.scale]
     })
 }
 

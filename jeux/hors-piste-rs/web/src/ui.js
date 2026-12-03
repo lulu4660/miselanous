@@ -222,8 +222,12 @@ async function boot() {
   }
 
   // ---- per frame: controls in, HUD out
-  let perfT = 0, lastSurf = -1;
+  // the counter shows the average fps, the render scale and the worst frame of the last second
+  // (an average hides the jerks)
+  let perfT = 0, lastSurf = -1, lastT = 0, worst = 0, nF = 0;
   const frame = (t) => {
+    if (lastT) { worst = Math.max(worst, t - lastT); nF++; }
+    lastT = t;
     const inp = input.read();
     const live = game.mode === 'play' && input.enabled;
     hp.hp_input(live ? inp.steer : 0, live ? inp.throttle : 0, live && inp.handbrake, live && inp.horn);
@@ -231,7 +235,10 @@ async function boot() {
     $('kmh').textContent = Math.round(h[0]);
     $('gear').textContent = h[1] < 0 ? 'R' : String(Math.max(1, h[1]));
     if (h[2] !== lastSurf) { lastSurf = h[2]; $('surf').textContent = SURF_FR[h[2]] || ''; }
-    if (t - perfT > 500 && !$('perf').hidden) { perfT = t; $('perf').innerHTML = `<b>${Math.round(h[6])}</b> i/s`; }
+    if (t - perfT > 1000) {
+      if (!$('perf').hidden) $('perf').innerHTML = `<b>${Math.round(nF * 1000 / (t - perfT))}</b> i/s · pire ${Math.round(worst)} ms · ×${h[9].toFixed(1)}`;
+      perfT = t; worst = 0; nF = 0;
+    }
     if (game.mode === 'play') minimap.draw(h[3], h[4], h[5]);
     requestAnimationFrame(frame);
   };

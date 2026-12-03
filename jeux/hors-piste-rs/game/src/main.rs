@@ -4,6 +4,7 @@ mod bridge;
 mod car;
 mod carassets;
 mod paint;
+mod quality;
 mod scenery;
 mod sky;
 mod terrain;
@@ -77,9 +78,11 @@ fn main() {
         .insert_resource(Sim { phys, player })
         .insert_resource(Placed(placed))
         .insert_resource(GameState { mode: Mode::Garage, view: View::Chase })
+        .init_resource::<quality::Warmup>()
+        .init_resource::<quality::RenderScale>()
         .insert_resource(ClearColor(Color::srgb(0.94, 0.78, 0.72)))
         .add_systems(Startup, (carassets::load_car_models, setup).chain())
-        .add_systems(Update, (apply_commands, step_physics, car::sync_player, follow_camera, hud_out).chain())
+        .add_systems(Update, (apply_commands, step_physics, car::sync_player, follow_camera, hud_out, quality::run_warmup, quality::adapt_resolution).chain())
         .run();
 }
 
@@ -99,7 +102,7 @@ fn setup(
     sim: Res<Sim>,
 ) {
     let sun_dir = Vec3::new(-0.5, 0.45, 0.74).normalize();
-    commands.spawn((
+    let cam = commands.spawn((
         Camera3d::default(),
         Tonemapping::TonyMcMapface,
         Bloom::NATURAL,
@@ -107,7 +110,7 @@ fn setup(
         Transform::from_xyz(0.0, 4.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
         Projection::Perspective(PerspectiveProjection { far: 4000.0, ..default() }),
         GameCam,
-    ));
+    )).id();
     commands.spawn((
         DirectionalLight { illuminance: 18000.0, shadow_maps_enabled: true, color: Color::srgb(1.0, 0.85, 0.68), ..default() },
         Transform::from_translation(sun_dir).looking_at(Vec3::ZERO, Vec3::Y),
@@ -121,7 +124,26 @@ fn setup(
     });
     terrain::spawn_terrain(&mut commands, &map.0, &mut meshes, tmat, 50);
     sky::spawn_sky(&mut commands, &map.0, &mut meshes, &mut skies, &mut mtns, noise.clone(), sun_dir);
-    scenery::spawn_scenery(&mut commands, &placed.0, 340.0, &mut meshes, &mut foliage);
+    let foliage_mats = scenery::spawn_scenery(&mut commands, &placed.0, 340.0, &mut meshes, &mut foliage);
+    // warm-up: every material once, tiny, in front of the camera (shaders compiled behind the
+    // loading screen); all four cars too
+    let warm_root = commands.spawn((Transform::from_xyz(0.0, 0.0, -4.0).with_scale(Vec3::splat(0.01)), Visibility::default())).id();
+    commands.entity(cam).add_child(warm_root);
+    let tri = meshes.add(scenery::warm_mesh());
+    let mut warm = vec![warm_root];
+    for m in foliage_mats {
+        let e = commands.spawn((Mesh3d(tri.clone()), MeshMaterial3d(m))).id();
+        commands.entity(warm_root).add_child(e);
+    }
+    for id in hp_sim::vehicles::VEHICLE_ORDER {
+        let spec = vehicle(id).expect("vehicle");
+        let lv = Livery { primary: parse_hex(spec.livery.primary).unwrap(), secondary: parse_hex(spec.livery.secondary) };
+        let body = commands.spawn((Transform::default(), Visibility::default())).id();
+        carassets::spawn_car_model(&mut commands, body, &models.0[spec.id], &lv, Vec3::ZERO, &mut paints, &mut materials);
+        commands.entity(warm_root).add_child(body);
+    }
+    warm.shrink_to_fit();
+    commands.insert_resource(quality::Warmup { entities: warm, frames: 0, done: false });
     let spec = &sim.phys.car(sim.player).spec;
     car::spawn_player_model(&mut commands, &models, spec, &Livery { primary: parse_hex(spec.livery.primary).unwrap(), secondary: parse_hex(spec.livery.secondary) }, &mut paints, &mut materials);
 }
@@ -240,7 +262,7 @@ fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, 
     }
 }
 
-fn hud_out(time: Res<Time>, sim: Res<Sim>) {
+fn hud_out(time: Res<Time>, sim: Res<Sim>, warm: Res<quality::Warmup>, rs: Res<quality::RenderScale>) {
     let car = sim.phys.car(sim.player);
     let fps = 1.0 / time.delta_secs().max(1e-4);
     bridge::with(|s| {
@@ -251,7 +273,8 @@ fn hud_out(time: Res<Time>, sim: Res<Sim>) {
         s.hud.z = car.pos.z as f32;
         s.hud.heading = car.heading_yaw() as f32;
         s.hud.fps = s.hud.fps * 0.95 + fps * 0.05;
-        s.hud.ready = true;
+        s.hud.ready = warm.done;
+        s.hud.scale = rs.scale;
         s.hud.frame = s.hud.frame.wrapping_add(1);
     });
 }
