@@ -2,7 +2,7 @@
 //! assertions of `../hors-piste/test/world.test.mjs` that do not need physics.
 
 use hp_sim::Ground;
-use hp_sim::noise::{create_noise_2d, fbm, mulberry32};
+use hp_sim::noise::{create_noise_2d, fbm, js_cos, js_sin, mulberry32};
 use hp_sim::world::{ROAD_SURF, ROAD_TYPE, World, surf};
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -44,6 +44,17 @@ impl Worst {
     }
     fn report(&self) {
         println!("  {:<22} n={:<6} worst diff {:.3e} (tol {:.0e})", self.name, self.n, self.worst, self.tol);
+    }
+}
+
+#[test]
+fn sin_cos_match_v8_bit_for_bit() {
+    let g = golden("noise");
+    let h = |v: &Value| f64::from_bits(u64::from_str_radix(v.as_str().unwrap(), 16).unwrap());
+    for t in g["trig"].as_array().unwrap() {
+        let a = h(&t[0]);
+        assert_eq!(js_cos(a).to_bits(), h(&t[1]).to_bits(), "cos({a})");
+        assert_eq!(js_sin(a).to_bits(), h(&t[2]).to_bits(), "sin({a})");
     }
 }
 

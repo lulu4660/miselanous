@@ -82,7 +82,11 @@ function noiseDump() {
     }
     out.push({ seed, pts });
   }
-  return { mulberry: { seed: 5, values: rnd }, mulberryBig: { seed: 4000000123, values: rnd2 }, noise: out };
+  // Math.sin/cos bit patterns (hex), over [0, 2pi) plus small and larger arguments
+  const bits = (v) => { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, v); return b.getBigUint64(0).toString(16); };
+  const tr = mulberry32(77), trig = [];
+  for (let i = 0; i < 400; i++) { const a = i < 18 ? (i / 18) * Math.PI * 2 : i < 300 ? tr() * Math.PI * 2 : (tr() - 0.5) * 2000; trig.push([bits(a), bits(Math.cos(a)), bits(Math.sin(a))]); }
+  return { trig, mulberry: { seed: 5, values: rnd }, mulberryBig: { seed: 4000000123, values: rnd2 }, noise: out };
 }
 
 const d11 = dump(11, { stride: 7, queries: 300, rowList: [0, 133, 200, 400], ptStride: 10 });

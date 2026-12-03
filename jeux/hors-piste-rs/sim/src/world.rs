@@ -5,7 +5,7 @@
 
 use crate::ground::{Ground, Surface};
 use crate::noise::{
-    Noise2D, clamp, create_noise_2d, fbm, hypot, hypot2, lerp, mulberry32, smoothstep,
+    Noise2D, clamp, create_noise_2d, fbm, hypot, hypot2, js_cos, js_sin, lerp, mulberry32, smoothstep,
 };
 
 pub struct MapSpec {
@@ -369,8 +369,8 @@ impl World {
         let loop_ctrl: Vec<[f64; 2]> = (0..k_ctrl)
             .map(|k| {
                 let a = (k as f64 / k_ctrl as f64) * std::f64::consts::PI * 2.0;
-                let rr = 300.0 + fbm(&nb, a.cos() * 3.0, a.sin() * 3.0, 2) * 120.0 + if k % 2 == 1 { 25.0 } else { -25.0 };
-                [a.cos() * rr, a.sin() * rr]
+                let rr = 300.0 + fbm(&nb, js_cos(a) * 3.0, js_sin(a) * 3.0, 2) * 120.0 + if k % 2 == 1 { 25.0 } else { -25.0 };
+                [js_cos(a) * rr, js_sin(a) * rr]
             })
             .collect();
         roads.push(make_road(&loop_ctrl, true, "Grande boucle", &biomes, dims, &base));
