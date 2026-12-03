@@ -29,7 +29,7 @@ pub const MAX_FRAME: f64 = 0.1;
 /// Maximum number of fixed steps per `update` (cannon's `maxSubSteps`).
 pub const MAX_SUBSTEPS: usize = 6;
 const GRID: f64 = 40.0;
-const GRAVITY_STEP_ITERS: usize = 8;
+const SOLVER_ITERATIONS: usize = 8;
 
 pub type CarId = usize;
 
@@ -112,7 +112,6 @@ struct StaticSlot {
 
 struct CarHandles {
     body: RigidBodyHandle,
-    colliders: Vec<ColliderHandle>,
 }
 
 #[derive(Clone, Copy)]
@@ -228,7 +227,7 @@ impl Physics {
     pub fn new(grid: TerrainGrid, ground: Arc<dyn Ground + Send + Sync>) -> Physics {
         let mut params = IntegrationParameters::default();
         params.dt = STEP as f32;
-        params.num_solver_iterations = GRAVITY_STEP_ITERS;
+        params.num_solver_iterations = SOLVER_ITERATIONS;
         let mut bodies = RigidBodySet::new();
         let mut colliders = ColliderSet::new();
 
@@ -321,7 +320,6 @@ impl Physics {
                 .angular_damping(0.0)
                 .can_sleep(false),
         );
-        let mut hs = Vec::new();
         for c in &spec.chassis {
             let col = ColliderBuilder::cuboid(c.half[0] as f32, c.half[1] as f32, c.half[2] as f32)
                 .translation(Vector::new(c.offset[0] as f32, c.offset[1] as f32, c.offset[2] as f32))
@@ -332,9 +330,9 @@ impl Physics {
                 .active_events(ActiveEvents::COLLISION_EVENTS)
                 .user_data(UD_CAR | id as u128)
                 .build();
-            hs.push(self.colliders.insert_with_parent(col, body, &mut self.bodies));
+            self.colliders.insert_with_parent(col, body, &mut self.bodies);
         }
-        self.handles.push(CarHandles { body, colliders: hs });
+        self.handles.push(CarHandles { body });
         self.cars.push(car);
         self.push_pose(id);
         id

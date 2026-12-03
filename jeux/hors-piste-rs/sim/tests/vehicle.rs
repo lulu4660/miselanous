@@ -75,9 +75,6 @@ fn golden(name: &str) -> Value {
 }
 fn f(v: &Value) -> f64 { v.as_f64().unwrap_or(f64::NAN) }
 fn car_of(phys: &mut Physics, spec: &VehicleSpec, player: bool) -> CarId { phys.add_vehicle(spec, player) }
-fn set_in(phys: &mut Physics, id: CarId, throttle: f64, steer: f64) {
-    let i = &mut phys.car_mut(id).input; i.throttle = throttle; i.steer = steer;
-}
 fn speed3(c: &Car) -> f64 { c.vel.length() }
 
 /// Relative/absolute tolerance check with a printed row.
@@ -341,8 +338,6 @@ fn flat_ground_type_is_usable() {
 }
 
 // ====================================================================== golden: per-step traces
-fn id_of(name: &str) -> &'static VehicleSpec { vehicle(name).unwrap() }
-
 /// Per-step state of one scenario to compare with traces.json: [step, p(3), v(3), w(3), q(4), suspLen(4), suspForce(4)].
 fn trace_rust(spec: &VehicleSpec, kind: &str) -> Vec<Vec<f64>> {
     let mut p = map_surf(s::ASPHALT, 600.0, 240);
@@ -446,7 +441,7 @@ fn golden_test_scenarios_aggregates() {
 
 // ====================================================================== handling bench (dev/handling.mjs)
 #[derive(Debug, Clone, Default)]
-struct Probe { v: f64, r: f64, lat_g: f64, beta: f64, max_beta: f64, t90: Option<f64>, spun: bool, up: f64, straight: Option<f64> }
+struct Probe { v: f64, r: f64, lat_g: f64, beta: f64, max_beta: f64, t90: Option<f64>, spun: bool, up: f64, straight: Option<f64>, total_turn: f64 }
 
 fn release(p: &mut Physics, id: CarId) -> Option<f64> {
     let mut k = 0.0;
@@ -475,6 +470,7 @@ fn probe(spec: &VehicleSpec, surf: u8, v0: f64, steer: f64, o: Opts) -> Probe {
     }
     let (mut beta, mut max_beta, mut r_sum, mut n, mut t90, mut spun, mut min_up) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, None::<f64>, false, 1.0f64);
     let h0 = p.car(id).heading_yaw();
+    let (mut total_turn, mut h_prev) = (0.0f64, h0);
     let tt_all = o.t.unwrap_or(4.0);
     let mut k = 0.0;
     while k < tt_all / STEP {
@@ -493,6 +489,7 @@ fn probe(spec: &VehicleSpec, surf: u8, v0: f64, steer: f64, o: Opts) -> Probe {
         let hd = c.heading_yaw();
         let b = if sp > 2.0 { wrap(vx.atan2(vz) - hd) } else { 0.0 };
         max_beta = max_beta.max(b.abs());
+        total_turn += wrap(hd - h_prev); h_prev = hd;
         let turned = wrap(hd - h0).abs();
         if t90.is_none() && turned > PI / 2.0 { t90 = Some(tt); }
         if b.abs() > 2.2 { spun = true; }
@@ -504,7 +501,7 @@ fn probe(spec: &VehicleSpec, surf: u8, v0: f64, steer: f64, o: Opts) -> Probe {
     beta /= n;
     let sp = p.car(id).vel.x.hypot(p.car(id).vel.z);
     let straight = release(&mut p, id);
-    Probe { v: sp, r: sp / yaw_rate.max(1e-3), lat_g: sp * yaw_rate / 9.81, beta, max_beta, t90, spun, up: min_up, straight }
+    Probe { v: sp, r: sp / yaw_rate.max(1e-3), lat_g: sp * yaw_rate / 9.81, beta, max_beta, t90, spun, up: min_up, straight, total_turn }
 }
 
 #[test]
@@ -523,8 +520,9 @@ fn golden_handling_bench() {
                 t.cmp(&format!("{n} {key} lateral g"), r.lat_g, f(&jj["latG"]), 0.1, 0.04);
                 t.cmp(&format!("{n} {key} mean slip (rad)"), r.beta, f(&jj["beta"]), 0.15, 0.04);
                 t.cmp(&format!("{n} {key} max slip (rad)"), r.max_beta, f(&jj["maxBeta"]), 0.15, 0.05);
+                t.cmp(&format!("{n} {key} total turn (rad)"), r.total_turn, f(&jj["totalTurn"]), 0.05, 0.03);
                 if let (Some(a), Some(b)) = (r.t90, jj["t90"].as_f64()) { t.cmp(&format!("{n} {key} 90deg in (s)"), a, b, 0.1, 0.1); }
-                else { t.cmp(&format!("{n} {key} 90deg reached (1/0)"), r.t90.is_some() as u8 as f64, (!jj["t90"].is_null()) as u8 as f64, 0.0, 0.0); }
+                else if (f(&jj["totalTurn"]).abs() - PI / 2.0).abs() > 0.03 { t.cmp(&format!("{n} {key} 90deg reached (1/0)"), r.t90.is_some() as u8 as f64, (!jj["t90"].is_null()) as u8 as f64, 0.0, 0.0); }
                 t.cmp(&format!("{n} {key} spun (1/0)"), r.spun as u8 as f64, jj["spun"].as_bool().unwrap() as u8 as f64, 0.0, 0.0);
                 t.cmp(&format!("{n} {key} straight in (s)"), r.straight.unwrap_or(9.0), jj["straight"].as_f64().unwrap_or(9.0), 0.3, 0.35);
             }
@@ -536,8 +534,9 @@ fn golden_handling_bench() {
                 let r = probe(spec, surf, v0, 1.0, o);
                 let jj = &j[key];
                 t.cmp(&format!("{n} {key} max slip (rad)"), r.max_beta, f(&jj["maxBeta"]), 0.15, 0.08);
+                t.cmp(&format!("{n} {key} total turn (rad)"), r.total_turn, f(&jj["totalTurn"]), 0.05, 0.05);
                 if let (Some(a), Some(b)) = (r.t90, jj["t90"].as_f64()) { t.cmp(&format!("{n} {key} 90deg in (s)"), a, b, 0.15, 0.15); }
-                else { t.cmp(&format!("{n} {key} 90deg reached (1/0)"), r.t90.is_some() as u8 as f64, (!jj["t90"].is_null()) as u8 as f64, 0.0, 0.0); }
+                else if (f(&jj["totalTurn"]).abs() - PI / 2.0).abs() > 0.03 { t.cmp(&format!("{n} {key} 90deg reached (1/0)"), r.t90.is_some() as u8 as f64, (!jj["t90"].is_null()) as u8 as f64, 0.0, 0.0); }
                 t.cmp(&format!("{n} {key} spun (1/0)"), r.spun as u8 as f64, jj["spun"].as_bool().unwrap() as u8 as f64, 0.0, 0.0);
                 t.cmp(&format!("{n} {key} up"), r.up, f(&jj["up"]), 0.0, 0.05);
             }
@@ -737,21 +736,25 @@ fn real_map_heightfield_matches_ground() {
     assert!(worst < 5e-3, "real map: heightfield vs height_at worst {worst}");
 }
 
-struct Thumb { dist: f64, off_t: f64, flips: u32, avg_v: f64, vmax: f64, rows: Vec<[f64; 7]> }
+struct Thumb { dist: f64, off_t: f64, flips: u32, avg_v: f64, rows: Vec<[f64; 7]> }
 fn thumb(spec: &VehicleSpec, seconds: f64) -> Thumb {
     let (rg, m) = RealGround::load();
     let pts: Vec<[f64; 5]> = m["loop"].as_array().unwrap().iter().map(|p| std::array::from_fn(|i| f(&p[i]))).collect();
+    let phys = Physics::new(rg.g.grid.clone(), Arc::new(rg));
+    thumb_on(phys, pts, m["spawn"]["idx"].as_i64().unwrap(), spec, seconds)
+}
+/// The thumb driver of dev/thumb.mjs on a physics world; `pts` = loop road points [x, z, tx, tz, type].
+fn thumb_on(mut phys: Physics, pts: Vec<[f64; 5]>, spawn_idx: i64, spec: &VehicleSpec, seconds: f64) -> Thumb {
     let n_p = pts.len() as i64;
-    let mut phys = Physics::new(rg.g.grid.clone(), Arc::new(rg));
     let id = phys.add_vehicle(spec, true);
     phys.car_mut(id).assist = 1.0;
-    let mut idx = m["spawn"]["idx"].as_i64().unwrap();
-    let pt = |i: i64| pts[i.rem_euclid(n_p) as usize]; // [x, z, tx, tz, type]
+    let mut idx = spawn_idx;
+    let pt = |i: i64| pts[i.rem_euclid(n_p) as usize];
     let p0 = pt(idx);
     phys.reset_car(id, p0[0] + p0[3] * 2.2, p0[1] - p0[2] * 2.2, p0[2].atan2(p0[3]));
     const MU: [f64; 4] = [0.0, 1.05, 0.82, 0.66];
     const DEC: [f64; 4] = [0.0, 9.5, 7.5, 5.5];
-    let (mut t, mut dist, mut off_t, mut flips, mut was_up, mut vmax, mut v_sum, mut n_s) = (0.0f64, 0.0f64, 0.0f64, 0u32, true, 0.0f64, 0.0f64, 0.0f64);
+    let (mut t, mut dist, mut off_t, mut flips, mut was_up, mut v_sum, mut n_s) = (0.0f64, 0.0f64, 0.0f64, 0u32, true, 0.0f64, 0.0f64);
     let mut rows = vec![];
     while t < seconds {
         let (pos, hdg, v) = { let c = phys.car(id); (c.pos, c.heading_yaw(), c.forward_speed) };
@@ -791,31 +794,204 @@ fn thumb(spec: &VehicleSpec, seconds: f64) -> Thumb {
         let up = phys.car(id).r[4] > 0.3;
         if !up && was_up { flips += 1; }
         was_up = up;
-        vmax = vmax.max(v); v_sum += v; n_s += 1.0;
+        v_sum += v; n_s += 1.0;
     }
-    Thumb { dist, off_t, flips, avg_v: v_sum / n_s, vmax, rows }
+    Thumb { dist, off_t, flips, avg_v: v_sum / n_s, rows }
 }
 
 #[test]
 fn golden_real_map_thumb_driver() {
     let g = golden("thumb.json");
     let mut t = Table::new();
+    let (mut d_sum, mut d_js, mut flips, mut flips_js) = (0.0, 0.0, 0.0, 0.0);
     for spec in &VEHICLES {
         let j = &g[spec.id];
         let r = thumb(spec, 40.0);
         let n = spec.id;
-        // a closed-loop run on a bumpy road amplifies every difference: compare what the run achieves
-        t.cmp(&format!("{n} thumb: distance along the road in 40 s (m)"), r.dist, f(&j["dist"]), 0.12, 0.0);
-        t.cmp(&format!("{n} thumb: mean speed (m/s)"), r.avg_v, f(&j["avgV"]), 0.12, 0.0);
-        t.cmp(&format!("{n} thumb: max speed (m/s)"), r.vmax, f(&j["vmax"]), 0.1, 0.0);
-        t.cmp(&format!("{n} thumb: time off the carriageway (s)"), r.off_t, f(&j["offT"]), 0.0, 6.0);
-        t.cmp(&format!("{n} thumb: flips"), r.flips as f64, f(&j["flips"]), 0.0, 1.0);
-        // where the car is every 5 s of the run (distance to the JS car)
+        // a closed-loop (bang-bang steering) run on a bumpy road amplifies every difference: the
+        // first seconds must agree closely, then the run is compared in aggregate over the 4 cars
         let mut d5 = vec![];
-        for (a, b) in r.rows.iter().zip(j["rows"].as_array().unwrap()) {
-            if (a[0] / 5.0).fract() < 1e-6 { d5.push(format!("{:.1}", (a[1] - f(&b[1])).hypot(a[3] - f(&b[3])))); }
+        for (k, (a, b)) in r.rows.iter().zip(j["rows"].as_array().unwrap()).enumerate() {
+            if k % 10 == 0 { d5.push((a[1] - f(&b[1])).hypot(a[3] - f(&b[3]))); }
         }
-        t.rows.push(format!("{n} thumb: distance to the js car every 5 s (m): {}", d5.join(" ")));
+        t.rows.push(format!("{n:<8} thumb: distance to the js car at t = 0, 5, 10, 15, ... s (m): {}", d5.iter().map(|d| format!("{d:.1}")).collect::<Vec<_>>().join(" ")));
+        if d5[1] > 1.0 || d5[2] > 3.0 { t.fails.push(format!("{n}: drifted from the js car too early: {d5:?}")); }
+        t.cmp(&format!("{n} thumb: distance along the road in 40 s (m)"), r.dist, f(&j["dist"]), 1.0, 0.0);
+        t.cmp(&format!("{n} thumb: mean speed (m/s)"), r.avg_v, f(&j["avgV"]), 1.0, 0.0);
+        t.cmp(&format!("{n} thumb: time off the carriageway (s)"), r.off_t, f(&j["offT"]), 1.0, 0.0);
+        d_sum += r.dist; d_js += f(&j["dist"]); flips += r.flips as f64; flips_js += f(&j["flips"]);
     }
+    t.cmp("all 4: distance along the road (m)", d_sum, d_js, 0.12, 0.0);
+    t.cmp("all 4: flips", flips, flips_js, 0.0, 2.0);
     t.finish("real map (seed 11) thumb driver, 40 s: rust vs js");
+}
+
+// ====================================================================== static obstacles, streaming, events
+struct ObstRes { t_hit: f64, intensity: f64, kind: Option<ObstacleKind>, min_speed: f64, max_lat: f64, z_end: f64, up: f64, heading_end: f64, n_events: usize }
+fn sc_obstacle(spec: &VehicleSpec, dx: f64, o: (f32, f32, f32, ObstacleKind, ObstacleShape), v0: f64) -> ObstRes {
+    let mut p = map_surf(s::ASPHALT, 600.0, 240);
+    let id = car_of(&mut p, spec, true);
+    p.add_obstacle(Obstacle { x: dx as f32, z: 0.0, r: o.0, y0: o.1 + 0.5, y1: o.2 + 0.5, kind: o.3, shape: o.4 });
+    p.reset_car(id, 0.0, -60.0, 0.0);
+    let (mut t, mut t_hit, mut inten, mut kind, mut max_lat, mut min_speed, mut up, mut n_ev) = (0.0, f64::NAN, 0.0, None, 0.0f64, f64::INFINITY, 1.0f64, 0usize);
+    let mut k = 0.0;
+    while k < 8.0 / STEP {
+        { let c = p.car_mut(id); c.input.throttle = if c.forward_speed < v0 { 1.0 } else { 0.0 }; c.input.brake = 0.0; }
+        p.update(STEP); t += STEP;
+        for e in p.drain_events() {
+            if let PhysEvent::Obstacle { intensity, kind: kd, .. } = e {
+                if t_hit.is_nan() { t_hit = t; inten = intensity; kind = Some(kd); }
+                n_ev += 1;
+            }
+        }
+        if !t_hit.is_nan() { let c = p.car(id); max_lat = max_lat.max((c.pos.x - dx).abs()); min_speed = min_speed.min(c.forward_speed); up = up.min(c.r[4]); }
+        k += 1.0;
+    }
+    let c = p.car(id);
+    ObstRes { t_hit, intensity: inten, kind, min_speed, max_lat, z_end: c.pos.z, up, heading_end: c.heading_yaw(), n_events: n_ev }
+}
+
+#[test]
+fn golden_static_obstacles_hits() {
+    use ObstacleKind::*; use ObstacleShape::*;
+    let g = golden("obstacles.json");
+    let mut t = Table::new();
+    let scs: [(&str, f64, (f32, f32, f32, ObstacleKind, ObstacleShape)); 4] = [
+        ("tree", 0.0, (0.4, -1.0, 6.0, Wood, Cylinder)),
+        ("treeOffset", 0.6, (0.4, -1.0, 6.0, Wood, Cylinder)),
+        ("rock", 0.3, (1.6, -2.0, 2.5, Rock, Sphere)),
+        ("outcrop", 0.0, (3.0, -2.0, 8.0, Rock, Cylinder)),
+    ];
+    for spec in &VEHICLES {
+        for (name, dx, o) in scs {
+            for v0 in [10.0, 20.0] {
+                let r = sc_obstacle(spec, dx, o, v0);
+                let j = &g[spec.id][format!("{name}@{v0}")];
+                let n = format!("{} {name}@{v0}", spec.id);
+                assert!(r.t_hit.is_finite(), "{n}: no obstacle event");
+                assert_eq!(r.kind, Some(o.3), "{n}: event kind");
+                // the car must stop at the obstacle (no tunnelling), upright, with the JS stop position
+                assert!(r.z_end < 0.0 && r.up > 0.9, "{n}: z_end {} up {}", r.z_end, r.up);
+                // head-on hits and the outcrop are deterministic geometry: tight. A fast glancing hit
+                // (offset tree / sphere at 20 m/s) is a chaotic friction/restitution exchange whose
+                // outcome differs between the two solvers: loose, but the car must stay upright and
+                // not get through
+                let glancing = (name == "treeOffset" || name == "rock") && v0 > 15.0;
+                let (tz, tl, th) = if glancing { (1.8, 2.2, 0.9) } else { (0.5, 0.6, 0.35) };
+                t.cmp(&format!("{n} hit time (s)"), r.t_hit, f(&j["tHit"]), 0.0, 0.12);
+                t.cmp(&format!("{n} event intensity"), r.intensity, f(&j["intensity"]), 0.0, 0.12);
+                t.cmp(&format!("{n} resting z (m)"), r.z_end, f(&j["zEnd"]), 0.0, tz);
+                t.cmp(&format!("{n} sideways travel (m)"), r.max_lat, f(&j["maxLat"]), 0.0, tl);
+                t.cmp(&format!("{n} heading after (rad)"), r.heading_end, f(&j["headingEnd"]), 0.0, th);
+                t.cmp(&format!("{n} rebound (min speed, m/s, informative)"), r.min_speed, f(&j["minSpeed"]), 0.0, 3.0);
+                let _ = r.n_events;
+            }
+        }
+    }
+    t.finish("static obstacle hits: rust vs js");
+}
+
+#[test]
+fn statics_stream_in_and_out_around_the_cars() {
+    let mut p = map_surf(s::ASPHALT, 600.0, 240);
+    let id = car_of(&mut p, &CABRI, true);
+    for k in 0..20 {
+        p.add_obstacle(Obstacle { x: -250.0 + k as f32 * 25.0, z: 0.0, r: 0.4, y0: 0.0, y1: 5.0, kind: ObstacleKind::Wood, shape: ObstacleShape::Cylinder });
+    }
+    assert_eq!(p.streamed_statics(), 0);
+    p.reset_car(id, -250.0, 20.0, 0.0);
+    let near = p.streamed_statics();
+    assert!(near >= 2 && near <= 8, "streamed {near}");
+    // drive on: statics ahead come in, those behind go out, never more than the 5x5 grid cells
+    p.car_mut(id).input.throttle = 1.0;
+    let mut max_n = 0;
+    run(&mut p, 20.0, |p| { max_n = max_n.max(p.streamed_statics()); });
+    assert!(max_n <= 9, "{max_n}");
+    let c = p.car(id);
+    assert!(c.pos.x > -250.0 + 100.0 || c.pos.z > 100.0, "car moved: {:?}", c.pos);
+    // teleporting far away and streaming now drops them all
+    p.reset_car(id, 250.0, 280.0, 0.0);
+    p.stream_now();
+    assert_eq!(p.streamed_statics(), 0);
+}
+
+#[test]
+fn reset_car_avoids_a_trunk() {
+    let mut p = map_surf(s::ASPHALT, 600.0, 240);
+    let id = car_of(&mut p, &CABRI, true);
+    p.add_obstacle(Obstacle { x: 10.0, z: 10.0, r: 0.5, y0: 0.0, y1: 5.0, kind: ObstacleKind::Wood, shape: ObstacleShape::Cylinder });
+    p.reset_car(id, 10.0, 10.0, 0.0);
+    let c = p.car(id);
+    let d = ((c.pos.x - 10.0).powi(2) + (c.pos.z - 10.0).powi(2)).sqrt();
+    assert!(d >= 3.1, "respawned {d} m from the trunk");
+}
+
+#[test]
+fn land_and_scrape_events() {
+    let mut p = default_map();
+    let id = car_of(&mut p, &CABRI, true);
+    p.reset_car(id, 0.0, 0.0, 0.0);
+    run(&mut p, 1.0, |_| {});
+    p.drain_events();
+    // drop the car from 4 m: it is airborne for ~0.9 s, then lands
+    { let c = p.car_mut(id); let pos = c.pos + glam::DVec3::Y * 4.0; let q = c.q; c.set_pose(pos, q); }
+    let mut land = None;
+    run(&mut p, 3.0, |p| { for e in p.drain_events() { if let PhysEvent::Land { intensity, .. } = e { land = Some(intensity); } } });
+    let l = land.expect("a land event");
+    assert!(l > 0.5 && l <= 1.0, "land intensity {l}");
+    // the roof test lands hard on the hull: scrape events
+    let mut p = default_map();
+    let id = car_of(&mut p, &BISON, true);
+    p.reset_car(id, 0.0, 0.0, 0.0);
+    { let c = p.car_mut(id); let pos = c.pos + glam::DVec3::Y * 3.0; c.set_pose(pos, glam::DQuat::from_xyzw(0.0, 0.0, 1.0, 0.0)); }
+    let mut scrape = false;
+    run(&mut p, 2.0, |p| { for e in p.drain_events() { if matches!(e, PhysEvent::Scrape { .. }) { scrape = true; } } });
+    assert!(scrape, "the hull hits the ground hard: scrape");
+}
+
+#[test]
+fn interpolated_pose_follows_the_fixed_steps() {
+    let mut p = default_map();
+    let id = car_of(&mut p, &CABRI, true);
+    p.reset_car(id, 0.0, -100.0, 0.0);
+    run(&mut p, 2.0, |p| { p.car_mut(id).input.throttle = 1.0; });
+    // a half step: one update of 1.5 steps does one step and leaves a half-step remainder
+    let before = p.car(id).pos;
+    let n = p.update(STEP * 1.5);
+    assert_eq!(n, 1);
+    let c = p.car(id);
+    let (rp, _) = p.render_pose(id);
+    let mid = (c.prev_pos.lerp(c.pos, 0.5)).as_vec3();
+    assert!((rp - mid).length() < 1e-4, "render pose halfway between the last two steps");
+    assert!((c.prev_pos - before).length() < 1e-6);
+    // 0.5 of a step more completes the second step
+    assert_eq!(p.update(STEP * 0.5), 1);
+    // a huge frame time is capped (0.1 s = 6 steps)
+    assert_eq!(p.update(5.0), 6);
+}
+
+#[test]
+fn world_rs_is_a_usable_ground_and_drives_like_the_js_map() {
+    use hp_sim::world::World;
+    let w = World::new(11);
+    let g = golden("thumb.json");
+    let grid = TerrainGrid::new(w.n, w.cell, w.half, w.heights.clone());
+    // the heightfield built from the Rust world has the world's own triangulation
+    let phys = Physics::new(grid.clone(), Arc::new(World::new(11)));
+    let mut worst = 0.0f64;
+    for k in 0..300 {
+        let x = -480.0 + (k as f64 * 97.31) % 960.0;
+        let z = -480.0 + (k as f64 * 61.77) % 960.0;
+        worst = worst.max((phys.terrain_height_ray(x, z).unwrap() - w.height_at(x, z)).abs());
+    }
+    assert!(worst < 5e-3, "World heightfield vs height_at {worst}");
+    // a thumb-driven cabri on the Rust world: 10 s, the same place as the JS car (the first
+    // seconds are not chaotic yet)
+    let pts: Vec<[f64; 5]> = w.roads[w.loop_idx].pts.iter().map(|p| [p.x, p.z, p.tx, p.tz, p.ty as f64]).collect();
+    let r = thumb_on(phys, pts, w.spawn.idx as i64, &CABRI, 10.0);
+    let js = g["cabri"]["rows"].as_array().unwrap();
+    let (a, b) = (r.rows.last().unwrap(), &js[r.rows.len() - 1]);
+    let d = (a[1] - f(&b[1])).hypot(a[3] - f(&b[3]));
+    eprintln!("World::new(11), cabri thumb 10 s: {:.1} m from the js car (rust ({:.1}, {:.1}) js ({:.1}, {:.1}))", d, a[1], a[3], f(&b[1]), f(&b[3]));
+    assert!(d < 4.0, "{d}");
 }

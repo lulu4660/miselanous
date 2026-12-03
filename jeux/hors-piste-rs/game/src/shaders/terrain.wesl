@@ -82,33 +82,38 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let on_road = 1.0 - smoothstep(4.2 - aa, 4.2 + aa, road_d);
         let shoulder = (1.0 - smoothstep(4.2, 5.6, road_d)) * (1.0 - on_road);
         let grain = nz(wp.xz * 0.9).a;
-        var rc: vec3<f32>;
-        if (road_type < 1.5) {
-            rc = vec3<f32>(0.34, 0.32, 0.33) * (0.9 + 0.16 * grain);
-            let edge = smoothstep(3.55 - aa, 3.55, road_d) * (1.0 - smoothstep(3.8, 3.8 + aa, road_d));
-            rc = mix(rc, vec3<f32>(0.93, 0.92, 0.88), edge);
-            let aw = fwidth(road_ds) * 1.2 + 0.02;
-            let dash = (1.0 - smoothstep(0.11, 0.11 + aw, abs(road_ds))) * step(fract(road_s / 9.0), 0.42) * (1.0 - step(0.9, road_d));
-            rc = mix(rc, vec3<f32>(0.95, 0.9, 0.72), dash * 0.9);
-            let lane = max(1.0 - smoothstep(0.3, 0.7, abs(road_d - 1.3)), 1.0 - smoothstep(0.3, 0.7, abs(road_d - 2.9)));
-            rc *= 1.0 - 0.07 * lane;
-            let patch_n = nz(wp.xz * 0.07).b;
-            rc *= 1.0 - 0.06 * smoothstep(0.66, 0.7, patch_n);
-            col = mix(col, vec3<f32>(0.55, 0.52, 0.47), shoulder * 0.7);
-        } else if (road_type < 2.5) {
-            rc = vec3<f32>(0.62, 0.42, 0.28) * (0.9 + 0.2 * grain);
-            let rut = max(1.0 - smoothstep(0.25, 0.6, abs(road_d - 1.0)), 1.0 - smoothstep(0.25, 0.6, abs(road_d - 3.0)));
-            rc *= 1.0 - 0.18 * rut;
-            col = mix(col, rc * 1.08, shoulder * 0.6);
-        } else {
-            rc = vec3<f32>(0.8, 0.84, 0.92) * (0.95 + 0.08 * grain);
-            let rut = max(1.0 - smoothstep(0.2, 0.55, abs(road_d - 1.0)), 1.0 - smoothstep(0.2, 0.55, abs(road_d - 3.0)));
-            rc = mix(rc, vec3<f32>(0.62, 0.69, 0.82), rut * 0.7);
-            col = mix(col, vec3<f32>(0.97, 0.98, 1.0), shoulder * 0.8);
-        }
+        // the three road paints, blended by the (interpolated) road type: a junction fades from
+        // one to the other instead of switching along a triangle edge
+        let wd = smoothstep(1.25, 1.75, road_type) * (1.0 - smoothstep(2.25, 2.75, road_type));
+        let ws = smoothstep(2.25, 2.75, road_type);
+        let wa = 1.0 - wd - ws;
+        // asphalt with edge lines, dashed centre line, worn lanes, repair patches
+        var ra = vec3<f32>(0.34, 0.32, 0.33) * (0.9 + 0.16 * grain);
+        let edge = smoothstep(3.55 - aa, 3.55, road_d) * (1.0 - smoothstep(3.8, 3.8 + aa, road_d));
+        ra = mix(ra, vec3<f32>(0.93, 0.92, 0.88), edge);
+        let aw = fwidth(road_ds) * 1.2 + 0.02;
+        let dash = (1.0 - smoothstep(0.11, 0.11 + aw, abs(road_ds))) * step(fract(road_s / 9.0), 0.42) * (1.0 - step(0.9, road_d));
+        ra = mix(ra, vec3<f32>(0.95, 0.9, 0.72), dash * 0.9);
+        let lane = max(1.0 - smoothstep(0.3, 0.7, abs(road_d - 1.3)), 1.0 - smoothstep(0.3, 0.7, abs(road_d - 2.9)));
+        ra *= 1.0 - 0.07 * lane;
+        let patch_n = nz(wp.xz * 0.07).b;
+        ra *= 1.0 - 0.06 * smoothstep(0.66, 0.7, patch_n);
+        // dirt track with two darker ruts per lane
+        var rd = vec3<f32>(0.62, 0.42, 0.28) * (0.9 + 0.2 * grain);
+        let rut_d = max(1.0 - smoothstep(0.25, 0.6, abs(road_d - 1.0)), 1.0 - smoothstep(0.25, 0.6, abs(road_d - 3.0)));
+        rd *= 1.0 - 0.18 * rut_d;
+        // packed snow with icy wheel tracks
+        var rs = vec3<f32>(0.8, 0.84, 0.92) * (0.95 + 0.08 * grain);
+        let rut_s = max(1.0 - smoothstep(0.2, 0.55, abs(road_d - 1.0)), 1.0 - smoothstep(0.2, 0.55, abs(road_d - 3.0)));
+        rs = mix(rs, vec3<f32>(0.62, 0.69, 0.82), rut_s * 0.7);
+        let rc = ra * wa + rd * wd + rs * ws;
+        // shoulders: gravel by the tarmac, spilled dirt, ploughed snow banks
+        col = mix(col, vec3<f32>(0.55, 0.52, 0.47), shoulder * 0.7 * wa);
+        col = mix(col, rd * 1.08, shoulder * 0.6 * wd);
+        col = mix(col, vec3<f32>(0.97, 0.98, 1.0), shoulder * 0.8 * ws);
         col = mix(col, rc, on_road);
         // tarmac a little glossier than the fields
-        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.7, on_road * step(road_type, 1.5));
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.7, on_road * wa);
     }
 
     pbr_input.material.base_color = vec4<f32>(col, 1.0);

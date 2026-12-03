@@ -320,6 +320,36 @@ const traj = {};
 for (const id of VEHICLE_ORDER) traj[id] = { asphalt: scripted(id, S.ASPHALT), dirt: scripted(id, S.DIRT) };
 write('trajectories.json', traj);
 
+// ------------------------------------------------------------------ static obstacles (trees, rocks): head-on and offset hits
+const OBST = [
+  { name: 'tree', dx: 0, o: { r: 0.4, y0: -1, y1: 6, kind: 'wood' } },
+  { name: 'treeOffset', dx: 0.6, o: { r: 0.4, y0: -1, y1: 6, kind: 'wood' } },
+  { name: 'rock', dx: 0.3, o: { r: 1.6, y0: -2, y1: 2.5, kind: 'rock', shape: 'sphere' } },
+  { name: 'outcrop', dx: 0, o: { r: 3, y0: -2, y1: 8, kind: 'rock' } },
+];
+const obst = {};
+for (const id of VEHICLE_ORDER) {
+  obst[id] = {};
+  for (const sc of OBST) for (const v0 of [10, 20]) {
+    const phys = createPhysics(flatMap({ surf: S.ASPHALT, size: 600, n: 240 }));
+    const car = phys.addVehicle(VEHICLES[id], { player: true });
+    phys.addObstacle({ x: sc.dx, z: 0, ...sc.o, y0: sc.o.y0 + 0.5, y1: sc.o.y1 + 0.5 });
+    phys.resetCar(car, 0, -60, 0);
+    let t = 0, tHit = null, ev = null, maxLat = 0, minSpeed = Infinity, vAfter = null, zAfter = null, up = 1;
+    const evs = [];
+    for (let k = 0; k < 8 / STEP; k++) {
+      car.input.throttle = car.forwardSpeed < v0 ? 1 : 0.0;
+      car.input.brake = 0;
+      phys.update(STEP); t += STEP;
+      for (const e of phys.events) if (e.type === 'obstacle') { if (tHit === null) { tHit = t; ev = e; } evs.push(e.intensity); }
+      phys.events.length = 0;
+      if (tHit !== null) { maxLat = Math.max(maxLat, Math.abs(car.pos.x - sc.dx)); minSpeed = Math.min(minSpeed, car.forwardSpeed); if (vAfter === null && t > tHit + 1) { vAfter = car.forwardSpeed; zAfter = car.pos.z; } up = Math.min(up, car.R[4]); }
+    }
+    obst[id][`${sc.name}@${v0}`] = { tHit, intensity: ev && ev.intensity, kind: ev && ev.kind, nEvents: evs.length, maxLat, minSpeed, vAfter, zAfter, zEnd: car.pos.z, speedEnd: car.forwardSpeed, up, headingEnd: car.headingYaw() };
+  }
+}
+write('obstacles.json', obst);
+
 // ------------------------------------------------------------------ real map (seed 11): thumb driver
 const world = createWorld(11);
 const road = world.loop, P = road.pts, nP = P.length;
