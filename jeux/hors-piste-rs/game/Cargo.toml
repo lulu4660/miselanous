@@ -1,0 +1,17 @@
+[package]
+name = "hors-piste"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+hp-sim = { path = "../sim" }
+bevy = { version = "=0.20.1", default-features = false, features = [
+  "std", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window", "bevy_render", "bevy_core_pipeline",
+  "bevy_pbr", "bevy_post_process", "bevy_light", "bevy_camera", "bevy_mesh", "bevy_image", "bevy_color",
+  "bevy_shader", "bevy_material", "tonemapping_luts", "ktx2", "zstd_rust",
+] }
+
+[features]
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hors Piste RS</title>
+<style>html,body{margin:0;height:100%;background:#efc6b8;overflow:hidden}#wrap{position:fixed;inset:0}#game{width:100%;height:100%;display:block}#fps{position:fixed;right:8px;top:8px;font:14px system-ui;color:#fff;background:#0008;padding:4px 8px;border-radius:8px}</style>
+<div id="wrap"><canvas id="game"></canvas></div><div id="fps">…</div>
+<script type="module">
+import init from './pkg/hors-piste.js';
+const t0 = performance.now();
+const gz = await (await fetch('./pkg/game.wasm.gz')).arrayBuffer();
+const wasm = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+window.__tDecoded = performance.now() - t0;
+try { await init({ module_or_path: wasm }); } catch (e) { if (!String(e).includes('Using exceptions for control flow')) throw e; }
+</script>
+<script>
+let n = 0, last = performance.now(); window.__frames = 0;
+(function f(){ n++; window.__frames++; const t = performance.now(); if (t - last > 1000) { document.getElementById('fps').textContent = Math.round(n * 1000 / (t - last)) + ' i/s'; n = 0; last = t; } requestAnimationFrame(f); })();
+</script>
