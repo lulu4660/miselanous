@@ -1,6 +1,7 @@
 //! Hors Piste (Rust/Bevy). Rendering and game loop; the simulation lives in `hp-sim`, the HTML
 //! interface in `web/` (see bridge.rs).
 mod bridge;
+mod car;
 mod carassets;
 mod paint;
 mod terrain;
@@ -8,33 +9,19 @@ mod terrain;
 use bevy::{
     core_pipeline::tonemapping::Tonemapping, light::CascadeShadowConfigBuilder, post_process::bloom::Bloom, prelude::*,
 };
-use carassets::{CarLook, CarModels, Livery};
+use car::{PlayerBody, Sim};
+use carassets::{CarModels, Livery};
+use hp_sim::{
+    physics::{Physics, TerrainGrid},
+    vehicles::vehicle,
+    world::World,
+};
 use paint::{PaintMaterial, PaintPlugin};
+use std::sync::Arc;
 use terrain::{TerrainExt, TerrainMaterial, TerrainPlugin};
-use hp_sim::world::World;
 
 #[derive(Resource)]
-struct Map(World);
-
-fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                canvas: Some("#game".into()),
-                fit_canvas_to_parent: true,
-                prevent_default_event_handling: false,
-                ..default()
-            }),
-            ..default()
-        }))
-        .add_plugins((PaintPlugin, TerrainPlugin))
-        .insert_resource({ let w = World::new(11); bridge::publish_world(&w); Map(w) })
-        .insert_resource(ClearColor(Color::srgb(0.94, 0.78, 0.72)))
-        .add_systems(Startup, (carassets::load_car_models, setup).chain())
-        .insert_resource(GameState { mode: Mode::Garage, view: View::Chase, car: "cabri".into(), livery: Livery { primary: Color::srgb_u8(0x2f, 0x7f, 0xe8), secondary: Some(Color::srgb_u8(0xf0, 0xdc, 0xc4)) } })
-        .add_systems(Update, (apply_commands, drive_placeholder, follow_camera, hud_out).chain())
-        .run();
-}
+struct Map(Arc<World>);
 
 #[derive(PartialEq, Clone, Copy)]
 enum Mode {
@@ -51,22 +38,39 @@ enum View {
 struct GameState {
     mode: Mode,
     view: View,
-    car: String,
-    livery: Livery,
-}
-
-fn parse_hex(s: &str) -> Option<Color> {
-    Srgba::hex(s.trim_start_matches('#')).ok().map(Color::from)
 }
 
 #[derive(Component)]
-struct PlayerBody {
-    speed: f32,
-    heading: f32,
-}
+struct GameCam;
 
-#[derive(Component)]
-struct ChaseCam;
+fn main() {
+    let world = Arc::new(World::new(11));
+    bridge::publish_world(&world);
+    let grid = TerrainGrid::new(world.n, world.cell, world.half, world.heights.clone());
+    let mut phys = Physics::new(grid, world.clone());
+    let player = phys.add_vehicle(vehicle("cabri").expect("cabri"), true);
+    phys.car_mut(player).assist = 1.0;
+    let sp = &world.spawn;
+    phys.reset_car(player, sp.x, sp.z, sp.heading);
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                canvas: Some("#game".into()),
+                fit_canvas_to_parent: true,
+                prevent_default_event_handling: false,
+                ..default()
+            }),
+            ..default()
+        }))
+        .add_plugins((PaintPlugin, TerrainPlugin))
+        .insert_resource(Map(world))
+        .insert_resource(Sim { phys, player })
+        .insert_resource(GameState { mode: Mode::Garage, view: View::Chase })
+        .insert_resource(ClearColor(Color::srgb(0.94, 0.78, 0.72)))
+        .add_systems(Startup, (carassets::load_car_models, setup).chain())
+        .add_systems(Update, (apply_commands, step_physics, car::sync_player, follow_camera, hud_out).chain())
+        .run();
+}
 
 fn setup(
     mut commands: Commands,
@@ -77,6 +81,7 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
     models: Res<CarModels>,
     map: Res<Map>,
+    sim: Res<Sim>,
 ) {
     let sun_dir = Vec3::new(-0.5, 0.45, 0.74).normalize();
     commands.spawn((
@@ -85,7 +90,7 @@ fn setup(
         Bloom::NATURAL,
         DistanceFog { color: Color::srgb(0.94, 0.78, 0.72), falloff: FogFalloff::Linear { start: 40.0, end: 420.0 }, ..default() },
         Transform::from_xyz(0.0, 4.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
-        ChaseCam,
+        GameCam,
     ));
     commands.spawn((
         DirectionalLight { illuminance: 18000.0, shadow_maps_enabled: true, color: Color::srgb(1.0, 0.85, 0.68), ..default() },
@@ -99,19 +104,12 @@ fn setup(
         extension: TerrainExt { sun: sun_dir.extend(0.0), noise },
     });
     terrain::spawn_terrain(&mut commands, &map.0, &mut meshes, tmat, 50);
-    let sp = &map.0.spawn;
-    let t = Transform::from_xyz(sp.x as f32, map.0.height_at(sp.x, sp.z) as f32, sp.z as f32).with_rotation(Quat::from_rotation_y(sp.heading as f32));
-    spawn_player(&mut commands, &models, "cabri", &Livery { primary: Color::srgb_u8(0x2f, 0x7f, 0xe8), secondary: Some(Color::srgb_u8(0xf0, 0xdc, 0xc4)) }, t, sp.heading as f32, &mut paints, &mut materials);
+    let spec = &sim.phys.car(sim.player).spec;
+    car::spawn_player_model(&mut commands, &models, spec, &Livery { primary: parse_hex(spec.livery.primary).unwrap(), secondary: parse_hex(spec.livery.secondary) }, &mut paints, &mut materials);
 }
 
-#[allow(clippy::too_many_arguments)]
-fn spawn_player(commands: &mut Commands, models: &CarModels, id: &str, livery: &Livery, t: Transform, heading: f32, paints: &mut Assets<PaintMaterial>, materials: &mut Assets<StandardMaterial>) {
-    let body = commands.spawn((t, Visibility::default(), PlayerBody { speed: 0.0, heading })).id();
-    let model = &models.0[id];
-    // model hubs at the wheel radius above the ground (placeholder until the physics port lands)
-    let offset = Vec3::new(0.0, model.wheels[0].r - model.wheels[0].y, 0.0);
-    let look = carassets::spawn_car_model(commands, body, model, livery, offset, paints, materials);
-    commands.entity(body).insert(look);
+fn parse_hex(s: &str) -> Option<Color> {
+    Srgba::hex(s.trim_start_matches('#')).ok().map(Color::from)
 }
 
 /// Commands from the page: car / livery, garage or play, camera view, respawn.
@@ -119,25 +117,33 @@ fn spawn_player(commands: &mut Commands, models: &CarModels, id: &str, livery: &
 fn apply_commands(
     mut commands: Commands,
     mut state: ResMut<GameState>,
+    mut sim: ResMut<Sim>,
     models: Res<CarModels>,
     map: Res<Map>,
     mut paints: ResMut<Assets<PaintMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    player: Query<(Entity, &Transform, &PlayerBody)>,
+    player: Query<Entity, With<PlayerBody>>,
 ) {
     let cmds = bridge::with(|s| std::mem::take(&mut s.commands));
     for c in cmds {
         match c {
             bridge::Command::SwapCar(id, _k, primary, secondary) => {
-                if !models.0.contains_key(&id) {
-                    continue;
+                let (Some(spec), true) = (vehicle(&id), models.0.contains_key(id.as_str())) else { continue };
+                let livery = Livery { primary: parse_hex(&primary).unwrap_or(Color::WHITE), secondary: parse_hex(&secondary) };
+                // same car: only the paint changes; else a new car in the old one's place
+                let old = sim.player;
+                if sim.phys.car(old).spec.id != spec.id {
+                    let (x, z, heading) = { let c = sim.phys.car(old); (c.pos.x, c.pos.z, c.heading_yaw()) };
+                    sim.phys.set_active(old, false);
+                    let id = sim.phys.add_vehicle(spec, true);
+                    sim.phys.car_mut(id).assist = 1.0;
+                    sim.phys.reset_car(id, x, z, heading);
+                    sim.player = id;
                 }
-                state.car = id.clone();
-                state.livery = Livery { primary: parse_hex(&primary).unwrap_or(Color::WHITE), secondary: parse_hex(&secondary) };
-                let Ok((e, t, b)) = player.single() else { continue };
-                let (t, heading) = (*t, b.heading);
-                commands.entity(e).despawn();
-                spawn_player(&mut commands, &models, &id, &state.livery, t, heading, &mut paints, &mut materials);
+                for e in &player {
+                    commands.entity(e).despawn();
+                }
+                car::spawn_player_model(&mut commands, &models, spec, &livery, &mut paints, &mut materials);
             }
             bridge::Command::Mode(m) => state.mode = if m == "play" { Mode::Play } else { Mode::Garage },
             bridge::Command::View(v) => {
@@ -148,41 +154,48 @@ fn apply_commands(
                 }
             }
             bridge::Command::Respawn => {
-                if let Ok((e, _, _)) = player.single() {
-                    let sp = &map.0.spawn;
-                    commands.entity(e).insert((Transform::from_xyz(sp.x as f32, map.0.height_at(sp.x, sp.z) as f32, sp.z as f32), PlayerBody { speed: 0.0, heading: sp.heading as f32 }));
+                // nearest road point, facing along the road
+                let p = sim.phys.car(sim.player).pos;
+                let mut best = (f64::MAX, 0.0, 0.0, 0.0);
+                for r in &map.0.roads {
+                    for q in &r.pts {
+                        let d = (q.x - p.x).powi(2) + (q.z - p.z).powi(2);
+                        if d < best.0 {
+                            best = (d, q.x + q.tz * 2.2, q.z - q.tx * 2.2, q.tx.atan2(q.tz));
+                        }
+                    }
                 }
+                let id = sim.player;
+                sim.phys.reset_car(id, best.1, best.2, best.3);
             }
             bridge::Command::Fx(_) => {}
         }
     }
 }
 
-/// Temporary kinematic car so the page, input and camera can be checked before the physics port.
-fn drive_placeholder(time: Res<Time>, map: Res<Map>, state: Res<GameState>, mut q: Query<(&mut Transform, &mut PlayerBody, &CarLook)>, mut wheels: Query<&mut Transform, Without<PlayerBody>>) {
-    let dt = time.delta_secs().min(0.05);
-    let input = if state.mode == Mode::Play { bridge::with(|s| s.input) } else { bridge::DriverInput::default() };
-    for (mut t, mut b, look) in &mut q {
-        b.speed += (input.throttle * 12.0 - b.speed * 0.25) * dt;
-        b.heading += input.steer * b.speed.clamp(-8.0, 8.0) * 0.08 * dt;
-        let fwd = Vec3::new(b.heading.sin(), 0.0, b.heading.cos());
-        t.translation += fwd * b.speed * dt;
-        t.translation.y = map.0.height_at(t.translation.x as f64, t.translation.z as f64) as f32;
-        t.rotation = Quat::from_rotation_y(b.heading);
-        for (i, w) in look.wheel_nodes.iter().enumerate() {
-            if let Ok(mut wt) = wheels.get_mut(*w) {
-                let r = look.wheels[i].r;
-                let steer = if i < 2 { input.steer * 0.45 } else { 0.0 };
-                let spin = wt.rotation.to_euler(EulerRot::YXZ).1 + b.speed * dt / r;
-                wt.rotation = Quat::from_euler(EulerRot::YXZ, steer, spin, 0.0);
-            }
-        }
+/// Driver input in, fixed 60 Hz steps (the garage holds the car on the brake, like the JS game).
+fn step_physics(time: Res<Time>, state: Res<GameState>, mut sim: ResMut<Sim>) {
+    let id = sim.player;
+    let inp = bridge::with(|s| s.input);
+    let car = sim.phys.car_mut(id);
+    if state.mode == Mode::Play {
+        car.input.throttle = inp.throttle as f64;
+        car.input.steer = inp.steer as f64;
+        car.input.brake = 0.0;
+        car.input.handbrake = inp.handbrake;
+    } else {
+        car.input.throttle = 0.0;
+        car.input.steer = 0.0;
+        car.input.brake = 0.6;
+        car.input.handbrake = false;
     }
+    sim.phys.update(time.delta_secs_f64());
+    sim.phys.drain_events();
 }
 
 /// Camera views as in the JS game: chase, high (plunging), bonnet; the garage frames the car
 /// from behind and slowly drifts around it.
-fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, With<PlayerBody>>, mut cam: Query<(&mut Transform, &mut Projection), (With<ChaseCam>, Without<PlayerBody>)>) {
+fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, With<PlayerBody>>, mut cam: Query<(&mut Transform, &mut Projection), (With<GameCam>, Without<PlayerBody>)>) {
     let (Ok(c), Ok((mut t, mut proj))) = (car.single(), cam.single_mut()) else { return };
     let fwd = c.rotation * Vec3::Z;
     let flat = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::Z);
@@ -196,7 +209,7 @@ fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, 
         (_, View::High) => (c.translation - flat * 20.0 + Vec3::Y * 30.0, c.translation + flat * 7.0, 52.0, 4.0),
         (_, View::Bonnet) => {
             let p = c.translation + c.rotation * Vec3::new(0.0, 1.05, 2.3);
-            (p, p + fwd * 10.0 - Vec3::Y * 0.6, 70.0, 40.0)
+            (p, p + fwd * 10.0 - c.rotation * Vec3::Y * 0.6, 70.0, 40.0)
         }
     };
     let k = 1.0 - (-time.delta_secs() * stiff).exp();
@@ -207,14 +220,16 @@ fn follow_camera(time: Res<Time>, state: Res<GameState>, car: Query<&Transform, 
     }
 }
 
-fn hud_out(time: Res<Time>, car: Query<(&Transform, &PlayerBody)>) {
-    let Ok((t, b)) = car.single() else { return };
+fn hud_out(time: Res<Time>, sim: Res<Sim>) {
+    let car = sim.phys.car(sim.player);
     let fps = 1.0 / time.delta_secs().max(1e-4);
     bridge::with(|s| {
-        s.hud.kmh = b.speed.abs() * 3.6;
-        s.hud.x = t.translation.x;
-        s.hud.z = t.translation.z;
-        s.hud.heading = b.heading;
+        s.hud.kmh = (car.forward_speed.abs() * 3.6) as f32;
+        s.hud.gear = if car.forward_speed < -0.5 && car.throttle < 0.0 { -1 } else { car.gear as i32 };
+        s.hud.surface = car.surface;
+        s.hud.x = car.pos.x as f32;
+        s.hud.z = car.pos.z as f32;
+        s.hud.heading = car.heading_yaw() as f32;
         s.hud.fps = s.hud.fps * 0.95 + fps * 0.05;
         s.hud.ready = true;
     });

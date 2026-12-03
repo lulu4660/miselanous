@@ -42,11 +42,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let ndl = dot(normalize(in.world_normal), normalize(terrain.sun.xyz));
     let tint = select(srgb(vec3<f32>(0.31, 0.549, 0.431)), srgb(vec3<f32>(0.706, 0.769, 0.353)), ndl > 0.55);
     grass = mix(grass, tint, min(1.0, abs(ndl - 0.55) * 1.6) * 0.5);
-    let sandy = step(0.25, flag) * step(flag, 0.75);
+    // sand patches: the per-vertex flag is coarse (2.5 m grid), so break its edge with noise
+    let edge_n = (nz(wp.xz * 0.35).b - 0.5) * 0.5;
+    let sandy = smoothstep(0.15, 0.4, flag + edge_n) * (1.0 - smoothstep(0.7, 0.85, flag));
     var dirt = mix(srgb(vec3<f32>(0.725, 0.502, 0.333)), srgb(vec3<f32>(0.878, 0.659, 0.416)), sandy);
     dirt = mix(dirt, srgb(vec3<f32>(0.812, 0.506, 0.322)), n1 * 0.6);
     var col = snow * w_snow + grass * w_asph + dirt * w_dirt;
-    col = mix(col, srgb(vec3<f32>(0.749, 0.890, 0.949)), step(0.75, flag)); // frozen lake
+    col = mix(col, srgb(vec3<f32>(0.749, 0.890, 0.949)), smoothstep(0.78, 0.92, flag)); // frozen lake
 
     // --- ground detail: grass patches, gravel specks on dirt, snow glitter
     let nA = nz(wp.xz * 0.045).g;
