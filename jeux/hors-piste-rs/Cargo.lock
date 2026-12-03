@@ -2826,7 +2826,7 @@ dependencies = [
 name = "hp-sim"
 version = "0.1.0"
 dependencies = [
- "glam 0.30.10",
+ "glam 0.33.12",
  "rapier3d",
  "serde_json",
 ]
