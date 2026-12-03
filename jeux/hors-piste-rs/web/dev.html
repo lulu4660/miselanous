@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hors Piste RS dev</title>
+<style>html,body{margin:0;height:100%;background:#efc6b8;overflow:hidden}#game{width:100%;height:100%;display:block}#fps{position:fixed;right:8px;top:8px;font:14px system-ui;color:#fff;background:#0008;padding:4px 8px;border-radius:8px}</style>
+<canvas id="game"></canvas><div id="fps">…</div>
+<script type="module">
+// dev harness: keyboard only (arrows), ?gpu to force the WebGPU build
+const gpu = new URLSearchParams(location.search).has('gpu');
+const dir = gpu ? './pkg/gpu/' : './pkg/gl/';
+const mod = await import(dir + 'hp.js');
+const gz = await (await fetch(dir + 'hp.wasm.gz')).arrayBuffer();
+const wasm = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+try { await mod.default({ module_or_path: wasm }); } catch (e) { if (!String(e).includes('Using exceptions for control flow')) throw e; }
+window.hp = mod;
+const keys = new Set();
+addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
+(function tick() {
+  const steer = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
+  const thr = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+  mod.hp_input(steer, thr, keys.has('Space'), false);
+  const h = mod.hp_hud(); document.getElementById('fps').textContent = Math.round(h[6]) + ' i/s · ' + Math.round(h[0]) + ' km/h';
+  window.__hud = Array.from(h);
+  requestAnimationFrame(tick);
+})();
+</script>

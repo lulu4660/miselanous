@@ -1,8 +1,14 @@
-//! Gate scene: how big and how fast is a Bevy build in the browser?
+//! Hors Piste (Rust/Bevy). Rendering and game loop; the simulation lives in `hp-sim`, the HTML
+//! interface in `web/` (see bridge.rs).
+mod bridge;
+mod carassets;
+mod paint;
+
 use bevy::{
     core_pipeline::tonemapping::Tonemapping, light::CascadeShadowConfigBuilder, post_process::bloom::Bloom, prelude::*,
-    window::WindowResolution,
 };
+use carassets::{CarLook, CarModels, Livery};
+use paint::{PaintMaterial, PaintPlugin};
 
 fn main() {
     App::new()
@@ -11,53 +17,106 @@ fn main() {
                 canvas: Some("#game".into()),
                 fit_canvas_to_parent: true,
                 prevent_default_event_handling: false,
-                resolution: WindowResolution::default(),
                 ..default()
             }),
             ..default()
         }))
+        .add_plugins(PaintPlugin)
         .insert_resource(ClearColor(Color::srgb(0.94, 0.78, 0.72)))
-        .add_systems(Startup, setup)
-        .add_systems(Update, spin)
+        .add_systems(Startup, (carassets::load_car_models, setup).chain())
+        .add_systems(Update, (drive_placeholder, follow_camera, hud_out).chain())
         .run();
 }
 
 #[derive(Component)]
-struct Spin;
+struct PlayerBody {
+    speed: f32,
+    heading: f32,
+}
 
-fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+#[derive(Component)]
+struct ChaseCam;
+
+fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut paints: ResMut<Assets<PaintMaterial>>,
+    models: Res<CarModels>,
+) {
     commands.spawn((
         Camera3d::default(),
         Tonemapping::TonyMcMapface,
         Bloom::NATURAL,
-        DistanceFog { color: Color::srgb(0.94, 0.78, 0.72), falloff: FogFalloff::Linear { start: 30.0, end: 300.0 }, ..default() },
-        Transform::from_xyz(0.0, 12.0, 30.0).looking_at(Vec3::new(0.0, 2.0, 0.0), Vec3::Y),
+        DistanceFog { color: Color::srgb(0.94, 0.78, 0.72), falloff: FogFalloff::Linear { start: 40.0, end: 420.0 }, ..default() },
+        Transform::from_xyz(0.0, 4.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
+        ChaseCam,
     ));
     commands.spawn((
-        DirectionalLight { illuminance: 20000.0, shadow_maps_enabled: true, color: Color::srgb(1.0, 0.85, 0.68), ..default() },
+        DirectionalLight { illuminance: 18000.0, shadow_maps_enabled: true, color: Color::srgb(1.0, 0.85, 0.68), ..default() },
         Transform::from_xyz(-5.0, 4.5, 7.4).looking_at(Vec3::ZERO, Vec3::Y),
-        CascadeShadowConfigBuilder { first_cascade_far_bound: 25.0, maximum_distance: 120.0, num_cascades: 2, ..default() }.build(),
+        CascadeShadowConfigBuilder { first_cascade_far_bound: 30.0, maximum_distance: 80.0, num_cascades: 1, ..default() }.build(),
     ));
+    commands.insert_resource(GlobalAmbientLight { color: Color::srgb(0.7, 0.78, 0.94), brightness: 900.0, ..default() });
     commands.spawn((
-        Mesh3d(meshes.add(Plane3d::default().mesh().size(1000.0, 1000.0))),
-        MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.35, 0.55, 0.25), perceptual_roughness: 1.0, ..default() })),
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(2000.0, 2000.0))),
+        MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.42, 0.55, 0.28), perceptual_roughness: 1.0, ..default() })),
     ));
-    let cone = meshes.add(Cone { radius: 1.6, height: 5.0 });
-    let green = materials.add(StandardMaterial { base_color: Color::srgb(0.2, 0.4, 0.25), perceptual_roughness: 0.9, ..default() });
-    let mut s: u32 = 12345;
-    let mut rnd = || { s ^= s << 13; s ^= s >> 17; s ^= s << 5; (s as f32) / (u32::MAX as f32) };
-    for _ in 0..3000 {
-        let (x, z) = (rnd() * 400.0 - 200.0, rnd() * 400.0 - 200.0);
-        commands.spawn((Mesh3d(cone.clone()), MeshMaterial3d(green.clone()), Transform::from_xyz(x, 2.5, z)));
-    }
-    commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(1.8, 1.2, 4.0))),
-        MeshMaterial3d(materials.add(StandardMaterial { base_color: Color::srgb(0.2, 0.45, 0.95), emissive: LinearRgba::rgb(0.0, 0.0, 0.0), perceptual_roughness: 0.3, ..default() })),
-        Transform::from_xyz(0.0, 0.6, 0.0),
-        Spin,
-    ));
+    let body = commands.spawn((Transform::default(), Visibility::default(), PlayerBody { speed: 0.0, heading: 0.0 })).id();
+    let model = &models.0["cabri"];
+    // model hubs at the wheel radius above the ground (placeholder until the physics port lands)
+    let offset = Vec3::new(0.0, model.wheels[0].r - model.wheels[0].y, 0.0);
+    let look = carassets::spawn_car_model(
+        &mut commands,
+        body,
+        model,
+        &Livery { primary: Color::srgb_u8(0x2f, 0x7f, 0xe8), secondary: Some(Color::srgb_u8(0xf0, 0xdc, 0xc4)) },
+        offset,
+        &mut paints,
+        &mut materials,
+    );
+    commands.entity(body).insert(look);
 }
 
-fn spin(time: Res<Time>, mut q: Query<&mut Transform, With<Spin>>) {
-    for mut t in &mut q { t.rotate_y(time.delta_secs()); }
+/// Temporary kinematic car so the page, input and camera can be checked before the physics port.
+fn drive_placeholder(time: Res<Time>, mut q: Query<(&mut Transform, &mut PlayerBody, &CarLook)>, mut wheels: Query<&mut Transform, Without<PlayerBody>>) {
+    let dt = time.delta_secs().min(0.05);
+    let input = bridge::with(|s| s.input);
+    for (mut t, mut b, look) in &mut q {
+        b.speed += (input.throttle * 12.0 - b.speed * 0.25) * dt;
+        b.heading += input.steer * b.speed.clamp(-8.0, 8.0) * 0.08 * dt;
+        let fwd = Vec3::new(b.heading.sin(), 0.0, b.heading.cos());
+        t.translation += fwd * b.speed * dt;
+        t.rotation = Quat::from_rotation_y(b.heading);
+        for (i, w) in look.wheel_nodes.iter().enumerate() {
+            if let Ok(mut wt) = wheels.get_mut(*w) {
+                let r = look.wheels[i].r;
+                let steer = if i < 2 { input.steer * 0.45 } else { 0.0 };
+                let spin = wt.rotation.to_euler(EulerRot::YXZ).1 + b.speed * dt / r;
+                wt.rotation = Quat::from_euler(EulerRot::YXZ, steer, spin, 0.0);
+            }
+        }
+    }
+}
+
+fn follow_camera(time: Res<Time>, car: Query<&Transform, With<PlayerBody>>, mut cam: Query<&mut Transform, (With<ChaseCam>, Without<PlayerBody>)>) {
+    let (Ok(c), Ok(mut t)) = (car.single(), cam.single_mut()) else { return };
+    let back = c.rotation * Vec3::new(0.0, 0.0, -1.0);
+    let want = c.translation + back * 7.5 + Vec3::Y * 3.2;
+    let k = 1.0 - (-time.delta_secs() * 6.0).exp();
+    t.translation = t.translation.lerp(want, k);
+    t.look_at(c.translation + Vec3::Y * 0.9 + c.rotation * Vec3::Z * 3.0, Vec3::Y);
+}
+
+fn hud_out(time: Res<Time>, car: Query<(&Transform, &PlayerBody)>) {
+    let Ok((t, b)) = car.single() else { return };
+    let fps = 1.0 / time.delta_secs().max(1e-4);
+    bridge::with(|s| {
+        s.hud.kmh = b.speed.abs() * 3.6;
+        s.hud.x = t.translation.x;
+        s.hud.z = t.translation.z;
+        s.hud.heading = b.heading;
+        s.hud.fps = s.hud.fps * 0.95 + fps * 0.05;
+        s.hud.ready = true;
+    });
 }
