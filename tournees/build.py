@@ -1,15 +1,18 @@
 """Construit les données de la carte des tournées.
 
-Entrée : data/oyxr.txt (villages dans l'ordre de passage actuel).
-Sortie : site/data.json (points, matrice, itinéraires actuel et optimisé, fond de carte).
+Entrée : data/oyxr.txt (villages du secteur, dans l'ordre de passage habituel).
+Sortie : site/data.json (points, temps et trajets routiers entre chaque paire de points,
+communes du secteur) et site/dem/ (relief). L'ordre de passage est calculé dans la page,
+pour les villages cochés du jour.
 """
 import json, math, os, time, requests
-from shapely.geometry import shape, box, mapping, Point
-from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+import networkx as nx, polyline
+from shapely.geometry import shape, box, mapping, Point, LineString
 
 OSRM = "https://router.project-osrm.org"
 DEPART = "10:15"
-SERVICE_S = 120  # temps par arrêt
+SERVICE_S = 120   # temps par arrêt
+MARGE_S = 600     # marge de sécurité visée avant une heure limite
 # Heures limites de livraison
 DEADLINES = {"Viriat / Bourg": "12:00", "Viriat Village": "12:00"}
 DEPOT = {"nom": "Dépôt Bellignat", "lon": 5.626866, "lat": 46.235499}
@@ -28,6 +31,7 @@ OVERRIDES = {
     "Nivigne et Suran": (5.4486, 46.3102, "Placé à Germagnat (Chavannes est listé à part) : à confirmer"),
 }
 
+
 def geocode(names):
     pts = []
     for n in names:
@@ -36,60 +40,58 @@ def geocode(names):
         else:
             r = requests.get("https://geo.api.gouv.fr/communes", params={
                 "nom": n, "fields": "nom,codeDepartement,centre,mairie", "limit": 5}, timeout=20).json()
-            r = [c for c in r if c["codeDepartement"] in ("01", "39", "71")]
-            c = r[0]
+            c = [c for c in r if c["codeDepartement"] in ("01", "39", "71")][0]
             lon, lat = (c.get("mairie") or c["centre"])["coordinates"]
             note = None
         pts.append({"nom": n, "lon": lon, "lat": lat, "note": note, "avant": DEADLINES.get(n)})
     return pts
 
-def osrm_table(pts):
-    coords = ";".join(f"{p['lon']},{p['lat']}" for p in pts)
-    r = requests.get(f"{OSRM}/table/v1/driving/{coords}", params={"annotations": "duration,distance"}, timeout=60).json()
-    assert r["code"] == "Ok", r
-    return r["durations"], r["distances"]
 
-def osrm_route(pts, order):
-    coords = ";".join(f"{pts[i]['lon']},{pts[i]['lat']}" for i in order)
-    r = requests.get(f"{OSRM}/route/v1/driving/{coords}", params={"overview": "full", "geometries": "geojson"}, timeout=60).json()
-    assert r["code"] == "Ok", r
-    rt = r["routes"][0]
-    line = [[round(x, 5), round(y, 5)] for x, y in rt["geometry"]["coordinates"]]
-    legs = [{"s": round(l["duration"]), "m": round(l["distance"])} for l in rt["legs"]]
-    return {"line": line, "legs": legs, "s": round(rt["duration"]), "m": round(rt["distance"])}
+def all_legs(pts):
+    """Trajet routier pour chaque paire de points, en peu de requêtes.
 
-def hm_s(t):
-    h, m = map(int, t.split(":")); return (h * 60 + m) * 60
+    Toutes les paires sont parcourues dans un circuit eulérien, découpé en itinéraires
+    de 40 étapes : chaque étape d'un itinéraire donne le trajet d'une paire.
+    """
+    n = len(pts)
+    g = nx.complete_graph(n)
+    odd = [v for v in g if g.degree(v) % 2]
+    extra = list(zip(odd[0::2], odd[1::2]))  # retirées pour rendre le graphe eulérien
+    g.remove_edges_from(extra)
+    seq = [u for u, _ in nx.eulerian_circuit(g, source=0)] + [0]
+    chains = [seq[i:i + 40] for i in range(0, len(seq) - 1, 39)]
+    if extra:
+        chains.append([v for e in extra for v in e])
+    legs = {}
+    for chain in chains:
+        coords = ";".join(f"{pts[i]['lon']},{pts[i]['lat']}" for i in chain)
+        for _ in range(5):
+            r = requests.get(f"{OSRM}/route/v1/driving/{coords}",
+                             params={"overview": "false", "steps": "true", "geometries": "geojson"}, timeout=120).json()
+            if r.get("code") == "Ok":
+                break
+            print("OSRM :", r.get("code"), r.get("message"))
+            time.sleep(15)
+        else:
+            raise RuntimeError("OSRM ne répond pas")
+        for a, b, leg in zip(chain, chain[1:], r["routes"][0]["legs"]):
+            key = (min(a, b), max(a, b))
+            if key in legs:
+                continue
+            line = [c for st in leg["steps"] for c in st["geometry"]["coordinates"]]
+            if len(line) > 2:
+                line = list(LineString(line).simplify(0.00008).coords)
+            if a > b:
+                line = line[::-1]
+            legs[key] = {"s": round(leg["duration"]), "m": round(leg["distance"]),
+                         "g": polyline.encode([(y, x) for x, y in line], 5)}
+        time.sleep(1)
+    assert len(legs) == n * (n - 1) // 2, len(legs)
+    return legs
 
-def solve_tsp(dur, pts, marge=0):
-    n = len(dur)
-    mgr = pywrapcp.RoutingIndexManager(n, 1, 0)
-    rt = pywrapcp.RoutingModel(mgr)
-    def transit(a, b):
-        i, j = mgr.IndexToNode(a), mgr.IndexToNode(b)
-        return int(dur[i][j]) + (SERVICE_S if i else 0)
-    cb = rt.RegisterTransitCallback(transit)
-    rt.SetArcCostEvaluatorOfAllVehicles(cb)
-    rt.AddDimension(cb, 0, 24 * 3600, True, "temps")
-    tdim = rt.GetDimensionOrDie("temps")
-    for i, p in enumerate(pts):
-        if p.get("avant"):
-            tdim.CumulVar(mgr.NodeToIndex(i)).SetMax(hm_s(p["avant"]) - hm_s(DEPART) - marge)
-    prm = pywrapcp.DefaultRoutingSearchParameters()
-    prm.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
-    prm.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
-    prm.time_limit.seconds = 30
-    # Solution de départ : l'ordre actuel (il respecte déjà les heures limites).
-    rt.CloseModelWithParameters(prm)
-    init = rt.ReadAssignmentFromRoutes([list(range(1, n))], True)
-    sol = rt.SolveFromAssignmentWithParameters(init, prm)
-    assert sol, "aucune solution ne respecte les heures limites"
-    i, order = rt.Start(0), []
-    while not rt.IsEnd(i):
-        order.append(mgr.IndexToNode(i)); i = sol.Value(rt.NextVar(i))
-    return order + [0]
 
-def basemap(bbox, pts):
+def sector(bbox, pts):
+    """Contours des communes où se trouve au moins un village de la tournée."""
     area = box(*bbox)
     stops = [Point(p["lon"], p["lat"]) for p in pts[1:]]
     feats = []
@@ -98,19 +100,20 @@ def basemap(bbox, pts):
                           params={"fields": "nom,code", "format": "geojson", "geometry": "contour"}, timeout=120).json()
         for f in gj["features"]:
             g = shape(f["geometry"])
-            if not g.intersects(area):
+            if not g.intersects(area) or not any(g.contains(s) for s in stops):
                 continue
-            served = any(g.contains(s) for s in stops)
-            g = g.simplify(0.0012, preserve_topology=True)
-            m = json.loads(json.dumps(mapping(g)), parse_float=lambda x: round(float(x), 4))
-            feats.append({"n": f["properties"]["nom"], "d": dep, "s": int(served), "g": m})
+            g = g.simplify(0.0006, preserve_topology=True)
+            m = json.loads(json.dumps(mapping(g)), parse_float=lambda x: round(float(x), 5))
+            feats.append({"n": f["properties"]["nom"], "g": m})
     return feats
+
 
 def tile_xy(lon, lat, z):
     n = 2 ** z
     x = int((lon + 180) / 360 * n)
     y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
     return x, y
+
 
 def dem(bbox, zmax=11):
     """Tuiles d'altitude (format Terrarium, AWS Open Data) pour le relief 3D."""
@@ -127,43 +130,29 @@ def dem(bbox, zmax=11):
                 r.raise_for_status()
                 open(f, "wb").write(r.content)
 
+
 if __name__ == "__main__":
     names = [l.strip() for l in open("data/oyxr.txt", encoding="utf-8") if l.strip()]
-    pts = [DEPOT | {"note": None}] + geocode(names)
-    dur, dist = osrm_table(pts)
-    current = list(range(len(pts))) + [0]
-    # La matrice est un peu optimiste par rapport à l'itinéraire réel : on ajoute
-    # une marge jusqu'à ce que l'itinéraire réel respecte les heures limites.
-    for marge in range(600, 3601, 300):  # au moins 10 min de sécurité
-        best = solve_tsp(dur, pts, marge)
-        r_best = osrm_route(pts, best)
-        t, ok = 0, True
-        for leg, a, b in zip(r_best["legs"], best, best[1:]):
-            t += leg["s"]
-            if pts[b].get("avant") and t > hm_s(pts[b]["avant"]) - hm_s(DEPART) - 600:
-                ok = False
-            t += SERVICE_S
-        if ok:
-            break
-    print("marge appliquée :", marge // 60, "min")
+    pts = [DEPOT | {"note": None, "avant": None}] + geocode(names)
+    n = len(pts)
+    legs = all_legs(pts)
     lons = [p["lon"] for p in pts]; lats = [p["lat"] for p in pts]
     bbox = (min(lons) - 0.08, min(lats) - 0.05, max(lons) + 0.08, max(lats) + 0.05)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
     out = {
         "genere": time.strftime("%Y-%m-%d"),
+        "tournee": "OYXR",
         "depart": DEPART,
         "arret_s": SERVICE_S,
+        "marge_s": MARGE_S,
         "points": pts,
-        "tournees": [{
-            "id": "OYXR",
-            "actuel": {"ordre": current, **osrm_route(pts, current)},
-            "optimise": {"ordre": best, **r_best},
-        }],
-        "fond": basemap((bbox[0] - .25, bbox[1] - .2, bbox[2] + .25, bbox[3] + .2), pts),
+        # Une valeur par paire (i, j), i < j, dans l'ordre (0,1), (0,2) ... (n-2, n-1)
+        "s": [legs[p]["s"] for p in pairs],
+        "m": [legs[p]["m"] for p in pairs],
+        "g": [legs[p]["g"] for p in pairs],
+        "secteur": sector(bbox, pts),
         "bbox": bbox,
     }
     dem(bbox)
     json.dump(out, open("site/data.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    for k in ("actuel", "optimise"):
-        t = out["tournees"][0][k]
-        print(k, f"{t['m']/1000:.1f} km, {t['s']/60:.0f} min de route")
-    print("ordre optimisé :", " > ".join(pts[i]["nom"] for i in best))
+    print(n, "points,", len(pairs), "trajets,", len(out["secteur"]), "communes du secteur")
