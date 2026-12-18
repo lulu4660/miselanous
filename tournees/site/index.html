@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournée OYXER</title>
+<meta name="claude:search" content="Carte interactive d'une tournée de livraison au départ d'un dépôt, avec ses villages numérotés dans l'ordre de passage et l'itinéraire sur route. On bascule entre l'ordre actuel et un ordre optimisé pour comparer les kilomètres, le temps de route et l'heure de retour, et on lit l'heure d'arrivée estimée à chaque arrêt. Fond bleu nuit avec les contours des communes, tracé rose, panneau latéral sobre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--sea:#0a2540;--deep:#071b30;--land:#0e2f50;--line:#1c4670;--sky:#8fd3ff;--pink:#ff5c8a;--ink:#fff;--mute:#9fb6cc;--soft:rgba(255,255,255,.08)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100%}
+#map{background:var(--sea);height:100%;outline:none}
+aside{background:var(--deep);overflow-y:auto;display:flex;flex-direction:column;gap:28px;padding:28px 28px 32px;border-left:1px solid var(--soft)}
+h1{font-weight:300;font-size:46px;line-height:1.05;margin:0;letter-spacing:-.01em}
+.kick{color:var(--mute);font-size:15px;margin:0 0 6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;gap:4px}
+.seg button{font:inherit;font-weight:500;color:var(--mute);background:none;border:0;border-radius:9px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--sea)}
+.seg button:focus-visible,.stop:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fig b{display:block;font-weight:300;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig span{color:var(--mute);font-size:14px}
+.fig i{display:block;font-style:normal;font-size:14px;color:var(--pink);font-weight:600;min-height:21px}
+h2{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 12px}
+.cmp{display:grid;gap:14px}
+.bar{display:grid;grid-template-columns:76px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:14px}
+.bar div{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
+.bar div s{display:block;height:100%;border-radius:5px;transition:width .4s}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar label{color:var(--mute)}
+.cmp p{margin:0 0 4px;font-size:14px}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.set label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.set input,.set select{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:0;border-radius:10px;min-height:44px;padding:0 12px;color-scheme:dark}
+ol{list-style:none;margin:0;padding:0}
+.stop{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 8px;border-radius:10px;cursor:pointer}
+.stop:hover,.stop.on{background:var(--soft)}
+.stop .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--c);color:var(--sea)}
+.stop small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.stop small.q{color:var(--sky)}
+.stop time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:15px}
+.stop.dep .n{border-radius:6px;background:var(--ink)}
+.foot{color:var(--mute);font-size:13px;margin:0;line-height:1.5}
+.pin{display:grid;place-items:center;width:24px!important;height:24px!important;margin:-12px 0 0 -12px!important;border-radius:50%;font:700 11px "Hanken Grotesk",sans-serif;color:var(--sea);background:var(--c);box-shadow:0 0 0 2px var(--sea);transition:transform .15s}
+.pin.on{transform:scale(1.45);z-index:1000!important}
+.pin.flag{box-shadow:0 0 0 2px var(--sea),0 0 0 4px var(--sky)}
+.depot{display:grid;place-items:center;width:30px!important;height:30px!important;margin:-15px 0 0 -15px!important;border-radius:8px;background:#fff;color:var(--sea);font:700 13px "Hanken Grotesk",sans-serif;box-shadow:0 0 0 3px var(--sea)}
+.town{color:rgba(255,255,255,.55);font:500 13px "Hanken Grotesk",sans-serif;white-space:nowrap;width:auto!important;height:auto!important;text-shadow:0 1px 3px var(--sea)}
+.leaflet-container{font-family:"Hanken Grotesk",sans-serif;background:var(--sea)}
+.leaflet-tooltip{background:var(--ink);color:var(--sea);border:0;border-radius:8px;font-size:14px;padding:6px 10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.leaflet-tooltip b{font-weight:700}
+.leaflet-tooltip-top:before{border-top-color:var(--ink)}
+.leaflet-bar a{background:var(--deep);color:var(--ink);border-color:var(--soft)!important}
+.leaflet-bar a:hover{background:var(--land)}
+.leaflet-bar{border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.3)!important}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--sea);color:var(--mute);z-index:2000;font-size:15px}
+@media(max-width:860px){
+ body{overflow:auto}
+ .app{grid-template-columns:1fr;grid-template-rows:58vh auto;height:auto}
+ aside{border:0;padding:24px 16px 32px}
+ h1{font-size:38px}
+ .fig b{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.bar div s,.pin{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">Chargement de la carte…</div>
+<div class="app">
+ <div id="map" aria-label="Carte de la tournée"></div>
+ <aside>
+  <header>
+   <p class="kick">Tournée · départ Bellignat</p>
+   <h1>OYXER</h1>
+  </header>
+  <div class="seg" role="group" aria-label="Ordre de passage">
+   <button id="v-actuel" aria-pressed="false">Ordre actuel</button>
+   <button id="v-optimise" aria-pressed="true">Ordre optimisé</button>
+  </div>
+  <div class="figs">
+   <div class="fig"><b id="f-km">–</b><span>km</span><i id="d-km"></i></div>
+   <div class="fig"><b id="f-route">–</b><span>de route</span><i id="d-route"></i></div>
+   <div class="fig"><b id="f-ret">–</b><span>retour dépôt</span><i id="d-ret"></i></div>
+  </div>
+  <section class="cmp" aria-label="Comparaison">
+   <div><p>Distance</p>
+    <div class="bar"><label>Actuel</label><div><s id="b-km-a" style="background:var(--sky)"></s></div><em id="t-km-a"></em></div>
+    <div class="bar"><label>Optimisé</label><div><s id="b-km-o" style="background:var(--pink)"></s></div><em id="t-km-o"></em></div>
+   </div>
+   <div><p>Durée totale, arrêts compris</p>
+    <div class="bar"><label>Actuel</label><div><s id="b-t-a" style="background:var(--sky)"></s></div><em id="t-t-a"></em></div>
+    <div class="bar"><label>Optimisé</label><div><s id="b-t-o" style="background:var(--pink)"></s></div><em id="t-t-o"></em></div>
+   </div>
+  </section>
+  <section>
+   <h2>Hypothèses</h2>
+   <div class="set">
+    <label for="dep">Départ du dépôt<input id="dep" type="time" value="10:15" step="300"></label>
+    <label for="arr">Temps par arrêt<select id="arr"><option value="1">1 min</option><option value="2" selected>2 min</option><option value="3">3 min</option></select></label>
+   </div>
+  </section>
+  <section>
+   <h2 id="l-title">Ordre de passage</h2>
+   <ol id="list"></ol>
+  </section>
+  <p class="foot">Temps de route calculés sur le réseau routier réel pour une voiture, un village = un arrêt. Les villages entourés de bleu sont placés par hypothèse, à confirmer. Fond : contours des communes (IGN, geo.api.gouv.fr). Itinéraires : OSRM, © contributeurs OpenStreetMap.</p>
+ </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = {actuel: '#8fd3ff', optimise: '#ff5c8a'};
+const state = {view: 'optimise', dep: '10:15', arr: 2};
+let D, T, map, lines = {}, pins = [], sel = -1;
+
+const hm = s => { s = Math.round(s / 60); return `${Math.floor(s / 60)} h ${String(s % 60).padStart(2, '0')}`; };
+const clock = s => { s = Math.round(s / 60) % 1440; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const depS = () => { const [h, m] = state.dep.split(':').map(Number); return (h * 60 + m) * 60; };
+
+function timeline(r) {
+  let t = depS(); const eta = [];
+  r.legs.forEach((l, i) => { t += l.s; eta.push(t); if (i < r.legs.length - 1) t += state.arr * 60; });
+  return {eta, ret: t, total: t - depS()};
+}
+
+async function load() {
+  const res = await fetch('data.json');
+  const rd = res.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; $('load').textContent = `Chargement de la carte… ${Math.round(n / 1024)} Ko`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+
+function drawMap() {
+  map = L.map('map', {zoomControl: true, attributionControl: false, preferCanvas: false, zoomSnap: .25});
+  const p = D.points;
+  const lats = p.map(q => q.lat), lons = p.map(q => q.lon);
+  map.fitBounds([[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]], {padding: [30, 30]});
+  const fond = {type: 'FeatureCollection', features: D.fond.map(f => ({type: 'Feature', properties: {n: f.n, s: f.s}, geometry: f.g}))};
+  L.geoJSON(fond, {
+    style: f => ({color: '#1c4670', weight: .8, fillColor: f.properties.s ? '#15426e' : '#0d2c4b', fillOpacity: 1}),
+    onEachFeature: (f, l) => l.bindTooltip(esc(f.properties.n), {sticky: true, direction: 'top', opacity: 1})
+  }).addTo(map);
+  [['Bourg-en-Bresse', 46.2052, 5.2255], ['Oyonnax', 46.2561, 5.6556], ['Saint-Amour', 46.4362, 5.343]].forEach(([n, la, lo]) =>
+    L.marker([la, lo], {icon: L.divIcon({className: 'town', html: esc(n), iconAnchor: [-14, 8]}), interactive: false}).addTo(map));
+  for (const k of ['actuel', 'optimise']) lines[k] = L.polyline(T[k].line.map(([x, y]) => [y, x]), {weight: 4, lineJoin: 'round', interactive: false}).addTo(map);
+}
+
+function render() {
+  const k = state.view, r = T[k], o = r.ordre, c = COL[k];
+  document.documentElement.style.setProperty('--c', c);
+  $('v-actuel').setAttribute('aria-pressed', k === 'actuel');
+  $('v-optimise').setAttribute('aria-pressed', k === 'optimise');
+  for (const j in lines) {
+    lines[j].setStyle(j === k ? {color: COL[j], opacity: 1, weight: 4, dashArray: null} : {color: COL[j], opacity: .35, weight: 2, dashArray: '4 6'});
+    if (j === k) lines[j].bringToFront();
+  }
+  const ta = timeline(T.actuel), to = timeline(T.optimise), tl = k === 'actuel' ? ta : to;
+  $('f-km').textContent = Math.round(r.m / 1000);
+  $('f-route').textContent = hm(r.s);
+  $('f-ret').textContent = clock(tl.ret);
+  const opt = k === 'optimise';
+  $('d-km').textContent = opt ? `−${Math.round((T.actuel.m - r.m) / 1000)} km` : '';
+  $('d-route').textContent = opt ? `−${Math.round((T.actuel.s - r.s) / 60)} min` : '';
+  $('d-ret').textContent = opt ? `${Math.round((ta.ret - to.ret) / 60)} min plus tôt` : '';
+  const mk = Math.max(T.actuel.m, T.optimise.m), mt = Math.max(ta.total, to.total);
+  $('b-km-a').style.width = T.actuel.m / mk * 100 + '%'; $('b-km-o').style.width = T.optimise.m / mk * 100 + '%';
+  $('t-km-a').textContent = Math.round(T.actuel.m / 1000) + ' km'; $('t-km-o').textContent = Math.round(T.optimise.m / 1000) + ' km';
+  $('b-t-a').style.width = ta.total / mt * 100 + '%'; $('b-t-o').style.width = to.total / mt * 100 + '%';
+  $('t-t-a').textContent = hm(ta.total); $('t-t-o').textContent = hm(to.total);
+
+  pins.forEach(m => m.remove()); pins = [];
+  const P = D.points, chk = q => /confirmer/.test(q.note || '');
+  const dep = L.marker([P[0].lat, P[0].lon], {icon: L.divIcon({className: 'depot', html: 'D'}), zIndexOffset: 2000})
+    .bindTooltip(`<b>Dépôt Bellignat</b><br>Départ ${esc(state.dep)} · retour ${clock(tl.ret)}`, {direction: 'top', offset: [0, -14], opacity: 1}).addTo(map);
+  pins.push(dep);
+  const rows = [`<li class="stop dep" tabindex="0" data-i="0"><span class="n">D</span><span>Dépôt Bellignat</span><time>${esc(state.dep)}</time></li>`];
+  o.slice(1, -1).forEach((pi, j) => {
+    const q = P[pi], n = j + 1, eta = clock(tl.eta[j]);
+    const m = L.marker([q.lat, q.lon], {icon: L.divIcon({className: 'pin' + (chk(q) ? ' flag' : ''), html: n})})
+      .bindTooltip(`<b>${n}. ${esc(q.nom)}</b><br>Arrivée vers ${eta}${q.note ? '<br>' + esc(q.note) : ''}`, {direction: 'top', offset: [0, -12], opacity: 1})
+      .on('click', () => pick(n, false)).addTo(map);
+    pins.push(m);
+    rows.push(`<li class="stop" tabindex="0" data-i="${n}"><span class="n">${n}</span><span>${esc(q.nom)}${q.note ? `<small class="${chk(q) ? 'q' : ''}">${esc(q.note)}</small>` : ''}</span><time>${eta}</time></li>`);
+  });
+  rows.push(`<li class="stop dep"><span class="n">D</span><span>Retour au dépôt</span><time>${clock(tl.ret)}</time></li>`);
+  $('list').innerHTML = rows.join('');
+  $('l-title').textContent = `Ordre de passage · ${o.length - 2} arrêts`;
+  sel = -1;
+}
+
+function pick(i, fly) {
+  pins[sel]?.getElement()?.classList.remove('on');
+  document.querySelector('.stop.on')?.classList.remove('on');
+  sel = i;
+  const m = pins[i]; if (!m) return;
+  m.getElement()?.classList.add('on'); m.openTooltip();
+  const row = document.querySelector(`.stop[data-i="${i}"]`);
+  row?.classList.add('on');
+  if (fly) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 11), {duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .6});
+  else row?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+
+function bind() {
+  $('v-actuel').onclick = () => { state.view = 'actuel'; render(); };
+  $('v-optimise').onclick = () => { state.view = 'optimise'; render(); };
+  $('dep').oninput = e => { if (e.target.value) { state.dep = e.target.value; render(); } };
+  $('arr').onchange = e => { state.arr = +e.target.value; render(); };
+  const go = e => { const li = e.target.closest('.stop[data-i]'); if (li) pick(+li.dataset.i, true); };
+  $('list').addEventListener('click', go);
+  $('list').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+  $('list').addEventListener('mouseover', e => { const li = e.target.closest('.stop[data-i]'); if (li && +li.dataset.i !== sel) pick(+li.dataset.i, false); });
+  addEventListener('claude:export', e => {
+    const k = state.view, tl = timeline(T[k]);
+    e.detail.setRows('#list', T[k].ordre.slice(1, -1).map((pi, j) => ({'N°': j + 1, Village: D.points[pi].nom, 'Arrivée estimée': clock(tl.eta[j]), Remarque: D.points[pi].note || ''})));
+  });
+}
+
+async function start(saved) {
+  Object.assign(state, saved || {});
+  $('dep').value = state.dep; $('arr').value = state.arr;
+  try { D = await load(); } catch (e) { $('load').textContent = 'Impossible de charger les données de la carte.'; return; }
+  T = D.tournees[0];
+  drawMap(); bind(); render();
+  $('load').remove();
+  window.claude?.hot?.snapshot?.(() => state);
+}
+const h = window.claude?.hot;
+h?.ready ? h.ready(d => start(d)) : start(h?.data ?? {});
+}
+</script>
+</body>
+</html>
