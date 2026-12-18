@@ -1,0 +1,1405 @@
+{
+ "Ramasse": [
+  {
+   "nom": "Ramasse",
+   "code": "01317",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3569,
+     46.1893
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3561,
+     46.1927
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Drom": [
+  {
+   "nom": "Drom",
+   "code": "01150",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3674,
+     46.2202
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3668,
+     46.218
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.7024998105525497
+  }
+ ],
+ "Jasseron": [
+  {
+   "nom": "Jasseron",
+   "code": "01195",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.317,
+     46.2176
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3251,
+     46.2115
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Viriat / Bourg": [
+  {
+   "nom": "Viriat",
+   "code": "01451",
+   "codesPostaux": [
+    "01440"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2257,
+     46.2522
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2166,
+     46.2533
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Viriat Village": [
+  {
+   "nom": "Viriat",
+   "code": "01451",
+   "codesPostaux": [
+    "01440"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2257,
+     46.2522
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2166,
+     46.2533
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Attignat": [
+  {
+   "nom": "Attignat",
+   "code": "01024",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1823,
+     46.2858
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1586,
+     46.2895
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Cras-sur-Reyssouze": [],
+ "Malafretaz": [
+  {
+   "nom": "Malafretaz",
+   "code": "01229",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1462,
+     46.3299
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1461,
+     46.3233
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Montrevel-en-Bresse": [
+  {
+   "nom": "Montrevel-en-Bresse",
+   "code": "01266",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1122,
+     46.3262
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1306,
+     46.3374
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.24085171668564787
+  }
+ ],
+ "Marsonnas": [
+  {
+   "nom": "Marsonnas",
+   "code": "01236",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0608,
+     46.3401
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0706,
+     46.3409
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Béréziat": [
+  {
+   "nom": "Béréziat",
+   "code": "01040",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0431,
+     46.3699
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0461,
+     46.367
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Jayat": [
+  {
+   "nom": "Jayat",
+   "code": "01196",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1117,
+     46.3698
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1193,
+     46.3683
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Foissiat": [
+  {
+   "nom": "Foissiat",
+   "code": "01163",
+   "codesPostaux": [
+    "01340"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1851,
+     46.3792
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.175,
+     46.3694
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Lescheroux": [
+  {
+   "nom": "Lescheroux",
+   "code": "01212",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1573,
+     46.4089
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1432,
+     46.4072
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Saint-Julien-sur-Reyssouze": [
+  {
+   "nom": "Saint-Julien-sur-Reyssouze",
+   "code": "01367",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1062,
+     46.3977
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1119,
+     46.4018
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.2502713995638255
+  }
+ ],
+ "Saint-Jean-sur-Reyssouze": [
+  {
+   "nom": "Saint-Jean-sur-Reyssouze",
+   "code": "01364",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0582,
+     46.3912
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0633,
+     46.3973
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.23354271821339176
+  }
+ ],
+ "Mantenay-Montlin": [
+  {
+   "nom": "Mantenay-Montlin",
+   "code": "01230",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1064,
+     46.4318
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0985,
+     46.4244
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.8408803131169587
+  }
+ ],
+ "Servignat": [
+  {
+   "nom": "Servignat",
+   "code": "01406",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0587,
+     46.4354
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0692,
+     46.4344
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Saint-Trivier-de-Courtes": [
+  {
+   "nom": "Saint-Trivier-de-Courtes",
+   "code": "01388",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0672,
+     46.458
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0809,
+     46.4593
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.17493266188840403
+  }
+ ],
+ "Vescours": [
+  {
+   "nom": "Vescours",
+   "code": "01437",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0286,
+     46.4743
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0248,
+     46.4752
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Vernoux": [
+  {
+   "nom": "Vernoux",
+   "code": "01433",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1036,
+     46.4861
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1099,
+     46.4805
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Courtes": [
+  {
+   "nom": "Courtes",
+   "code": "01128",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1128,
+     46.4564
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1012,
+     46.459
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.7931831257499915
+  },
+  {
+   "nom": "Saint-Trivier-de-Courtes",
+   "code": "01388",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.0672,
+     46.458
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.0809,
+     46.4593
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.5285914199869519
+  }
+ ],
+ "Curciat-Dongalon": [
+  {
+   "nom": "Curciat-Dongalon",
+   "code": "01139",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1666,
+     46.4883
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1593,
+     46.4748
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.9999999999999998
+  }
+ ],
+ "Saint-Nizier-le-Bouchoux": [
+  {
+   "nom": "Saint-Nizier-le-Bouchoux",
+   "code": "01380",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.1716,
+     46.4549
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.1511,
+     46.4597
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.10974855544723741
+  }
+ ],
+ "Cormoz": [
+  {
+   "nom": "Cormoz",
+   "code": "01124",
+   "codesPostaux": [
+    "01560"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2209,
+     46.4375
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.233,
+     46.4496
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Varennes-Saint-Sauveur": [
+  {
+   "nom": "Varennes-Saint-Sauveur",
+   "code": "71558",
+   "codesPostaux": [
+    "71480"
+   ],
+   "codeDepartement": "71",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2395,
+     46.5001
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2421,
+     46.4821
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.42693237381468463
+  }
+ ],
+ "Dommartin-lès-Cuiseaux": [
+  {
+   "nom": "Dommartin-lès-Cuiseaux",
+   "code": "71177",
+   "codesPostaux": [
+    "71480"
+   ],
+   "codeDepartement": "71",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2874,
+     46.5012
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2986,
+     46.499
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.22152108647647314
+  }
+ ],
+ "Beaupont": [
+  {
+   "nom": "Beaupont",
+   "code": "01029",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2634,
+     46.4274
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2646,
+     46.4103
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Joudes": [
+  {
+   "nom": "Joudes",
+   "code": "71243",
+   "codesPostaux": [
+    "71480"
+   ],
+   "codeDepartement": "71",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3381,
+     46.4747
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3588,
+     46.4682
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Balanod": [
+  {
+   "nom": "Balanod",
+   "code": "39035",
+   "codesPostaux": [
+    "39160"
+   ],
+   "codeDepartement": "39",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.349,
+     46.4558
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3551,
+     46.4561
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Saint-Amour": [
+  {
+   "nom": "Saint-Amour",
+   "code": "39475",
+   "codesPostaux": [
+    "39160"
+   ],
+   "codeDepartement": "39",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3373,
+     46.4365
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.343,
+     46.4362
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.3878568583422654
+  },
+  {
+   "nom": "Saint-Amour-Bellevue",
+   "code": "71385",
+   "codesPostaux": [
+    "71570"
+   ],
+   "codeDepartement": "71",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     4.735,
+     46.2392
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     4.7429,
+     46.2458
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.29379916110939874
+  }
+ ],
+ "Nanc-lès-Saint-Amour": [],
+ "Les Trois-Châteaux": [
+  {
+   "nom": "Les Trois-Châteaux",
+   "code": "39378",
+   "codesPostaux": [
+    "39160"
+   ],
+   "codeDepartement": "39",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3487,
+     46.4196
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3568,
+     46.4226
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.1990297026906313
+  }
+ ],
+ "Coligny": [
+  {
+   "nom": "Coligny",
+   "code": "01108",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3352,
+     46.3889
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3459,
+     46.3829
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Salavre": [
+  {
+   "nom": "Salavre",
+   "code": "01391",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3457,
+     46.363
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3465,
+     46.3639
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Verjon": [
+  {
+   "nom": "Verjon",
+   "code": "01432",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3472,
+     46.3466
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3493,
+     46.3471
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Courmangoux": [
+  {
+   "nom": "Courmangoux",
+   "code": "01127",
+   "codesPostaux": [
+    "01370"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3585,
+     46.3243
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3703,
+     46.3312
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Domsure": [
+  {
+   "nom": "Domsure",
+   "code": "01147",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2945,
+     46.4211
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2943,
+     46.419
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Pirajoux": [
+  {
+   "nom": "Pirajoux",
+   "code": "01296",
+   "codesPostaux": [
+    "01270"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2703,
+     46.386
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2992,
+     46.3712
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Marboz": [
+  {
+   "nom": "Marboz",
+   "code": "01232",
+   "codesPostaux": [
+    "01851"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2461,
+     46.3452
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2566,
+     46.342
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Bény": [
+  {
+   "nom": "Bény",
+   "code": "01038",
+   "codesPostaux": [
+    "01370"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2789,
+     46.3189
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2841,
+     46.3209
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Saint-Étienne-du-Bois": [
+  {
+   "nom": "Saint-Étienne-du-Bois",
+   "code": "01350",
+   "codesPostaux": [
+    "01370"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.2793,
+     46.2755
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.2929,
+     46.2883
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.1305931896096224
+  }
+ ],
+ "Val-Revermont": [
+  {
+   "nom": "Val-Revermont",
+   "code": "01426",
+   "codesPostaux": [
+    "01370"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3537,
+     46.2816
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3685,
+     46.2714
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.13269783680671884
+  }
+ ],
+ "Treffort": [],
+ "Cuisiat": [],
+ "Meillonnas": [
+  {
+   "nom": "Meillonnas",
+   "code": "01241",
+   "codesPostaux": [
+    "01370"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.3347,
+     46.2451
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.3514,
+     46.2457
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Simandre-sur-Suran": [
+  {
+   "nom": "Simandre-sur-Suran",
+   "code": "01408",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.4214,
+     46.235
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4165,
+     46.2247
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.3164540066773811
+  }
+ ],
+ "Chavannes-sur-Suran": [],
+ "Nivigne et Suran": [
+  {
+   "nom": "Nivigne et Suran",
+   "code": "01095",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.4323,
+     46.2824
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4266,
+     46.2643
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.21636306292843208
+  }
+ ],
+ "Corveissiat": [
+  {
+   "nom": "Corveissiat",
+   "code": "01125",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.4771,
+     46.2514
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4823,
+     46.244
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Cize": [
+  {
+   "nom": "Cize",
+   "code": "01106",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.45,
+     46.2015
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4468,
+     46.2058
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.7047353387808106
+  },
+  {
+   "nom": "Cize",
+   "code": "39153",
+   "codesPostaux": [
+    "39300"
+   ],
+   "codeDepartement": "39",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.9212,
+     46.7209
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.9167,
+     46.7259
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.7047353387808106
+  }
+ ],
+ "Bolozon": [
+  {
+   "nom": "Bolozon",
+   "code": "01051",
+   "codesPostaux": [
+    "01450"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.4701,
+     46.1971
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4731,
+     46.192
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Grand-Corent": [
+  {
+   "nom": "Grand-Corent",
+   "code": "01177",
+   "codesPostaux": [
+    "01250"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.4388,
+     46.2089
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.4318,
+     46.202
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.25829819924243896
+  }
+ ],
+ "Matafelon-Granges": [
+  {
+   "nom": "Matafelon-Granges",
+   "code": "01240",
+   "codesPostaux": [
+    "01580"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.5272,
+     46.2505
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.5554,
+     46.2622
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1.0000000000000002
+  }
+ ],
+ "Samognat": [
+  {
+   "nom": "Samognat",
+   "code": "01392",
+   "codesPostaux": [
+    "01580"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.5826,
+     46.2732
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.5756,
+     46.2583
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 1
+  }
+ ],
+ "Sonthonnax-la-Montagne": [
+  {
+   "nom": "Sonthonnax-la-Montagne",
+   "code": "01410",
+   "codesPostaux": [
+    "01580"
+   ],
+   "codeDepartement": "01",
+   "centre": {
+    "type": "Point",
+    "coordinates": [
+     5.5015,
+     46.2235
+    ]
+   },
+   "mairie": {
+    "type": "Point",
+    "coordinates": [
+     5.5238,
+     46.231
+    ]
+   },
+   "type": "commune-actuelle",
+   "_score": 0.07044957441770562
+  }
+ ]
+}
