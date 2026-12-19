@@ -1,0 +1,33 @@
+[
+  {
+    "date": "2026-12-17",
+    "titre": "Jeudi 17 décembre",
+    "source": "Suivi Spoke de la tournée (villages, nombre d'arrêts et heures uniquement)",
+    "debut_appli": "09:25",
+    "depart": "09:40",
+    "retour": "17:08",
+    "km": 223.3,
+    "arrets": 46,
+    "visites": [
+      {"nom": "Viriat / Bourg", "arrets": 10, "debut": "10:26", "fin": "10:57"},
+      {"nom": "Viriat Village", "arrets": 3, "debut": "11:07", "fin": "11:21"},
+      {"nom": "Attignat", "arrets": 4, "debut": "11:26", "fin": "11:43"},
+      {"nom": "Cras-sur-Reyssouze", "arrets": 2, "debut": "11:51", "fin": "11:59"},
+      {"nom": "Montrevel-en-Bresse", "arrets": 2, "debut": "12:13", "fin": "12:16"},
+      {"nom": "Jayat", "arrets": 3, "debut": "12:34", "fin": "12:43"},
+      {"nom": "Saint-Trivier-de-Courtes", "arrets": 2, "debut": "13:27", "fin": "13:34"},
+      {"nom": "Varennes-Saint-Sauveur", "arrets": 1, "debut": "13:49", "fin": "13:49"},
+      {"nom": "Condal", "arrets": 1, "debut": "13:58", "fin": "13:58"},
+      {"nom": "Beaupont", "arrets": 1, "debut": "14:03", "fin": "14:03"},
+      {"nom": "Marboz", "arrets": 4, "debut": "14:17", "fin": "14:30"},
+      {"nom": "Pirajoux", "arrets": 1, "debut": "14:40", "fin": "14:40"},
+      {"nom": "Coligny", "arrets": 3, "debut": "14:47", "fin": "14:54"},
+      {"nom": "Verjon", "arrets": 1, "debut": "15:00", "fin": "15:00"},
+      {"nom": "Courmangoux", "arrets": 1, "debut": "15:07", "fin": "15:07"},
+      {"nom": "Val-Revermont", "arrets": 1, "debut": "15:18", "fin": "15:18"},
+      {"nom": "Saint-Étienne-du-Bois", "arrets": 3, "debut": "15:27", "fin": "15:38"},
+      {"nom": "Meillonnas", "arrets": 2, "debut": "15:55", "fin": "15:55"},
+      {"nom": "Samognat", "arrets": 1, "debut": "16:32", "fin": "16:32"}
+    ]
+  }
+]

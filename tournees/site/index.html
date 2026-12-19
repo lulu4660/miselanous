@@ -52,6 +52,7 @@ h2{font-size:15px;font-weight:600;margin:0 0 12px}
 .bar s{display:block;height:100%;border-radius:4px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
 .bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.set .lab:last-child{grid-column:1/-1}
 .set label,.set .lab{display:grid;gap:6px;font-size:14px;color:var(--mute)}
 input[type=time],input[type=search]{font-size:16px;color:var(--ink);background:var(--faint);border:0;border-radius:12px;min-height:48px;padding:0 14px;width:100%}
 ol,ul{list-style:none;margin:0 -8px;padding:0}
@@ -75,6 +76,23 @@ ol,ul{list-style:none;margin:0 -8px;padding:0}
 .chk:hover{background:var(--faint)}
 .chk input{width:20px;height:20px;accent-color:var(--route);flex:none;margin:0}
 .chk small{color:var(--gold);font-weight:600;font-size:13px;margin-left:auto}
+.prow{display:flex;align-items:center;gap:8px}
+.prow .chk{flex:1;min-width:0}
+.cnt{display:flex;align-items:center;gap:4px;flex:none}
+.cnt button{width:34px;height:34px;border:0;border-radius:9px;background:var(--faint);color:var(--ink);font:500 18px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.cnt button:disabled{opacity:.35;cursor:default}
+.cnt output{min-width:22px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.real{display:grid;gap:10px;padding:14px 14px 14px 16px;border-radius:16px;background:var(--faint)}
+.real .top{display:flex;align-items:center;gap:12px}
+.real .top div{flex:1}
+.real b{display:block;font-weight:600}
+.real .top span{color:var(--mute);font-size:14px}
+.real .btn.soft{background:var(--panel)}
+.real dl{display:grid;grid-template-columns:auto auto auto;gap:4px 14px;margin:0;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.real dt{color:var(--mute)}
+.real dd{margin:0;color:var(--ink);font-weight:600;text-align:right}
+.real p{margin:0;font-size:13px;color:var(--mute)}
+.stop time small{display:block;font-size:12px;text-align:right;color:var(--mute)}
 .tools{position:fixed;top:16px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:10px;z-index:2}
 .tools .seg,.btns{background:var(--panel);box-shadow:var(--shadow)}
 .tools .seg{border-radius:14px}
@@ -144,6 +162,7 @@ ol,ul{list-style:none;margin:0 -8px;padding:0}
    <div><b id="day-n">Villages du jour</b><span id="day-s"></span></div>
    <button class="btn" id="open-pick">Choisir</button>
   </div>
+  <div class="real" id="real" hidden></div>
   <div class="seg" role="group" aria-label="Ordre de passage">
    <button id="v-mine" aria-pressed="false">Mon ordre</button>
    <button id="v-best" aria-pressed="true">Ordre optimisé</button>
@@ -156,11 +175,11 @@ ol,ul{list-style:none;margin:0 -8px;padding:0}
   <div id="due" hidden></div>
   <section class="cmp" aria-label="Comparaison des deux ordres">
    <div><p>Distance</p>
-    <div class="bar"><span>Mon ordre</span><div><s id="b-km-a" style="background:var(--old)"></s></div><em id="t-km-a"></em></div>
+    <div class="bar"><span class="lab-mine">Mon ordre</span><div><s id="b-km-a" style="background:var(--old)"></s></div><em id="t-km-a"></em></div>
     <div class="bar"><span>Optimisé</span><div><s id="b-km-o" style="background:var(--route)"></s></div><em id="t-km-o"></em></div>
    </div>
    <div><p>Durée de la journée, arrêts compris</p>
-    <div class="bar"><span>Mon ordre</span><div><s id="b-t-a" style="background:var(--old)"></s></div><em id="t-t-a"></em></div>
+    <div class="bar"><span class="lab-mine">Mon ordre</span><div><s id="b-t-a" style="background:var(--old)"></s></div><em id="t-t-a"></em></div>
     <div class="bar"><span>Optimisé</span><div><s id="b-t-o" style="background:var(--route)"></s></div><em id="t-t-o"></em></div>
    </div>
   </section>
@@ -173,13 +192,18 @@ ol,ul{list-style:none;margin:0 -8px;padding:0}
       <button data-a="1" aria-pressed="false">1</button><button data-a="2" aria-pressed="true">2</button><button data-a="3" aria-pressed="false">3</button>
      </div>
     </div>
+    <div class="lab">Pause déjeuner
+     <div class="seg" role="group" aria-label="Pause déjeuner, en minutes">
+      <button data-p="0" aria-pressed="false">Aucune</button><button data-p="15" aria-pressed="false">15</button><button data-p="30" aria-pressed="true">30</button><button data-p="45" aria-pressed="false">45</button>
+     </div>
+    </div>
    </div>
   </section>
   <section>
    <h2>Ordre de passage</h2>
    <ol id="list"></ol>
   </section>
-  <p class="foot">Temps de route calculés sur le réseau routier réel pour une voiture, un village compte pour un arrêt. L'ordre optimisé cherche le temps total le plus court, ce qui ne donne pas toujours le moins de kilomètres, et vise au moins 10 min d'avance sur les heures limites. Les villages cerclés de bleu sont placés par hypothèse. Carte : © contributeurs OpenStreetMap, Protomaps. Relief : Terrain Tiles (AWS Open Data). Communes : IGN via geo.api.gouv.fr. Itinéraires : OSRM.</p>
+  <p class="foot">Temps de route calculés sur le réseau routier réel pour une voiture. Chaque arrêt compte les minutes réglées, et chaque arrêt de plus dans un même village ajoute 2 min 30 de trajet, valeur mesurée sur la journée du 17 décembre. La pause déjeuner est placée après le premier arrêt fini à partir de 12:30. L'ordre optimisé cherche le temps total le plus court, ce qui ne donne pas toujours le moins de kilomètres, et vise au moins 10 min d'avance sur les heures limites. Les villages cerclés de bleu sont placés par hypothèse. Carte : © contributeurs OpenStreetMap, Protomaps. Relief : Terrain Tiles (AWS Open Data). Communes : IGN via geo.api.gouv.fr. Itinéraires : OSRM.</p>
  </div>
  <div id="pick" hidden>
   <div class="pickhead">
@@ -201,8 +225,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const root = document.documentElement;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobile = () => matchMedia('(max-width: 860px)').matches;
-const KEY = 'oyxr-villages-du-jour';
-const state = {view: 'best', dep: '10:15', arr: 2, d3: true, theme: '', on: null};
+const KEY = 'oyxr-jour-v2';
+// on : villages cochés (indices) ; cnt : arrêts par village (par nom) ; real : journée réelle comparée
+const state = {view: 'best', dep: '10:15', arr: 2, pause: 30, d3: true, theme: '', on: null, cnt: {}, real: null, before: null};
 let D, n, S, M, map, popup, markers = [], sel = -1, routes = {}, stops = [], tl, timer;
 
 const hm = s => { s = Math.round(s / 60); return `${Math.floor(s / 60)} h ${String(s % 60).padStart(2, '0')}`; };
@@ -374,11 +399,32 @@ function limits() {
   return lim;
 }
 
+const count = i => state.cnt[D.points[i].nom] || 1;
+const journee = () => (D.journees || []).find(j => j.date === state.real);
+
+// Temps passé dans chaque village : les arrêts, plus le trajet entre les arrêts d'un même village.
+function service() {
+  const v = new Float64Array(n);
+  for (let i = 1; i < n; i++) { const c = count(i); v[i] = c * state.arr * 60 + (c - 1) * (D.entre_s || 0); }
+  return v;
+}
+
 function stats(order) {
-  let prev = 0, s = 0, m = 0, t = sec(state.dep); const eta = [];
-  for (const p of order) { s += S[prev * n + p]; m += M[prev * n + p]; t += S[prev * n + p]; eta.push(t); t += state.arr * 60; prev = p; }
+  const v = service(), noon = sec('12:30');
+  let prev = 0, s = 0, m = 0, t = sec(state.dep), paused = !state.pause; const eta = [];
+  for (const p of order) {
+    s += S[prev * n + p]; m += M[prev * n + p]; t += S[prev * n + p]; eta.push(t); t += v[p]; prev = p;
+    if (!paused && t >= noon) { t += state.pause * 60; paused = true; }
+  }
   s += S[prev * n]; m += M[prev * n]; t += S[prev * n];
   return {s, m, eta, ret: t, total: t - sec(state.dep)};
+}
+
+// Ordre de référence : celui de la journée réelle, sinon l'ordre habituel de la liste.
+function mineOrder() {
+  const j = journee();
+  if (j) return j.visites.map(x => D.points.findIndex(p => p.nom === x.nom)).filter(i => i > 0 && state.on.has(i));
+  return onList();
 }
 
 // Calcule les deux ordres pour les villages cochés, puis redessine.
@@ -386,8 +432,8 @@ function compute(first) {
   clearTimeout(timer);
   $('figs').classList.add('busy');
   timer = setTimeout(() => {
-    const mine = onList();
-    const best = Tournee.solve(mine, {n, S, stop: state.arr * 60, lim: limits(), budget: first ? 500 : 650});
+    const mine = mineOrder();
+    const best = Tournee.solve(mine, {n, S, svc: service(), lim: limits(), budget: first ? 500 : 650});
     routes.orders = {mine, best};
     render();
     $('figs').classList.remove('busy');
@@ -403,11 +449,16 @@ function render() {
   map.getSource('other')?.setData(feature(routes.other));
   $('v-mine').setAttribute('aria-pressed', k === 'mine'); $('v-best').setAttribute('aria-pressed', k === 'best');
   document.querySelectorAll('[data-a]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.a === state.arr));
+  document.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.p === state.pause));
+  const j = journee(), mineLab = j ? 'Ordre réel' : 'Mon ordre';
+  $('v-mine').textContent = mineLab;
+  document.querySelectorAll('.lab-mine').forEach(x => x.textContent = mineLab);
 
-  const cnt = o.length, all = P.length - 1;
+  const cnt = o.length, all = P.length - 1, na = o.reduce((t, p) => t + count(p), 0);
   $('sub').textContent = `Départ de Bellignat à ${state.dep}`;
-  $('day-n').textContent = `${cnt} village${cnt > 1 ? 's' : ''} aujourd’hui`;
-  $('day-s').textContent = cnt === all ? 'Tous les villages du secteur' : `sur ${all} dans le secteur`;
+  $('day-n').textContent = cnt ? `${cnt} village${cnt > 1 ? 's' : ''}, ${na} arrêt${na > 1 ? 's' : ''}` : 'Aucun village coché';
+  $('day-s').textContent = j ? `Journée du ${j.titre.toLowerCase()}` : cnt === all ? 'Tous les villages du secteur' : `sur ${all} villages du secteur`;
+  drawReal(a, b);
   $('f-km').textContent = Math.round(r.m / 1000);
   $('f-route').textContent = hm(r.s);
   $('f-ret').textContent = clock(r.ret);
@@ -421,7 +472,8 @@ function render() {
   $('b-t-a').style.width = a.total / mt * 100 + '%'; $('b-t-o').style.width = b.total / mt * 100 + '%';
   $('t-t-a').textContent = hm(a.total); $('t-t-o').textContent = hm(b.total);
 
-  stops = o.map((p, j) => ({p, q: P[p], n: j + 1, eta: clock(r.eta[j]), late: !!P[p].avant && r.eta[j] > sec(P[p].avant)}));
+  const seen = j && k === 'mine' ? new Map(j.visites.map(x => [x.nom, x.debut])) : null;
+  stops = o.map((p, x) => ({p, q: P[p], n: x + 1, c: count(p), eta: clock(r.eta[x]), real: seen?.get(P[p].nom), late: !!P[p].avant && r.eta[x] > sec(P[p].avant)}));
   tl = r;
   const dues = stops.filter(s => s.q.avant), late = dues.some(s => s.late);
   $('due').hidden = !dues.length;
@@ -445,10 +497,10 @@ function render() {
     el.setAttribute('aria-label', s ? `${s.n}. ${q.nom}, arrivée ${s.eta}` : `${q.nom}, pas au programme du jour`);
   });
 
-  const sub = s => (s.q.avant ? `<small class="d${s.late ? ' late' : ''}">À livrer avant ${esc(s.q.avant)}</small>` : '') + (s.q.note ? `<small class="${unsure(s.q) ? 'q' : ''}">${esc(s.q.note)}</small>` : '');
+  const sub = s => (s.c > 1 ? `<small>${s.c} arrêts</small>` : '') + (s.q.avant ? `<small class="d${s.late ? ' late' : ''}">À livrer avant ${esc(s.q.avant)}</small>` : '') + (s.q.note ? `<small class="${unsure(s.q) ? 'q' : ''}">${esc(s.q.note)}</small>` : '');
   $('list').innerHTML = cnt ? [`<li class="stop end" tabindex="0" data-i="0"><span class="n">D</span><span>Dépôt Bellignat</span><time>${esc(state.dep)}</time></li>`,
-    ...stops.map(s => `<li class="stop" tabindex="0" data-i="${s.p}"><span class="n">${s.n}</span><span>${esc(s.q.nom)}${sub(s)}</span><time>${s.eta}</time></li>`),
-    `<li class="stop end"><span class="n">D</span><span>Retour au dépôt</span><time>${clock(r.ret)}</time></li>`].join('')
+    ...stops.map(s => `<li class="stop" tabindex="0" data-i="${s.p}"><span class="n">${s.n}</span><span>${esc(s.q.nom)}${sub(s)}</span><time>${s.eta}${s.real ? `<small>réel ${esc(s.real)}</small>` : ''}</time></li>`),
+    `<li class="stop end"><span class="n">D</span><span>Retour au dépôt</span><time>${clock(r.ret)}${seen ? `<small>réel ${esc(j.retour)}</small>` : ''}</time></li>`].join('')
     : '<li class="empty">Aucun village coché pour aujourd’hui.</li>';
   sel = -1; popup.remove();
   save();
@@ -458,7 +510,7 @@ function pop(i) {
   const P = D.points, q = P[i], s = stops.find(x => x.p === i);
   let html;
   if (!i) html = `<b>Dépôt Bellignat</b><span>Départ ${esc(state.dep)}${stops.length ? ', retour ' + clock(tl.ret) : ''}</span>`;
-  else if (s) html = `<b>${s.n}. ${esc(q.nom)}</b><span>Arrivée vers ${s.eta}</span>${q.avant ? `<span>À livrer avant ${esc(q.avant)}</span>` : ''}${q.note ? `<span>${esc(q.note)}</span>` : ''}<button class="btn soft" data-t="${i}">Retirer de la journée</button>`;
+  else if (s) html = `<b>${s.n}. ${esc(q.nom)}</b><span>Arrivée vers ${s.eta}${s.real ? ` (réel ${esc(s.real)})` : ''}</span>${s.c > 1 ? `<span>${s.c} arrêts</span>` : ''}${q.avant ? `<span>À livrer avant ${esc(q.avant)}</span>` : ''}${q.note ? `<span>${esc(q.note)}</span>` : ''}<button class="btn soft" data-t="${i}">Retirer de la journée</button>`;
   else html = `<b>${esc(q.nom)}</b><span>Pas au programme du jour</span><button class="btn" data-t="${i}">Ajouter à la journée</button>`;
   popup.setLngLat([q.lon, q.lat]).setHTML(html).addTo(map);
   popup.getElement().querySelector('[data-t]')?.addEventListener('click', e => toggle(+e.currentTarget.dataset.t));
@@ -476,16 +528,68 @@ function pick(i, fly) {
   else if (!mobile() && !$('main').hidden) row?.scrollIntoView({block: 'nearest', behavior: reduce ? 'auto' : 'smooth'});
 }
 
+// Toute retouche de la sélection quitte la comparaison avec la journée réelle.
+function edited() { state.real = null; state.before = null; }
+
 function toggle(i, on = !state.on.has(i)) {
   if (on) state.on.add(i); else state.on.delete(i);
-  drawPick(); compute();
+  edited(); drawPick(); compute();
 }
+
+function setCount(i, c) {
+  const nom = D.points[i].nom;
+  c = Math.max(1, Math.min(30, c));
+  if (c === 1) delete state.cnt[nom]; else state.cnt[nom] = c;
+  edited(); drawPick(); compute();
+}
+
+function drawReal(a, b) {
+  const el = $('real'), j = journee(), d = (D.journees || [])[0];
+  el.hidden = !d;
+  if (!d) return;
+  if (!j) {
+    el.innerHTML = `<div class="top"><div><b>Journée réelle</b><span>${esc(d.titre)} : ${d.arrets} arrêts, ${Math.round(d.km)} km, retour ${esc(d.retour)}</span></div><button class="btn soft" id="real-go">Comparer</button></div>`;
+  } else {
+    const km = x => Math.round(x.m / 1000) + ' km';
+    el.innerHTML = `<div class="top"><div><b>Comparaison avec le réel</b><span>${esc(j.titre)}</span></div><button class="btn soft" id="real-go">Quitter</button></div>
+      <dl><dt>Réel</dt><dd>${Math.round(j.km)} km</dd><dd>retour ${esc(j.retour)}</dd>
+      <dt>Calcul, même ordre</dt><dd>${km(a)}</dd><dd>retour ${clock(a.ret)}</dd>
+      <dt>Ordre optimisé</dt><dd>${km(b)}</dd><dd>retour ${clock(b.ret)}</dd></dl>
+      <p>Départ estimé à ${esc(j.depart)} : tournée ouverte à ${esc(j.debut_appli)}, première livraison à ${esc(j.visites[0].debut)}.</p>`;
+  }
+  $('real-go').onclick = () => j ? leaveReal() : enterReal(d);
+}
+
+function enterReal(j) {
+  state.before = {on: names(state.on), cnt: {...state.cnt}, dep: state.dep};
+  state.real = j.date;
+  state.on = new Set(j.visites.map(x => D.points.findIndex(p => p.nom === x.nom)).filter(i => i > 0));
+  state.cnt = Object.fromEntries(j.visites.filter(x => x.arrets > 1).map(x => [x.nom, x.arrets]));
+  state.dep = j.depart; $('dep').value = state.dep;
+  state.view = 'mine';
+  compute(); fit();
+}
+
+function leaveReal() {
+  const b = state.before;
+  state.real = null; state.before = null;
+  if (b) { state.on = indices(b.on); state.cnt = b.cnt; state.dep = b.dep; $('dep').value = state.dep; }
+  state.view = 'best';
+  compute(); fit();
+}
+
+const names = set => [...set].map(i => D.points[i].nom);
+const indices = list => new Set((list || []).map(x => D.points.findIndex(p => p.nom === x)).filter(i => i > 0));
 
 function drawPick() {
   const q = $('q').value.trim().toLowerCase(), all = D.points.length - 1;
-  $('pick-n').textContent = `${state.on.size} sur ${all} cochés. L’ordre se recalcule à chaque changement.`;
-  $('plist').innerHTML = D.points.map((p, i) => i && (!q || p.nom.toLowerCase().includes(q)) ?
-    `<li><label class="chk"><input type="checkbox" data-c="${i}" ${state.on.has(i) ? 'checked' : ''}>${esc(p.nom)}${p.avant ? `<small>avant ${esc(p.avant)}</small>` : ''}</label></li>` : '').join('');
+  $('pick-n').textContent = `${state.on.size} sur ${all} cochés. Indiquez le nombre d’arrêts par village si vous le connaissez. L’ordre se recalcule à chaque changement.`;
+  $('plist').innerHTML = D.points.map((p, i) => {
+    if (!i || (q && !p.nom.toLowerCase().includes(q))) return '';
+    const on = state.on.has(i), c = count(i);
+    const step = on ? `<span class="cnt" role="group" aria-label="Arrêts à ${esc(p.nom)}"><button data-d="${i}" aria-label="Un arrêt de moins" ${c < 2 ? 'disabled' : ''}>−</button><output aria-live="polite">${c}</output><button data-u="${i}" aria-label="Un arrêt de plus">+</button></span>` : '';
+    return `<li class="prow"><label class="chk"><input type="checkbox" data-c="${i}" ${on ? 'checked' : ''}>${esc(p.nom)}${p.avant ? `<small>avant ${esc(p.avant)}</small>` : ''}</label>${step}</li>`;
+  }).join('');
 }
 
 function showPick(open) {
@@ -494,8 +598,11 @@ function showPick(open) {
   if (open) { drawPick(); if (!mobile()) $('q').focus(); }
 }
 
+const persist = () => ({...state, on: names(state.on)});
+
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify([...state.on])); } catch (e) {}
+  const {on, cnt, dep, arr, pause, real, before} = persist();
+  try { localStorage.setItem(KEY, JSON.stringify({on, cnt, dep, arr, pause, real, before})); } catch (e) {}
 }
 
 function bind() {
@@ -506,12 +613,19 @@ function bind() {
   $('theme').onclick = () => { state.theme = dark() ? 'light' : 'dark'; root.dataset.theme = state.theme; };
   $('dep').oninput = e => { if (e.target.value) { state.dep = e.target.value; compute(); } };
   document.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { state.arr = +x.dataset.a; compute(); });
+  document.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { state.pause = +x.dataset.p; compute(); });
   $('open-pick').onclick = () => showPick(true);
   $('close-pick').onclick = () => { showPick(false); fit(); };
   $('q').oninput = drawPick;
-  $('all').onclick = () => { D.points.forEach((_, i) => i && state.on.add(i)); drawPick(); compute(); };
-  $('none').onclick = () => { state.on.clear(); drawPick(); compute(); };
+  $('all').onclick = () => { D.points.forEach((_, i) => i && state.on.add(i)); edited(); drawPick(); compute(); };
+  $('none').onclick = () => { state.on.clear(); edited(); drawPick(); compute(); };
   $('plist').addEventListener('change', e => { const c = e.target.dataset.c; if (c) toggle(+c, e.target.checked); });
+  $('plist').addEventListener('click', e => {
+    const b = e.target.closest('[data-u],[data-d]'); if (!b) return;
+    const i = +(b.dataset.u || b.dataset.d);
+    setCount(i, count(i) + (b.dataset.u ? 1 : -1));
+    $('plist').querySelector(`[data-${b.dataset.u ? 'u' : 'd'}="${i}"]`)?.focus();
+  });
   const go = e => { const li = e.target.closest('.stop[data-i]'); if (li) pick(+li.dataset.i, true); };
   $('list').addEventListener('click', go);
   $('list').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
@@ -520,7 +634,7 @@ function bind() {
   const themeObs = new MutationObserver(restyle);
   themeObs.observe(root, {attributes: true, attributeFilter: ['data-theme']});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', restyle);
-  addEventListener('claude:export', e => e.detail.setRows('#list', stops.map(s => ({'N°': s.n, Village: s.q.nom, 'Arrivée estimée': s.eta, 'Heure limite': s.q.avant || '', Remarque: s.q.note || ''}))));
+  addEventListener('claude:export', e => e.detail.setRows('#list', stops.map(s => ({'N°': s.n, Village: s.q.nom, 'Arrêts': s.c, 'Arrivée estimée': s.eta, 'Heure limite': s.q.avant || '', Remarque: s.q.note || ''}))));
 }
 
 async function start(saved) {
@@ -531,11 +645,14 @@ async function start(saved) {
   try { D = await load(); } catch (e) { $('load').textContent = 'Les données de la carte n’ont pas pu être chargées. Rechargez la page.'; return; }
   $('load').textContent = 'Dessin de la carte…';
   n = D.points.length; S = Tournee.matrix(n, D.s); M = Tournee.matrix(n, D.m);
-  let on = state.on;
-  if (!on) { try { on = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
-  state.on = new Set(Array.isArray(on) ? on.filter(i => i > 0 && i < n) : D.points.map((_, i) => i).slice(1));
+  if (!saved?.on) { try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {} $('dep').value = state.dep; }
+  // Sélection gardée par nom de village : elle survit à l'ajout de villages.
+  const on = Array.isArray(state.on) && state.on.every(x => typeof x === 'string') ? indices(state.on) : null;
+  state.on = on || new Set(D.points.map((_, i) => i).slice(1));
+  state.cnt = state.cnt || {};
+  if (state.real && !journee()) state.real = null;
   buildMap();
-  window.claude?.hot?.snapshot?.(() => ({...state, on: [...state.on]}));
+  window.claude?.hot?.snapshot?.(persist);
 }
 const h = window.claude?.hot;
 h?.ready ? h.ready(d => start(d)) : start(h?.data ?? {});

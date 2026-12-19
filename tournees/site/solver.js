@@ -12,17 +12,18 @@
     return M;
   }
 
-  // opts: {n, S (matrice des temps), stop (s), lim: {point: secondes après le départ}, budget (ms)}
+  // opts: {n, S (matrice des temps), svc (temps passé dans chaque village, s),
+  //        lim: {point: secondes après le départ}, budget (ms)}
   function evaluate(order, o) {
-    const {n, S, stop, lim} = o;
-    let t = 0, prev = 0, late = 0;
+    const {n, S, svc, lim} = o;
+    let t = 0, prev = 0, late = 0, busy = 0;
     for (const p of order) {
       t += S[prev * n + p];
       if (lim[p] !== undefined && t > lim[p]) late += t - lim[p];
-      t += stop; prev = p;
+      t += svc[p]; busy += svc[p]; prev = p;
     }
     t += S[prev * n];
-    return {drive: t - stop * order.length, total: t, late, cost: t + late * 100};
+    return {drive: t - busy, total: t, late, cost: t + late * 100};
   }
   const cost = (r, o) => evaluate(r, o).cost;
 

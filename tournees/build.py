@@ -1,6 +1,7 @@
 """Construit les données de la carte des tournées.
 
-Entrée : data/oyxr.txt (villages du secteur, dans l'ordre de passage habituel).
+Entrée : data/oyxr.txt (villages du secteur, dans l'ordre de passage habituel)
+et data/journees.json (journées réelles : villages, nombre d'arrêts, heures).
 Sortie : site/data.json (points, temps et trajets routiers entre chaque paire de points,
 communes du secteur) et site/dem/ (relief). L'ordre de passage est calculé dans la page,
 pour les villages cochés du jour.
@@ -12,14 +13,16 @@ from shapely.geometry import shape, box, mapping, Point, LineString
 OSRM = "https://router.project-osrm.org"
 DEPART = "10:15"
 SERVICE_S = 120   # temps par arrêt
+ENTRE_S = 150     # trajet entre deux arrêts d'un même village (mesuré le 17/12/2026)
+PAUSE_MIN = 30    # pause déjeuner, prise après 12:30
 MARGE_S = 600     # marge de sécurité visée avant une heure limite
 # Heures limites de livraison
 DEADLINES = {"Viriat / Bourg": "12:00", "Viriat Village": "12:00"}
-DEPOT = {"nom": "Dépôt Bellignat", "lon": 5.626866, "lat": 46.235499}
+DEPOT = {"nom": "Dépôt Bellignat", "lon": 5.629294, "lat": 46.237914}  # 1230 rue de l'Ange
 
 # Points retenus : mairie de la commune, sauf hypothèses notées.
 OVERRIDES = {
-    "Viriat / Bourg": (5.221, 46.229, "Placé entre Viriat et Bourg-en-Bresse : adresse exacte à confirmer"),
+    "Viriat / Bourg": (5.232, 46.226, "Zones d'activités du sud de Viriat : Norelan, La Neuve, Fleyriat"),
     "Viriat Village": (5.2166, 46.2533, None),
     "Cras-sur-Reyssouze": (5.1651, 46.3076, "Commune déléguée de Bresse Vallons"),
     "Nanc-lès-Saint-Amour": (5.3568, 46.4226, "Commune déléguée des Trois-Châteaux"),
@@ -145,6 +148,10 @@ if __name__ == "__main__":
         "depart": DEPART,
         "arret_s": SERVICE_S,
         "marge_s": MARGE_S,
+        "entre_s": ENTRE_S,
+        "pause_min": PAUSE_MIN,
+        # Journées réelles relevées, pour comparer le calcul à la réalité
+        "journees": json.load(open("data/journees.json", encoding="utf-8")),
         "points": pts,
         # Une valeur par paire (i, j), i < j, dans l'ordre (0,1), (0,2) ... (n-2, n-1)
         "s": [legs[p]["s"] for p in pairs],
