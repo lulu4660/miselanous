@@ -198,7 +198,7 @@ av=smooth(-P[:,1],3.70,3.85); P[:,1]+=.018*np.exp(-(((np.abs(P[:,0])-.130)/.060)
 P[:,1]-=.034*np.exp(-((P[:,0]/.22)**2+((P[:,2]-3.22)/.12)**2))*smooth(-P[:,1],3.70,3.90)*(P[:,2]<3.475)
 # doigts : trois sillons sur l'avant de chaque patte
 z=P[:,2]; ax=np.abs(P[:,0])
-for av_,(y1,y2) in(("avant",(-3.2,-1.5)),("arriere",(-.2,1.9))):
+for av_,(y1,y2) in(("avant",(-3.2,-1.5)),("arriere",(.9,2.6))):
     pb=(z<.42)&(P[:,1]>y1)&(P[:,1]<y2); xc=np.median(ax[pb]); lo,hi=np.percentile(ax[pb],[1,99]); hw_=(hi-lo)/2; xc=(hi+lo)/2; yf=P[pb][:,1].min(); print("patte",av_,"centre",xc,"demi-largeur",hw_,"avant",yf,"n",int(pb.sum()))
     u_=(ax-xc)/hw_; g_=sum(np.exp(-((u_-k)/.085)**2) for k in(-.50,0.,.50)); mk=pb*(1-smooth(P[:,1],yf+.16,yf+.42))*(1-smooth(z,.30,.42)); P-=N_*(g_*mk*.034)[:,None]; P+=N_*(sum(np.exp(-((u_-k)/.16)**2) for k in(-.74,-.25,.25,.74))*mk*.012)[:,None]
 np.savez(R_+"src/misc.npz",dz=DZ)

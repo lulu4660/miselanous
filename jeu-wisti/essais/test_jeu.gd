@@ -14,13 +14,25 @@ func _ready() -> void:
 	chat = salon.chat
 	await _attend(1.0)
 	_verifie("8 animations", chat.anim.get_animation_list().size() == 8)
+	_formes("au démarrage")
 	await _caresses()
 	await _camera()
 	await _jeu()
 	await _vie_libre()
+	_formes("après une vie de chat")
 	_sauvegarde()
 	print("ECHECS ", echecs)
 	get_tree().quit(echecs)
+
+
+## Peau et poils portent toujours la même forme, dès la première image.
+func _formes(quand: String) -> void:
+	var ok := chat._souples.size() == 4
+	for m in chat._souples:
+		for k in chat.FORMES.size():
+			if m.visible and absf(m.get_blend_shape_value(k) - chat._poids[k]) > 0.001:
+				ok = false
+	_verifie("peau et poils ont la même forme " + quand, ok)
 
 
 func _verifie(nom: String, ok: bool) -> void:

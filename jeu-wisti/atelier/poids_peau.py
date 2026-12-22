@@ -16,7 +16,7 @@ def poids(V,E,W,nm):
         for _ in range(it): W=W+(voisins(W)-W)*c[:,None]
         return W
     cou=(1-smooth(-V[:,1],2.95,3.15)*(V[:,2]>3.1)); W=lisse(W,(V[:,2]>.55)*cou*.6,30)
-    W=lisse(W,smooth(V[:,2],1.35,1.7)*(1-smooth(-V[:,1],2.75,3.0)*(V[:,2]>3.0))*(1-smooth(V[:,1],1.9,2.2))*.6,60)      # épaules et hanches
-    W=lisse(W,smooth(V[:,1],-.5,.0)*(1-smooth(V[:,1],1.5,1.7))*smooth(V[:,2],.85,1.2)*(1-smooth(V[:,2],2.3,2.7))*.6,GENOU)
+    W=lisse(W,smooth(V[:,2],1.35,1.7)*(1-smooth(-V[:,1],2.75,3.0)*(V[:,2]>3.0))*(1-smooth(V[:,1],2.05,2.35))*.6,60)      # épaules et hanches
+    W=lisse(W,smooth(V[:,1],-.1,.4)*(1-smooth(V[:,1],1.9,2.1))*smooth(V[:,2],.9,1.25)*(1-smooth(V[:,2],2.4,2.8))*.6,GENOU)
     s=-np.sort(-W,1)[:,4:5]; W=np.maximum(W-s,0); return W/W.sum(1)[:,None]
 GENOU=80

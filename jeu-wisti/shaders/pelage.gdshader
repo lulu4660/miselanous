@@ -2,7 +2,7 @@ shader_type spatial;
 // Pelage court et couché : la peau porte le dessin de chaque poil (pelage.png),
 // et des couches fines au-dessus donnent l'épaisseur.
 // TANGENT = sens du poil, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau.
-render_mode blend_mix, depth_draw_opaque, cull_back, alpha_to_coverage;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, alpha_to_coverage; // les deux faces : dans un pli, la peau se retourne
 #include "res://shaders/poil.gdshaderinc"
 
 uniform float couche : hint_range(0.0, 1.0) = 0.0;
@@ -45,7 +45,7 @@ void fragment() {
 	float h = b.r * (1.0 + 0.10 * niv);
 	ALPHA = couche > 0.0 ? clamp((h - couche) / max(fwidth(h) * 0.7, 0.03) + 0.5, 0.0, 1.0) : 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.12;
-	if (couche > 0.0 && (ALPHA < 0.12 || v_long < 0.0008 || b.g < v_nue * 1.1)) discard;
+	if (couche > 0.0 && (!FRONT_FACING || ALPHA < 0.12 || v_long < 0.0008 || b.g < v_nue * 1.1)) discard;
 	vec3 n = normalize(NORMAL);
 	vec3 t = normalize(v_sens - n * dot(v_sens, n));
 	float an = (b.b - 0.5) * 2.2;

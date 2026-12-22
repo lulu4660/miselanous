@@ -40,6 +40,9 @@ func _ready() -> void:
 		chat._cligne = 3.0
 		chat._t_regard = 99.0
 		chat._regard_libre = Vector3.INF
+		if OS.has_environment("REGARD"):
+			var v := OS.get_environment("REGARD").split_floats(":")
+			chat._regard_libre = Vector3(v[0], v[1], v[2])
 		chat.anim.speed_scale = 0.0
 		chat.plumeau = Vector3.INF
 		if a.size() > 11:

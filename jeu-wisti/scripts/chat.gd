@@ -6,7 +6,7 @@ signal content(position: Vector3)
 
 const COUCHES_MAX := 4
 ## Du plus léger au plus beau : couches fines sur la peau, puis paquets de mèches en volume.
-const VITESSE := 0.195
+const VITESSE := 0.297
 ## Chair de chaque posture (atelier/6b_chair.py) : le ventre s'étale, la cuisse se plie.
 const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte"]
 const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
@@ -66,6 +66,10 @@ func _ready() -> void:
 		add_child(_son)
 		_son.play()
 	anim.play("assis", 0.0)
+	# la forme de départ, sur la peau comme sur les poils
+	for m in _souples:
+		for k in FORMES.size():
+			m.set_blend_shape_value(k, _poids[k])
 
 
 func _habille() -> void:
@@ -406,11 +410,19 @@ func _os(nom: String) -> Vector3:
 	)
 
 
+## Un point accroché à un os, décalé dans le repère de la posture debout.
+func _pres(nom: String, ecart: Vector3) -> Vector3:
+	var i := squelette.find_bone(nom)
+	var pose := squelette.get_bone_global_pose(i)
+	var tourne := pose.basis * squelette.get_bone_global_rest(i).basis.inverse()
+	return squelette.global_transform * (pose.origin + tourne * ecart)
+
+
 ## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
 func boules() -> PackedVector4Array:
 	var b := PackedVector4Array()
-	for o in [["bassin", 0.086], ["dos2", 0.090], ["cou1", 0.066], ["tete", 0.055]]:
-		var p := _os(o[0])
+	for o in [["bassin", 0.088], ["dos2", 0.092], ["cou1", 0.078], ["tete", 0.055]]:
+		var p := _pres(o[0], Vector3(0, 0 if o[0] == "tete" else -0.045, 0))
 		b.append(Vector4(p.x, p.y, p.z, o[1]))
 	var q := _os("queue5")
 	b.append(Vector4(q.x, q.y, q.z, 0.022))
@@ -432,19 +444,32 @@ func touche(origine: Vector3, dir: Vector3) -> Dictionary:
 	)
 	var crane := gt.origin + br * Vector3(0, 0.012, 0.055)
 	var museau := gt.origin + br * Vector3(0, -0.035, 0.125)
+	# la colonne passe au ras du dos : le milieu du corps est 5 cm plus bas
+	var ventre := _pres("dos2", Vector3(0, -0.048, 0))
+	var hanches := _pres("bassin", Vector3(0, -0.048, 0))
 	var formes := [
 		["tete", crane, crane + br * Vector3(0, 0.03, 0), 0.068],
 		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
 		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
 		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
-		["cou", _os("cou1"), _os("tete"), 0.074],
-		["corps", _os("dos2"), _os("cou1"), 0.098],
-		["corps", _os("bassin"), _os("dos2"), 0.096],
+		["cou", _os("cou1"), _os("tete"), 0.070],
+		[
+			"cou",
+			_pres("cou1", Vector3(0, -0.075, 0.03)),
+			_pres("tete", Vector3(0, -0.02, 0.02)),
+			0.062
+		],
+		["corps", ventre, _pres("cou1", Vector3(0, -0.055, 0)), 0.092],
+		["corps", hanches, ventre, 0.094],
+		["corps", hanches, _pres("queue1", Vector3(0, -0.03, 0)), 0.070],
 		["queue", _os("queue1"), _os("queue4"), 0.026],
 		["queue", _os("queue4"), _os("queue7"), 0.024],
 	]
 	for c in ["L", "R"]:
-		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.032])
+		formes.append(["corps", _os("epaule." + c), _os("avantbras." + c), 0.045])
+		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.030])
+		formes.append(["patte", _os("jambe." + c), _os("meta." + c), 0.040])
+		formes.append(["patte", _os("meta." + c), _os("pied." + c), 0.028])
 		formes.append(["patte", _os("cuisse." + c), _os("jambe." + c), 0.060])
 	var meilleur := {}
 	var prof := 1e9
