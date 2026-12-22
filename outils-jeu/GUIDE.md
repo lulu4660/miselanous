@@ -34,3 +34,11 @@ La clé de signature d'essai ne sert qu'aux tests. La clé de publication est à
 
 On s'inspire des principes, jamais des œuvres : aucun personnage, nom, musique, son, niveau ou visuel de Nintendo.
 Chaque image, son ou police ajouté doit avoir une source et une licence notées.
+
+## Origine des skills (`.claude/skills/`)
+
+Copies non modifiées, figées à une version précise ; la licence est dans chaque dossier.
+
+- 26 skills Godot : `jame581/GodotPrompter`, licence MIT, version `27fb5b2`.
+- 9 skills de conception (`game-feel`, `level-design`, `game-visuals`, `audio-design`, `game-ui-ux`, `create-game-assets`,
+  `platformer`, `puzzle`, `godot-gdscript-headless-testing`) : `gamedev-skills/awesome-gamedev-agent-skills`, licence Apache 2.0, version `2edd54a`.
