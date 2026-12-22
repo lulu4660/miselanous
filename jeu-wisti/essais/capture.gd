@@ -10,6 +10,9 @@ func _ready() -> void:
 	s.set_process(false)
 	var niveau := OS.get_environment("QUALITE")
 	s.regle_qualite(int(niveau) if niveau != "" else 6)
+	if OS.has_environment("PELAGE"):
+		var q := OS.get_environment("PELAGE").split(":")
+		s.chat.pelage(int(q[0]), int(q[1]))
 	var plans := OS.get_cmdline_user_args()
 	var chat: Chat = s.chat
 	chat.automatique = false

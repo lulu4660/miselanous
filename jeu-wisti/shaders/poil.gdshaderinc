@@ -45,3 +45,13 @@ float sous_la_tete(vec3 monde) {
 	float q = tete_monde.w / l;
 	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * 0.85;
 }
+
+// Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).
+uniform vec4 creux_haut = vec4(0.0, -9.0, 0.0, 0.0);
+uniform vec3 creux_bas = vec3(0.0, -9.0, 0.0);
+float entre_cuisses(vec3 monde) {
+	vec3 d = creux_bas - creux_haut.xyz;
+	float t = clamp(dot(monde - creux_haut.xyz, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
+	float e = distance(monde, creux_haut.xyz + d * t);
+	return 1.0 - creux_haut.w * 0.88 * (1.0 - smoothstep(0.034, 0.066, e));
+}

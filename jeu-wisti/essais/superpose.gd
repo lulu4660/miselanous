@@ -33,6 +33,8 @@ func _ready() -> void:
 			chat._regard_libre = Vector3.INF
 			chat.excitation = c.get("excitation", 0.0)
 			chat.vivant.attention = 0.0
+			chat.vivant._regard = Vector2.ZERO
+			chat.vivant._vitesse = Vector2.ZERO
 			chat.vivant.regard_force = Vector2(c.regard[0], c.regard[1])
 			# échauffement en très basse définition, seule la dernière image est nette
 			if i == (39 if nom == args[2] else 44):

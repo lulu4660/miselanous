@@ -52,7 +52,7 @@ void vertex() {
 	v_c.g = COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0;
 	v_uv = vec3(u, a, floor(UV.x));
 	v_ph = textureLod(peau_photo, UV2, 2.0) * vec4(vec3(photo_clarte), photo);
-	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a);
+	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a) * entre_cuisses(monde);
 }
 
 void fragment() {

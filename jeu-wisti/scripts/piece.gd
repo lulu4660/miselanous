@@ -3,7 +3,7 @@ extends Node3D
 ## Le salon : lumière calculée dans Blender (atelier/piece), soleil en direct pour l'ombre de Wisti.
 
 const SOLEIL := Vector3(0.85, -1.36, 2.0)
-const COUCHES_TAPIS: Array[int] = [4, 5, 6, 8, 9, 10, 12]
+const COUCHES_TAPIS: Array[int] = [3, 4, 5, 6, 8, 9, 12]
 
 var _au_sol: Array[ShaderMaterial] = []
 var _poils_tapis: Array[ShaderMaterial] = []

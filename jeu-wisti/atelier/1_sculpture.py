@@ -40,18 +40,9 @@ dep=np.linalg.norm(O[:,None]-P0[None],axis=2)@Wr
 V=O+dep*smooth(-O[:,1],2.5,2.95)[:,None]; print("déplacement max",np.abs(dep[O[:,1]<-2.95]).max())
 # museau et menton plus larges, comme sur la photo de face
 mz=smooth(-O[:,1],3.70,3.95)*smooth(V[:,2],3.02,3.16)*(1-smooth(V[:,2],3.50,3.72)); V[:,0]*=1+(.20-.10*smooth(V[:,2],3.26,3.42))*mz
-# corps : poitrail moins bombé, pattes avant plus solides et un peu plus écartées
-y0,z0,x0=-O[:,1],O[:,2]-O[:,2].min(),np.abs(V[:,0])
-V[:,0]*=1-.10*smooth(y0,1.55,2.05)*(1-smooth(y0,2.75,3.05))*smooth(z0,1.75,2.15)*(1-smooth(z0,2.9,3.4))
-pa=smooth(y0,1.55,1.75)*(1-smooth(z0,1.35,1.95))*(x0>.08); lx=np.average(x0[(pa>.9)&(z0>.4)&(z0<1.2)]); print("axe patte avant",lx)
-V[:,0]+=np.sign(V[:,0])*pa*((x0-lx)*.12+.045)
-# queue : s'affine vers la pointe
-tl=np.array([(1.45,3.40),(1.95,3.30),(2.5,3.02),(3.05,2.68),(3.55,2.22),(4.02,1.80),(4.45,1.52),(4.97,1.22)]); tq=np.zeros(len(V)); cq=np.zeros((len(V),2)); bq=np.full(len(V),1e9); sh=O[:,1:]+[0,-O[:,2].min()]
-for i in range(7):
-    a_,b_=tl[i],tl[i+1]; u_=np.clip(((sh-a_)@(b_-a_))/((b_-a_)@(b_-a_)),0,1); c_=a_+u_[:,None]*(b_-a_); d_=np.linalg.norm(sh-c_,axis=1); m_=d_<bq; bq[m_]=d_[m_]; tq[m_]=((i+u_)/7)[m_]; cq[m_]=c_[m_]
-qz=(sh[:,0]>1.95)&(np.abs(O[:,0])<.42)&(bq<.42)&(sh[:,1]>.75); ec=1-(.04+.42*smooth(tq,.25,1.))*qz*smooth(sh[:,0],1.95,2.6)
-V[:,0]*=ec; cc_=cq+[0,O[:,2].min()]; V[:,1:]=np.where(qz[:,None],cc_+(V[:,1:]-cc_)*ec[:,None],V[:,1:])
 DZ=-V[:,2].min(); V[:,2]+=DZ
+# ---------- corps : proportions d'un vrai chat (corps.py) ----------
+sys.path.insert(0,R_); import corps; V=corps.deforme(V,F)(V)
 # ---------- maillage ----------
 me=bpy.data.meshes.new("Wisti"); me.from_pydata(V.tolist(),[],F.tolist())
 ob=bpy.data.objects.new("Wisti",me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active=ob; ob.select_set(True)
@@ -212,6 +203,14 @@ for av_,(y1,y2) in(("avant",(-3.2,-1.5)),("arriere",(-.2,1.9))):
     u_=(ax-xc)/hw_; g_=sum(np.exp(-((u_-k)/.085)**2) for k in(-.50,0.,.50)); mk=pb*(1-smooth(P[:,1],yf+.16,yf+.42))*(1-smooth(z,.30,.42)); P-=N_*(g_*mk*.034)[:,None]; P+=N_*(sum(np.exp(-((u_-k)/.16)**2) for k in(-.74,-.25,.25,.74))*mk*.012)[:,None]
 np.savez(R_+"src/misc.npz",dz=DZ)
 at=me.attributes.new("truffe","FLOAT","POINT"); at.data.foreach_set("value",nose.astype(np.float32))
+# ---------- 2c. profil, mesuré sur ses deux photos de côté : arcade et front plus en avant, babines droites, oreilles plus grandes ----------
+ax,y_,z=np.abs(P[:,0]),P[:,1],P[:,2]; loin=smooth(eyecoords(P)[2],.185,.34); devant=smooth(-y_,3.05,3.45)
+P[:,1]-=(.085*np.exp(-((z-4.20)/.17)**2)*(1-smooth(ax,.30,.60))+.040*np.exp(-((z-4.40)/.12)**2)*(1-smooth(ax,.25,.50)))*devant*loin      # front
+P[:,1]-=.022*np.exp(-(((ax-.24)/.17)**2+((z-4.13)/.075)**2))*devant*loin      # arcades
+P[:,1]-=.045*np.exp(-((ax/.24)**2+((z-3.47)/.13)**2))*smooth(-y_,3.72,3.98)      # babines et menton
+P[:,2]-=.022*np.exp(-((ax/.30)**2+((y_+3.25)/.30)**2))*smooth(z,4.25,4.45)      # dessus du crâne plus plat
+bo=np.stack([ax,y_,z],1)-np.array([.44,-3.24,4.50]); axe=np.array([.36,-.24,.90]); axe/=np.linalg.norm(axe); h_=bo@axe; k_=smooth(h_,-.02,.40)*smooth(ax,.20,.34)*(y_<-2.85)*(z>4.35)
+ce=np.array([.44,-3.24,4.50])+np.clip(h_,0,1)[:,None]*axe; la=np.stack([ax,y_,z],1)-ce; dp=(la*.11+axe*(.085*np.clip(h_,0,.6)/.5)[:,None]+np.array([-.035,-.030,0]))*k_[:,None]; P+=dp*np.stack([np.sign(P[:,0]),np.ones(len(P)),np.ones(len(P))],1)
 # ---------- 3. entaille, oreille gauche, bord externe près de la pointe ----------
 eL=(P[:,0]>.35)&(P[:,2]>4.35); tip=P[eL][P[eL][:,2].argmax()]; print("pointe oreille",tip)
 band=eL&(P[:,2]<tip[2]-.02)&(P[:,2]>tip[2]-.30); 

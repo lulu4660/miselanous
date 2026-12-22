@@ -2,6 +2,17 @@ extends Node3D
 ## La pièce de Wisti : décor, lumière, caméra et gestes du joueur.
 
 const CHEMIN := "user://wisti.cfg"
+## Du téléphone modeste au plus puissant :
+## couches de duvet, paquets de mèches, largeur de l'image 3D, anticrénelage, fond flou.
+const ETAGES := [
+	[0, 1, 600, 2, false],
+	[0, 2, 720, 2, false],
+	[0, 2, 900, 2, true],
+	[1, 2, 1080, 2, true],
+	[2, 2, 1080, 4, true],
+	[2, 3, 1080, 4, true],
+	[4, 3, 1440, 4, true],
+]
 
 var chat: Chat
 var piece: Piece
@@ -25,6 +36,7 @@ var _t_vibre := 0.0
 var _t_images := 0.0
 var _images := 0
 var _finesse := 3
+var _essais := 0
 var _plafond := 6
 var _etincelles: CPUParticles3D
 var _bouton: Button
@@ -33,6 +45,7 @@ var _flou: CameraAttributesPractical
 
 
 func _ready() -> void:
+	Engine.max_fps = 60  # régulier plutôt que rapide, et le téléphone chauffe moins
 	piece = Piece.new()
 	add_child(piece)
 	chat = Chat.new()
@@ -70,6 +83,10 @@ func _notification(quoi: int) -> void:
 		]
 	):
 		_sauve()
+	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
+		_essais = 0
+		_t_images = 0.0
+		_images = 0
 
 
 func _charge() -> void:
@@ -79,6 +96,7 @@ func _charge() -> void:
 		_menu.son = bool(f.get_value("reglages", "son", true))
 		_menu.vibrations = bool(f.get_value("reglages", "vibrations", true))
 		_menu.applique()
+		_finesse = clampi(int(f.get_value("reglages", "finesse", 3)), 0, ETAGES.size() - 1)
 
 
 func _sauve() -> void:
@@ -88,6 +106,7 @@ func _sauve() -> void:
 	f.set_value("wisti", "affection", chat.affection)
 	f.set_value("reglages", "son", _menu.son)
 	f.set_value("reglages", "vibrations", _menu.vibrations)
+	f.set_value("reglages", "finesse", _finesse)
 	f.save(CHEMIN)
 
 
@@ -353,29 +372,34 @@ func _sur_content(p: Vector3) -> void:
 		_etincelles.restart()
 
 
-## Allège l'image si le téléphone peine : d'abord la finesse, puis l'épaisseur de la fourrure.
+## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.
 func _adapte(delta: float) -> void:
 	_t_images += delta
 	_images += 1
-	if _t_images < 2.0:
+	# au début on juge vite ; ensuite, sans se presser
+	if _t_images < (1.0 if _essais < 8 else 3.0):
 		return
 	var ips := _images / _t_images
 	_t_images = 0.0
 	_images = 0
-	var vue := get_viewport()
-	if ips < 42.0:
-		_plafond = maxi(0, _finesse - 1)
-		if vue.scaling_3d_scale > 0.75:
-			vue.scaling_3d_scale -= 0.125
-		elif _finesse > 0:
-			regle_qualite(_finesse - 1)
-	elif ips > 56.0 and _finesse < _plafond:
+	_essais += 1
+	if _essais == 1:
+		return  # la première seconde sert à charger, elle ne compte pas
+	if ips < 50.0 and _finesse > 0:
+		_plafond = _finesse - 1
+		regle_qualite(_finesse - (2 if ips < 30.0 and _finesse > 1 else 1))
+	elif ips > 58.0 and _finesse < _plafond:
 		regle_qualite(_finesse + 1)
 
 
-## De 0 (téléphone modeste) à 6 (tout) : poils, tapis et flou d'arrière-plan.
+## De 0 (téléphone modeste) à 6 (tout) : voir ETAGES.
 func regle_qualite(niveau: int) -> void:
-	_finesse = niveau
-	chat.qualite(niveau)
-	piece.qualite(niveau)
-	_flou.dof_blur_far_enabled = niveau >= 2
+	_finesse = clampi(niveau, 0, ETAGES.size() - 1)
+	var e: Array = ETAGES[_finesse]
+	chat.pelage(e[0], e[1])
+	piece.qualite(_finesse)
+	_flou.dof_blur_far_enabled = e[4]
+	var vue := get_viewport()
+	vue.msaa_3d = Viewport.MSAA_4X if e[3] == 4 else Viewport.MSAA_2X
+	# les écrans très fins n'ont pas besoin de tous leurs points pour la 3D
+	vue.scaling_3d_scale = clampf(float(e[2]) / maxf(1.0, get_window().size.x), 0.4, 1.0)

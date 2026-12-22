@@ -6,7 +6,7 @@ varying float v_fin;
 void vertex() {
 	float dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	VERTEX += NORMAL * max(px * 0.62 - 0.00016, 0.0);
+	VERTEX += NORMAL * max(px * 0.78 - 0.00016, 0.0);
 	v_fin = clamp(0.0006 / px, 0.60, 1.0);
 }
 void fragment() {

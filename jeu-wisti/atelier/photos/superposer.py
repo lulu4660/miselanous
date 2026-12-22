@@ -2,7 +2,7 @@
 # superposer.py A E … : planche « photo | jeu | moitié-moitié | contour du modèle sur la photo »
 import os,sys,json,numpy as np
 M=os.path.dirname(os.path.abspath(__file__))+"/"; S=M+"../out/"; os.makedirs(S,exist_ok=True)
-CADRE={"A":("77b43284",(20,560,1320,1860)),"B":("88e8db90",(150,650,1449,1949)),"C":("11a0bd46",(180,300,1080,1200)),"D":("5daa0835",(480,640,1530,1690)),"E":("c2144c4f",(480,900,1280,1700)),"F":("1317c0da",(230,580,1230,1580)),"T":("3d44772d",(199,200,1449,1450))}
+CADRE={"A":("77b43284",(20,560,1320,1860)),"B":("88e8db90",(150,650,1449,1949)),"C":("11a0bd46",(180,300,1080,1200)),"D":("5daa0835",(480,640,1530,1690)),"E":("c2144c4f",(480,900,1280,1700)),"F":("1317c0da",(230,580,1230,1580)),"T":("3d44772d",(199,200,1449,1450)),"P":("7ce2c3f7",(400,150,1650,1400))}
 def cameras():
     from scipy.spatial.transform import Rotation as Ro
     R=np.load(M+"cameras.npz"); C0=np.array([0,-3.6,3.8]); g=lambda v:[float(v[0]),float(v[2]),float(-v[1])]; o={}

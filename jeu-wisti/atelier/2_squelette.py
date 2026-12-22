@@ -1,4 +1,4 @@
-import bpy,bmesh,numpy as np,math
+import bpy,bmesh,numpy as np,math,sys
 from mathutils import Vector,Matrix
 import os
 R_=os.path.dirname(os.path.abspath(__file__))+"/"
@@ -7,28 +7,25 @@ rng=np.random.default_rng(7)
 def smooth(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 e=np.load(R_+"src/eye.npz"); C=e["c"]; r=float(e["r"]); f,lat,up,T=e["f"],e["lat"],e["up"],float(e["TILT"])
 P=np.array([v.co for v in me.vertices]); n=len(P); N=np.array([v.normal for v in me.vertices])
-names=[g.name for g in ob.vertex_groups]; W0={k:np.zeros(n) for k in names}
+sys.path.insert(0,R_); import ossature,poids_peau
+# ---------- squelette (ossature.py) : nom -> (parent, tête, queue) ----------
+B=ossature.os_corps(); corps_=[k for k in B]
+def monte(B):
+    arm=bpy.data.armatures.new("Squelette"); ao=bpy.data.objects.new("Squelette",arm); sc.collection.objects.link(ao); bpy.context.view_layer.objects.active=ao; bpy.ops.object.mode_set(mode="EDIT")
+    for k,(p,h,t) in B.items():
+        b=arm.edit_bones.new(k); b.head=h; b.tail=t; b.use_deform=k!="racine"
+        if p: b.parent=arm.edit_bones[p]
+    return arm,ao
+# poids par diffusion de chaleur, sur la peau seule, puis très lissés (poids_peau.py)
+ob.vertex_groups.clear(); arm,ao=monte(B); bpy.ops.object.mode_set(mode="OBJECT"); bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active=ao; bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+Wc=np.zeros((n,len(corps_))); gi_={g.index:corps_.index(g.name) for g in ob.vertex_groups}
 for v in me.vertices:
-    for g in v.groups: W0[names[g.group]][v.index]=g.weight
-g=lambda k: next(W0[x] for x in names if x.startswith("Bone."+k+"_") or (k=="01" and x=="Bone_01"))
-tot=sum(W0.values()); 
-# ---------- squelette ----------
-B={} # nom: (parent, tête, queue)
-sp=[("bassin",(1.45,3.28)),("dos1",(.75,3.26)),("dos2",(.0,3.16)),("dos3",(-.75,3.12)),("cou1",(-1.55,3.2)),("cou2",(-2.15,3.48)),("tete",(-2.82,3.92))]
-end=(-4.25,3.75)
-B["racine"]=(None,(0,0,0),(0,-.5,0)); prev="racine"
-for i,(k,p) in enumerate(sp):
-    q=sp[i+1][1] if i+1<len(sp) else end; B[k]=(prev,(0,*p),(0,*q)); prev=k
-tl=[(1.45,3.40),(1.95,3.30),(2.5,3.02),(3.05,2.68),(3.55,2.22),(4.02,1.80),(4.45,1.52),(4.97,1.22)]
-for i in range(7): B[f"queue{i+1}"]=("bassin" if i==0 else f"queue{i}",(0,*tl[i]),(0,*tl[i+1]))
+    for g in v.groups: Wc[v.index,gi_[g.group]]=g.weight
+print("sans poids",int((Wc.sum(1)<.5).sum())); aretes=np.array([e.vertices for e in me.edges]); np.savez(R_+"out/chair.npz",V=P,F=np.array([list(p.vertices) for p in me.polygons],object),E=aretes,W=Wc,nm=np.array(corps_)); Wc=poids_peau.poids(P,aretes,Wc,corps_)
+ob.modifiers.clear(); ob.parent=None; ob.vertex_groups.clear(); bpy.data.objects.remove(ao); bpy.data.armatures.remove(arm)
 for s_,S in((1,"L"),(-1,"R")):
-    x=lambda a,b,c:(a*s_,b,c)
-    B["epaule."+S]=("dos3",x(.38,-1.80,3.00),x(.46,-1.78,2.00)); B["avantbras."+S]=("epaule."+S,x(.46,-1.78,2.00),x(.40,-2.03,.52)); B["main."+S]=("avantbras."+S,x(.40,-2.03,.52),x(.36,-2.18,.12)); B["doigts."+S]=("main."+S,x(.36,-2.18,.12),x(.36,-2.55,.08))
-    B["cuisse."+S]=("bassin",x(.36,1.18,2.98),x(.44,.78,1.92)); B["jambe."+S]=("cuisse."+S,x(.44,.78,1.92),x(.34,1.98,1.12)); B["meta."+S]=("jambe."+S,x(.34,1.98,1.12),x(.31,1.93,.20)); B["pied."+S]=("meta."+S,x(.31,1.93,.20),x(.31,1.42,.08))
-    B["oreille."+S]=("tete",x(.42,-3.25,4.42),x(.68,-3.45,4.95))
-    c=C*[s_,1,1]; F_=f*[s_,1,1]; L_=lat*[s_,1,1]; U_=up*[s_,1,1]
-    B["oeil."+S]=("tete",tuple(c),tuple(c+F_*.25))
-    B["paupH."+S]=("tete",tuple(c),tuple(c+F_*.25)); B["paupB."+S]=("tete",tuple(c),tuple(c+F_*.25))
+    c=C*[s_,1,1]; F_=f*[s_,1,1]
+    for k in("oeil.","paupH.","paupB."): B[k+S]=("tete",tuple(c),tuple(c+F_*.25))
 # ---------- paupières (calottes sur la sphère de l'oeil) ----------
 hw,hu_,hl_,ex_,ey_=e["ouv"]; off=.02; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
 def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**ex_)**(1/ey_)
@@ -53,59 +50,27 @@ for s_,S in((1,"L"),(-1,"R")):
 bm.to_mesh(me); bm.free()
 P=np.array([v.co for v in me.vertices]); nt=len(P)
 # ---------- poids ----------
-W={k:np.zeros(nt) for k in B}
-def S_(t,c,wd): return 1/(1+np.exp(-(t-c)/wd))
-Pn=P[:n]
-def chain(mask,pts,bones,wd):
-    pts=np.array(pts); q=Pn[:,1:]; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts,axis=0),axis=1))]; best=np.full(n,1e9); t=np.zeros(n)
-    for i in range(len(pts)-1):
-        a,b=pts[i],pts[i+1]; u=((q-a)@(b-a))/((b-a)@(b-a)); lo=-9 if i==0 else 0; hi=9 if i==len(pts)-2 else 1; uc=np.clip(u,lo,hi); d=np.linalg.norm(q-(a+uc[:,None]*(b-a)),axis=1); m=d<best; best[m]=d[m]; t[m]=(L[i]+uc*(L[i+1]-L[i]))[m]
-    cut=[1.]+[None]*len(bones)
-    prev=np.ones(n)
-    for i,b in enumerate(bones):
-        nx=S_(t,L[i+1],wd) if i<len(bones)-1 else np.zeros(n); W[b][:n]+=mask*np.maximum(prev-nx,0); prev=np.minimum(prev,nx)
-torso=g("01")+g("001")+g("002")+g("003")
-chain(torso,[p for _,p in sp]+[(-3.4,4.0)],["bassin","dos1","dos2","dos3","cou1","cou2","tete"],.13)
-tail=sum(g(k) for k in("005","006","007","008","009","010"))
-chain(tail,tl,[f"queue{i}" for i in range(1,8)],.09)
-# fondu base de queue -> bassin
-kq=smooth(-Pn[:,1],-1.95,-1.35)*tail; q1=W["queue1"][:n]*kq/np.maximum(tail,1e-6); W["queue1"][:n]-=q1; W["bassin"][:n]+=q1
-W["tete"][:n]+=g("004")
-for S,a,b_ in(("L",("015","016","017","018"),("011","012","013","014")),("R",("019","020","021","022"),("023","024","025","026"))):
-    W["epaule."+S][:n]+=g(a[0]); fa=g(a[1])+g(a[2]); k=1-S_(Pn[:,2],.55,.06); W["avantbras."+S][:n]+=fa*(1-k); W["main."+S][:n]+=fa*k
-    paw=g(a[3]); k=smooth(-Pn[:,1],2.12,2.36); W["doigts."+S][:n]+=paw*k; W["main."+S][:n]+=paw*(1-k)
-    W["cuisse."+S][:n]+=g(b_[0]); W["jambe."+S][:n]+=g(b_[1]); W["meta."+S][:n]+=g(b_[2]); W["pied."+S][:n]+=g(b_[3])
-    sx=1 if S=="L" else -1; base=Pn-np.array([.42*sx,-3.25,4.42]); ax_=np.array([.40*sx,-.2,.9]); ax_/=np.linalg.norm(ax_)
-    k=smooth(base@ax_,-.04,.14)*smooth(Pn[:,0]*sx,.18,.32)*(Pn[:,1]<-2.9); mv=W["tete"][:n]*k; W["tete"][:n]-=mv; W["oreille."+S][:n]+=mv
+M=np.zeros((len(B),nt)); lB=list(B)
+for i,k in enumerate(corps_): M[lB.index(k),:n]=Wc[:,i]
 for S in"LR":
     for k in("paupH.","paupB."):
         gi=ob.vertex_groups[k+S].index
         for v in me.vertices[n:]:
             for x in v.groups:
-                if x.group==gi: W[k+S][v.index]=1.
-M=np.stack([W[k] for k in B]); M/=np.maximum(M.sum(0),1e-9)
-# adoucit les poids le long de la peau, surtout au cou et aux aines
-ev=np.array([e.vertices for e in me.edges]); ev=ev[(ev<n).all(1)]; dg=np.bincount(ev.ravel(),minlength=n).astype(float)
-def vois(m): return np.stack([np.bincount(ev[:,0],q[ev[:,1]],n)+np.bincount(ev[:,1],q[ev[:,0]],n) for q in m])
-yy=-Pn[:,1]; cou=smooth(yy,1.2,1.7)*(1-smooth(yy,3.05,3.45))*smooth(Pn[:,2],1.9,2.4)*(1-smooth(Pn[:,2],4.1,4.35)); poitr=smooth(yy,1.25,1.75)*smooth(Pn[:,2],1.25,1.75)*(1-smooth(Pn[:,2],3.2,3.6)); hanche=np.exp(-((Pn[:,1]-.95)/.6)**2)*smooth(Pn[:,2],1.4,1.8)
-for it in range(200):
-    a_=np.where(it<6,.5,np.where(it<24,np.maximum(np.maximum(cou,poitr),hanche)*.6,np.maximum(cou*(it<70),poitr)*.6)); a_=np.where(dg>0,a_,0.)
-    M[:,:n]=M[:,:n]*(1-a_)+vois(M[:,:n])/np.maximum(dg,1)*a_
-top=np.sort(M,axis=0)[-5]; M=np.maximum(M-top,0);   # quatre os au plus par point, sans saut entre voisins
-M/=np.maximum(M.sum(0),1e-9); print("sans poids",int((M.sum(0)<.5).sum()))
+                if x.group==gi: M[lB.index(k+S),v.index]=1.
+M/=np.maximum(M.sum(0),1e-9)
 ob.vertex_groups.clear()
 for i,k in enumerate(B):
     vg=ob.vertex_groups.new(name=k)
     for v in np.nonzero(M[i]>.003)[0]: vg.add([int(v)],float(M[i,v]),"REPLACE")
 # ---------- armature ----------
-arm=bpy.data.armatures.new("Squelette"); ao=bpy.data.objects.new("Squelette",arm); sc.collection.objects.link(ao); bpy.context.view_layer.objects.active=ao; bpy.ops.object.mode_set(mode="EDIT")
-for k,(p,h,t) in B.items():
-    b=arm.edit_bones.new(k); b.head=h; b.tail=t
-    if p: b.parent=arm.edit_bones[p]
+arm,ao=monte(B)
+for k in B:
+    b=arm.edit_bones[k]
     if k.startswith(("paup","oeil")):
         s_=1 if k.endswith("L") else -1; b.align_roll(Vector(upT*[s_,1,1]))   # axe X local = axe latéral de la paupière
     elif k.startswith("oreille"): b.align_roll(Vector((0,-1,0)))
-    elif k.startswith(("epaule","avantbras","main","doigts","cuisse","jambe","meta","pied")): b.align_roll(Vector((0,-1,0)) if not k.startswith(("doigts","pied")) else Vector((0,0,1)))
+    elif k.startswith(("omo","epaule","avantbras","main","doigts","cuisse","jambe","meta","pied")): b.align_roll(Vector((0,-1,0)) if not k.startswith(("doigts","pied")) else Vector((0,0,1)))
     else: b.align_roll(Vector((0,0,1)))
 bpy.ops.object.mode_set(mode="OBJECT")
 ob.parent=ao; mod=ob.modifiers.new("Squelette","ARMATURE"); mod.object=ao

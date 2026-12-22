@@ -5,19 +5,21 @@ W=os.path.dirname(os.path.abspath(__file__))+"/"; S=Surface(W+"out/sans_poils.gl
 c=S.cf; tete=(c[:,2]>.30)&(c[:,1]>.30); L_=S.face(S.Lg); nue=S.face(S.Nue); k2=S.face(S.K)[:,0]; oreille=tete&(c[:,1]>.432)&(np.abs(c[:,0])>.034); dessous=S.fn[:,1]<-.55
 os_=[S.J["nodes"][i]["name"] for i in S.J["skins"][0]["joints"]]; lv=np.array([1. if "paup" in o else 0. for o in os_]); paup=((lv[S.A["JOINTS_0"].astype(int)]*S.A["WEIGHTS_0"]).sum(1))[S.F].max(1)>.3
 long_=np.where(oreille,np.minimum(L_,.0060),np.maximum(L_,.0026)); large=np.where(tete,np.interp(long_,[.003,.012],[.00070,.0012]),np.interp(long_,[.005,.016],[.00102,.0017]))
+fo_=np.load(W+"out/formes.npz"); aire=lambda X:np.linalg.norm(np.cross(X[fo_["T"][:,1]]-X[fo_["T"][:,0]],X[fo_["T"][:,2]]-X[fo_["T"][:,0]]),axis=1); r0=aire(fo_["V"]); et=np.max([aire(y)/np.maximum(r0,1e-7) for y in fo_["Y"]],0); m_=fo_["V"][fo_["T"]].mean(1); m_=np.stack([m_[:,0],m_[:,2],-m_[:,1]],1)*.1
+etire=np.clip(np.median(et[cKDTree(m_).query(c,8)[1]],1),1,2.4)**.9; etire[tete]=1      # plus serrées là où la peau s'étire dans une posture (cuisse assise, dos rond)
 def nappe(nb,couv):      # nb mèches réparties pour couvrir partout pareil
-    d=S.ar*couv/(long_*large)*(nue<.35)*~paup*np.where(dessous&~tete,.45,1.); t,p=S.tire(nb,d); return t,p
+    d=S.ar*couv*etire/(long_*large)*(nue<.35)*~paup*np.where(dessous&~tete,.45,1.); t,p=S.tire(nb,d); return t,p
 couv=np.where(tete,np.where(oreille,.9,1.55),1.); D_=[]
-NB=int(os.environ.get("MECHES",64000)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*rng.uniform(.8,1.25,NB)
+NB=int(os.environ.get("MECHES",36000)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*1.32*rng.uniform(.8,1.25,NB)
 # grandes mèches : les poils voisins penchent ensemble et leurs pointes se rejoignent
 def groupes(n):
     tg,pg=S.tire(n,S.ar*np.where(tete,4.,1.)); return cKDTree(pg),pg,rng.random(n),rng.normal(0,1,n)
 A1,P1,g1,a1=groupes(16000); A2,P2,g2,a2=groupes(120000)
 def biais(p): i,j=A1.query(p,workers=-1)[1],A2.query(p,workers=-1)[1]; return i,.55*g1[i]+.45*g2[j],a1[i]*.09+a2[j]*.06
 i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.17,.34,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.45
-nbs=9000; ts,ps=S.tire(nbs,S.ar*np.where(tete,5.,1.)*(nue<.35)*~paup); Ls=long_[ts]*rng.uniform(1.1,1.6,nbs); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.45      # poils de garde, seuls, plus relevés
-C=S.C; bord=np.abs(c[:,0]); tt,pt=S.tire(3200,S.ar*(S.face(C[:,1:2])[:,0]>.25)*np.exp(-((bord-(.0455+(c[:,1]-.44)*.45))/.0075)**2)*(c[:,1]<.468)+1e-15); nt=len(tt)      # touffe claire dans l'oreille
-ment=np.exp(-((c[:,0]/.024)**2+((c[:,1]-.322)/.013)**2))*(c[:,2]>.350); tm,pm=S.tire(1500,S.ar*ment*(nue<.35)+1e-15); nm=len(tm)      # menton duveteux
+nbs=5500; ts,ps=S.tire(nbs,S.ar*np.where(tete,5.,1.)*(nue<.35)*~paup); Ls=long_[ts]*rng.uniform(1.1,1.6,nbs); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.45      # poils de garde, seuls, plus relevés
+C=S.C; bord=np.abs(c[:,0]); tt,pt=S.tire(2400,S.ar*(S.face(C[:,1:2])[:,0]>.25)*np.exp(-((bord-(.0455+(c[:,1]-.44)*.45))/.0075)**2)*(c[:,1]<.468)+1e-15); nt=len(tt)      # touffe claire dans l'oreille
+ment=np.exp(-((c[:,0]/.024)**2+((c[:,1]-.322)/.013)**2))*(c[:,2]>.350); tm,pm=S.tire(1000,S.ar*ment*(nue<.35)+1e-15); nm=len(tm)      # menton duveteux
 NJ=int(S.A["JOINTS_0"].max())+1
 def bloc(t,p,L,la,leve,ton,bi,blanc,seg,col,i=None,tire=0.):
     n=len(t); tr=S.trace(t,p,L,seg,bi+rng.normal(0,.07,n)); pts=[]
@@ -36,17 +38,41 @@ def bloc(t,p,L,la,leve,ton,bi,blanc,seg,col,i=None,tire=0.):
     m=2*(seg+1); f=np.array([q for k in range(seg) for q in((2*k,2*k+1,2*k+2),(2*k+1,2*k+3,2*k+2))]); I=(np.arange(n)[:,None,None]*m+f[None]).reshape(n,-1)
     r=lambda X:np.stack(X,1).reshape(n*m,-1)
     # chaque point de la mèche suit la peau juste sous lui : quand il s'assoit, le poil se plie avec le poitrail
-    js,ws=[],[]
+    js,ws,ft,fb=[],[],[],[]
     for ti,pi,_,_ in tr:
-        wt=np.clip(S.bary(ti,pi),0,1); J=S.A["JOINTS_0"][S.F[ti]].reshape(n,12); wj=(S.A["WEIGHTS_0"][S.F[ti]]*wt[:,:,None]).reshape(n,12); M=np.zeros((n,NJ),np.float32); np.add.at(M,(np.repeat(np.arange(n),12),J.ravel()),wj.ravel()); o=np.argsort(-M,1)[:,:4]; w4=np.take_along_axis(M,o,1); w4/=w4.sum(1)[:,None]; js+=[o.astype(np.uint8)]*2; ws+=[w4]*2
-    return dict(P=r(P),N=r(N),T=r(T),U=r(U),U2=r(U2),K=r(K),J=np.stack(js,1).reshape(n*m,4),W=r(ws),I=I,n=n,m=m)
+        wt=np.clip(S.bary(ti,pi),0,1); J=S.A["JOINTS_0"][S.F[ti]].reshape(n,12); wj=(S.A["WEIGHTS_0"][S.F[ti]]*wt[:,:,None]).reshape(n,12); M=np.zeros((n,NJ),np.float32); np.add.at(M,(np.repeat(np.arange(n),12),J.ravel()),wj.ravel()); o=np.argsort(-M,1)[:,:4]; w4=np.take_along_axis(M,o,1); w4/=w4.sum(1)[:,None]; js+=[o.astype(np.uint8)]*2; ws+=[w4]*2; ft+=[ti]*2; fb+=[wt]*2
+    return dict(P=r(P),N=r(N),T=r(T),U=r(U),U2=r(U2),K=r(K),J=np.stack(js,1).reshape(n*m,4),W=r(ws),FT=np.stack(ft,1).reshape(n*m),FB=r(fb),I=I,n=n,m=m)
 z=lambda n:np.zeros(n); B=[]; court=L<.0075; ic=rng.integers(0,COL,NB).astype(float); tire=np.where(te,.08,.20)
 def pris(m,seg,q): i=np.nonzero(m)[0]; return [(bloc(t[i],p[i],L[i],la[i],leve[i],ton[i],bi[i],z(len(i)),seg,ic[i],i1[i],tire[i][:,None]),q)]
 rang=rng.random(NB); niv=np.where(rang<.45,0,np.where(rang<.75,1,2))
-for q in range(3): B+=pris(court&(niv==q),2,q)+pris(~court&(niv==q),3,q)
-bl=(rng.random(nbs)<.006)*rng.uniform(.3,.8,nbs); B.append((bloc(ts,ps,Ls,ls,les,tos,bis,bl,3,np.full(nbs,float(COL))),0))
-B.append((bloc(tt,pt,rng.uniform(.008,.021,nt),np.full(nt,.00020),rng.uniform(.10,.35,nt),rng.random(nt),rng.normal(0,.12,nt),rng.uniform(.10,.50,nt)**1.6,3,np.full(nt,float(COL))),0))
-B.append((bloc(tm,pm,rng.uniform(.006,.011,nm),np.full(nm,.00017),rng.uniform(.30,.60,nm),rng.random(nm),rng.normal(0,.15,nm),rng.uniform(0,.2,nm),3,np.full(nm,float(COL))),0))
+for q in range(3): B+=pris(court&(niv==q),2,q)+pris(~court&(niv==q),2,q)
+bl=(rng.random(nbs)<.006)*rng.uniform(.3,.8,nbs); B.append((bloc(ts,ps,Ls,ls,les,tos,bis,bl,2,np.full(nbs,float(COL))),0))
+B.append((bloc(tt,pt,rng.uniform(.008,.021,nt),np.full(nt,.00020),rng.uniform(.10,.35,nt),rng.random(nt),rng.normal(0,.12,nt),rng.uniform(.10,.50,nt)**1.6,2,np.full(nt,float(COL))),0))
+B.append((bloc(tm,pm,rng.uniform(.006,.011,nm),np.full(nm,.00017),rng.uniform(.30,.60,nm),rng.random(nm),rng.normal(0,.15,nm),rng.uniform(0,.2,nm),2,np.full(nm,float(COL))),0))
+# ---------- formes : dans chaque grande posture, la peau et les poils rejoignent la chair idéale (6b_chair.py)
+fo=np.load(W+"out/formes.npz"); FORMES=[str(x) for x in fo["noms"]]; gl=lambda X:np.stack([X[...,0],X[...,2],-X[...,1]],-1)      # Blender -> Godot
+tr_=np.array([[1,0,0],[0,0,1],[0,-1,0.]]); fV=gl(fo["V"])*.1; dq,iq=cKDTree(fV).query(S.V); libre=dq<2e-5; ios=[os_.index(str(k)) for k in fo["os"]]
+def moy_(X): i=np.unique(np.round(S.V*1e5).astype(int),axis=0,return_inverse=True)[1].ravel(); o=np.zeros((i.max()+1,3)); np.add.at(o,i,X); return nrm(o)[i]      # points dédoublés par les UV : même valeur
+def pose(k):
+    R=np.tile(np.eye(3),(len(os_),1,1)); t=np.zeros((len(os_),3)); R[ios]=tr_@fo["R"][k]@tr_.T; t[ios]=gl(fo["t"][k])*.1; h=os_.index("tete")
+    for i,x in enumerate(os_):
+        if x.startswith(("oeil","paup")): R[i],t[i]=R[h],t[h]
+    return R,t
+def melange(R,t,J,Wj): Wj=Wj/np.maximum(Wj.sum(1),1e-9)[:,None]; return np.einsum("nk,nkij->nij",Wj,R[J]),np.einsum("nk,nki->ni",Wj,t[J])
+def au_repos(M,t,V,X):      # le déplacement, avant l'armature, qui amène V en X après elle
+    d=X-np.einsum("nij,nj->ni",M,V)-t; A=np.einsum("nki,nkj->nij",M,M)+.03*np.eye(3); e=np.linalg.solve(A,np.einsum("nki,nk->ni",M,d)[...,None])[...,0]; l=np.linalg.norm(e,axis=1)[:,None]; return V+e*np.minimum(1,.050/np.maximum(l,1e-6))      # jamais plus de 5 cm : l'épaule d'une patte levée ne doit pas exploser
+def dir_repos(M,X): A=np.einsum("nki,nkj->nij",M,M)+.03*np.eye(3); return nrm(np.linalg.solve(A,np.einsum("nki,nk->ni",M,X)[...,None])[...,0])
+def repere(N,D): D=nrm(D-N*(D*N).sum(1)[:,None]); return np.stack([N,D,np.cross(N,D)],2)
+Sj,Sw=S.A["JOINTS_0"].astype(int),S.A["WEIGHTS_0"].astype(float); Sw=Sw/np.maximum(Sw.sum(1),1e-9)[:,None]; peau=[]
+for k in range(len(FORMES)):
+    R,t=pose(k); M,tt=melange(R,t,Sj,Sw); X=np.einsum("nij,nj->ni",M,S.V)+tt; X[libre]=gl(fo["Y"][k])[iq[libre]]*.1; f=np.cross(X[S.F[:,1]]-X[S.F[:,0]],X[S.F[:,2]]-X[S.F[:,0]]); N=np.zeros_like(X); [np.add.at(N,S.F[:,i],f) for i in range(3)]; N=moy_(N)
+    G=np.einsum("ni,nj->nij",X[S.F[:,1]]-X[S.F[:,0]],S.g1)+np.einsum("ni,nj->nij",X[S.F[:,2]]-X[S.F[:,0]],S.g2); D=np.zeros_like(X); [np.add.at(D,S.F[:,i],np.einsum("nij,nj->ni",G,S.Fl[S.F[:,i]])*S.ar[:,None]) for i in range(3)]; D=moy_(D)      # sens du poil entraîné par la peau
+    lid=~libre; N[lid]=nrm(np.einsum("nij,nj->ni",M[lid],S.Nm[lid])); D[lid]=nrm(np.einsum("nij,nj->ni",M[lid],S.Fl[lid])); Fr=repere(N,D); peau.append((R,t,X,Fr)); print(FORMES[k],"peau déplacée de",(np.linalg.norm(X-np.einsum("nij,nj->ni",M,S.V)-tt,axis=1)*1e3).mean().round(2),"mm")
+F0=repere(S.Nm,S.Fl)
+def formes_peau(k): R,t,X,Fr=peau[k]; M,tt=melange(R,t,Sj,Sw); return au_repos(M,tt,S.V,X),dir_repos(M,Fr[:,:,0]),dir_repos(M,Fr[:,:,1])
+def formes_poils(k,P,N,T,J,Wj,ft,fb):
+    R,t,X,Fr=peau[k]; tri=S.F[ft]; b=fb/fb.sum(1)[:,None]; pied0=np.einsum("nk,nki->ni",b,S.V[tri]); pied=np.einsum("nk,nki->ni",b,X[tri]); a=np.einsum("nk,nkij->nij",b,F0[tri]); c=np.einsum("nk,nkij->nij",b,Fr[tri]); a=repere(nrm(a[:,:,0]),a[:,:,1]); c=repere(nrm(c[:,:,0]),c[:,:,1]); Q=c@a.transpose(0,2,1)
+    M,tt=melange(R,t,J.astype(int),Wj); return au_repos(M,tt,P,pied+np.einsum("nij,nj->ni",Q,P-pied0)),dir_repos(M,np.einsum("nij,nj->ni",Q,N)),dir_repos(M,np.einsum("nij,nj->ni",Q,T[:,:3]))
 # ---------- ajout au GLB
 J=S.J; blob=bytearray(S.D[:J["buffers"][0]["byteLength"]]); ref=[i for i,q in enumerate(J["nodes"]) if q.get("mesh")==S.mi][0]; total=0; nv=0
 u16=lambda X:(np.clip(X,0,1)*65535+.5).astype("<u2")      # deux fois plus léger, sans perte visible
@@ -56,10 +82,23 @@ def add(X,ty,ct,tgt):
     if ct==5123: a["normalized"]=True
     if ty=="VEC3" and tgt==34962: a["min"]=X.min(0).tolist();a["max"]=X.max(0).tolist()
     J["accessors"].append(a); return len(J["accessors"])-1
+def creux(X,vit):      # accesseur « creux » : on n'écrit que les points qui bougent
+    i=np.nonzero(vit)[0].astype("<u4"); v=[]; q=X[i].astype("<f4")
+    for Y in(i,q):
+        while len(blob)%4: blob.append(0)
+        J["bufferViews"].append({"buffer":0,"byteOffset":len(blob),"byteLength":Y.nbytes}); blob.extend(Y.tobytes()); v.append(len(J["bufferViews"])-1)
+    J["accessors"].append({"componentType":5126,"count":len(X),"type":"VEC3","min":X.min(0).tolist(),"max":X.max(0).tolist(),"sparse":{"count":len(i),"indices":{"bufferView":v[0],"componentType":5125},"values":{"bufferView":v[1]}}}); return len(J["accessors"])-1
+def cibles(P,N,T,f):
+    L=[]
+    for k in range(len(FORMES)):
+        p,n,t=f(k); p,n,t=[(a-b).astype("<f4") for a,b in((p,P),(n,N),(t,T))]; vit=(np.linalg.norm(p,axis=1)>1.5e-4)|(np.linalg.norm(n,axis=1)>.06)|(np.linalg.norm(t,axis=1)>.06); [x.__setitem__(~vit,0) for x in(p,n,t)]; L.append({"POSITION":creux(p,vit),"NORMAL":creux(n,vit),"TANGENT":creux(t,vit)})
+    return L
+pm=J["meshes"][S.mi]; pm["primitives"][0]["targets"]=cibles(S.V,S.Nm,S.Fl,formes_peau); pm["extras"]={"targetNames":FORMES}; pm["weights"]=[0]*len(FORMES)
 for q in range(3):
     b=[x for x,k in B if k==q]; o=np.cumsum([0]+[len(x["P"]) for x in b]); cat=lambda k:np.concatenate([x[k] for x in b]).astype("<f4"); I=np.concatenate([(x["I"]+o[i]).reshape(-1) for i,x in enumerate(b)]); total+=len(I)//3; nv+=o[-1]
     at={"POSITION":add(cat("P"),"VEC3",5126,34962),"NORMAL":add(cat("N"),"VEC3",5126,34962),"TANGENT":add(cat("T"),"VEC4",5126,34962),"TEXCOORD_0":add(cat("U"),"VEC2",5126,34962),"TEXCOORD_1":add(u16(cat("U2")),"VEC2",5123,34962),"COLOR_0":add(u16(cat("K")),"VEC4",5123,34962),"JOINTS_0":add(np.concatenate([x["J"] for x in b]),"VEC4",5121,34962),"WEIGHTS_0":add(u16(cat("W")),"VEC4",5123,34962)}
-    J["meshes"].append({"name":f"Poils{q+1}","primitives":[{"attributes":at,"indices":add(I.astype("<u4"),"SCALAR",5125,34963)}]}); J["nodes"].append({"name":f"Poils{q+1}","mesh":len(J["meshes"])-1,"skin":J["nodes"][ref]["skin"]}); ni=len(J["nodes"])-1
+    tg=cibles(cat("P"),cat("N"),cat("T")[:,:3],lambda k:formes_poils(k,*[np.concatenate([x[c_] for x in b]).astype(float if c_ not in("J","FT") else int) for c_ in("P","N","T","J","W","FT","FB")])) if True else None
+    J["meshes"].append({"name":f"Poils{q+1}","primitives":[{"attributes":at,"indices":add(I.astype("<u4"),"SCALAR",5125,34963),"targets":tg}],"extras":{"targetNames":FORMES},"weights":[0]*len(FORMES)}); J["nodes"].append({"name":f"Poils{q+1}","mesh":len(J["meshes"])-1,"skin":J["nodes"][ref]["skin"]}); ni=len(J["nodes"])-1
     for x in J["nodes"]:
         if ref in x.get("children",[]): x["children"].append(ni)
     if ref in J["scenes"][0]["nodes"]: J["scenes"][0]["nodes"].append(ni)

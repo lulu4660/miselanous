@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 
 ## Réglage du regard droit, mesuré sur ses photos : l'iris étant au fond de l'œil, il paraît décalé.
 const REGARD_DROIT := Vector2(-0.080, 0.03)
-const COUS := [["cou1", 0.20], ["cou2", 0.28], ["tete", 0.52]]
+const COUS := [["cou1", 0.30], ["cou2", 0.32], ["tete", 0.38]]
 
 var cible := Vector3(0, 0.3, 2)  ## point regardé, en coordonnées monde
 var attention := 1.0  ## 0 = ne suit pas la cible
@@ -58,12 +58,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		d = d.normalized()
 		veut.x = wrapf(atan2(d.x, d.z) - atan2(avant.x, avant.z), -PI, PI)
 		veut.y = asin(clampf(d.y, -1, 1)) - asin(clampf(avant.y, -1, 1))
-		if absf(veut.x) > 2.0:
-			veut = Vector2.ZERO
+		# vu de côté, il ne se dévisse pas le cou : il regarde devant lui
+		veut *= 1.0 - smoothstep(1.05, 1.60, absf(veut.x))
 	veut *= attention
 	# Wisti regarde menton un peu rentré, les yeux levés vers nous
 	var port := -0.13 * attention * float(tete_droite)
-	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y + port, -0.62, 0.50)) + pousse
+	var tete := Vector2(clampf(veut.x, -0.70, 0.70), clampf(veut.y + port, -0.62, 0.50)) + pousse
 	_vitesse += ((tete - _regard) * 46.0 - _vitesse * 11.5) * minf(delta, 0.05)
 	_regard += _vitesse * minf(delta, 0.05)
 	for c in COUS:

@@ -4,10 +4,11 @@ extends Node3D
 
 signal content(position: Vector3)
 
-const COUCHES_MAX := 9
+const COUCHES_MAX := 4
 ## Du plus léger au plus beau : couches fines sur la peau, puis paquets de mèches en volume.
-const QUALITES := [[3, 1], [5, 1], [4, 2], [6, 2], [4, 3], [6, 3], [9, 3]]
 const VITESSE := 0.195
+## Chair de chaque posture (atelier/6b_chair.py) : le ventre s'étale, la cuisse se plie.
+const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte"]
 const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
 
 var squelette: Skeleton3D
@@ -26,6 +27,8 @@ var _oeil: Array[ShaderMaterial] = []
 var _jarre: ShaderMaterial
 var _meches: Array[MeshInstance3D] = []
 var _maille: MeshInstance3D
+var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
+var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _duree := 6.0
 var _cligne := 2.0
 var _pupille := 0.4
@@ -87,11 +90,13 @@ func _habille() -> void:
 		mi.extra_cull_margin = 0.3
 		if mi.name.begins_with("Wisti"):
 			_maille = mi
+			_souples.append(mi)
 			mi.material_override = _pelage[0]
 		elif mi.name.begins_with("Poils"):
 			mi.material_override = _jarre
 			_photo(_jarre, "peau_photo", peau)
 			_meches.append(mi)
+			_souples.append(mi)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mi.name.begins_with("Oeil"):
 			var o := ShaderMaterial.new()
@@ -120,16 +125,17 @@ func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
 		m.set_shader_parameter("photo", 1.0)
 
 
-func qualite(niveau: int) -> void:
-	var q: Array = QUALITES[clampi(niveau, 0, QUALITES.size() - 1)]
-	var n: int = q[0]
+## n couches de duvet sur la peau, et de 1 à 3 paquets de mèches.
+func pelage(n: int, paquets: int) -> void:
 	for i in _meches.size():
-		_meches[i].visible = i < q[1]
+		_meches[i].visible = i < paquets
+		for k in FORMES.size():
+			_meches[i].set_blend_shape_value(k, _poids[k])
 	# moins de mèches : on les élargit pour couvrir pareil
-	_jarre.set_shader_parameter("finesse", [1.6, 1.2, 1.0][q[1] - 1])
+	_jarre.set_shader_parameter("finesse", [1.6, 1.2, 1.0][paquets - 1])
 	for i in _pelage.size():
 		var m := _pelage[i]
-		m.set_shader_parameter("couche", 0.0 if i == 0 else float(i) / n)
+		m.set_shader_parameter("couche", 0.0 if i == 0 else float(i) / maxi(1, n))
 		m.next_pass = _pelage[i + 1] if i < n else null
 
 
@@ -150,6 +156,7 @@ func _process(delta: float) -> void:
 	if automatique:
 		_decide(delta)
 	_marche(delta)
+	_chair(delta)
 	_visage(delta)
 	var force := _caresse
 	for m in _pelage:
@@ -159,6 +166,39 @@ func _process(delta: float) -> void:
 		_son.volume_db = lerpf(
 			_son.volume_db, linear_to_db(clampf(plaisir * 1.1, 0.001, 0.9)), 1.0 - exp(-delta * 2.0)
 		)
+
+
+## Mélange les formes comme l'AnimationPlayer mélange les postures.
+func _chair(delta: float) -> void:
+	var d := 1.0
+	var t := 0.0
+	if anim.current_animation != "":
+		d = anim.current_animation_length
+		t = anim.current_animation_position / d
+	var veut := {}
+	match etat:
+		"assis", "couche", "ventre":
+			veut[etat] = 1.0
+		"etire":
+			veut["etire"] = _cloche(t, 0.32, 0.70)
+		"toilette":
+			veut["toilette"] = _cloche(t, 0.14, 0.86)
+			veut["assis"] = 1.0 - veut["toilette"]
+		"patte":
+			veut["patte"] = _cloche(t, 0.18, 0.80)
+			veut["assis"] = 1.0 - veut["patte"]
+	for i in FORMES.size():
+		var but: float = veut.get(FORMES[i], 0.0)
+		if _poids[i] != but:
+			_poids[i] = move_toward(_poids[i], but, delta / 0.5)
+			for m in _souples:
+				if m.visible:
+					m.set_blend_shape_value(i, _poids[i])
+
+
+## Monte jusqu'à a, reste, redescend à partir de b (comme dans atelier/postures.py).
+func _cloche(t: float, a: float, b: float) -> float:
+	return smoothstep(0.0, a, t) * (1.0 - smoothstep(b, 1.0, t))
 
 
 # ---------------------------------------------------------------- décisions
@@ -347,11 +387,14 @@ func _visage(delta: float) -> void:
 	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016
 	var crane := visage() + Vector3(0, 0.005, -0.01)
 	var tete := Vector4(crane.x, crane.y, crane.z, 0.056)
-	for m in _pelage:
+	var genoux := (_os("jambe.L") + _os("jambe.R")) * 0.5
+	var talons := (_os("meta.L") + _os("meta.R")) * 0.5
+	var cuisses := Vector4(genoux.x, genoux.y, genoux.z, _poids[0] + _poids[4] + _poids[5])
+	for m: ShaderMaterial in _pelage + ([_jarre] as Array[ShaderMaterial]):
 		m.set_shader_parameter("souffle", souffle)
 		m.set_shader_parameter("tete_monde", tete)
-	_jarre.set_shader_parameter("souffle", souffle)
-	_jarre.set_shader_parameter("tete_monde", tete)
+		m.set_shader_parameter("creux_haut", cuisses)
+		m.set_shader_parameter("creux_bas", talons)
 
 
 # ---------------------------------------------------------------- caresses
@@ -366,7 +409,7 @@ func _os(nom: String) -> Vector3:
 ## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
 func boules() -> PackedVector4Array:
 	var b := PackedVector4Array()
-	for o in [["bassin", 0.080], ["dos2", 0.082], ["cou1", 0.060], ["tete", 0.055]]:
+	for o in [["bassin", 0.086], ["dos2", 0.090], ["cou1", 0.066], ["tete", 0.055]]:
 		var p := _os(o[0])
 		b.append(Vector4(p.x, p.y, p.z, o[1]))
 	var q := _os("queue5")
@@ -394,15 +437,15 @@ func touche(origine: Vector3, dir: Vector3) -> Dictionary:
 		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
 		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
 		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
-		["cou", _os("cou1"), _os("tete"), 0.070],
-		["corps", _os("dos2"), _os("cou1"), 0.090],
-		["corps", _os("bassin"), _os("dos2"), 0.088],
+		["cou", _os("cou1"), _os("tete"), 0.074],
+		["corps", _os("dos2"), _os("cou1"), 0.098],
+		["corps", _os("bassin"), _os("dos2"), 0.096],
 		["queue", _os("queue1"), _os("queue4"), 0.026],
 		["queue", _os("queue4"), _os("queue7"), 0.024],
 	]
 	for c in ["L", "R"]:
-		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.028])
-		formes.append(["patte", _os("cuisse." + c), _os("jambe." + c), 0.055])
+		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.032])
+		formes.append(["patte", _os("cuisse." + c), _os("jambe." + c), 0.060])
 	var meilleur := {}
 	var prof := 1e9
 	for f in formes:
