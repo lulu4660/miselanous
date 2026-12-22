@@ -12,22 +12,24 @@ float bruit(vec2 p) {
 
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
-	p.y = -p.y;
+	p = -p; // x vers la droite de l'écran, y vers le haut
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float ri = r / 0.80;
 	float fibres = bruit(vec2(a * 14.0, ri * 3.0)) * 0.55 + bruit(vec2(a * 34.0, ri * 6.0)) * 0.45;
-	vec3 dedans = vec3(0.255, 0.225, 0.038);
-	vec3 dehors = vec3(0.350, 0.190, 0.028);
+	vec3 dedans = vec3(0.250, 0.240, 0.055);
+	vec3 dehors = vec3(0.330, 0.215, 0.045);
 	vec3 iris = mix(dedans, dehors, smoothstep(0.35, 0.95, ri));
 	iris *= mix(0.62, 1.18, fibres);
 	iris = mix(iris, vec3(0.40, 0.34, 0.10), smoothstep(0.25, 0.0, abs(ri - 0.60)) * 0.35);
-	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.40, 0.31)) * vec2(1.0, 1.35)) + (fibres - 0.5) * 0.09);
+	float mouchete = smoothstep(0.52, 0.78, bruit(p * 9.0 + 3.0)) * smoothstep(0.45, 0.85, ri);
+	iris = mix(iris, vec3(0.17, 0.075, 0.018), mouchete * 0.55);
+	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.47, 0.27)) * vec2(1.0, 1.35)) + (fibres - 0.5) * 0.09);
 	iris = mix(iris, vec3(0.33, 0.075, 0.008), o * tache);
 	iris *= 1.0 - smoothstep(0.86, 1.02, ri) * 0.94;
 	// pupille
-	float l = mix(0.06, 0.56, pupille);
-	float h = mix(0.62, 0.58, pupille);
+	float l = mix(0.035, 0.56, pupille);
+	float h = mix(0.42, 0.58, pupille);
 	vec2 q = abs(p) / vec2(l, h);
 	float e = pow(q.x, mix(1.25, 2.0, pupille)) + pow(q.y, mix(1.55, 2.0, pupille));
 	float noir = smoothstep(1.0 + 0.10, 1.0 - 0.06, e);

@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 
 uniform float couche : hint_range(0.0, 1.0) = 0.0;
 uniform float longueur = 0.020;
-uniform float densite = 13.0;
+uniform float densite = 17.0;
 uniform sampler2D brins : filter_linear_mipmap, repeat_enable;
 uniform vec3 racine : source_color = vec3(0.026, 0.021, 0.020);
 uniform vec3 pointe : source_color = vec3(0.066, 0.052, 0.047);
@@ -29,7 +29,7 @@ void vertex() {
 	v_creux = mix(0.26, 1.0, smoothstep(0.165, 0.24, 1.0 - UV2.y));
 	float h = couche;
 	float leve = h * (0.82 - 0.36 * h) * (1.0 - 0.6 * appui);
-	VERTEX += (NORMAL * leve + sens * h * (0.45 + 0.75 * h)) * v_long;
+	VERTEX += (NORMAL * leve + sens * h * (0.38 + 0.62 * h)) * v_long;
 	VERTEX += NORMAL * souffle * smoothstep(0.45, 0.65, COLOR.b);
 	v_brin = (MODELVIEW_MATRIX * vec4(normalize(NORMAL * (1.0 - 0.75 * h) + sens * (0.8 + 1.1 * h)), 0.0)).xyz;
 }

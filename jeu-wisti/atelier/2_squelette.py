@@ -41,7 +41,7 @@ for s_,S in((1,"L"),(-1,"R")):
     ls=np.radians(np.linspace(-72,72,33)); rad=r*(1.05 if upper else 1.032); grid=[]
     gi=ob.vertex_groups[("paupH." if upper else "paupB.")+S].index
     for l in ls:
-        ed=edge(l,math.radians(31 if upper else 32)); row=[]
+        ed=edge(l,math.radians(35 if upper else 36)); row=[]
         for j,(da,rr) in enumerate([(-.06,r*.985),(-.035,r*1.02)]+[(x,rad) for x in np.radians([0,3,8,15,25,37,50,64,78,92])]):
             psi=(ed+da) if upper else -(ed+da)
             q=(math.cos(l)*(math.cos(psi)*f+math.sin(psi)*upT)+math.sin(l)*latT)*rr+C; v=bm.verts.new(Vector(q*[s_,1,1])); v[dl][gi]=1.; v[lidlay]=1. if j>2 else 2.; row.append(v)

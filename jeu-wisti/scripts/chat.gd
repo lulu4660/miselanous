@@ -301,7 +301,7 @@ func _visage(delta: float) -> void:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = maxf(0.0, 1.0 - absf(_cligne - 0.11) / 0.11)
 	# pupilles : rondes quand il joue, fines au calme
-	var pu := 0.26 + 0.70 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	var pu := 0.16 + 0.80 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
 		o.set_shader_parameter("pupille", _pupille)

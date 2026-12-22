@@ -84,7 +84,7 @@ TILT=math.radians(17)   # coin externe relevé
 def almond(a,b_):      # rayon normalisé de l'ouverture (angles en radians)
     x=a*math.cos(TILT)+b_*math.sin(TILT); y=-a*math.sin(TILT)+b_*math.cos(TILT)
     x=x+.04; hw=math.radians(50)
-    t=np.clip(np.abs(x)/hw,0,3); h=np.where(y>0,math.radians(31),math.radians(32))
+    t=np.clip(np.abs(x)/hw,0,3); h=np.where(y>0,math.radians(35),math.radians(36))
     return (t**2.0+np.abs(y/h)**1.75)**.5
 def eyecoords(Q):
     s=np.sign(Q[:,0]); q=Q*np.c_[s,np.ones(len(Q)),np.ones(len(Q))]-EYE["c"]; r=np.linalg.norm(q,axis=1); 
