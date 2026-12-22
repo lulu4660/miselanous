@@ -1,0 +1,3 @@
+import bpy,os
+bpy.ops.wm.open_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),"out/3_anim.blend")); ao=bpy.data.objects["Squelette"]; ao.animation_data.action=None
+bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),"../modeles/wisti.glb"),export_format="GLB",export_animations=True,export_animation_mode="ACTIONS",export_tangents=True,export_normals=True,export_vertex_color="ACTIVE",export_all_vertex_colors=False,export_yup=True,export_skins=True,export_def_bones=False,export_optimize_animation_size=True,export_image_format="NONE",export_force_sampling=True,export_frame_step=1,export_materials="EXPORT",export_influence_nb=4)

@@ -1,0 +1,404 @@
+class_name Chat
+extends Node3D
+## Wisti : apparence, humeur et décisions.
+
+signal content(position: Vector3)
+
+const COUCHES_MAX := 22
+const VITESSE := 0.195
+const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
+
+var squelette: Skeleton3D
+var anim: AnimationPlayer
+var vivant: Vivant
+var etat := "assis"
+var plaisir := 0.0
+var excitation := 0.0
+var affection := 0.0
+var camera: Camera3D
+var plumeau := Vector3.INF  ## position du jouet, INF si rangé
+var automatique := true
+
+var _pelage: Array[ShaderMaterial] = []
+var _oeil: Array[ShaderMaterial] = []
+var _maille: MeshInstance3D
+var _duree := 6.0
+var _cligne := 2.0
+var _pupille := 0.4
+var _but := Vector3.INF
+var _allure := 1.0
+var _ensuite := "assis"
+var _caresse := 0.0
+var _depuis_caresse := 99.0
+var _main := Vector3.ZERO
+var _temps_cajole := 0.0
+var _regard_libre := Vector3.INF
+var _t_regard := 0.0
+var _folie := 0
+var _t := 0.0
+var _repos_patte := 0.0
+var _son: AudioStreamPlayer
+
+
+func _ready() -> void:
+	var modele: Node3D = load("res://modeles/wisti.glb").instantiate()
+	add_child(modele)
+	squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
+	anim = modele.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in BOUCLES:
+		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	anim.playback_default_blend_time = 0.55
+	anim.animation_finished.connect(_fini)
+	vivant = Vivant.new()
+	squelette.add_child(vivant)
+	_habille()
+	_son = AudioStreamPlayer.new()
+	if ResourceLoader.exists("res://sons/ronron.wav"):
+		_son.stream = load("res://sons/ronron.wav")
+		_son.volume_db = -60.0
+		add_child(_son)
+		_son.play()
+	anim.play("assis", 0.0)
+
+
+func _habille() -> void:
+	var sh: Shader = load("res://shaders/pelage.gdshader")
+	var brins: Texture2D = load("res://textures/brins.png")
+	for i in COUCHES_MAX + 1:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("brins", brins)
+		_pelage.append(m)
+	qualite(18)
+	for mi: MeshInstance3D in squelette.find_children("*", "MeshInstance3D", true, false):
+		mi.extra_cull_margin = 0.3
+		if mi.name.begins_with("Wisti"):
+			_maille = mi
+			mi.material_override = _pelage[0]
+		elif mi.name.begins_with("Oeil"):
+			var o := ShaderMaterial.new()
+			o.shader = load("res://shaders/oeil.gdshader")
+			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
+			mi.material_override = o
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_oeil.append(o)
+		else:
+			var w := StandardMaterial3D.new()
+			w.albedo_color = Color(0.62, 0.60, 0.57)
+			w.roughness = 0.35
+			w.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.material_override = w
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Nombre de couches de poils : moins il y en a, plus c'est léger.
+func qualite(n: int) -> void:
+	n = clampi(n, 6, COUCHES_MAX)
+	for i in _pelage.size():
+		var m := _pelage[i]
+		m.set_shader_parameter("couche", 0.0 if i == 0 else float(i) / n)
+		m.next_pass = _pelage[i + 1] if i < n else null
+
+
+func va(nom: String, fondu := -1.0, allure := 1.0) -> void:
+	etat = nom
+	anim.play(nom, fondu, allure)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_depuis_caresse += delta
+	if _depuis_caresse > 0.25:
+		_caresse = move_toward(_caresse, 0.0, delta * 1.6)
+		plaisir = move_toward(plaisir, 0.0, delta * 0.045)
+		_temps_cajole = move_toward(_temps_cajole, 0.0, delta * 0.7)
+	excitation = move_toward(excitation, 0.0, delta * 0.05)
+	_repos_patte -= delta
+	if automatique:
+		_decide(delta)
+	_marche(delta)
+	_visage(delta)
+	var force := _caresse
+	for m in _pelage:
+		m.set_shader_parameter("main_caresse", Vector4(_main.x, _main.y, _main.z, force))
+	if _son.stream:
+		_son.volume_db = lerpf(
+			_son.volume_db, linear_to_db(clampf(plaisir * 1.1, 0.001, 0.9)), 1.0 - exp(-delta * 2.0)
+		)
+
+
+# ---------------------------------------------------------------- décisions
+
+
+func _joue() -> bool:
+	return plumeau != Vector3.INF
+
+
+func _decide(delta: float) -> void:
+	_duree -= delta
+	if _joue():
+		_chasse()
+		return
+	if _caresse > 0.3:
+		_duree = maxf(_duree, 2.5)
+		if etat == "marche":
+			_but = Vector3.INF
+			va("assis", 0.7)
+		if etat in ["assis", "debout"] and _temps_cajole > 5.0:
+			va("couche", 0.9)
+			_temps_cajole = 1.5
+			_duree = 12.0
+		elif etat == "couche" and _temps_cajole > 10.0:
+			va("ventre", 1.0)
+			_temps_cajole = 4.0
+			_duree = 9.0
+		return
+	if _duree > 0.0:
+		return
+	match etat:
+		"ventre":
+			va("couche", 1.0)
+			_duree = randf_range(5, 9)
+		"couche":
+			va("etire" if randf() < 0.6 else "assis", 0.9)
+			_duree = randf_range(5, 9)
+		"assis", "debout":
+			var r := randf()
+			if r < 0.26:
+				va("toilette", 0.4)
+				_duree = 99.0
+			elif r < 0.44:
+				va("couche", 0.9)
+				_duree = randf_range(8, 15)
+			elif r < 0.56:
+				va("etire", 0.7)
+				_duree = 99.0
+			elif r < 0.68:
+				_folie = randi_range(2, 4)  # le petit quart d'heure de folie
+				excitation = 1.0
+				_promene(2.1)
+			else:
+				_promene(1.0)
+
+
+func _promene(allure: float) -> void:
+	_allure = allure
+	_but = Vector3(randf_range(-0.42, 0.42), 0, randf_range(-0.55, 0.30))
+	_ensuite = "assis"
+	_duree = 99.0
+
+
+func _chasse() -> void:
+	excitation = maxf(excitation, 0.75)
+	if etat in ["toilette", "etire", "patte"]:
+		return
+	var p := Vector3(plumeau.x, 0, plumeau.z)
+	var v := p - position
+	v.y = 0
+	var dist := v.length()
+	var angle := absf(angle_difference(rotation.y, atan2(v.x, v.z)))
+	if dist > 0.44 or angle > 1.0:
+		if etat == "ventre" or etat == "couche":
+			va("assis", 0.6)
+			return
+		_but = p - v.normalized() * 0.30
+		_allure = 1.7
+		_ensuite = "assis"
+	elif _but == Vector3.INF and _repos_patte < 0.0:
+		va("patte", 0.16)
+		_repos_patte = randf_range(1.7, 3.2)
+
+
+func _fini(nom: StringName) -> void:
+	if nom == "etire":
+		va("debout", 0.5)
+	elif nom in ["toilette", "patte"]:
+		va("assis", 0.35)
+	_duree = randf_range(3, 7)
+
+
+func _marche(delta: float) -> void:
+	if _but == Vector3.INF:
+		return
+	var v := _but - position
+	v.y = 0
+	if v.length() < 0.05:
+		_but = Vector3.INF
+		if _folie > 0:
+			_folie -= 1
+			_promene(2.1)
+			return
+		# revient s'asseoir face à toi
+		va(_ensuite, 0.6)
+		_duree = randf_range(4, 9)
+		return
+	if etat != "marche":
+		va("marche", 0.35, _allure)
+	anim.speed_scale = 1.0
+	var cap := atan2(v.x, v.z)
+	var ecart := angle_difference(rotation.y, cap)
+	rotation.y += clampf(ecart, -2.2 * delta * _allure, 2.2 * delta * _allure)
+	var va_tout_droit := clampf(cos(ecart), 0.15, 1.0)
+	position += (
+		Vector3(sin(rotation.y), 0, cos(rotation.y)) * VITESSE * _allure * va_tout_droit * delta
+	)
+
+
+# ---------------------------------------------------------------- expression
+
+
+func _visage(delta: float) -> void:
+	if etat in ["assis", "couche"] and _but == Vector3.INF and camera and not _joue():
+		# se tourne doucement vers toi quand il est posé
+		var c := camera.global_position - global_position
+		var e := angle_difference(rotation.y, atan2(c.x, c.z) + 0.30)
+		if absf(e) > 0.5 and anim.current_animation_position < 99.0:
+			rotation.y += clampf(e, -0.5 * delta, 0.5 * delta)
+	_t_regard -= delta
+	if _t_regard < 0.0:
+		_t_regard = randf_range(2.0, 5.5)
+		_regard_libre = Vector3.INF
+		if randf() < 0.38:
+			_regard_libre = (
+				global_position
+				+ Vector3(randf_range(-1.2, 1.2), randf_range(0.05, 0.6), randf_range(0.2, 1.5))
+			)
+	var vise := camera.global_position if camera else Vector3(0, 0.3, 2)
+	var att := 1.0
+	if _joue():
+		vise = plumeau
+	elif _caresse < 0.2 and _regard_libre != Vector3.INF:
+		vise = _regard_libre
+	if etat == "marche" and not _joue():
+		att = 0.25
+	elif etat in ["toilette", "ventre", "etire"]:
+		att = 0.0
+	elif etat == "patte":
+		att = 0.7
+	vivant.cible = vivant.cible.lerp(vise, 1.0 - exp(-delta * (14.0 if _joue() else 5.0)))
+	vivant.attention = move_toward(vivant.attention, att, delta * 1.6)
+	vivant.agitation = lerpf(
+		vivant.agitation, clampf(excitation, 0.0, 1.0), 1.0 - exp(-delta * 3.0)
+	)
+	vivant.ronron = plaisir
+	vivant.oreilles_arriere = lerpf(
+		vivant.oreilles_arriere, _caresse * 0.45, 1.0 - exp(-delta * 5.0)
+	)
+	# yeux mi-clos de bonheur
+	var ferme := (
+		0.05
+		+ 0.62 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
+	)
+	if etat == "toilette":
+		ferme = 0.45
+	elif etat == "couche" and _caresse < 0.1:
+		ferme = 0.18 + 0.12 * sin(_t * 0.4)
+	if _joue():
+		ferme = 0.0
+	vivant.paupieres = lerpf(vivant.paupieres, ferme, 1.0 - exp(-delta * 3.5))
+	_cligne -= delta
+	if _cligne < 0.0:
+		_cligne = randf_range(2.2, 6.5)
+	vivant.clin = maxf(0.0, 1.0 - absf(_cligne - 0.11) / 0.11)
+	# pupilles : rondes quand il joue, fines au calme
+	var pu := 0.26 + 0.70 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
+	for o in _oeil:
+		o.set_shader_parameter("pupille", _pupille)
+	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016
+	for m in _pelage:
+		m.set_shader_parameter("souffle", souffle)
+
+
+# ---------------------------------------------------------------- caresses
+
+
+func _os(nom: String) -> Vector3:
+	return (
+		squelette.global_transform * squelette.get_bone_global_pose(squelette.find_bone(nom)).origin
+	)
+
+
+func visage() -> Vector3:
+	return _os("tete") + Vector3(0, 0.0, 0.03)
+
+
+## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
+func touche(origine: Vector3, dir: Vector3) -> Dictionary:
+	var it := squelette.find_bone("tete")
+	var gt := squelette.global_transform * squelette.get_bone_global_pose(it)
+	var br := (
+		squelette.global_transform.basis
+		* squelette.get_bone_global_pose(it).basis
+		* squelette.get_bone_global_rest(it).basis.inverse()
+	)
+	var crane := gt.origin + br * Vector3(0, 0.012, 0.055)
+	var museau := gt.origin + br * Vector3(0, -0.035, 0.125)
+	var formes := [
+		["tete", crane, crane + br * Vector3(0, 0.03, 0), 0.068],
+		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
+		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
+		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
+		["cou", _os("cou1"), _os("tete"), 0.070],
+		["corps", _os("dos2"), _os("cou1"), 0.090],
+		["corps", _os("bassin"), _os("dos2"), 0.088],
+		["queue", _os("queue1"), _os("queue4"), 0.026],
+		["queue", _os("queue4"), _os("queue7"), 0.024],
+	]
+	for c in ["L", "R"]:
+		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.028])
+		formes.append(["patte", _os("cuisse." + c), _os("jambe." + c), 0.055])
+	var meilleur := {}
+	var prof := 1e9
+	for f in formes:
+		var pts := Geometry3D.get_closest_points_between_segments(
+			origine, origine + dir * 6.0, f[1], f[2]
+		)
+		var ecart: float = pts[0].distance_to(pts[1])
+		if ecart < f[3]:
+			var t: float = (pts[0] - origine).dot(dir) - sqrt(f[3] * f[3] - ecart * ecart)
+			if t < prof:
+				prof = t
+				meilleur = {zone = f[0], point = origine + dir * t}
+	if meilleur and meilleur.zone == "corps" and etat == "ventre":
+		meilleur.zone = "ventre"
+	return meilleur
+
+
+func caresse(zone: String, point: Vector3, mouvement: Vector3, delta: float) -> void:
+	_main = point
+	_depuis_caresse = 0.0
+	var vitesse := mouvement.length() / maxf(delta, 0.001)
+	_caresse = move_toward(_caresse, 1.0, delta * 5.0)
+	if mouvement.length() > 0.0004:
+		for m in _pelage:
+			m.set_shader_parameter("sens_caresse", mouvement.normalized() * 0.8)
+	var aime: float = {
+		tete = 1.0,
+		menton = 1.25,
+		oreille = 0.9,
+		cou = 1.0,
+		corps = 0.8,
+		ventre = 0.9,
+		queue = 0.15,
+		patte = 0.3
+	}[zone]
+	var rythme := smoothstep(0.01, 0.10, vitesse) * (1.0 - 0.6 * smoothstep(0.9, 2.0, vitesse))
+	plaisir = clampf(plaisir + aime * rythme * delta * 0.42, 0.0, 1.0)
+	affection = minf(affection + aime * rythme * delta * 0.4, 100.0)
+	_temps_cajole += delta * rythme * aime
+	excitation = move_toward(excitation, 0.0, delta * 0.2)
+	if plaisir > 0.35 and randf() < delta * 1.5 * plaisir:
+		content.emit(point)
+	# la tête vient appuyer contre la main
+	if zone in ["tete", "menton", "oreille", "cou"]:
+		var local := squelette.global_transform.affine_inverse().basis * (point - _os("tete"))
+		var but := Vector2(
+			clampf(local.x * 5.0, -0.35, 0.35),
+			0.22 if zone == "menton" else clampf(0.10 + local.y, 0.0, 0.25)
+		)
+		vivant.pousse = vivant.pousse.lerp(but, 1.0 - exp(-delta * 4.0))
+
+
+func relache(delta: float) -> void:
+	vivant.pousse = vivant.pousse.lerp(Vector2.ZERO, 1.0 - exp(-delta * 2.5))

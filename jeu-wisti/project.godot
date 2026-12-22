@@ -1,0 +1,33 @@
+config_version=5
+
+[application]
+
+config/name="Wisti"
+config/version="0.1.0"
+run/main_scene="res://salon.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/bg_color=Color(0.13, 0.1, 0.085, 1)
+boot_splash/show_image=false
+config/icon="res://textures/icone.png"
+
+[display]
+
+window/size/viewport_width=1080
+window/size/viewport_height=1920
+window/size/window_width_override=540
+window/size/window_height_override=960
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=2048

@@ -1,0 +1,110 @@
+class_name Vivant
+extends SkeletonModifier3D
+## Mouvements ajoutés par-dessus les animations : regard, paupières, oreilles, queue.
+
+const COUS := [["cou1", 0.20], ["cou2", 0.28], ["tete", 0.52]]
+
+var cible := Vector3(0, 0.3, 2)  ## point regardé, en coordonnées monde
+var attention := 1.0  ## 0 = ne suit pas la cible
+var paupieres := 0.06  ## 0 ouvert, 1 fermé
+var clin := 0.0
+var oreilles_arriere := 0.0
+var agitation := 0.0
+var ronron := 0.0
+var pousse := Vector2.ZERO  ## la tête vient chercher la main (lacet, tangage)
+
+var _os := {}
+var _regard := Vector2.ZERO
+var _vitesse := Vector2.ZERO
+var _yeux := Vector2.ZERO
+var _saccade := Vector2.ZERO
+var _t := 0.0
+var _t_saccade := 0.0
+var _tic := [0.0, 0.0]
+
+
+func _os_id(nom: String) -> int:
+	if not _os.has(nom):
+		_os[nom] = get_skeleton().find_bone(nom)
+	return _os[nom]
+
+
+func _tourne(nom: String, r: Basis) -> void:
+	var s := get_skeleton()
+	var i := _os_id(nom)
+	var g := s.get_bone_global_pose(i)
+	s.set_bone_global_pose(i, Transform3D(r * g.basis, g.origin))
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var s := get_skeleton()
+	if s == null:
+		return
+	_t += delta
+	var it := _os_id("tete")
+	var gt := s.get_bone_global_pose(it)
+	var tour := gt.basis * s.get_bone_global_rest(it).basis.inverse()
+	var avant := tour * Vector3.BACK
+	var d := s.global_transform.affine_inverse() * cible - gt.origin
+	var veut := Vector2.ZERO
+	var tete_droite := tour.y.y > 0.2
+	if d.length() > 0.02 and tete_droite:
+		d = d.normalized()
+		veut.x = wrapf(atan2(d.x, d.z) - atan2(avant.x, avant.z), -PI, PI)
+		veut.y = asin(clampf(d.y, -1, 1)) - asin(clampf(avant.y, -1, 1))
+		if absf(veut.x) > 2.0:
+			veut = Vector2.ZERO
+	veut *= attention
+	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y, -0.36, 0.55)) + pousse
+	_vitesse += ((tete - _regard) * 46.0 - _vitesse * 11.5) * minf(delta, 0.05)
+	_regard += _vitesse * minf(delta, 0.05)
+	for c in COUS:
+		var y: float = _regard.x * c[1]
+		var x: float = _regard.y * c[1]
+		var cote := Basis(Vector3.UP, _regard.x) * Vector3.RIGHT
+		_tourne(c[0], Basis(cote, -x) * Basis(Vector3.UP, y))
+	# yeux : ce que la tête n'a pas encore rattrapé + petites saccades
+	_t_saccade -= delta
+	if _t_saccade < 0.0:
+		_t_saccade = randf_range(0.5, 2.6)
+		_saccade = Vector2(randf_range(-0.05, 0.05), randf_range(-0.03, 0.03))
+	var reste := (
+		(veut - _regard + pousse * 0.5).clamp(Vector2(-0.42, -0.28), Vector2(0.42, 0.28)) + _saccade
+	)
+	_yeux = _yeux.lerp(reste, 1.0 - exp(-delta * 26.0))
+	gt = s.get_bone_global_pose(it)
+	var gb := (
+		gt.basis.orthonormalized() * s.get_bone_global_rest(it).basis.orthonormalized().inverse()
+	)
+	for c in ["L", "R"]:
+		_tourne("oeil." + c, Basis(gb.x, -_yeux.y) * Basis(gb.y, _yeux.x))
+		var f := clampf(maxf(paupieres, clin), 0.0, 1.0)
+		var h := _os_id("paupH." + c)
+		var b := _os_id("paupB." + c)
+		var gh := s.get_bone_global_pose(h)
+		var suit := clampf(-_yeux.y, -0.1, 0.25) * 0.5
+		s.set_bone_global_pose(
+			h, Transform3D(gh.basis * Basis(Vector3.RIGHT, -f * 1.13 - suit), gh.origin)
+		)
+		var gbas := s.get_bone_global_pose(b)
+		s.set_bone_global_pose(
+			b, Transform3D(gbas.basis * Basis(Vector3.RIGHT, f * 0.13), gbas.origin)
+		)
+	# oreilles
+	for k in 2:
+		var signe := 1.0 if k == 0 else -1.0
+		_tic[k] = maxf(0.0, _tic[k] - delta * 5.0)
+		if randf() < delta * 0.16:
+			_tic[k] = 1.0
+		var tic := sin(_tic[k] * PI) * 0.30
+		var pivote := signe * (oreilles_arriere * 0.55 + tic + 0.04 * sin(_t * 0.7 + k))
+		_tourne(
+			"oreille." + ("L" if k == 0 else "R"),
+			Basis(gb.y, pivote) * Basis(gb.x, -oreilles_arriere * 0.28)
+		)
+	# queue
+	for i in range(3, 8):
+		var a := sin(_t * lerpf(1.1, 5.5, agitation) - i * 0.55) * lerpf(0.03, 0.17, agitation)
+		_tourne("queue%d" % i, Basis(Vector3.UP, a))
+	if ronron > 0.0:
+		_tourne("cou1", Basis(Vector3.RIGHT, sin(_t * 150.0) * 0.0028 * ronron))

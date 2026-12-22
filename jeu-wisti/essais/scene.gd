@@ -1,0 +1,51 @@
+extends Node
+## Joue une petite scène (caresses puis plumeau) pour la filmer ou en tirer des images.
+
+var salon: Node3D
+var chat: Chat
+var t := 0.0
+
+
+func _ready() -> void:
+	seed(11)
+	salon = load("res://salon.tscn").instantiate()
+	add_child(salon)
+	chat = salon.chat
+	salon._couches = 14
+	salon._plafond = 14
+
+
+func _envoie(p: Vector2, appui: int) -> void:
+	var e: InputEvent
+	if appui == 0:
+		e = InputEventScreenDrag.new()
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = appui > 0
+	e.index = 0
+	e.position = p
+	get_viewport().push_input(e, true)
+
+
+func _process(d: float) -> void:
+	t += d
+	salon._t_images = 0.0
+	if t < 1.6:
+		pass
+	elif t < 7.0:
+		var p: Vector2 = salon.camera.unproject_position(chat._os("tete") + Vector3(0, 0.055, 0.03))
+		p += Vector2(sin(t * 7.0) * 60.0, 0)
+		_envoie(p, 1 if salon._mode == "" else 0)
+		salon._recul_voulu = 1.05
+	elif t < 8.5:
+		if salon._mode != "":
+			_envoie(Vector2.ZERO, -1)
+		salon._recul_voulu = 1.75
+	else:
+		if not salon.plumeau_actif:
+			salon.sort_plumeau(true)
+			chat._repos_patte = 1.0
+		var c := get_viewport().get_visible_rect().size * Vector2(0.5, 0.52)
+		_envoie(
+			c + Vector2(sin(t * 2.6) * 210.0, cos(t * 3.7) * 70.0), 1 if salon._mode == "" else 0
+		)

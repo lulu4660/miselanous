@@ -1,0 +1,5 @@
+out/
+src/base.img
+src/eye.npz
+src/misc.npz
+__pycache__/

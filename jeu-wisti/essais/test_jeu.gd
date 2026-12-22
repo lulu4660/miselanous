@@ -1,0 +1,140 @@
+extends Node
+## Test automatique : on joue avec Wisti comme le ferait un doigt, et on vérifie ses réactions.
+
+var salon: Node3D
+var chat: Chat
+var echecs := 0
+
+
+func _ready() -> void:
+	DirAccess.remove_absolute("user://wisti.cfg")
+	seed(4)
+	salon = load("res://salon.tscn").instantiate()
+	add_child(salon)
+	chat = salon.chat
+	await _attend(1.0)
+	_verifie("8 animations", chat.anim.get_animation_list().size() == 8)
+	await _caresses()
+	await _camera()
+	await _jeu()
+	await _vie_libre()
+	_sauvegarde()
+	print("ECHECS ", echecs)
+	get_tree().quit(echecs)
+
+
+func _verifie(nom: String, ok: bool) -> void:
+	print("OK    " if ok else "ECHEC ", nom)
+	if not ok:
+		echecs += 1
+
+
+func _attend(t: float) -> void:
+	for i in int(t * 30.0):
+		await get_tree().process_frame
+
+
+func _appuie(p: Vector2, bas: bool, doigt := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = doigt
+	e.position = p
+	e.pressed = bas
+	get_viewport().push_input(e, true)
+
+
+func _glisse(p: Vector2, rel: Vector2, doigt := 0) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = doigt
+	e.position = p
+	e.relative = rel
+	get_viewport().push_input(e, true)
+
+
+func _ecran(os: String, haut := 0.0) -> Vector2:
+	return salon.camera.unproject_position(chat._os(os) + Vector3(0, haut, 0))
+
+
+func _frotte(os: String, haut: float, duree: float) -> void:
+	_appuie(_ecran(os, haut), true)
+	for i in int(duree * 30.0):
+		_glisse(_ecran(os, haut) + Vector2(sin(i * 0.45) * 55.0, cos(i * 0.3) * 14.0), Vector2.ZERO)
+		await get_tree().process_frame
+	_appuie(_ecran(os, haut), false)
+
+
+func _caresses() -> void:
+	await _attend(2.0)
+	_appuie(_ecran("tete", 0.03), true)
+	_verifie("le doigt trouve la tête", salon._mode == "caresse")
+	_appuie(Vector2.ZERO, false)
+	await _frotte("tete", 0.03, 5.0)
+	print("      plaisir %.2f, paupières %.2f" % [chat.plaisir, chat.vivant.paupieres])
+	_verifie("il aime les caresses", chat.plaisir > 0.5)
+	_verifie("il plisse les yeux", chat.vivant.paupieres > 0.35)
+	_verifie("il ronronne", chat._son.volume_db > -12.0)
+	_verifie("le ronron tourne en boucle", chat._son.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	_verifie("l'affection monte", chat.affection > 0.5)
+	await _frotte("dos2", 0.0, 6.0)
+	_verifie("il se couche de plaisir (%s)" % chat.etat, chat.etat in ["couche", "ventre"])
+	await _frotte("dos3", 0.0, 16.0)
+	_verifie("il montre son ventre (%s)" % chat.etat, chat.etat == "ventre")
+	var avant := chat.plaisir
+	await _attend(8.0)
+	_verifie("il se calme ensuite", chat.plaisir < avant)
+
+
+func _camera() -> void:
+	var l: float = salon._lacet
+	_appuie(Vector2(60, 60), true)
+	for i in 10:
+		_glisse(Vector2(60 + i * 10, 60), Vector2(10, 0))
+	_appuie(Vector2(160, 60), false)
+	_verifie("on tourne autour de lui", absf(salon._lacet - l) > 0.1)
+	var r: float = salon._recul_voulu
+	_appuie(Vector2(400, 300), true, 0)
+	_appuie(Vector2(600, 300), true, 1)
+	_glisse(Vector2(800, 300), Vector2(200, 0), 1)
+	_appuie(Vector2(400, 300), false, 0)
+	_appuie(Vector2(800, 300), false, 1)
+	_verifie("on zoome à deux doigts", salon._recul_voulu < r)
+
+
+func _jeu() -> void:
+	salon.sort_plumeau(true)
+	var vus := {}
+	var c := Vector2(540, 1050)
+	_appuie(c, true)
+	for i in 30 * 25:
+		_glisse(c + Vector2(sin(i * 0.05) * 260.0, cos(i * 0.08) * 90.0), Vector2.ZERO)
+		vus[chat.etat] = true
+		await get_tree().process_frame
+	_appuie(c, false)
+	print("      états en jouant : ", vus.keys())
+	_verifie("il attrape le plumeau", vus.has("patte"))
+	_verifie("ses pupilles s'arrondissent", chat._pupille > 0.7)
+	salon.sort_plumeau(false)
+	_verifie("plumeau rangé", chat.plumeau == Vector3.INF)
+
+
+func _vie_libre() -> void:
+	var vus := {}
+	var loin := 0.0
+	for i in 30 * 240:
+		vus[chat.etat] = true
+		loin = maxf(loin, Vector2(chat.position.x, chat.position.z).length())
+		await get_tree().process_frame
+	print("      en 4 minutes : ", vus.keys(), " éloignement %.2f m" % loin)
+	_verifie("il vit sa vie", vus.size() >= 6)
+	_verifie("il reste dans la pièce", loin < 0.95 and chat.position.is_finite())
+
+
+func _sauvegarde() -> void:
+	salon._menu._b_son.pressed.emit()
+	_verifie("on peut couper le son", AudioServer.is_bus_mute(0))
+	salon._menu.son = true
+	salon._menu.applique()
+	salon._sauve()
+	var a := chat.affection
+	chat.affection = 0.0
+	salon._charge()
+	_verifie("il se souvient de toi", is_equal_approx(a, chat.affection) and a > 0.0)
