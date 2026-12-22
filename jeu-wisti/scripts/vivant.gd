@@ -55,7 +55,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		if absf(veut.x) > 2.0:
 			veut = Vector2.ZERO
 	veut *= attention
-	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y, -0.36, 0.55)) + pousse
+	# Wisti regarde menton un peu rentré, les yeux levés vers nous
+	var port := -0.13 * attention * float(tete_droite)
+	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y + port, -0.42, 0.50)) + pousse
 	_vitesse += ((tete - _regard) * 46.0 - _vitesse * 11.5) * minf(delta, 0.05)
 	_regard += _vitesse * minf(delta, 0.05)
 	for c in COUS:

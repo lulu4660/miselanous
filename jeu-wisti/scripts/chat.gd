@@ -4,7 +4,7 @@ extends Node3D
 
 signal content(position: Vector3)
 
-const COUCHES_MAX := 22
+const COUCHES_MAX := 14
 const VITESSE := 0.195
 const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
 
@@ -21,6 +21,7 @@ var automatique := true
 
 var _pelage: Array[ShaderMaterial] = []
 var _oeil: Array[ShaderMaterial] = []
+var _jarre: ShaderMaterial
 var _maille: MeshInstance3D
 var _duree := 6.0
 var _cligne := 2.0
@@ -63,23 +64,34 @@ func _ready() -> void:
 
 func _habille() -> void:
 	var sh: Shader = load("res://shaders/pelage.gdshader")
-	var brins: Texture2D = load("res://textures/brins.png")
+	var dessin: Texture2D = load("res://textures/pelage.png")
 	for i in COUCHES_MAX + 1:
 		var m := ShaderMaterial.new()
 		m.shader = sh
-		m.set_shader_parameter("brins", brins)
+		m.set_shader_parameter("poils", dessin)
 		_pelage.append(m)
-	qualite(18)
+	qualite(10)
+	var peau: Texture2D = _prive("peau.png")
+	var iris: Texture2D = _prive("iris.png")
+	for m in _pelage:
+		_photo(m, "peau_photo", peau)
 	for mi: MeshInstance3D in squelette.find_children("*", "MeshInstance3D", true, false):
 		mi.extra_cull_margin = 0.3
 		if mi.name.begins_with("Wisti"):
 			_maille = mi
 			mi.material_override = _pelage[0]
+		elif mi.name.begins_with("Poils"):
+			_jarre = ShaderMaterial.new()
+			_jarre.shader = load("res://shaders/poils.gdshader")
+			mi.material_override = _jarre
+			_photo(_jarre, "peau_photo", peau)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mi.name.begins_with("Oeil"):
 			var o := ShaderMaterial.new()
 			o.shader = load("res://shaders/oeil.gdshader")
 			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
 			mi.material_override = o
+			_photo(o, "iris_photo", iris)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_oeil.append(o)
 		else:
@@ -89,6 +101,18 @@ func _habille() -> void:
 			w.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Textures tirées des vraies photos de Wisti : hors du dépôt, et le jeu marche sans elles.
+func _prive(nom: String) -> Texture2D:
+	var chemin := "res://prive/" + nom
+	return load(chemin) if ResourceLoader.exists(chemin) else null
+
+
+func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
+	if image:
+		m.set_shader_parameter(nom, image)
+		m.set_shader_parameter("photo", 1.0)
 
 
 ## Nombre de couches de poils : moins il y en a, plus c'est léger.
@@ -121,6 +145,7 @@ func _process(delta: float) -> void:
 	var force := _caresse
 	for m in _pelage:
 		m.set_shader_parameter("main_caresse", Vector4(_main.x, _main.y, _main.z, force))
+	_jarre.set_shader_parameter("main_caresse", Vector4(_main.x, _main.y, _main.z, force))
 	if _son.stream:
 		_son.volume_db = lerpf(
 			_son.volume_db, linear_to_db(clampf(plaisir * 1.1, 0.001, 0.9)), 1.0 - exp(-delta * 2.0)

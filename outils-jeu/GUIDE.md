@@ -42,3 +42,5 @@ Copies non modifiées, figées à une version précise ; la licence est dans cha
 - 26 skills Godot : `jame581/GodotPrompter`, licence MIT, version `27fb5b2`.
 - 9 skills de conception (`game-feel`, `level-design`, `game-visuals`, `audio-design`, `game-ui-ux`, `create-game-assets`,
   `platformer`, `puzzle`, `godot-gdscript-headless-testing`) : `gamedev-skills/awesome-gamedev-agent-skills`, licence Apache 2.0, version `2edd54a`.
+- 15 skills Blender (`blender-*`, sauf `blender-image-to-3d`) : `EL4CTEO/blender-skills`, licence MIT, version `164b01d`.
+- 1 skill photo vers 3D (`blender-image-to-3d`) : `majidmanzarpour/blender-game-skills`, licence MIT, version `f5a1a73`.

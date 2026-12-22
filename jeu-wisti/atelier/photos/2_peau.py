@@ -1,0 +1,47 @@
+# projette les photos de Wisti sur la tête du modèle -> peau.png (RVB sRGB, A = confiance). Le résultat va dans prive/, que Git ignore.
+import json,os,struct,sys,numpy as np; from PIL import Image,ImageOps; from scipy import ndimage as N; from scipy.spatial.transform import Rotation as Ro
+M=os.path.dirname(os.path.abspath(__file__))+"/"; U=os.environ["WISTI_PHOTOS"].rstrip("/")+"/"; G=M+"../../modeles/wisti.glb"; os.makedirs(M+"../../prive",exist_ok=True); TX=4096
+b=open(G,"rb").read(); n=struct.unpack("<I",b[12:16])[0]; J=json.loads(b[20:20+n]); D=b[28+n:]
+T_={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; N_={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}
+def acc(i): a=J["accessors"][i]; v=J["bufferViews"][a["bufferView"]]; k=N_[a["type"]]; return np.frombuffer(D,T_[a["componentType"]],a["count"]*k,v.get("byteOffset",0)+a.get("byteOffset",0)).reshape(-1,k)
+pr=[m for m in J["meshes"] if m["name"].startswith("Wisti")][0]["primitives"][0]; A={k:acc(v) for k,v in pr["attributes"].items()}; F=acc(pr["indices"]).reshape(-1,3).astype(int)
+g=A["POSITION"].astype(float); V=np.stack([g[:,0]*10,-g[:,2]*10,g[:,1]*10-.152],1); g=A["NORMAL"].astype(float); Nm=np.stack([g[:,0],-g[:,2],g[:,1]],1); UV=A["TEXCOORD_0"].astype(float)
+# --- position 3D de chaque point de la texture de la tête
+pos=np.zeros((TX,TX,3),np.float32); nor=np.zeros((TX,TX,3),np.float32); ok=np.zeros((TX,TX),bool)
+c=V[F].mean(1); T=F[(c[:,1]<-2.35)&(c[:,2]>2.45)]
+for t in T:
+    q=UV[t]*TX-.5; x0,y0=np.floor(q.min(0)-1).astype(int); x1,y1=np.ceil(q.max(0)+1).astype(int); x0,y0=max(x0,0),max(y0,0); X,Y=np.meshgrid(np.arange(x0,min(x1,TX-1)+1),np.arange(y0,min(y1,TX-1)+1))
+    d=(q[1,1]-q[2,1])*(q[0,0]-q[2,0])+(q[2,0]-q[1,0])*(q[0,1]-q[2,1])
+    if abs(d)<1e-9: continue
+    a=((q[1,1]-q[2,1])*(X-q[2,0])+(q[2,0]-q[1,0])*(Y-q[2,1]))/d; e=((q[2,1]-q[0,1])*(X-q[2,0])+(q[0,0]-q[2,0])*(Y-q[2,1]))/d; f=1-a-e; m=(a>-.06)&(e>-.06)&(f>-.06)
+    w=np.stack([a[m],e[m],f[m]],1); yy,xx=Y[m],X[m]; pos[yy,xx]=w@V[t]; nor[yy,xx]=w@Nm[t]; ok[yy,xx]=True
+P=pos[ok].astype(float); Q=nor[ok].astype(float); Q/=np.maximum(np.linalg.norm(Q,axis=1),1e-9)[:,None]; print("texels",len(P))
+z=np.load(M+"calage.npz"); C0=np.array([0,-3.6,3.8])
+lin=lambda x:np.where(x<.04045,x/12.92,((x+.055)/1.055)**2.4); srgb=lambda x:np.where(x<.0031308,x*12.92,1.055*np.maximum(x,1e-9)**(1/2.4)-.055)
+def photo(f,box,k): im=ImageOps.exif_transpose(Image.open(U+f)).convert("RGB").crop(box); return lin(np.asarray(im).astype(float)/255),k
+PH={"F":photo("1317c0da-image.jpg",(230,580,1230,1580),1.),"T":photo("3d44772d-image.jpg",(199,200,1449,1450),1.25)}
+S0={"F":92,"T":105}
+def vue(v,miroir):
+    im,k=PH[v]; h,w,_=im.shape; cc=z["c"]["FPT".index(v)]; R=Ro.from_rotvec(cc[:3]); X=P*[-1 if miroir else 1,1,1]; Y=Q*[-1 if miroir else 1,1,1]; q=R.apply(X-C0); f,d=np.exp(cc[5]),np.exp(cc[6]); s=f*d/(d+q[:,1]); px=(500+cc[3]*100+s*q[:,0])*k; py=(500+cc[4]*100-s*q[:,2])*k
+    nq=R.apply(Y); vd=np.stack([-q[:,0],-(d+q[:,1]),-q[:,2]],1); vd/=np.linalg.norm(vd,axis=1)[:,None]; co=(nq*vd).sum(1)
+    # visibilité : tampon de profondeur
+    r=2.5; ix=(px/r).astype(int); iy=(py/r).astype(int); W=int(w/r)+1;H=int(h/r)+1; dans=(ix>=0)&(iy>=0)&(ix<W)&(iy<H); zb=np.full(H*W,1e9); np.minimum.at(zb,iy[dans]*W+ix[dans],q[dans,1]); zb=N.minimum_filter(zb.reshape(H,W),3); vis=np.zeros(len(P)); vis[dans]=(q[dans,1]<zb[iy[dans],ix[dans]]+.10)
+    # masque du chat, sans les yeux ni le fond
+    s8=srgb(im)*255; fl=N.gaussian_filter(s8,(2,2,0)); m=fl.max(2)<S0[v]; oeil=(fl[...,0]-fl[...,2]>34)&(fl[...,0]>70); oeil=N.binary_opening(oeil,iterations=2); oeil=N.binary_fill_holes(N.binary_closing(np.pad(oeil,40),iterations=int(14*k)))[40:-40,40:-40]; oeil=N.binary_dilation(oeil,iterations=int(19*k)); l,nn=N.label(N.binary_opening(m,iterations=4)); m=l==np.argmax(np.bincount(l.ravel())[1:])+1; m=N.binary_fill_holes(m); m2=N.binary_erosion(m,iterations=int(7*k)); conf=N.gaussian_filter(m2.astype(float),4*k)*m
+    # on bouche les yeux et le bord avec la fourrure voisine
+    bon=N.binary_erosion(m,iterations=3)&~oeil; idx=N.distance_transform_edt(~bon,return_indices=True)[1]; im2=im[idx[0],idx[1]]
+    fo_=N.binary_dilation(~bon,iterations=1); lis=np.stack([N.gaussian_filter(im2[...,i],7*k) for i in range(3)],-1); fo_=N.gaussian_filter((~bon&m).astype(float),2*k)[...,None]; im2=im2*(1-fo_*.8)+lis*fo_*.8
+    # l'éclairage figé de la photo est adouci : c'est la lumière du jeu qui doit bouger sur lui
+    lum=N.gaussian_filter(im2.mean(2)*m,26*k)/np.maximum(N.gaussian_filter(m.astype(float),26*k),1e-3); med=np.median(lum[m]); im2=im2*np.clip((med*1.25/np.maximum(lum,1e-5)),.12,2.2)[...,None]**.55
+    co_=np.stack([py,px]); col=np.stack([N.map_coordinates(im2[...,i],co_,order=1,mode="nearest") for i in range(3)],1); cf=N.map_coordinates(conf,co_,order=1,mode="constant")
+    return col,np.clip((co-.12)/.75,0,1)**1.5*vis*cf
+Fc,Fw=vue("F",False); Tc,Tw=vue("T",False); Mc,Mw=vue("T",True)
+# même exposition : gain par canal sur la zone vue par les deux
+for nom,C,W in(("T",Tc,Tw),("T miroir",Mc,Mw)):
+    m=(Fw>.25)&(W>.25); ga=np.exp(np.median(np.log(Fc[m]+1e-3),0)-np.median(np.log(C[m]+1e-3),0)); print(nom,"commun",m.sum(),"gain",ga.round(2)); C*=ga
+W=np.stack([Fw*1.0,Tw*.28*(1-.0*Fw),Mw*.28],1); cen=np.clip((np.abs(P[:,0])-.10)/.18,0,1); cen=np.where(P[:,1]<-3.75,cen,1); W[:,1]*=cen; W[:,2]*=cen; W=W**2.2; s=W.sum(1); col=(Fc*W[:,:1]+Tc*W[:,1:2]+Mc*W[:,2:])/np.maximum(s,1e-9)[:,None]
+al=np.clip(s**(1/2.2)/.10,0,1); al*=np.clip((-P[:,1]-2.55)/.5,0,1)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
+im=np.zeros((TX,TX,4)); im[ok,:3]=srgb(np.clip(col,0,1)); im[ok,3]=al
+# déborde un peu autour des îlots pour éviter les coutures
+idx=N.distance_transform_edt(~(ok&(im[...,3]>0)),return_distances=True,return_indices=True); dd,ii=idx; im2=im[ii[0],ii[1]]; im2[...,3]=np.where(ok,im[...,3],np.where(dd<12,im2[...,3],0)); im2[dd>60,:3]=0
+im2[...,:3]*=(im2[...,3:]>0); Image.fromarray((im2*255+.5).astype(np.uint8)).save(M+"../../prive/peau.png"); print("couvert",(al>.5).mean().round(3),"niveau",np.percentile(srgb(col[al>.5]).mean(1)*255,[5,50,95]).round())

@@ -111,7 +111,7 @@ func _lumiere() -> void:
 	add_child(we)
 	# soleil par la fenêtre, à gauche
 	var soleil := DirectionalLight3D.new()
-	soleil.light_color = Color(1.0, 0.86, 0.68)
+	soleil.light_color = Color(1.0, 0.91, 0.80)
 	soleil.light_energy = 2.3
 	soleil.shadow_enabled = true
 	soleil.shadow_blur = 1.6
@@ -128,8 +128,8 @@ func _lumiere() -> void:
 	add_child(fenetre)
 	var lampe := OmniLight3D.new()
 	lampe.position = Vector3(1.0, 0.85, -0.75)
-	lampe.light_color = Color(1.0, 0.70, 0.42)
-	lampe.light_energy = 1.5
+	lampe.light_color = Color(1.0, 0.84, 0.68)
+	lampe.light_energy = 1.1
 	lampe.omni_range = 3.5
 	add_child(lampe)
 

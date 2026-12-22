@@ -30,7 +30,7 @@ for s_,S in((1,"L"),(-1,"R")):
     B["oeil."+S]=("tete",tuple(c),tuple(c+F_*.25))
     B["paupH."+S]=("tete",tuple(c),tuple(c+F_*.25)); B["paupB."+S]=("tete",tuple(c),tuple(c+F_*.25))
 # ---------- paupières (calottes sur la sphère de l'oeil) ----------
-hw=math.radians(50); off=.04; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
+hw=math.radians(54); off=.02; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
 def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**2)**(1/1.75)
 bm=bmesh.new(); bm.from_mesh(me); dl=bm.verts.layers.deform.verify(); tr=bm.verts.layers.float["truffe"]; lidlay=bm.verts.layers.float.new("paup")
 for nme in B:
@@ -41,7 +41,7 @@ for s_,S in((1,"L"),(-1,"R")):
     ls=np.radians(np.linspace(-72,72,33)); rad=r*(1.05 if upper else 1.032); grid=[]
     gi=ob.vertex_groups[("paupH." if upper else "paupB.")+S].index
     for l in ls:
-        ed=edge(l,math.radians(35 if upper else 36)); row=[]
+        ed=edge(l,math.radians(33 if upper else 34)); row=[]
         for j,(da,rr) in enumerate([(-.06,r*.985),(-.035,r*1.02)]+[(x,rad) for x in np.radians([0,3,8,15,25,37,50,64,78,92])]):
             psi=(ed+da) if upper else -(ed+da)
             q=(math.cos(l)*(math.cos(psi)*f+math.sin(psi)*upT)+math.sin(l)*latT)*rr+C; v=bm.verts.new(Vector(q*[s_,1,1])); v[dl][gi]=1.; v[lidlay]=1. if j>2 else 2.; row.append(v)
@@ -87,9 +87,9 @@ M=np.stack([W[k] for k in B]); M/=np.maximum(M.sum(0),1e-9)
 # adoucit les poids le long de la peau, surtout au cou et aux aines
 ev=np.array([e.vertices for e in me.edges]); ev=ev[(ev<n).all(1)]; dg=np.bincount(ev.ravel(),minlength=n).astype(float)
 def vois(m): return np.stack([np.bincount(ev[:,0],q[ev[:,1]],n)+np.bincount(ev[:,1],q[ev[:,0]],n) for q in m])
-yy=-Pn[:,1]; cou=smooth(yy,1.2,1.7)*(1-smooth(yy,3.05,3.45))*smooth(Pn[:,2],1.9,2.4)*(1-smooth(Pn[:,2],4.1,4.35)); hanche=np.exp(-((Pn[:,1]-.95)/.6)**2)*smooth(Pn[:,2],1.4,1.8)
-for it in range(70):
-    a_=np.where(it<6,.5,np.where(it<24,np.maximum(cou,hanche)*.6,cou*.6)); a_=np.where(dg>0,a_,0.)
+yy=-Pn[:,1]; cou=smooth(yy,1.2,1.7)*(1-smooth(yy,3.05,3.45))*smooth(Pn[:,2],1.9,2.4)*(1-smooth(Pn[:,2],4.1,4.35)); poitr=smooth(yy,1.25,1.75)*smooth(Pn[:,2],1.25,1.75)*(1-smooth(Pn[:,2],3.2,3.6)); hanche=np.exp(-((Pn[:,1]-.95)/.6)**2)*smooth(Pn[:,2],1.4,1.8)
+for it in range(200):
+    a_=np.where(it<6,.5,np.where(it<24,np.maximum(np.maximum(cou,poitr),hanche)*.6,np.maximum(cou*(it<70),poitr)*.6)); a_=np.where(dg>0,a_,0.)
     M[:,:n]=M[:,:n]*(1-a_)+vois(M[:,:n])/np.maximum(dg,1)*a_
 top=np.sort(M,axis=0)[-4]; M[M<top]=0; M/=np.maximum(M.sum(0),1e-9); print("sans poids",int((M.sum(0)<.5).sum()))
 ob.vertex_groups.clear()
@@ -110,9 +110,19 @@ bpy.ops.object.mode_set(mode="OBJECT")
 ob.parent=ao; mod=ob.modifiers.new("Squelette","ARMATURE"); mod.object=ao
 # ---------- UV uniformes ----------
 bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active=ob
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(75),margin_method="FRACTION",island_margin=.0008,area_weight=0.,correct_aspect=True,scale_to_bounds=False)
-bpy.ops.object.mode_set(mode="OBJECT")
+# la tête a droit à des mailles de texture plus fines que le corps
+cen=np.array([p.center for p in me.polygons]); tete_f=(cen[:,1]<-3.02)&(cen[:,2]>3.05)
+def deplie(sel,k):
+    bpy.ops.object.mode_set(mode="OBJECT"); me.vertices.foreach_set("select",np.zeros(len(me.vertices),bool)); me.edges.foreach_set("select",np.zeros(len(me.edges),bool)); me.polygons.foreach_set("select",sel); me.update(); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(75),margin_method="FRACTION",island_margin=.001,area_weight=0.,correct_aspect=True,scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT")
+    q=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",q); q=q.reshape(-1,2); ls=np.zeros(len(me.loops),bool); a=0.;u=0.
+    for i in np.nonzero(sel)[0]:
+        p=me.polygons[int(i)]; ix=list(p.loop_indices); ls[ix]=True; a+=p.area; xx,yy_=q[ix].T; u+=abs(np.dot(xx,np.roll(yy_,1))-np.dot(yy_,np.roll(xx,1)))/2
+    q[ls]*=k*math.sqrt(a/u)*.08; me.uv_layers[0].data.foreach_set("uv",q.ravel())
+bpy.context.scene.tool_settings.use_uv_select_sync=False; bpy.context.scene.tool_settings.mesh_select_mode=(False,False,True)
+deplie(tete_f,2.3); deplie(~tete_f,1.)
+me.polygons.foreach_set("select",np.ones(len(me.polygons),bool)); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
+bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method="FRACTION",margin=.0015,shape_method="CONCAVE"); bpy.ops.object.mode_set(mode="OBJECT")
 uv=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",uv); uv=uv.reshape(-1,2)
 aw=sum(p.area for p in me.polygons); 
 def pa(p): q=uv[list(p.loop_indices)]; x,y=q[:,0],q[:,1]; return abs(np.dot(x,np.roll(y,1))-np.dot(y,np.roll(x,1)))/2
@@ -122,29 +132,51 @@ me.update(); N=np.array([v.normal for v in me.vertices]); x,y,z=P.T; ax=np.abs(x
 wh=M[list(B).index("tete")]+sum(M[list(B).index(k+S)] for S in"LR" for k in("oreille.","paupH.","paupB."))
 leg=sum(M[list(B).index(k+S)] for S in"LR" for k in("epaule.","avantbras.","main.","doigts.","cuisse.","jambe.","meta.","pied."))
 tw=sum(M[list(B).index(f"queue{i}")] for i in range(1,8)); eara=M[list(B).index("oreille.L")]+M[list(B).index("oreille.R")]
+av_n=(N*np.stack([.30*sgn,-1*np.ones(nt),np.zeros(nt)],1)).sum(1); inn=smooth(av_n,.10,.40)*smooth(z,4.20,4.42)*smooth(ax,.42,.50)*(y>-3.60)*wh
+med=1-smooth(ax-(.470+(z-4.40)*.45),.015,.095); inn0=inn.copy(); inn=inn*(1-.62*med)
+ho=P[(eara>.3)&(inn0<.12)]; bo_=np.full(nt,9.); ii_=np.nonzero(inn0>.02)[0]; bo_[ii_]=np.sqrt(((P[ii_][:,None]-ho[None])**2).sum(2).min(1)); rim=smooth(bo_,.015,.070); inn*=rim   # liseré de fourrure noire sur le bord de l'oreille   # moitié interne de l'oreille garnie de poils
 D=np.zeros((nt,3)); D+=np.array([0,1.,-.35])*(1-wh)[:,None]
 D+=(smooth(-N[:,1],.15,.75)*(1-wh))[:,None]*np.array([0,-1.,-2.4]); low=smooth(-z,-2.3,-1.3); D+=(leg*low)[:,None]*np.array([0,.25,-2.2]); D+=(leg*(1-low))[:,None]*np.array([0,.3,-.7])
 D+=tw[:,None]*np.array([0,1.,-.35])*2
 nz=P-np.array([0,-4.32,3.68]); nz/=np.linalg.norm(nz,axis=1)[:,None]; D+=wh[:,None]*nz*1.6
 ed=np.stack([(P-np.array([.42*0,-3.25,4.42]))[:,0]*0+.35*sgn,np.zeros(nt)-.1,np.ones(nt)],1); D=D*(1-eara)[:,None]+ed*eara[:,None]*1.6
-D+=rng.normal(0,.10,D.shape); D-=N*(D*N).sum(1)[:,None]; D/=np.maximum(np.linalg.norm(D,axis=1),1e-6)[:,None]
+D=np.where((inn0>.3)[:,None],np.stack([sgn*(.95-.35*smooth(z,4.5,4.85)),-.15*np.ones(nt),.62*np.ones(nt)],1),D)
+D+=(1.6*np.exp(-((x/.26)**2+((z-3.16)/.13)**2))*smooth(-y,3.55,3.8))[:,None]*np.array([0,-.1,-1.]); D-=N*(D*N).sum(1)[:,None]; D/=np.maximum(np.linalg.norm(D,axis=1),1e-6)[:,None]
+ea_=np.array([e.vertices for e in me.edges]); dga=np.maximum(np.bincount(ea_.ravel(),minlength=nt),1)[:,None]      # sens du poil lissé : pas de zigzag sur le corps
+for _ in range(40):
+    mo_=np.stack([np.bincount(ea_[:,0],D[ea_[:,1],k],nt)+np.bincount(ea_[:,1],D[ea_[:,0],k],nt) for k in range(3)],1)/dga; D=D+(mo_-D)*(.7*(1-wh))[:,None]; D-=N*(D*N).sum(1)[:,None]; D/=np.maximum(np.linalg.norm(D,axis=1),1e-6)[:,None]
 par=lambda nm_: (lambda a:(me.attributes[nm_].data.foreach_get("value",a),a)[1])(np.zeros(nt,np.float32))
 nose=par("truffe"); pink=par("pink"); lid=par("paup")
 pad=pink*(z<.6)*smooth(-N[:,2],-.1,.35); nose=np.clip(nose,0,1)
 # intérieur d'oreille : normale vers l'avant/le côté
-inn=eara*smooth((N*np.stack([.25*sgn,-1*np.ones(nt),np.zeros(nt)],1)).sum(1),.05,.45)*smooth(z,4.22,4.92)
-ln=np.full(nt,.135); ln=ln*(1-leg*low)+ .075*leg*low; ln=np.where(z<.55,np.minimum(ln,.055),ln); ln=ln*(1-tw)+.135*tw
+from mathutils.bvhtree import BVHTree
+ao_=BVHTree.FromPolygons([tuple(p) for p in P],[tuple(p.vertices) for p in me.polygons]); k_=np.arange(40)+.5; phi=np.arccos(1-k_/40*.97); th_=math.pi*(1+5**.5)*k_; dirs=np.stack([np.cos(th_)*np.sin(phi),np.sin(th_)*np.sin(phi),np.cos(phi)],1)
+occ=np.ones(nt)
+for i in range(nt):
+    n_=Vector(N[i]); o_=Vector(P[i])+n_*.012; R3_=np.array(n_.to_track_quat("Z","Y").to_matrix()); h_=0.; w_=0.
+    for d_ in dirs@R3_.T:
+        c_=max(float(d_@N[i]),.05); hit=ao_.ray_cast(o_,Vector(d_),1.1); w_+=c_; h_+=c_*(1. if hit[0] is None else min(1.,hit[3]/1.1)**.7)
+    occ[i]=h_/w_
+eo_=np.array([e.vertices for e in me.edges]); dgo=np.maximum(np.bincount(eo_.ravel(),minlength=nt),1)
+for _ in range(3): occ=.5*occ+.5*(np.bincount(eo_[:,0],occ[eo_[:,1]],nt)+np.bincount(eo_[:,1],occ[eo_[:,0]],nt))/dgo
+lid_=np.zeros(nt,np.float32); me.attributes["paup"].data.foreach_get("value",lid_); ey_=np.min([np.linalg.norm(P-C*[s,1,1],axis=1) for s in(1,-1)],axis=0); occ=np.maximum(np.where(lid_>0,.85,occ),.85*(1-smooth(ey_,.17,.215)))
+occ*=1-.70*np.exp(-((P[:,2]-3.43)/.055)**2)*(np.abs(P[:,0])<.30)*smooth(-P[:,1],3.72,3.85)
+cx_,cy_,cz_=np.abs(P[:,0]),P[:,1],P[:,2]
+ment_=np.exp(-((cx_/.26)**2+((cz_-3.25)/.13)**2))*smooth(-cy_,3.55,3.8); occ=np.maximum(occ,.80*ment_)      # le menton duveteux sort de l'ombre
+for c0,ra in(((.105,-3.88,4.02),.085),((.120,-3.93,3.90),.075),((.125,-4.00,3.80),.070)): occ*=1-.72*np.exp(-((cx_-c0[0])**2+(cy_-c0[1])**2+(cz_-c0[2])**2)/ra**2)   # noir profond entre l'œil et le nez
+print("occlusion",np.percentile(occ,[1,10,50,90]).round(2))
+ln=np.full(nt,.150); ln=ln*(1-leg*low)+.085*leg*low; ln=np.where(z<.55,np.minimum(ln,.050),ln); ln=ln*(1-tw)+.160*tw
 belly=smooth(-N[:,2],.2,.8)*(z>1.3)*(1-wh)*(1-tw); ln+=.05*belly
-dn=np.linalg.norm(P-np.array([0,-4.25,3.62]),axis=1); lf=.024+.066*smooth(dn,.45,1.35); ln=ln*(1-wh)+lf*wh
-ln=np.where(lid>0,.018,ln); ln=ln*(1-eara)+.036*eara; ln*=1-.9*inn
-eyed=np.min([np.linalg.norm(P-C*[s,1,1],axis=1) for s in(1,-1)],axis=0); ln*=.25+.75*smooth(eyed,.17,.32)
+dn=np.linalg.norm(P-np.array([0,-4.20,3.58]),axis=1); lf=.026+.100*smooth(dn,.22,1.10); mento=np.exp(-((x/.24)**2+((z-3.18)/.14)**2))*smooth(-y,3.55,3.8); lf=lf+.045*mento; ln=ln*(1-wh)+lf*wh
+ln=np.where(lid>0,.040,ln); ln=ln*(1-eara)+.048*eara; ln=np.where(inn0>.3,.024+.030*med,ln)
+eyed=np.min([np.linalg.norm(P-C*[s,1,1],axis=1) for s in(1,-1)],axis=0); ln*=.22+.78*smooth(eyed,.165,.32); ln=np.where(lid>0,.004,np.maximum(ln,.009))
 ln*=(1-np.clip(nose*1.3,0,1))*(1-np.clip(pad*1.2,0,1)); print("poil",ln.min(),ln.max(),"coussinets",int((pad>.5).sum()),"truffe",int((nose>.5).sum()))
-bare=np.clip(np.maximum.reduce([nose,pad,inn*.95,(lid>1.5)*.5]),0,1); kind=np.where(nose>.05,0.,np.where(pad>.05,.35,np.where(inn>.05,.7,1.)))
+bare=np.clip(np.maximum.reduce([nose,pad,inn*.95,(lid>1.5)*.30]),0,1); kind=np.where(nose>.05,0.,np.where(pad>.05,.35,np.where(inn>.05,.7,1.)))
 np.savez(R_+'out/flux.npz',P=P*.1,D=D)
 me.calc_tangents(uvmap=me.uv_layers[0].name); nl=len(me.loops); vi=np.zeros(nl,int); me.loops.foreach_get("vertex_index",vi)
 tg=np.zeros(nl*3); me.loops.foreach_get("tangent",tg); tg=tg.reshape(-1,3); bs=np.zeros(nl); me.loops.foreach_get("bitangent_sign",bs); nn=np.zeros(nl*3); me.loops.foreach_get("normal",nn); nn=nn.reshape(-1,3)
 bt=np.cross(nn,tg)*bs[:,None]; dv=D[vi]; ft=(dv*tg).sum(1); fb=(dv*bt).sum(1); q=np.sqrt(ft**2+fb**2)+1e-6
-col=np.stack([ft/q*.5+.5,fb/q*.5+.5,ln[vi]/.2,bare[vi]],1).astype(np.float32); me.free_tangents()
+col=np.stack([occ[vi],inn[vi],ln[vi]/.2,bare[vi]],1).astype(np.float32); me.free_tangents()
 ca=me.color_attributes.new("Poil","FLOAT_COLOR","CORNER"); ca.data.foreach_set("color",col.ravel()); me.color_attributes.active_color=ca
 u2=me.uv_layers.new(name="UV2"); u2.data.foreach_set("uv",np.stack([kind[vi],np.clip(eyed[vi],0,1)],1).astype(np.float32).ravel()); me.uv_layers.active_index=0
 for a in("pink","truffe","paup"): me.attributes.remove(me.attributes[a])
@@ -175,10 +207,10 @@ for s_ in(1,-1):
     for row in range(4):
         for c in range(3 if row<3 else 2):
             tgt_=Vector((s_*(.17+.055*c),-4.02+.05*c,3.60-.045*row)); o_=Vector((s_*(.6+.1*c),-4.6,tgt_.z)); h=bv.ray_cast(o_,(tgt_-o_).normalized())[0] or tgt_
-            L=(.60+.36*c/2+rng.uniform(-.06,.08))*(1 if row<3 else .75); poil(h,(s_*1.,-.30+.22*c+rng.normal(0,.09),.20-.19*row+rng.normal(0,.09)),L*.98,rng.uniform(.006,.022)+.012*row,.0030)
+            L=(.62+.34*c/2+rng.uniform(-.08,.10))*(1 if row<3 else .75); poil(h,(s_*1.,-.42+.24*c+rng.normal(0,.10),.10-.17*row+rng.normal(0,.10)),L*.98,rng.uniform(.030,.060)+.010*row,.0020)
     for c in range(3):
         o_=Vector((s_*(.21+.055*c),-4.6,4.22+.012*c)); h=bv.ray_cast(o_,Vector((0,1,0)))[0]
-        if h: poil(h,(s_*(.22+.22*c),-.55,.95-.1*c),.40+.07*c+rng.uniform(-.05,.05),.045,.0022)
+        if h: poil(h,(s_*(.22+.22*c),-.55,.95-.1*c),.40+.07*c+rng.uniform(-.05,.05),.055,.0016)
 wm=bpy.data.meshes.new("Moustaches"); wm.from_pydata([tuple(v) for v in vs],[],fs); wo=bpy.data.objects.new("Moustaches",wm); sc.collection.objects.link(wo); wo.vertex_groups.new(name="tete").add(range(len(vs)),1.,"REPLACE"); wo.parent=ao; wo.modifiers.new("a","ARMATURE").object=ao; wm.materials.append(bpy.data.materials.new("Moustaches")); wo.color=(1,1,1,1)
 for p in wm.polygons: p.use_smooth=True
 U=.1

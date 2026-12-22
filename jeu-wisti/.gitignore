@@ -5,3 +5,6 @@ android/
 *.idsig
 export_credentials.cfg
 *.keystore
+
+# textures tirées des photos de Wisti : jamais sur GitHub
+prive/

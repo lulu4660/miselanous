@@ -3,6 +3,8 @@ shader_type spatial;
 uniform float pupille : hint_range(0.0, 1.0) = 0.35; // 0 fente, 1 ronde
 uniform float tache = 0.0;
 uniform float plaisir = 0.0;
+uniform sampler2D iris_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent; // vrais iris : gauche | droit
+uniform float photo = 0.0;
 
 float hasard(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float bruit(vec2 p) {
@@ -17,19 +19,22 @@ void fragment() {
 	float a = atan(p.y, p.x);
 	float ri = r / 0.80;
 	float fibres = bruit(vec2(a * 14.0, ri * 3.0)) * 0.55 + bruit(vec2(a * 34.0, ri * 6.0)) * 0.45;
-	vec3 dedans = vec3(0.250, 0.240, 0.055);
-	vec3 dehors = vec3(0.330, 0.215, 0.045);
+	vec3 dedans = vec3(0.330, 0.240, 0.078);
+	vec3 dehors = vec3(0.270, 0.158, 0.040);
 	vec3 iris = mix(dedans, dehors, smoothstep(0.35, 0.95, ri));
-	iris *= mix(0.62, 1.18, fibres);
-	iris = mix(iris, vec3(0.40, 0.34, 0.10), smoothstep(0.25, 0.0, abs(ri - 0.60)) * 0.35);
-	float mouchete = smoothstep(0.52, 0.78, bruit(p * 9.0 + 3.0)) * smoothstep(0.45, 0.85, ri);
-	iris = mix(iris, vec3(0.17, 0.075, 0.018), mouchete * 0.55);
+	float grain = bruit(p * 13.0) * 0.6 + bruit(p * 29.0 + 7.0) * 0.4;
+	iris *= mix(0.86, 1.10, fibres) * mix(0.68, 1.26, grain);
+	iris = mix(iris, vec3(0.40, 0.30, 0.11), smoothstep(0.25, 0.0, abs(ri - 0.60)) * 0.35);
+	float mouchete = smoothstep(0.45, 0.80, bruit(p * 7.0 + 3.0) * 0.7 + bruit(p * 17.0) * 0.3) * smoothstep(0.40, 0.90, ri);
+	iris = mix(iris, vec3(0.17, 0.085, 0.022), mouchete * 0.45);
+	vec3 vrai = texture(iris_photo, vec2(clamp(UV.x, 0.005, 0.995) * 0.5 + 0.5 * tache, UV.y)).rgb;
+	iris = mix(iris, vrai * 0.78, photo);
 	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.47, 0.27)) * vec2(1.0, 1.35)) + (fibres - 0.5) * 0.09);
-	iris = mix(iris, vec3(0.33, 0.075, 0.008), o * tache);
+	iris = mix(iris, vec3(0.36, 0.105, 0.012), o * tache * 0.85);
 	iris *= 1.0 - smoothstep(0.86, 1.02, ri) * 0.94;
 	// pupille
-	float l = mix(0.035, 0.56, pupille);
-	float h = mix(0.42, 0.58, pupille);
+	float l = mix(0.060, 0.56, pupille);
+	float h = mix(0.33, 0.58, pupille);
 	vec2 q = abs(p) / vec2(l, h);
 	float e = pow(q.x, mix(1.25, 2.0, pupille)) + pow(q.y, mix(1.55, 2.0, pupille));
 	float noir = smoothstep(1.0 + 0.10, 1.0 - 0.06, e);

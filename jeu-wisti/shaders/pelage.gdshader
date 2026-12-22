@@ -1,83 +1,97 @@
 shader_type spatial;
-// Pelage court : une peau opaque puis des couches fines où seuls les brins restent.
-// TANGENT = sens du poil, COLOR.b = longueur, COLOR.a = peau nue. UV2.x = type de peau.
-render_mode blend_mix, depth_draw_opaque, cull_back;
+// Pelage court et couché : la peau porte le dessin de chaque poil (pelage.png),
+// et des couches fines au-dessus donnent l'épaisseur.
+// TANGENT = sens du poil, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau.
+render_mode blend_mix, depth_draw_opaque, cull_back, alpha_to_coverage;
+#include "res://shaders/poil.gdshaderinc"
 
 uniform float couche : hint_range(0.0, 1.0) = 0.0;
 uniform float longueur = 0.020;
-uniform float densite = 17.0;
-uniform sampler2D brins : filter_linear_mipmap, repeat_enable;
-uniform vec3 racine : source_color = vec3(0.026, 0.021, 0.020);
-uniform vec3 pointe : source_color = vec3(0.066, 0.052, 0.047);
+uniform float epaisseur = 0.24;
+uniform sampler2D poils : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0); // xyz monde, w = force
 uniform vec3 sens_caresse = vec3(0.0);
 uniform float souffle = 0.0;
+uniform sampler2D peau_photo : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // vrai pelage, A = confiance
+uniform float photo = 0.0;
+uniform float photo_clarte = 1.0;
 
-varying vec3 v_brin;
+varying vec3 v_sens;
+varying vec3 f_sens;
 varying float v_long;
 varying float v_nue;
-varying float v_eclat;
 varying float v_creux;
+varying float v_g;
+varying float v_relief;
+varying float v_peau;
+varying float v_oreille;
+varying float v_photo;
 
 void vertex() {
-	vec3 sens = TANGENT;
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz));
-	sens = normalize(sens + sens_caresse * appui * 1.4 + vec3(0.0, -0.12, 0.0));
+	vec3 sens = normalize(TANGENT + sens_caresse * appui * 1.4);
 	v_long = COLOR.b * longueur;
 	v_nue = COLOR.a;
-	v_creux = mix(0.26, 1.0, smoothstep(0.165, 0.24, 1.0 - UV2.y));
-	float h = couche;
-	float leve = h * (0.82 - 0.36 * h) * (1.0 - 0.6 * appui);
-	VERTEX += (NORMAL * leve + sens * h * (0.38 + 0.62 * h)) * v_long;
+	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r));
+	VERTEX += NORMAL * couche * v_long * epaisseur * (1.0 - 0.55 * appui);
 	VERTEX += NORMAL * souffle * smoothstep(0.45, 0.65, COLOR.b);
-	v_brin = (MODELVIEW_MATRIX * vec4(normalize(NORMAL * (1.0 - 0.75 * h) + sens * (0.8 + 1.1 * h)), 0.0)).xyz;
+	v_sens = (MODELVIEW_MATRIX * vec4(sens, 0.0)).xyz;
 }
 
 void fragment() {
-	vec4 b = texture(brins, UV * densite);
-	float gros = texture(brins, UV * densite * 0.13).b;
-	float nue = v_nue;
-	v_eclat = mix(0.25, 1.9, b.g * b.g) * mix(0.6, 1.4, gros);
-	if (couche > 0.0) {
-		if (v_long < 0.0006 || b.r < couche * mix(0.92, 1.08, gros) || b.g < nue * 1.15) discard;
-	}
-	vec3 poil = mix(racine, pointe, couche * couche * mix(0.55, 1.25, b.g));
-	poil *= mix(0.75, 1.2, gros);
-	// peaux : truffe, coussinets, intérieur d'oreille, bord de paupière
-	vec3 peau = vec3(0.0085, 0.0075, 0.0080);
-	peau = mix(peau, vec3(0.115, 0.078, 0.070), smoothstep(0.15, 0.3, UV2.x));
-	peau = mix(peau, vec3(0.027, 0.0145, 0.0115), smoothstep(0.5, 0.65, UV2.x));
-	peau = mix(peau, vec3(0.004, 0.0035, 0.0035), smoothstep(0.85, 0.95, UV2.x));
-	float p = couche > 0.0 ? 0.0 : smoothstep(0.03, 0.45, nue);
-	ALBEDO = mix(poil, peau, p);
-	AO = mix(mix(0.60, 1.0, couche), 1.0, p);
-	AO_LIGHT_AFFECT = 0.7;
-	ROUGHNESS = mix(0.62, 0.50, p);
-	SPECULAR = mix(0.08, 0.28, p);
-	// petit relief de la truffe et des coussinets
-	RIM = 0.0;
-	METALLIC = 0.0;
-	BACKLIGHT = vec3(0.10, 0.035, 0.02) * p * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
+	vec4 b = texture(poils, UV);
+	float niv = textureQueryLod(poils, UV).y;
+	float h = b.r * (1.0 + 0.10 * niv);
+	ALPHA = couche > 0.0 ? clamp((h - couche) / max(fwidth(h) * 0.7, 0.03) + 0.5, 0.0, 1.0) : 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.12;
+	if (couche > 0.0 && (ALPHA < 0.12 || v_long < 0.0008 || b.g < v_nue * 1.1)) discard;
+	vec3 n = normalize(NORMAL);
+	vec3 t = normalize(v_sens - n * dot(v_sens, n));
+	float an = (b.b - 0.5) * 2.2;
+	t = normalize(t * cos(an) + cross(n, t) * sin(an) + n * 0.10);
+	v_g = b.g;
+	v_peau = couche > 0.0 ? 0.0 : smoothstep(0.25, 0.75, v_nue);
+	// un poil plus haut que ses voisins prend la lumière, un poil enfoui reste dans l'ombre
+	v_relief = mix(mix(0.30, 1.0, smoothstep(0.10, 0.80, max(h, couche))), 0.70, clamp(niv * 0.22, 0.0, 0.6));
+	v_oreille = smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
+	vec3 poil = mix(racine, pointe, v_relief) * mix(0.70, 1.35, b.g);
+	vec3 peau = vec3(0.0120, 0.0108, 0.0112);
+	peau = mix(peau, vec3(0.115, 0.082, 0.076), smoothstep(0.15, 0.3, UV2.x));
+	peau = mix(peau, vec3(0.036, 0.0195, 0.0170), smoothstep(0.5, 0.65, UV2.x));
+	peau = mix(peau, vec3(0.012, 0.010, 0.010), smoothstep(0.85, 0.95, UV2.x));
+	ALBEDO = mix(poil, peau, v_peau);
+	float occ = mix(0.30, 1.0, v_relief) * v_creux;
+	AO = mix(occ, v_creux, v_peau);
+	AO_LIGHT_AFFECT = 0.55;
+	ROUGHNESS = mix(0.80, 0.55, v_peau);
+	SPECULAR = mix(0.0, 0.30, v_peau);
+	vec3 c = ciel_poil(t, n, VIEW, b.g, VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
+	EMISSION = c * 0.068 * ambiance * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
+	vec4 ph = texture(peau_photo, UV);
+	v_photo = ph.a * photo;
+	vec3 vrai = ph.rgb * photo_clarte * mix(0.80, 1.0, v_relief);
+	ALBEDO = mix(ALBEDO, vrai * 0.45, v_photo);
+	EMISSION = mix(EMISSION, vrai * 0.62 + EMISSION * 0.12, v_photo);
+	BACKLIGHT = vec3(0.10, 0.035, 0.02) * v_peau * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
+	f_sens = t;
 }
 
 void light() {
-	vec3 t = normalize(v_brin + NORMAL * 0.05);
-	vec3 h = normalize(LIGHT + VIEW);
-	float nue = couche > 0.0 ? 0.0 : smoothstep(0.15, 0.6, v_nue);
 	float nl = dot(NORMAL, LIGHT);
-	float enrobe = clamp((nl + 0.35) / 1.35, 0.0, 1.0);
-	float tl = dot(t, LIGHT);
-	float diff = mix(sqrt(max(0.0, 1.0 - tl * tl)) * enrobe, max(nl, 0.0), nue);
-	DIFFUSE_LIGHT += v_creux * diff * ATTENUATION * LIGHT_COLOR / PI;
-	// deux reflets de brin : un net et froid, un large et brun
-	float th = dot(t, h);
-	float s = sqrt(max(0.0, 1.0 - th * th));
-	float net = pow(s, 80.0) * 0.021;
-	float large = pow(s, 12.0) * 0.0040;
-	vec3 reflet = vec3(0.92, 0.95, 1.0) * net + vec3(1.0, 0.80, 0.66) * large;
+	float enrobe = clamp((nl + 0.30) / 1.30, 0.0, 1.0);
+	float tl = dot(f_sens, LIGHT);
+	float diff = mix(sqrt(max(0.0, 1.0 - tl * tl)) * enrobe, max(nl, 0.0), v_peau);
+	float o = mix(0.35, 1.0, v_relief) * v_creux;
+	o = mix(o, 1.0, v_photo);
+	DIFFUSE_LIGHT += mix(o, v_creux, v_peau) * diff * ATTENUATION * LIGHT_COLOR / PI;
+	float d = (v_g - 0.5) * 0.22;
+	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 120.0) * 0.013;
+	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d - 0.10, 16.0) * 0.0014;
+	vec3 r = (vec3(0.86, 0.94, 1.06) * net + vec3(1.0, 0.92, 0.86) * large) * enrobe * mix(0.2, 2.0, v_g * v_g) * o * brillance;
 	float contre = pow(clamp(1.0 - dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0);
-	reflet += vec3(1.0, 0.62, 0.38) * contre * 0.07;
-	float brillant = pow(max(dot(NORMAL, h), 0.0), 30.0) * 0.028;
-	SPECULAR_LIGHT += v_creux * mix(reflet * enrobe * v_eclat * mix(0.25, 1.0, couche), vec3(brillant), nue) * ATTENUATION * LIGHT_COLOR;
+	r += vec3(0.90, 0.88, 0.88) * contre * 0.006;
+	vec3 h = normalize(LIGHT + VIEW);
+	float mat = pow(max(dot(NORMAL, h), 0.0), 22.0) * mix(0.014, 0.006, v_oreille);
+	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux), v_peau) * (1.0 - 0.82 * v_photo) * ATTENUATION * LIGHT_COLOR;
 }

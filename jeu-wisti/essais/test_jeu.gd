@@ -72,7 +72,9 @@ func _caresses() -> void:
 	_verifie("il aime les caresses", chat.plaisir > 0.5)
 	_verifie("il plisse les yeux", chat.vivant.paupieres > 0.35)
 	_verifie("il ronronne", chat._son.volume_db > -12.0)
-	_verifie("le ronron tourne en boucle", chat._son.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	_verifie(
+		"le ronron tourne en boucle", chat._son.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD
+	)
 	_verifie("l'affection monte", chat.affection > 0.5)
 	await _frotte("dos2", 0.0, 6.0)
 	_verifie("il se couche de plaisir (%s)" % chat.etat, chat.etat in ["couche", "ventre"])

@@ -1,6 +1,6 @@
 extends Node
 ## Photos du jeu sans écran.
-## Arguments : sortie,etat,temps,lacet,tangage,recul,hauteur[,cap,plaisir,excitation,os]
+## Arguments : sortie,etat,temps,lacet,tangage,recul,hauteur[,cap,plaisir,excitation,os,jouet x:y:z]
 
 
 func _ready() -> void:
@@ -34,7 +34,12 @@ func _ready() -> void:
 		chat._t_regard = 99.0
 		chat._regard_libre = Vector3.INF
 		chat.anim.speed_scale = 0.0
-		for i in 6:
+		chat.plumeau = Vector3.INF
+		if a.size() > 11:
+			var j := a[11].split_floats(":")
+			chat.plumeau = Vector3(j[0], j[1], j[2])
+			chat.vivant.cible = chat.plumeau
+		for i in 6 if a.size() < 12 else 40:
 			chat._cligne = 3.0
 			if a.size() > 8:
 				chat.plaisir = float(a[8])
