@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csvjfvymwfcq7"
-path.s3tc="res://.godot/imported/platre.png-e2a59a5c5346401f427e16557fee211e.s3tc.ctex"
-path.etc2="res://.godot/imported/platre.png-e2a59a5c5346401f427e16557fee211e.etc2.ctex"
+uid="uid://foathewbvlve"
+path.s3tc="res://.godot/imported/parquet_brillant.jpg-0f19038be5fc4fa83f693e6eda415067.s3tc.ctex"
+path.etc2="res://.godot/imported/parquet_brillant.jpg-0f19038be5fc4fa83f693e6eda415067.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/platre.png"
-dest_files=["res://.godot/imported/platre.png-e2a59a5c5346401f427e16557fee211e.s3tc.ctex", "res://.godot/imported/platre.png-e2a59a5c5346401f427e16557fee211e.etc2.ctex"]
+source_file="res://decor/parquet_brillant.jpg"
+dest_files=["res://.godot/imported/parquet_brillant.jpg-0f19038be5fc4fa83f693e6eda415067.s3tc.ctex", "res://.godot/imported/parquet_brillant.jpg-0f19038be5fc4fa83f693e6eda415067.etc2.ctex"]
 
 [params]
 

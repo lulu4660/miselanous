@@ -10,18 +10,38 @@ float eclat_poil(vec3 t, vec3 n, vec3 v, vec3 l, float decale, float force) {
 	return pow(max(0.0, 1.0 - th * th), force * 0.5);
 }
 
-// grandes sources douces (ciel, fenêtre, pièce) : ce sont elles qui dessinent un chat noir
-vec3 ciel_poil(vec3 t, vec3 n, vec3 v, float g, mat4 vue) {
-	vec3 haut = normalize((vue * vec4(-0.10, 1.0, 0.10, 0.0)).xyz);
-	vec3 fen = normalize((vue * vec4(-0.80, 0.55, 0.65, 0.0)).xyz);
-	vec3 mur = normalize((vue * vec4(0.95, 0.25, 0.10, 0.0)).xyz);
-	float d = (g - 0.5) * 0.22;
-	vec3 c = vec3(0.78, 0.89, 1.0) * eclat_poil(t, n, v, haut, d, 96.0) * smoothstep(-0.35, 0.75, dot(n, haut)) * 1.05;
-	c += vec3(0.95, 0.97, 1.0) * eclat_poil(t, n, v, fen, d, 110.0) * smoothstep(-0.25, 0.80, dot(n, fen)) * 1.0;
-	c += vec3(1.0, 0.90, 0.82) * eclat_poil(t, n, v, mur, d, 22.0) * smoothstep(-0.30, 0.80, dot(n, mur)) * 0.22;
-	// clarté de la pièce : garde le dessin des poils et le volume dans les parties à l'ombre
-	vec3 piece = normalize(v + haut * 0.55);
-	c += vec3(0.86, 0.90, 1.0) * eclat_poil(t, n, v, piece, d, 9.0) * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(n, haut))) * 0.42;
-	c += vec3(1.0, 0.95, 0.94) * (0.60 + 0.40 * dot(n, haut)) * 0.20;
+// La pièce autour de lui (decor/salle.png, floutée d'avance) : à gauche nette, à droite très douce.
+uniform sampler2D salle : filter_linear, repeat_disable, hint_default_black;
+vec3 vers_salle(vec3 d, float doux) {
+	d /= abs(d.x) + abs(d.y) + abs(d.z);
+	vec2 p = d.y >= 0.0 ? d.xz : (1.0 - abs(d.zx)) * vec2(d.x < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0);
+	p = clamp(p * 0.5 + 0.5, 0.01, 0.99);
+	vec3 c = textureLod(salle, vec2((p.x + doux) * 0.5, p.y), 0.0).rgb;
+	return c * c * 8.0;
+}
+
+// Un poil est un cylindre brillant : il renvoie la pièce autour de son axe.
+// C'est ce reflet, et presque rien d'autre, qui dessine un chat noir.
+vec3 ciel_poil(vec3 t, vec3 n, vec3 v, float g, mat4 inv_vue) {
+	vec3 rond = v - t * dot(t, v);
+	rond /= max(length(rond), 0.05);
+	vec3 m = normalize(mix(rond, n, 0.60) + t * (g - 0.5) * 0.45);
+	vec3 r = mat3(inv_vue) * reflect(-v, m);
+	vec3 large = mat3(inv_vue) * normalize(n + m * 0.6);
+	float rasant = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+	vec3 net = vers_salle(r, 0.0) * mix(0.55, 1.0, smoothstep(-0.7, 0.2, r.y)); // vers le bas, son corps cache le sol
+	vec3 c = net * (0.35 + 0.9 * dot(net, vec3(0.3, 0.5, 0.2))) * (0.66 + 0.75 * rasant);
+	c += vers_salle(large, 1.0) * 0.20;
+	// un poil noir ne garde qu'une partie de la couleur de la pièce
+	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.45) * vec3(0.95, 0.98, 1.05);
 	return c;
+}
+
+// Sa tête fait de l'ombre à son cou et à son poitrail (centre monde, w = rayon).
+uniform vec4 tete_monde = vec4(0.0, -9.0, 0.0, 0.05);
+float sous_la_tete(vec3 monde) {
+	vec3 d = tete_monde.xyz - monde;
+	float l = length(d) + 0.0001;
+	float q = tete_monde.w / l;
+	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * 0.85;
 }

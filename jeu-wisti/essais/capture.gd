@@ -5,8 +5,11 @@ extends Node
 
 func _ready() -> void:
 	var s: Node3D = load("res://salon.tscn").instantiate()
+	RenderingServer.render_loop_enabled = false
 	add_child(s)
 	s.set_process(false)
+	var niveau := OS.get_environment("QUALITE")
+	s.regle_qualite(int(niveau) if niveau != "" else 6)
 	var plans := OS.get_cmdline_user_args()
 	var chat: Chat = s.chat
 	chat.automatique = false
@@ -27,6 +30,7 @@ func _ready() -> void:
 			cos(float(a[3])) * cos(float(a[4]))
 		)
 		s.camera.look_at_from_position(vise + dir * float(a[5]), vise)
+		s.met_au_point()
 		s._bouton.visible = false
 		s._menu.visible = false
 		chat.vivant.cible = s.camera.global_position
@@ -40,17 +44,20 @@ func _ready() -> void:
 			chat.plumeau = Vector3(j[0], j[1], j[2])
 			chat.vivant.cible = chat.plumeau
 		# la tête et les yeux se posent sans rien dessiner, puis deux images réelles
-		# (six pour la première : les matériaux se préparent au démarrage)
+		# (quatre pour la première : les matériaux se préparent au démarrage)
 		RenderingServer.render_loop_enabled = false
 		for i in 62:
-			if i == (56 if ligne == plans[0] else 60):
+			if i == (58 if ligne == plans[0] else 60):
 				RenderingServer.render_loop_enabled = true
 			get_viewport().scaling_3d_scale = 1.0 if i == 61 else 0.25
 			chat._cligne = 3.0
 			if a.size() > 8:
 				chat.plaisir = float(a[8])
 				chat._caresse = float(a[8])
+			var t0 := Time.get_ticks_msec()
 			await get_tree().process_frame
+			if OS.has_environment("CHRONO") and Time.get_ticks_msec() - t0 > 300:
+				print("image ", i, " ", Time.get_ticks_msec() - t0, " ms")
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(a[0])
 		print("photo ", a[0])

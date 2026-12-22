@@ -8,6 +8,7 @@ const CREDITS := (
 	"Wisti est joué par lui-même.\n\n"
 	+ "Modèle 3D de départ : « 3d modelling my cat: Fripouille » de guillaume.bolis (Sketchfab), "
 	+ "licence CC BY 4.0, remodelé et animé pour ce jeu.\n\n"
+	+ "Meubles, plantes et matières du salon : Poly Haven (CC0).\n\n"
 	+ "Fait avec Godot Engine (licence MIT)."
 )
 

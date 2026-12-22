@@ -10,9 +10,11 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `vivant.gd` regard, paupières, oreilles, `salon.gd` pièce et gestes, `menu.gd` |
-| `shaders/` | pelage en couches, poils en volume, yeux, tapis, coussin |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) |
+| `scripts/` | `chat.gd` humeur et décisions, `vivant.gd` regard, paupières, oreilles, `salon.gd` caméra et gestes, `piece.gd` décor et lumière, `menu.gd` |
+| `shaders/` | duvet, mèches en volume, moustaches, yeux, tapis, sol, décor |
+| `decor/` | le salon : modèles, matières et lumière calculée d'avance |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `7_fourrure.py` pose les 64 000 mèches |
+| `atelier/piece/` | refait le salon : `./piece.sh` (Cycles, quelques minutes) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
@@ -26,3 +28,7 @@ godot --headless --export-debug apk wisti.apk
 ```
 
 Les photos du vrai Wisti, et les textures qui en sont tirées, ne sont pas dans le dépôt (il est public).
+
+## Crédits
+
+Meubles, plantes, matières et ciel du salon : [Poly Haven](https://polyhaven.com), licence CC0.

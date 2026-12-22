@@ -1,69 +1,117 @@
 shader_type spatial;
-// Poils en volume, posés un par un : le contour du chat et les poils qui accrochent la lumière.
-// TANGENT = sens du poil, NORMAL = peau, UV = (bord, avancée), COLOR = (hasard, poil blanc, largeur).
+// La fourrure en volume : des mèches couchées dans le sens du poil, une dizaine de poils fins chacune.
+// TANGENT = sens du poil, NORMAL = peau, UV = (case de meches.png + travers, avancée),
+// UV2 = place sur la peau, COLOR = (teinte de la mèche, V, largeur / 3 mm, creux du corps),
+// V < 0.5 : blancheur du poil ; V > 0.5 : flanc soulevé par le souffle.
 render_mode blend_mix, depth_draw_opaque, cull_disabled, alpha_to_coverage;
 #include "res://shaders/poil.gdshaderinc"
 
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0);
-uniform float finesse = 1.0;
+uniform vec3 sens_caresse = vec3(0.0);
+uniform float finesse = 1.0; // largeur des mèches : plus grande quand il y en a moins
+uniform float souffle = 0.0;
+uniform sampler2D meches : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D peau_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent;
 uniform float photo = 0.0;
 uniform float photo_clarte = 1.0;
 
 varying vec3 v_sens;
+varying vec3 v_cote;
 varying vec3 f_sens;
+varying vec3 f_norm;
 varying vec4 v_c;
-varying float v_t;
+varying vec3 v_uv; // travers dans la case, avancée, case
 varying float v_fin;
 varying float v_occ;
 varying vec4 v_ph;
+varying float f_ton;
+varying float f_prof;
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz));
-	VERTEX -= NORMAL * appui * UV.y * 0.0025;
-	// le ruban se tourne toujours vers nous, et ne devient jamais plus fin qu'un pixel
+	float a = UV.y;
+	float seul = step(7.0, UV.x);
+	// la main couche le poil et l'entraîne
+	VERTEX += (sens_caresse * 0.0050 - NORMAL * 0.0028) * appui * a;
+	VERTEX += NORMAL * souffle * max(COLOR.g - 0.55, 0.0) / 0.45;
+	// la mèche se tourne toujours vers nous, et un poil seul ne devient jamais plus fin qu'un pixel
 	vec3 oeil = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 c = normalize(cross(TANGENT, oeil - VERTEX));
-	float dist = length(oeil - VERTEX);
+	vec3 vers = oeil - VERTEX;
+	float dist = length(vers);
+	vec3 c = normalize(cross(TANGENT, vers));
 	float px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float l = COLOR.b * 0.0005 * finesse * (1.0 - 0.75 * UV.y);
-	float mini = px * 0.50;
-	v_fin = clamp(l / mini, 0.30, 1.0);
-	VERTEX += c * (UV.x - 0.5) * 2.0 * max(l, mini);
+	float l = COLOR.b * 0.003 * mix(finesse, 1.0 - 0.75 * a, seul);
+	float mini = px * mix(1.6, 1.0, seul);
+	v_fin = clamp(l / mini, 0.25, 1.0);
+	float u = fract(UV.x);
+	VERTEX += c * (u - 0.5) * max(l, mini);
 	v_sens = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
+	v_cote = (MODELVIEW_MATRIX * vec4(c, 0.0)).xyz;
 	v_c = COLOR;
-	v_occ = mix(0.15, 1.0, smoothstep(0.25, 0.95, COLOR.a));
-	v_t = UV.y;
-	v_ph = textureLod(peau_photo, UV2, 1.5) * vec4(vec3(photo_clarte), photo);
+	v_c.g = COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0;
+	v_uv = vec3(u, a, floor(UV.x));
+	v_ph = textureLod(peau_photo, UV2, 2.0) * vec4(vec3(photo_clarte), photo);
+	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a);
 }
 
 void fragment() {
-	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	bool seul = v_uv.z > 6.5;
+	vec2 uv = vec2((v_uv.z + v_uv.x) / 8.0, v_uv.y);
+	vec4 b = texture(meches, uv);
+	float niv = textureQueryLod(meches, uv).x;
+	float a = v_uv.y;
+	if (seul) {
+		b = vec4(v_c.r, v_uv.x, 1.0, 1.0);
+		ALPHA = v_fin * (1.0 - smoothstep(0.15, 1.0, a) * 0.85);
+	} else {
+		// de loin, les poils se fondent : on garde la même densité au lieu de les perdre
+		float net = clamp((b.a - 0.5) / max(fwidth(b.a), 0.06) + 0.5, 0.0, 1.0);
+		float fondu = clamp(b.a * (1.0 + 0.12 * max(niv, 0.0)), 0.0, 1.0);
+		ALPHA = mix(net, fondu, smoothstep(0.5, 2.0, niv)) * smoothstep(0.0, 0.10, a) * v_fin;
+	}
+	ALPHA_SCISSOR_THRESHOLD = 0.10;
+	vec3 n = normalize(NORMAL);
+	if (dot(n, VIEW) < 0.0) n = normalize(n - VIEW * dot(n, VIEW) * 1.2);
 	vec3 t = normalize(v_sens);
-	// la pointe s'efface : sans cela, un poil plus fin qu'un pixel paraît trop épais
-	ALPHA = v_fin * (1.0 - smoothstep(0.15, 1.0, v_t) * 0.85);
-	ALPHA_SCISSOR_THRESHOLD = 0.12;
-	NORMAL = n;
+	vec3 cote = normalize(v_cote);
+	f_ton = clamp(mix(b.r, v_c.r, 0.30), 0.0, 1.0);
+	// chaque poil est rond, et penche un peu à sa façon
+	t = normalize(t + cote * (b.r - 0.5) * 0.22);
+	n = normalize(n + cote * (b.g - 0.5) * 0.9);
 	f_sens = t;
-	ALBEDO = mix(mix(racine, pointe, v_t) * mix(0.8, 1.5, v_c.r), vec3(0.55, 0.53, 0.50), v_c.g);
-	AO = mix(0.35, 1.0, smoothstep(0.0, 0.5, v_t)) * v_occ;
+	f_norm = n;
+	NORMAL = n;
+	// au pied, la lumière ne passe plus
+	f_prof = mix(0.30, 1.0, b.b) * mix(0.16, 1.0, smoothstep(0.02, 0.75, a));
+	f_prof = mix(f_prof, 0.62, clamp(niv * 0.18, 0.0, 0.5));
+	vec3 teinte = mix(racine, pointe, a) * mix(0.60, 1.60, f_ton);
+	ALBEDO = mix(teinte, vec3(0.55, 0.53, 0.50), v_c.g);
+	AO = f_prof * v_occ;
 	AO_LIGHT_AFFECT = 0.6;
-	ROUGHNESS = 0.8;
+	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
-	EMISSION = ciel_poil(t, n, VIEW, v_c.r, VIEW_MATRIX) * mix(0.3, 2.0, v_c.r * v_c.r) * 0.060 * ambiance * brillance * v_fin * v_occ * smoothstep(0.0, 0.4, v_t);
+	EMISSION = ciel_poil(t, n, VIEW, f_ton, INV_VIEW_MATRIX) * mix(0.25, 1.9, f_ton * f_ton) * 0.108 * ambiance * brillance * f_prof * v_occ;
+	// sur la tête, la mèche prend la couleur de la vraie photo à cet endroit
 	float k = v_ph.a * (1.0 - v_c.g);
-	ALBEDO = mix(ALBEDO, v_ph.rgb * 0.5, k);
-	EMISSION = mix(EMISSION, v_ph.rgb * 0.70 + EMISSION * 0.12, k);
+	vec3 vrai = v_ph.rgb * mix(0.50, 1.75, f_ton) * mix(0.45, 1.15, f_prof);
+	ALBEDO = mix(ALBEDO, vrai * 0.45, k);
+	EMISSION = mix(EMISSION, vrai * 0.66 + EMISSION * 0.45, k);
 }
 
 void light() {
-	float enrobe = clamp((dot(NORMAL, LIGHT) + 0.40) / 1.40, 0.0, 1.0);
+	float nl = dot(f_norm, LIGHT);
+	float enrobe = clamp((nl + 0.10) / 1.10, 0.0, 1.0);
 	float tl = dot(f_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * enrobe * ATTENUATION * LIGHT_COLOR / PI;
-	float d = (v_c.r - 0.5) * 0.3;
-	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 60.0) * 0.026;
-	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 12.0) * 0.0040;
-	float contre = pow(clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0), 2.0) * 0.004;
-	SPECULAR_LIGHT += (vec3(0.86, 0.94, 1.06) * net + vec3(1.0, 0.92, 0.86) * (large + contre)) * enrobe * mix(0.3, 1.9, v_c.r) * v_fin * v_occ * (1.0 - 0.75 * v_ph.a) * brillance * ATTENUATION * LIGHT_COLOR;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * enrobe * f_prof * 0.6 * ATTENUATION * LIGHT_COLOR / PI;
+	// deux reflets, comme sur un vrai poil : un blanc net vers la racine, un brun large vers la pointe
+	float d = (f_ton - 0.5) * 0.26;
+	float net = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d + 0.06, 90.0) * 0.020;
+	float large = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d - 0.14, 14.0) * 0.0040;
+	// à contre-jour, la lumière traverse les poils du bord
+	float contre = pow(clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0), 2.0) * pow(1.0 - abs(dot(f_norm, VIEW)), 2.0) * 0.085;
+	contre *= v_uv.z > 6.5 ? 0.35 : 1.0;
+	vec3 r = vec3(0.88, 0.95, 1.05) * net + vec3(1.0, 0.80, 0.64) * large;
+	r = r * enrobe + vec3(1.0, 0.72, 0.50) * contre * smoothstep(-0.45, 0.15, nl);
+	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.45 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
 }

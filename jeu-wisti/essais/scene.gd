@@ -11,8 +11,8 @@ func _ready() -> void:
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	chat = salon.chat
-	salon._couches = 14
-	salon._plafond = 14
+	salon.regle_qualite(5)
+	salon._plafond = 6
 
 
 func _envoie(p: Vector2, appui: int) -> void:

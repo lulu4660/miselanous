@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bnhngixef1i24"
-path.s3tc="res://.godot/imported/parquet.png-dfb08214a0dfbbd75f387b87d6225fb6.s3tc.ctex"
-path.etc2="res://.godot/imported/parquet.png-dfb08214a0dfbbd75f387b87d6225fb6.etc2.ctex"
+uid="uid://bf16u43mbkr35"
+path="res://.godot/imported/jardin.png-2d3078287a35159dab1e207db57cb4f2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/parquet.png"
-dest_files=["res://.godot/imported/parquet.png-dfb08214a0dfbbd75f387b87d6225fb6.s3tc.ctex", "res://.godot/imported/parquet.png-dfb08214a0dfbbd75f387b87d6225fb6.etc2.ctex"]
+source_file="res://decor/jardin.png"
+dest_files=["res://.godot/imported/jardin.png-2d3078287a35159dab1e207db57cb4f2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

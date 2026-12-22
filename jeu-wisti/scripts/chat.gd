@@ -4,7 +4,9 @@ extends Node3D
 
 signal content(position: Vector3)
 
-const COUCHES_MAX := 14
+const COUCHES_MAX := 9
+## Du plus léger au plus beau : couches fines sur la peau, puis paquets de mèches en volume.
+const QUALITES := [[3, 1], [5, 1], [4, 2], [6, 2], [4, 3], [6, 3], [9, 3]]
 const VITESSE := 0.195
 const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
 
@@ -22,6 +24,7 @@ var automatique := true
 var _pelage: Array[ShaderMaterial] = []
 var _oeil: Array[ShaderMaterial] = []
 var _jarre: ShaderMaterial
+var _meches: Array[MeshInstance3D] = []
 var _maille: MeshInstance3D
 var _duree := 6.0
 var _cligne := 2.0
@@ -65,12 +68,17 @@ func _ready() -> void:
 func _habille() -> void:
 	var sh: Shader = load("res://shaders/pelage.gdshader")
 	var dessin: Texture2D = load("res://textures/pelage.png")
+	var salle: Texture2D = load("res://decor/salle.png")
 	for i in COUCHES_MAX + 1:
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		m.set_shader_parameter("poils", dessin)
+		m.set_shader_parameter("salle", salle)
 		_pelage.append(m)
-	qualite(10)
+	_jarre = ShaderMaterial.new()
+	_jarre.shader = load("res://shaders/poils.gdshader")
+	_jarre.set_shader_parameter("meches", load("res://textures/meches.png"))
+	_jarre.set_shader_parameter("salle", salle)
 	var peau: Texture2D = _prive("peau.png")
 	var iris: Texture2D = _prive("iris.png")
 	for m in _pelage:
@@ -81,10 +89,9 @@ func _habille() -> void:
 			_maille = mi
 			mi.material_override = _pelage[0]
 		elif mi.name.begins_with("Poils"):
-			_jarre = ShaderMaterial.new()
-			_jarre.shader = load("res://shaders/poils.gdshader")
 			mi.material_override = _jarre
 			_photo(_jarre, "peau_photo", peau)
+			_meches.append(mi)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mi.name.begins_with("Oeil"):
 			var o := ShaderMaterial.new()
@@ -95,10 +102,8 @@ func _habille() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_oeil.append(o)
 		else:
-			var w := StandardMaterial3D.new()
-			w.albedo_color = Color(0.62, 0.60, 0.57)
-			w.roughness = 0.35
-			w.cull_mode = BaseMaterial3D.CULL_DISABLED
+			var w := ShaderMaterial.new()
+			w.shader = load("res://shaders/moustaches.gdshader")
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -115,9 +120,13 @@ func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
 		m.set_shader_parameter("photo", 1.0)
 
 
-## Nombre de couches de poils : moins il y en a, plus c'est léger.
-func qualite(n: int) -> void:
-	n = clampi(n, 6, COUCHES_MAX)
+func qualite(niveau: int) -> void:
+	var q: Array = QUALITES[clampi(niveau, 0, QUALITES.size() - 1)]
+	var n: int = q[0]
+	for i in _meches.size():
+		_meches[i].visible = i < q[1]
+	# moins de mèches : on les élargit pour couvrir pareil
+	_jarre.set_shader_parameter("finesse", [1.6, 1.2, 1.0][q[1] - 1])
 	for i in _pelage.size():
 		var m := _pelage[i]
 		m.set_shader_parameter("couche", 0.0 if i == 0 else float(i) / n)
@@ -336,8 +345,13 @@ func _visage(delta: float) -> void:
 		o.set_shader_parameter("angle", vivant.angles[k])
 		o.set_shader_parameter("ferme", maxf(vivant.paupieres, vivant.clin))
 	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016
+	var crane := visage() + Vector3(0, 0.005, -0.01)
+	var tete := Vector4(crane.x, crane.y, crane.z, 0.056)
 	for m in _pelage:
 		m.set_shader_parameter("souffle", souffle)
+		m.set_shader_parameter("tete_monde", tete)
+	_jarre.set_shader_parameter("souffle", souffle)
+	_jarre.set_shader_parameter("tete_monde", tete)
 
 
 # ---------------------------------------------------------------- caresses
@@ -347,6 +361,17 @@ func _os(nom: String) -> Vector3:
 	return (
 		squelette.global_transform * squelette.get_bone_global_pose(squelette.find_bone(nom)).origin
 	)
+
+
+## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
+func boules() -> PackedVector4Array:
+	var b := PackedVector4Array()
+	for o in [["bassin", 0.080], ["dos2", 0.082], ["cou1", 0.060], ["tete", 0.055]]:
+		var p := _os(o[0])
+		b.append(Vector4(p.x, p.y, p.z, o[1]))
+	var q := _os("queue5")
+	b.append(Vector4(q.x, q.y, q.z, 0.022))
+	return b
 
 
 func visage() -> Vector3:
@@ -403,6 +428,7 @@ func caresse(zone: String, point: Vector3, mouvement: Vector3, delta: float) -> 
 	if mouvement.length() > 0.0004:
 		for m in _pelage:
 			m.set_shader_parameter("sens_caresse", mouvement.normalized() * 0.8)
+		_jarre.set_shader_parameter("sens_caresse", mouvement.normalized())
 	var aime: float = {
 		tete = 1.0,
 		menton = 1.25,

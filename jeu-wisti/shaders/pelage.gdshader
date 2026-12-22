@@ -7,7 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, alpha_to_coverage;
 
 uniform float couche : hint_range(0.0, 1.0) = 0.0;
 uniform float longueur = 0.020;
-uniform float epaisseur = 0.24;
+uniform float epaisseur = 0.11; // le duvet, sous les mèches
 uniform sampler2D poils : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0); // xyz monde, w = force
 uniform vec3 sens_caresse = vec3(0.0);
@@ -33,7 +33,7 @@ void vertex() {
 	vec3 sens = normalize(TANGENT + sens_caresse * appui * 1.4);
 	v_long = COLOR.b * longueur;
 	v_nue = COLOR.a;
-	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r));
+	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde);
 	VERTEX += NORMAL * couche * v_long * epaisseur * (1.0 - 0.55 * appui);
 	VERTEX += NORMAL * souffle * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = (MODELVIEW_MATRIX * vec4(sens, 0.0)).xyz;
@@ -66,7 +66,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = mix(0.80, 0.55, v_peau);
 	SPECULAR = mix(0.0, 0.30, v_peau);
-	vec3 c = ciel_poil(t, n, VIEW, b.g, VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
+	vec3 c = ciel_poil(t, n, VIEW, b.g, INV_VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
 	EMISSION = c * 0.068 * ambiance * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
 	vec4 ph = texture(peau_photo, UV);
 	v_photo = ph.a * photo;
@@ -79,15 +79,15 @@ void fragment() {
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float enrobe = clamp((nl + 0.30) / 1.30, 0.0, 1.0);
+	float enrobe = clamp((nl + 0.08) / 1.08, 0.0, 1.0);
 	float tl = dot(f_sens, LIGHT);
 	float diff = mix(sqrt(max(0.0, 1.0 - tl * tl)) * enrobe, max(nl, 0.0), v_peau);
 	float o = mix(0.35, 1.0, v_relief) * v_creux;
 	o = mix(o, 1.0, v_photo);
-	DIFFUSE_LIGHT += mix(o, v_creux, v_peau) * diff * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += mix(o, v_creux, v_peau) * diff * mix(0.22, 1.0, v_peau) * ATTENUATION * LIGHT_COLOR / PI;
 	float d = (v_g - 0.5) * 0.22;
-	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 120.0) * 0.013;
-	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d - 0.10, 16.0) * 0.0014;
+	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 120.0) * 0.0018;
+	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d - 0.10, 16.0) * 0.0003;
 	vec3 r = (vec3(0.86, 0.94, 1.06) * net + vec3(1.0, 0.92, 0.86) * large) * enrobe * mix(0.2, 2.0, v_g * v_g) * o * brillance;
 	float contre = pow(clamp(1.0 - dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0);
 	r += vec3(0.90, 0.88, 0.88) * contre * 0.006;

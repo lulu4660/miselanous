@@ -4,6 +4,7 @@ extends Node3D
 const CHEMIN := "user://wisti.cfg"
 
 var chat: Chat
+var piece: Piece
 var camera: Camera3D
 var plumeau: Node3D
 var plumeau_actif := false
@@ -23,23 +24,28 @@ var _vit_plumeau := Vector3.ZERO
 var _t_vibre := 0.0
 var _t_images := 0.0
 var _images := 0
-var _couches := 14
-var _plafond := 18
+var _finesse := 3
+var _plafond := 6
 var _etincelles: CPUParticles3D
 var _bouton: Button
 var _menu: Menu
+var _flou: CameraAttributesPractical
 
 
 func _ready() -> void:
-	_lumiere()
-	_decor()
+	piece = Piece.new()
+	add_child(piece)
 	chat = Chat.new()
 	add_child(chat)
 	chat.rotation.y = 0.35
 	camera = Camera3D.new()
 	camera.fov = 30.0
 	camera.near = 0.05
-	camera.far = 12.0
+	camera.far = 14.0
+	_flou = CameraAttributesPractical.new()
+	_flou.dof_blur_far_enabled = true
+	_flou.dof_blur_amount = 0.07
+	camera.attributes = _flou
 	add_child(camera)
 	chat.camera = camera
 	chat.content.connect(_sur_content)
@@ -50,7 +56,7 @@ func _ready() -> void:
 	add_child(_menu)
 	_charge()
 	_menu.change.connect(_sauve)
-	chat.qualite(_couches)
+	regle_qualite(_finesse)
 	_place_camera(1.0)
 
 
@@ -88,146 +94,6 @@ func _sauve() -> void:
 # ---------------------------------------------------------------- décor
 
 
-func _lumiere() -> void:
-	var e := Environment.new()
-	var ciel := ProceduralSkyMaterial.new()
-	ciel.sky_top_color = Color(0.62, 0.66, 0.72)
-	ciel.sky_horizon_color = Color(0.95, 0.80, 0.66)
-	ciel.ground_bottom_color = Color(0.30, 0.20, 0.14)
-	ciel.ground_horizon_color = Color(0.72, 0.52, 0.38)
-	ciel.sun_angle_max = 0.0
-	e.sky = Sky.new()
-	e.sky.sky_material = ciel
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.30, 0.19, 0.13)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.55
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
-	e.tonemap_white = 4.0
-	var we := WorldEnvironment.new()
-	we.environment = e
-	add_child(we)
-	# soleil par la fenêtre, à gauche
-	var soleil := DirectionalLight3D.new()
-	soleil.light_color = Color(1.0, 0.91, 0.80)
-	soleil.light_energy = 2.3
-	soleil.shadow_enabled = true
-	soleil.shadow_blur = 1.6
-	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	soleil.directional_shadow_max_distance = 5.0
-	add_child(soleil)
-	soleil.look_at_from_position(Vector3(-2.2, 1.9, 1.7), Vector3.ZERO)
-	# ciel doux par la fenêtre, puis lampe chaude derrière qui dessine le contour
-	var fenetre := OmniLight3D.new()
-	fenetre.position = Vector3(-0.9, 1.0, 1.3)
-	fenetre.light_color = Color(0.86, 0.92, 1.0)
-	fenetre.light_energy = 0.9
-	fenetre.omni_range = 4.0
-	add_child(fenetre)
-	var lampe := OmniLight3D.new()
-	lampe.position = Vector3(1.0, 0.85, -0.75)
-	lampe.light_color = Color(1.0, 0.84, 0.68)
-	lampe.light_energy = 1.1
-	lampe.omni_range = 3.5
-	add_child(lampe)
-
-
-func _boite(taille: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = taille
-	var mi := MeshInstance3D.new()
-	mi.mesh = b
-	mi.position = pos
-	mi.material_override = m
-	add_child(mi)
-	return mi
-
-
-func _matiere(couleur: Color, rugueux := 0.9, texture := "", echelle := 1.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = couleur
-	m.roughness = rugueux
-	if texture != "":
-		m.albedo_texture = load("res://textures/%s.png" % texture)
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE * echelle
-	return m
-
-
-func _decor() -> void:
-	var sol := _matiere(Color(1, 1, 1), 0.45, "parquet", 0.9)
-	_boite(Vector3(7, 0.1, 7), Vector3(0, -0.05, 0), sol)
-	var mur := _matiere(Color(0.80, 0.50, 0.36), 0.95, "platre", 0.6)
-	_boite(Vector3(7, 3.4, 0.1), Vector3(0, 1.7, -1.35), mur)
-	var blanc := _matiere(Color(0.93, 0.89, 0.82), 0.6)
-	_boite(Vector3(7, 0.13, 0.025), Vector3(0, 0.065, -1.29), blanc)
-	_boite(Vector3(7, 0.02, 0.035), Vector3(0, 0.135, -1.285), blanc)
-	# montants de fenêtre hors champ : ils découpent le soleil au sol
-	for x in [-0.62, 0.0, 0.62]:
-		var o := _boite(Vector3(0.05, 2.6, 0.05), Vector3(-1.75 + x * 0.6, 1.6, 1.35 + x), blanc)
-		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	# tapis
-	var plan := PlaneMesh.new()
-	plan.size = Vector2(1.8, 1.52)
-	plan.subdivide_width = 40
-	plan.subdivide_depth = 34
-	var tapis := MeshInstance3D.new()
-	tapis.mesh = plan
-	tapis.position = Vector3(0, 0.002, -0.02)
-	tapis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var precedent: ShaderMaterial = null
-	for i in 9:
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/tapis.gdshader")
-		m.set_shader_parameter("brins", load("res://textures/brins.png"))
-		m.set_shader_parameter("couche", i / 8.0)
-		if precedent:
-			precedent.next_pass = m
-		else:
-			tapis.material_override = m
-		precedent = m
-	add_child(tapis)
-	_coussin()
-
-
-func _coussin() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 36
-	for face in [1.0, -1.0]:
-		var base := 0 if face > 0 else (n + 1) * (n + 1)
-		for j in n + 1:
-			for i in n + 1:
-				var u := i / float(n) * 2.0 - 1.0
-				var v := j / float(n) * 2.0 - 1.0
-				var gonfle := pow(maxf(0.0, (1 - u * u) * (1 - v * v)), 0.42) * 0.085
-				var creux := 1.0 - 0.07 * (1.0 - u * u) * absf(v) - 0.0
-				var creux2 := 1.0 - 0.07 * (1.0 - v * v) * absf(u)
-				gonfle += 0.004 * sin(u * 9.0 + v * 4.0) * (1 - u * u) * (1 - v * v)
-				st.set_uv(Vector2(u, v) * 0.5 + Vector2(0.5, 0.5))
-				st.add_vertex(Vector3(u * 0.23 * creux2, v * 0.23 * creux, face * gonfle))
-		for j in n:
-			for i in n:
-				var a := base + j * (n + 1) + i
-				var q := [a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]
-				if face < 0:
-					q.reverse()
-				for k in q:
-					st.add_index(k)
-	st.generate_normals()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/coussin.gdshader")
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = m
-	mi.position = Vector3(-0.52, 0.225, -1.10)
-	mi.rotation = Vector3(-0.30, 0.22, 0.05)
-	add_child(mi)
-
-
 func _fait_plumeau() -> void:
 	plumeau = Node3D.new()
 	add_child(plumeau)
@@ -257,7 +123,9 @@ func _fait_plumeau() -> void:
 	var f := MeshInstance3D.new()
 	f.mesh = fil
 	f.position.y = 0.70
-	f.material_override = _matiere(Color(0.9, 0.86, 0.78))
+	var ficelle := StandardMaterial3D.new()
+	ficelle.albedo_color = Color(0.9, 0.86, 0.78)
+	f.material_override = ficelle
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plumeau.add_child(f)
 
@@ -468,6 +336,15 @@ func _place_camera(k: float) -> void:
 	_recul = lerpf(_recul, _recul_voulu, k)
 	var dir := Vector3(sin(_lacet) * cos(_tangage), sin(_tangage), cos(_lacet) * cos(_tangage))
 	camera.look_at_from_position(_vise + dir * _recul, _vise)
+	met_au_point()
+
+
+## Netteté sur Wisti, fond flou, et ombre douce sous lui.
+func met_au_point() -> void:
+	var d := camera.global_position.distance_to(chat.visage())
+	_flou.dof_blur_far_distance = d + 0.28
+	_flou.dof_blur_far_transition = 0.5 + d * 0.9
+	piece.assombrit(chat.boules())
 
 
 func _sur_content(p: Vector3) -> void:
@@ -476,7 +353,7 @@ func _sur_content(p: Vector3) -> void:
 		_etincelles.restart()
 
 
-## Allège l'image si le téléphone peine : d'abord la finesse, puis le nombre de couches de poils.
+## Allège l'image si le téléphone peine : d'abord la finesse, puis l'épaisseur de la fourrure.
 func _adapte(delta: float) -> void:
 	_t_images += delta
 	_images += 1
@@ -487,12 +364,18 @@ func _adapte(delta: float) -> void:
 	_images = 0
 	var vue := get_viewport()
 	if ips < 42.0:
-		_plafond = maxi(8, _couches - 1)
+		_plafond = maxi(0, _finesse - 1)
 		if vue.scaling_3d_scale > 0.75:
 			vue.scaling_3d_scale -= 0.125
-		elif _couches > 8:
-			_couches = maxi(8, _couches - 3)
-			chat.qualite(_couches)
-	elif ips > 56.0 and _couches < _plafond:
-		_couches += 1
-		chat.qualite(_couches)
+		elif _finesse > 0:
+			regle_qualite(_finesse - 1)
+	elif ips > 56.0 and _finesse < _plafond:
+		regle_qualite(_finesse + 1)
+
+
+## De 0 (téléphone modeste) à 6 (tout) : poils, tapis et flou d'arrière-plan.
+func regle_qualite(niveau: int) -> void:
+	_finesse = niveau
+	chat.qualite(niveau)
+	piece.qualite(niveau)
+	_flou.dof_blur_far_enabled = niveau >= 2
