@@ -311,8 +311,8 @@ func _visage(delta: float) -> void:
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
-		0.10
-		+ 0.70 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
+		0.10 * (1.0 - excitation)
+		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat == "toilette":
 		ferme = 0.45
@@ -332,6 +332,7 @@ func _visage(delta: float) -> void:
 		var k := int(o.get_shader_parameter("tache"))
 		o.set_shader_parameter("pupille", _pupille)
 		o.set_shader_parameter("axe", vivant.axes[k])
+		o.set_shader_parameter("dessus", vivant.dessus[k])
 		o.set_shader_parameter("angle", vivant.angles[k])
 		o.set_shader_parameter("ferme", maxf(vivant.paupieres, vivant.clin))
 	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016

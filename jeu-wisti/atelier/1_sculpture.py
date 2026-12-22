@@ -23,7 +23,7 @@ REPERES={   # repère : (position sur le modèle brut, position mesurée sur Wis
   'nez':((0.0, -4.172, 3.585),(0.0, -4.185, 3.543)),
   'nez_bas':((0.0, -4.15, 3.5),(-0.0, -4.094, 3.453)),
   'menton':((0.0, -3.92, 3.14),(-0.0, -3.935, 3.161)),
-  'crane':((0.0, -3.3, 4.335),(-0.0, -3.32, 4.325)),
+  'crane':((0.0, -3.3, 4.335),(-0.0, -3.32, 4.290)),
   'front':((0.0, -3.8, 4.13),(0.0, -3.776, 4.169)),
   'stop':((0.0, -3.97, 3.8),(-0.0, -3.976, 3.825)),
 }
@@ -39,7 +39,7 @@ P0=np.array(P0);P1=np.array(P1); D0=np.linalg.norm(P0[:,None]-P0[None],axis=2); 
 dep=np.linalg.norm(O[:,None]-P0[None],axis=2)@Wr
 V=O+dep*smooth(-O[:,1],2.5,2.95)[:,None]; print("déplacement max",np.abs(dep[O[:,1]<-2.95]).max())
 # museau et menton plus larges, comme sur la photo de face
-mz=smooth(-O[:,1],3.70,3.95)*smooth(V[:,2],3.02,3.16)*(1-smooth(V[:,2],3.50,3.72)); V[:,0]*=1+.20*mz
+mz=smooth(-O[:,1],3.70,3.95)*smooth(V[:,2],3.02,3.16)*(1-smooth(V[:,2],3.50,3.72)); V[:,0]*=1+(.20-.10*smooth(V[:,2],3.26,3.42))*mz
 # corps : poitrail moins bombé, pattes avant plus solides et un peu plus écartées
 y0,z0,x0=-O[:,1],O[:,2]-O[:,2].min(),np.abs(V[:,0])
 V[:,0]*=1-.10*smooth(y0,1.55,2.05)*(1-smooth(y0,2.75,3.05))*smooth(z0,1.75,2.15)*(1-smooth(z0,2.9,3.4))
@@ -76,7 +76,8 @@ bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode
 print("quads",sum(len(p.vertices)==4 for p in me.polygons),"tris",sum(len(p.vertices)==3 for p in me.polygons))
 m=ob.modifiers.new("s","SUBSURF"); m.levels=1; bpy.ops.object.modifier_apply(modifier="s"); me=ob.data
 # densité locale autour des yeux
-EYE=dict(c=np.array([.240,-3.703,3.794+.152]),r=.150)   # œil gauche (x>0)
+EYE=dict(c=np.array([.240,-3.703,3.794+.152]),r=.160)   # œil gauche (x>0)
+OUV=dict(hw=math.radians(57),hu=math.radians(35),hl=math.radians(35),ex=2.4,ey=1.9)   # ouverture des paupières, mesurée sur 5 photos : presque ronde
 YAW=math.radians(25); PIT=math.radians(7)
 def refine():
     bm=bmesh.new(); bm.from_mesh(me); 
@@ -94,12 +95,12 @@ P=np.array([v.co for v in me.vertices])
 f=np.array([math.sin(YAW)*math.cos(PIT),-math.cos(YAW)*math.cos(PIT),math.sin(PIT)])
 lat=np.cross(np.array([0,0,1.]),f)*-1; lat/=np.linalg.norm(lat); lat=lat if lat[0]>0 else -lat   # vers la tempe
 up=np.cross(lat,f); up=up if up[2]>0 else -up
-TILT=math.radians(19)   # coin externe relevé
+TILT=math.radians(16)   # coin externe relevé
 def almond(a,b_):      # rayon normalisé de l'ouverture (angles en radians)
     x=a*math.cos(TILT)+b_*math.sin(TILT); y=-a*math.sin(TILT)+b_*math.cos(TILT)
-    x=x+.02; hw=math.radians(54)
-    t=np.clip(np.abs(x)/hw,0,3); h=np.where(y>0,math.radians(33),math.radians(34))
-    return (t**2.7+np.abs(y/h)**1.75)**.5
+    x=x+.02; hw=OUV['hw']
+    t=np.clip(np.abs(x)/hw,0,3); h=np.where(y>0,OUV['hu'],OUV['hl'])
+    return (t**OUV['ex']+np.abs(y/h)**OUV['ey'])**.5
 def eyecoords(Q):
     s=np.sign(Q[:,0]); q=Q*np.c_[s,np.ones(len(Q)),np.ones(len(Q))]-EYE["c"]; r=np.linalg.norm(q,axis=1); 
     return s,q,r,np.arctan2(q@lat,q@f),np.arcsin(np.clip((q@up)/r,-1,1))
@@ -192,7 +193,7 @@ disp=.004*inn
 disp-=.050*gz(.051,3.660,.020,.013,.5)+.026*gz(.075,3.673,.016,.010,.7)     # narines en virgule
 disp+=.006*gz(.05,3.700,.045,.02)
 disp-=.016*np.exp(-(ax/.010)**2)*smooth(z,3.44,3.48)*(1-smooth(z,3.60,3.66))*front   # sillon
-disp+=.014*np.exp(-(((ax-.17)/.10)**2+((z-3.56)/.075)**2+((P[:,1]+4.08)/.16)**2))   # coussins à moustaches
+disp+=.010*np.exp(-(((ax-.17)/.10)**2+((z-3.56)/.075)**2+((P[:,1]+4.08)/.16)**2))   # coussins à moustaches
 P+=N_*disp[:,None]
 # dessus de la truffe adouci : pas de bourrelet entre le poil et la peau nue
 me.vertices.foreach_set("co",P.ravel()); bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); sm=[bm.verts[i] for i in np.nonzero(front&(ax<.17)&(z>3.685)&(z<3.86))[0]]
@@ -217,7 +218,7 @@ band=eL&(P[:,2]<tip[2]-.02)&(P[:,2]>tip[2]-.30);
 zc=tip[2]-.13; edge=P[band&(abs(P[:,2]-zc)<.03)]; ec=edge[edge[:,0].argmax()]; print("bord",ec)
 dd=np.linalg.norm((P-ec)/np.array([.05,.08,.030]),axis=1); kk=np.where(eL,np.clip(1-dd,0,1),0); P[:,0]-=.034*kk
 me.vertices.foreach_set("co",P.ravel()); me.update()
-np.savez(R_+"src/eye.npz",c=EYE["c"],r=EYE["r"],f=f,lat=lat,up=up,TILT=TILT)
+np.savez(R_+"src/eye.npz",c=EYE["c"],r=EYE["r"],f=f,lat=lat,up=up,TILT=TILT,ouv=np.array([OUV[k] for k in('hw','hu','hl','ex','ey')]))
 bpy.ops.object.shade_smooth()
 print("sommets",len(me.vertices),"faces",len(me.polygons))
 bpy.ops.wm.save_as_mainfile(filepath=R_+"out/1_mesh.blend")

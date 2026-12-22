@@ -45,6 +45,7 @@ func _ready() -> void:
 		for i in 62:
 			if i == (56 if ligne == plans[0] else 60):
 				RenderingServer.render_loop_enabled = true
+			get_viewport().scaling_3d_scale = 1.0 if i == 61 else 0.25
 			chat._cligne = 3.0
 			if a.size() > 8:
 				chat.plaisir = float(a[8])

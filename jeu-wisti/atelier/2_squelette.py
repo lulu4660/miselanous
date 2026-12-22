@@ -30,8 +30,8 @@ for s_,S in((1,"L"),(-1,"R")):
     B["oeil."+S]=("tete",tuple(c),tuple(c+F_*.25))
     B["paupH."+S]=("tete",tuple(c),tuple(c+F_*.25)); B["paupB."+S]=("tete",tuple(c),tuple(c+F_*.25))
 # ---------- paupières (calottes sur la sphère de l'oeil) ----------
-hw=math.radians(54); off=.02; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
-def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**2.7)**(1/1.75)
+hw,hu_,hl_,ex_,ey_=e["ouv"]; off=.02; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
+def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**ex_)**(1/ey_)
 bm=bmesh.new(); bm.from_mesh(me); dl=bm.verts.layers.deform.verify(); tr=bm.verts.layers.float["truffe"]; lidlay=bm.verts.layers.float.new("paup")
 for nme in B:
     if nme not in ob.vertex_groups: ob.vertex_groups.new(name=nme)
@@ -41,7 +41,7 @@ for s_,S in((1,"L"),(-1,"R")):
     ls=np.radians(np.linspace(-72,72,33)); rad=r*(1.05 if upper else 1.032); grid=[]
     gi=ob.vertex_groups[("paupH." if upper else "paupB.")+S].index
     for l in ls:
-        ed=edge(l,math.radians(33 if upper else 34)); row=[]
+        ed=edge(l,hu_ if upper else hl_); row=[]
         for j,(da,rr) in enumerate([(-.06,r*.985),(-.035,r*1.02)]+[(x,rad) for x in np.radians([0,3,8,15,25,37,50,64,78,92])]):
             psi=(ed+da) if upper else -(ed+da)
             q=(math.cos(l)*(math.cos(psi)*f+math.sin(psi)*upT)+math.sin(l)*latT)*rr+C; v=bm.verts.new(Vector(q*[s_,1,1])); v[dl][gi]=1.; v[lidlay]=1. if j>2 else 2.; row.append(v)
@@ -91,7 +91,8 @@ yy=-Pn[:,1]; cou=smooth(yy,1.2,1.7)*(1-smooth(yy,3.05,3.45))*smooth(Pn[:,2],1.9,
 for it in range(200):
     a_=np.where(it<6,.5,np.where(it<24,np.maximum(np.maximum(cou,poitr),hanche)*.6,np.maximum(cou*(it<70),poitr)*.6)); a_=np.where(dg>0,a_,0.)
     M[:,:n]=M[:,:n]*(1-a_)+vois(M[:,:n])/np.maximum(dg,1)*a_
-top=np.sort(M,axis=0)[-4]; M[M<top]=0; M/=np.maximum(M.sum(0),1e-9); print("sans poids",int((M.sum(0)<.5).sum()))
+top=np.sort(M,axis=0)[-5]; M=np.maximum(M-top,0);   # quatre os au plus par point, sans saut entre voisins
+M/=np.maximum(M.sum(0),1e-9); print("sans poids",int((M.sum(0)<.5).sum()))
 ob.vertex_groups.clear()
 for i,k in enumerate(B):
     vg=ob.vertex_groups.new(name=k)
@@ -112,15 +113,32 @@ ob.parent=ao; mod=ob.modifiers.new("Squelette","ARMATURE"); mod.object=ao
 bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active=ob
 # la tête a droit à des mailles de texture plus fines que le corps
 cen=np.array([p.center for p in me.polygons]); tete_f=(cen[:,1]<-3.02)&(cen[:,2]>3.05)
-def deplie(sel,k):
+def deplie(sel,k,angle=75):
     bpy.ops.object.mode_set(mode="OBJECT"); me.vertices.foreach_set("select",np.zeros(len(me.vertices),bool)); me.edges.foreach_set("select",np.zeros(len(me.edges),bool)); me.polygons.foreach_set("select",sel); me.update(); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(75),margin_method="FRACTION",island_margin=.001,area_weight=0.,correct_aspect=True,scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(angle),margin_method="FRACTION",island_margin=.001,area_weight=0.,correct_aspect=True,scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT")
     q=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",q); q=q.reshape(-1,2); ls=np.zeros(len(me.loops),bool); a=0.;u=0.
     for i in np.nonzero(sel)[0]:
         p=me.polygons[int(i)]; ix=list(p.loop_indices); ls[ix]=True; a+=p.area; xx,yy_=q[ix].T; u+=abs(np.dot(xx,np.roll(yy_,1))-np.dot(yy_,np.roll(xx,1)))/2
     q[ls]*=k*math.sqrt(a/u)*.08; me.uv_layers[0].data.foreach_set("uv",q.ravel())
 bpy.context.scene.tool_settings.use_uv_select_sync=False; bpy.context.scene.tool_settings.mesh_select_mode=(False,False,True)
-deplie(tete_f,2.3); deplie(~tete_f,1.)
+poit_f=~tete_f&(cen[:,1]<-1.)&(np.abs(cen[:,0])<.75)&(cen[:,2]>1.2)&(cen[:,2]<3.5)   # le poitrail s'étire quand il s'assoit
+bouche_f=tete_f&(cen[:,1]<-3.55)&(cen[:,2]<3.60)&(np.abs(cen[:,0])<.42)   # menton et lèvres à part : sinon la texture s'y superpose
+deplie(tete_f&~bouche_f,2.3); deplie(bouche_f,2.3,40); deplie(poit_f,1.5,42); deplie(~tete_f&~poit_f,1.,60)
+def superposes(sel,R=1024):     # faces dont le dépliage recouvre une autre face de la même zone
+    q=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",q); q=q.reshape(-1,2); L=[(int(i),q[list(me.polygons[int(i)].loop_indices)]) for i in np.nonzero(sel)[0]]; a=np.concatenate([x for _,x in L]); o,e=a.min(0),np.ptp(a,axis=0).max(); g=np.full((R+1,R+1),-1); out=np.zeros(len(sel),bool)
+    for i,x in L:
+        x=(x-o)/e*R; x0,y0=np.ceil(x.min(0)).astype(int); x1,y1=np.floor(x.max(0)).astype(int); X,Y=np.meshgrid(np.arange(x0,x1+1),np.arange(y0,y1+1))
+        if not X.size: continue
+        d=np.stack([(x[(k+1)%len(x),0]-x[k,0])*(Y-x[k,1])-(x[(k+1)%len(x),1]-x[k,1])*(X-x[k,0]) for k in range(len(x))]); m=(d>1e-6).all(0)|(d<-1e-6).all(0); v=g[Y[m],X[m]]
+        if (v>=0).sum()>2: out[i]=True
+        else: g[Y[m],X[m]]=i
+    return out
+for zone,k_,noms in((tete_f&~bouche_f,2.3,"tete"),(bouche_f,2.3,"bouche"),(poit_f,1.5,"poitrail")):
+    reste=zone
+    for essai in range(3):
+        su=superposes(reste); print("superposées",noms,int(su.sum()))
+        if not su.any(): break
+        deplie(su,k_,20); reste=su
 me.polygons.foreach_set("select",np.ones(len(me.polygons),bool)); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method="FRACTION",margin=.0015,shape_method="CONCAVE"); bpy.ops.object.mode_set(mode="OBJECT")
 uv=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",uv); uv=uv.reshape(-1,2)

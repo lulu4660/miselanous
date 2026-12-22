@@ -14,6 +14,8 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `shaders/` | pelage en couches, poils en volume, yeux, tapis, coussin |
 | `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
+| `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
+| `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
 | `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
 | `essais/` | test automatique, captures et film ; non inclus dans l'APK |
 
