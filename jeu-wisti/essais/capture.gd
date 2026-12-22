@@ -39,7 +39,12 @@ func _ready() -> void:
 			var j := a[11].split_floats(":")
 			chat.plumeau = Vector3(j[0], j[1], j[2])
 			chat.vivant.cible = chat.plumeau
-		for i in 6 if a.size() < 12 else 40:
+		# la tête et les yeux se posent sans rien dessiner, puis deux images réelles
+		# (six pour la première : les matériaux se préparent au démarrage)
+		RenderingServer.render_loop_enabled = false
+		for i in 62:
+			if i == (56 if ligne == plans[0] else 60):
+				RenderingServer.render_loop_enabled = true
 			chat._cligne = 3.0
 			if a.size() > 8:
 				chat.plaisir = float(a[8])

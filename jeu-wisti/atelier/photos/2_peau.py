@@ -9,23 +9,29 @@ g=A["POSITION"].astype(float); V=np.stack([g[:,0]*10,-g[:,2]*10,g[:,1]*10-.152],
 # --- position 3D de chaque point de la texture de la tête
 pos=np.zeros((TX,TX,3),np.float32); nor=np.zeros((TX,TX,3),np.float32); ok=np.zeros((TX,TX),bool)
 c=V[F].mean(1); T=F[(c[:,1]<-2.35)&(c[:,2]>2.45)]
+# paupières (1 = haut, -1 = bas) : cachées sur les photos, elles prennent le pelage voisin de l'œil
+os_=[J["nodes"][i]["name"] for i in J["skins"][0]["joints"]]; lv=np.array([1. if "paupH" in o else -1. if "paupB" in o else 0. for o in os_]); lv=(lv[A["JOINTS_0"].astype(int)]*(A["WEIGHTS_0"]>.5)).sum(1); pau=np.zeros((TX,TX),np.float32)
 for t in T:
     q=UV[t]*TX-.5; x0,y0=np.floor(q.min(0)-1).astype(int); x1,y1=np.ceil(q.max(0)+1).astype(int); x0,y0=max(x0,0),max(y0,0); X,Y=np.meshgrid(np.arange(x0,min(x1,TX-1)+1),np.arange(y0,min(y1,TX-1)+1))
     d=(q[1,1]-q[2,1])*(q[0,0]-q[2,0])+(q[2,0]-q[1,0])*(q[0,1]-q[2,1])
     if abs(d)<1e-9: continue
     a=((q[1,1]-q[2,1])*(X-q[2,0])+(q[2,0]-q[1,0])*(Y-q[2,1]))/d; e=((q[2,1]-q[0,1])*(X-q[2,0])+(q[0,0]-q[2,0])*(Y-q[2,1]))/d; f=1-a-e; m=(a>-.06)&(e>-.06)&(f>-.06)
-    w=np.stack([a[m],e[m],f[m]],1); yy,xx=Y[m],X[m]; pos[yy,xx]=w@V[t]; nor[yy,xx]=w@Nm[t]; ok[yy,xx]=True
+    w=np.stack([a[m],e[m],f[m]],1); yy,xx=Y[m],X[m]; pos[yy,xx]=w@V[t]; nor[yy,xx]=w@Nm[t]; ok[yy,xx]=True; pau[yy,xx]=lv[t[0]]
 P=pos[ok].astype(float); Q=nor[ok].astype(float); Q/=np.maximum(np.linalg.norm(Q,axis=1),1e-9)[:,None]; print("texels",len(P))
+E_=dict(np.load(M+"../src/eye.npz")); E_["c"]=E_["c"]-[0,0,.152];  # même repère que V
+L=pau[ok]; Lp=L!=0; cote=np.where(P[:,0]>0,1.,-1.); q=(P*np.stack([cote,cote*0+1,cote*0+1],1)-E_["c"])[Lp]; r_=float(E_["r"]); Ti=float(E_["TILT"]); uT=np.cos(Ti)*E_["up"]-np.sin(Ti)*E_["lat"]; lT=np.cos(Ti)*E_["lat"]+np.sin(Ti)*E_["up"]
+la,ha,av=q@lT,q@uT*L[Lp],q@E_["f"]; bord=np.radians(33)*(1-np.clip(np.abs(np.arcsin(np.clip(la/r_,-1,1))+.02)/np.radians(54),0,1)**2.7)**(1/1.75); recul=np.maximum(np.arctan2(ha,av)%(2*np.pi)-bord,0); recul=np.where(recul>3.5,0,recul)
+Pp=P.copy(); Pp[Lp]=(E_["c"]+la[:,None]*lT+(L[Lp]*r_*(np.sin(bord)+.56+.80*recul))[:,None]*uT+.6*r_*E_["f"])*np.stack([cote,cote*0+1,cote*0+1],1)[Lp]; lisere=np.ones(len(P)); lisere[Lp]=.55+.85*np.clip(recul/.10,0,1); print("texels de paupière",Lp.sum())
 z=np.load(M+"calage.npz"); C0=np.array([0,-3.6,3.8])
 lin=lambda x:np.where(x<.04045,x/12.92,((x+.055)/1.055)**2.4); srgb=lambda x:np.where(x<.0031308,x*12.92,1.055*np.maximum(x,1e-9)**(1/2.4)-.055)
 def photo(f,box,k): im=ImageOps.exif_transpose(Image.open(U+f)).convert("RGB").crop(box); return lin(np.asarray(im).astype(float)/255),k
 PH={"F":photo("1317c0da-image.jpg",(230,580,1230,1580),1.),"T":photo("3d44772d-image.jpg",(199,200,1449,1450),1.25)}
 S0={"F":92,"T":105}
 def vue(v,miroir):
-    im,k=PH[v]; h,w,_=im.shape; cc=z["c"]["FPT".index(v)]; R=Ro.from_rotvec(cc[:3]); X=P*[-1 if miroir else 1,1,1]; Y=Q*[-1 if miroir else 1,1,1]; q=R.apply(X-C0); f,d=np.exp(cc[5]),np.exp(cc[6]); s=f*d/(d+q[:,1]); px=(500+cc[3]*100+s*q[:,0])*k; py=(500+cc[4]*100-s*q[:,2])*k
+    im,k=PH[v]; h,w,_=im.shape; cc=z["c"]["FPT".index(v)]; R=Ro.from_rotvec(cc[:3]); X=Pp*[-1 if miroir else 1,1,1]; Y=Q*[-1 if miroir else 1,1,1]; q=R.apply(X-C0); f,d=np.exp(cc[5]),np.exp(cc[6]); s=f*d/(d+q[:,1]); px=(500+cc[3]*100+s*q[:,0])*k; py=(500+cc[4]*100-s*q[:,2])*k
     nq=R.apply(Y); vd=np.stack([-q[:,0],-(d+q[:,1]),-q[:,2]],1); vd/=np.linalg.norm(vd,axis=1)[:,None]; co=(nq*vd).sum(1)
     # visibilité : tampon de profondeur
-    r=2.5; ix=(px/r).astype(int); iy=(py/r).astype(int); W=int(w/r)+1;H=int(h/r)+1; dans=(ix>=0)&(iy>=0)&(ix<W)&(iy<H); zb=np.full(H*W,1e9); np.minimum.at(zb,iy[dans]*W+ix[dans],q[dans,1]); zb=N.minimum_filter(zb.reshape(H,W),3); vis=np.zeros(len(P)); vis[dans]=(q[dans,1]<zb[iy[dans],ix[dans]]+.10)
+    r=2.5; ix=(px/r).astype(int); iy=(py/r).astype(int); W=int(w/r)+1;H=int(h/r)+1; dans=(ix>=0)&(iy>=0)&(ix<W)&(iy<H); zb=np.full(H*W,1e9); vu=dans&~Lp; np.minimum.at(zb,iy[vu]*W+ix[vu],q[vu,1]); zb=N.minimum_filter(zb.reshape(H,W),3); vis=np.zeros(len(P)); vis[dans]=(q[dans,1]<zb[iy[dans],ix[dans]]+.10); vis[Lp]=1; co=np.where(Lp,.9,co)
     # masque du chat, sans les yeux ni le fond
     s8=srgb(im)*255; fl=N.gaussian_filter(s8,(2,2,0)); m=fl.max(2)<S0[v]; oeil=(fl[...,0]-fl[...,2]>34)&(fl[...,0]>70); oeil=N.binary_opening(oeil,iterations=2); oeil=N.binary_fill_holes(N.binary_closing(np.pad(oeil,40),iterations=int(14*k)))[40:-40,40:-40]; oeil=N.binary_dilation(oeil,iterations=int(19*k)); l,nn=N.label(N.binary_opening(m,iterations=4)); m=l==np.argmax(np.bincount(l.ravel())[1:])+1; m=N.binary_fill_holes(m); m2=N.binary_erosion(m,iterations=int(7*k)); conf=N.gaussian_filter(m2.astype(float),4*k)*m
     # on bouche les yeux et le bord avec la fourrure voisine
@@ -40,7 +46,7 @@ Fc,Fw=vue("F",False); Tc,Tw=vue("T",False); Mc,Mw=vue("T",True)
 for nom,C,W in(("T",Tc,Tw),("T miroir",Mc,Mw)):
     m=(Fw>.25)&(W>.25); ga=np.exp(np.median(np.log(Fc[m]+1e-3),0)-np.median(np.log(C[m]+1e-3),0)); print(nom,"commun",m.sum(),"gain",ga.round(2)); C*=ga
 W=np.stack([Fw*1.0,Tw*.28*(1-.0*Fw),Mw*.28],1); cen=np.clip((np.abs(P[:,0])-.10)/.18,0,1); cen=np.where(P[:,1]<-3.75,cen,1); W[:,1]*=cen; W[:,2]*=cen; W=W**2.2; s=W.sum(1); col=(Fc*W[:,:1]+Tc*W[:,1:2]+Mc*W[:,2:])/np.maximum(s,1e-9)[:,None]
-al=np.clip(s**(1/2.2)/.10,0,1); al*=np.clip((-P[:,1]-2.55)/.5,0,1)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
+col*=lisere[:,None]; al=np.clip(s**(1/2.2)/.10,0,1); al*=np.clip((-P[:,1]-2.55)/.5,0,1)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
 im=np.zeros((TX,TX,4)); im[ok,:3]=srgb(np.clip(col,0,1)); im[ok,3]=al
 # déborde un peu autour des îlots pour éviter les coutures
 idx=N.distance_transform_edt(~(ok&(im[...,3]>0)),return_distances=True,return_indices=True); dd,ii=idx; im2=im[ii[0],ii[1]]; im2[...,3]=np.where(ok,im[...,3],np.where(dd<12,im2[...,3],0)); im2[dd>60,:3]=0

@@ -1,7 +1,7 @@
 shader_type spatial;
 // Poils en volume, posés un par un : le contour du chat et les poils qui accrochent la lumière.
 // TANGENT = sens du poil, NORMAL = peau, UV = (bord, avancée), COLOR = (hasard, poil blanc, largeur).
-render_mode blend_mix, depth_draw_opaque, cull_disabled;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, alpha_to_coverage;
 #include "res://shaders/poil.gdshaderinc"
 
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0);
@@ -41,6 +41,9 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	vec3 t = normalize(v_sens);
+	// la pointe s'efface : sans cela, un poil plus fin qu'un pixel paraît trop épais
+	ALPHA = v_fin * (1.0 - smoothstep(0.15, 1.0, v_t) * 0.85);
+	ALPHA_SCISSOR_THRESHOLD = 0.12;
 	NORMAL = n;
 	f_sens = t;
 	ALBEDO = mix(mix(racine, pointe, v_t) * mix(0.8, 1.5, v_c.r), vec3(0.55, 0.53, 0.50), v_c.g);

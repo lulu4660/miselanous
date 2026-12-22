@@ -31,7 +31,7 @@ for s_,S in((1,"L"),(-1,"R")):
     B["paupH."+S]=("tete",tuple(c),tuple(c+F_*.25)); B["paupB."+S]=("tete",tuple(c),tuple(c+F_*.25))
 # ---------- paupières (calottes sur la sphère de l'oeil) ----------
 hw=math.radians(54); off=.02; upT=math.cos(T)*up-math.sin(T)*lat; latT=math.cos(T)*lat+math.sin(T)*up
-def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**2)**(1/1.75)
+def edge(l,h): t=np.clip(abs(l+off)/hw,0,1); return h*(1-t**2.7)**(1/1.75)
 bm=bmesh.new(); bm.from_mesh(me); dl=bm.verts.layers.deform.verify(); tr=bm.verts.layers.float["truffe"]; lidlay=bm.verts.layers.float.new("paup")
 for nme in B:
     if nme not in ob.vertex_groups: ob.vertex_groups.new(name=nme)

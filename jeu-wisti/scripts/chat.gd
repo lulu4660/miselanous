@@ -311,8 +311,8 @@ func _visage(delta: float) -> void:
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
-		0.05
-		+ 0.62 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
+		0.10
+		+ 0.70 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat == "toilette":
 		ferme = 0.45
@@ -326,10 +326,14 @@ func _visage(delta: float) -> void:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = maxf(0.0, 1.0 - absf(_cligne - 0.11) / 0.11)
 	# pupilles : rondes quand il joue, fines au calme
-	var pu := 0.16 + 0.80 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	var pu := 0.20 + 0.80 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
+		var k := int(o.get_shader_parameter("tache"))
 		o.set_shader_parameter("pupille", _pupille)
+		o.set_shader_parameter("axe", vivant.axes[k])
+		o.set_shader_parameter("angle", vivant.angles[k])
+		o.set_shader_parameter("ferme", maxf(vivant.paupieres, vivant.clin))
 	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016
 	for m in _pelage:
 		m.set_shader_parameter("souffle", souffle)

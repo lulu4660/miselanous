@@ -2,6 +2,8 @@ class_name Vivant
 extends SkeletonModifier3D
 ## Mouvements ajoutés par-dessus les animations : regard, paupières, oreilles, queue.
 
+## L'orbite est tournée vers la tempe : l'œil rentre de 11° vers le nez pour regarder droit.
+const REGARD_DROIT := Vector2(0.200, 0.05)
 const COUS := [["cou1", 0.20], ["cou2", 0.28], ["tete", 0.52]]
 
 var cible := Vector3(0, 0.3, 2)  ## point regardé, en coordonnées monde
@@ -11,6 +13,8 @@ var clin := 0.0
 var oreilles_arriere := 0.0
 var agitation := 0.0
 var ronron := 0.0
+var axes := [Vector3.BACK, Vector3.BACK]  ## direction de chaque pupille, monde (gauche, droite)
+var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
 var pousse := Vector2.ZERO  ## la tête vient chercher la main (lacet, tangage)
 
 var _os := {}
@@ -57,7 +61,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	veut *= attention
 	# Wisti regarde menton un peu rentré, les yeux levés vers nous
 	var port := -0.13 * attention * float(tete_droite)
-	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y + port, -0.42, 0.50)) + pousse
+	var tete := Vector2(clampf(veut.x, -0.95, 0.95), clampf(veut.y + port, -0.62, 0.50)) + pousse
 	_vitesse += ((tete - _regard) * 46.0 - _vitesse * 11.5) * minf(delta, 0.05)
 	_regard += _vitesse * minf(delta, 0.05)
 	for c in COUS:
@@ -71,7 +75,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_t_saccade = randf_range(0.5, 2.6)
 		_saccade = Vector2(randf_range(-0.05, 0.05), randf_range(-0.03, 0.03))
 	var reste := (
-		(veut - _regard + pousse * 0.5).clamp(Vector2(-0.42, -0.28), Vector2(0.42, 0.28)) + _saccade
+		(veut - _regard + pousse * 0.5).clamp(Vector2(-0.36, -0.12), Vector2(0.36, 0.24)) + _saccade
 	)
 	_yeux = _yeux.lerp(reste, 1.0 - exp(-delta * 26.0))
 	gt = s.get_bone_global_pose(it)
@@ -79,18 +83,25 @@ func _process_modification_with_delta(delta: float) -> void:
 		gt.basis.orthonormalized() * s.get_bone_global_rest(it).basis.orthonormalized().inverse()
 	)
 	for c in ["L", "R"]:
-		_tourne("oeil." + c, Basis(gb.x, -_yeux.y) * Basis(gb.y, _yeux.x))
+		var k := 0 if c == "L" else 1
+		# quand il regarde vers le bas, la pupille reste au milieu de l'œil au lieu de filer vers le nez
+		var rentre := lerpf(REGARD_DROIT.x, -0.06, smoothstep(0.08, 0.5, -_regard.y - _yeux.y))
+		var vers := _yeux + Vector2(-rentre if k == 0 else rentre, REGARD_DROIT.y)
+		_tourne("oeil." + c, Basis(gb.x, -vers.y) * Basis(gb.y, vers.x))
+		angles[k] = vers
+		var pose := s.get_bone_global_pose(_os_id("oeil." + c))
+		axes[k] = (s.global_transform.basis * pose.basis.y).normalized()
 		var f := clampf(maxf(paupieres, clin), 0.0, 1.0)
 		var h := _os_id("paupH." + c)
 		var b := _os_id("paupB." + c)
 		var gh := s.get_bone_global_pose(h)
 		var suit := clampf(-_yeux.y, -0.1, 0.25) * 0.5
 		s.set_bone_global_pose(
-			h, Transform3D(gh.basis * Basis(Vector3.RIGHT, -f * 1.13 - suit), gh.origin)
+			h, Transform3D(gh.basis * Basis(Vector3.RIGHT, -f * 0.84 - suit), gh.origin)
 		)
 		var gbas := s.get_bone_global_pose(b)
 		s.set_bone_global_pose(
-			b, Transform3D(gbas.basis * Basis(Vector3.RIGHT, f * 0.13), gbas.origin)
+			b, Transform3D(gbas.basis * Basis(Vector3.RIGHT, f * 0.42), gbas.origin)
 		)
 	# oreilles
 	for k in 2:

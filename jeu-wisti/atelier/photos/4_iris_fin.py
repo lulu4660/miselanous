@@ -19,8 +19,8 @@ for j,(c,(cx,cy)) in enumerate(zip(a,((300,242),(210,238)))):
         k_=g_*(1-np.clip(acc,0,1))**2; tot+=q_*k_[...,None]; acc+=k_
         if acc.min()>.9: break
     tot=np.where(acc[...,None]>.02,tot/np.maximum(acc,.02)[...,None],1.); rr=np.arange(nr)[:,None,None]/205.
-    coul=np.array([200,154,74.]); an=np.interp(rr,[.15,.35,.62,.85,1.05],[.80,.92,1.06,.98,.80]); te=np.stack([np.interp(rr[...,0],[.15,.45,.8],[1.05,1.0,1.0]),np.interp(rr[...,0],[.15,.45,.8],[.90,1.0,1.0]),np.interp(rr[...,0],[.15,.45,.8],[.72,.98,1.05])],-1)
-    tot=np.clip(1+(tot-1)*1.05,.35,1.5)*coul*an*te
+    coul=np.array([190,156,88.]); an=np.interp(rr,[.15,.35,.62,.85,1.05],[.80,.92,1.06,.98,.80]); te=np.stack([np.interp(rr[...,0],[.15,.45,.8],[1.05,1.0,1.0]),np.interp(rr[...,0],[.15,.45,.8],[.90,1.0,1.0]),np.interp(rr[...,0],[.15,.45,.8],[.72,.98,1.05])],-1)
+    tot=np.clip(1+(tot-1)*1.45,.30,1.6)*coul*an*te
     gy,gx=np.mgrid[0:S,0:S]; dx,dy=gx+.5-S/2,gy+.5-S/2; R=np.hypot(dx,dy); T=(np.arctan2(dy,dx)%(2*np.pi))/(2*np.pi)*na; print("couleur",med.round(),"rempli",round(float((acc>.02).mean()),2))
     o.append(np.stack([N.map_coordinates(np.pad(tot[...,i],((0,0),(0,4)),mode="wrap"),[np.minimum(R,250),T],order=1) for i in range(3)],-1))
 im=np.concatenate(o,1).clip(0,255).astype(np.uint8); Image.fromarray(im).save(M+"../../prive/iris.png")

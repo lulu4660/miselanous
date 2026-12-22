@@ -99,7 +99,7 @@ def almond(a,b_):      # rayon normalisé de l'ouverture (angles en radians)
     x=a*math.cos(TILT)+b_*math.sin(TILT); y=-a*math.sin(TILT)+b_*math.cos(TILT)
     x=x+.02; hw=math.radians(54)
     t=np.clip(np.abs(x)/hw,0,3); h=np.where(y>0,math.radians(33),math.radians(34))
-    return (t**2.0+np.abs(y/h)**1.75)**.5
+    return (t**2.7+np.abs(y/h)**1.75)**.5
 def eyecoords(Q):
     s=np.sign(Q[:,0]); q=Q*np.c_[s,np.ones(len(Q)),np.ones(len(Q))]-EYE["c"]; r=np.linalg.norm(q,axis=1); 
     return s,q,r,np.arctan2(q@lat,q@f),np.arcsin(np.clip((q@up)/r,-1,1))
