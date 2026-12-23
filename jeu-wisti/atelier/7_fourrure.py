@@ -11,7 +11,7 @@ long_=np.where(dessous&~tete,np.minimum(long_*.80,.0100),long_)      # le ventre
 EP=float(os.environ.get("EPAIS",1.7)); corps=S.face(np.where((S.V[:,2]>.30)&(S.V[:,1]>.30),0.,1.)[:,None])[:,0]; long_=long_*np.where(oreille,1.,1+EP*(.08+.20*corps))
 # visage plus poilu : joues, menton, haut du crâne et pied des oreilles ; rien autour des yeux ni sur le museau, ce sont eux qui le font reconnaître
 VP=float(os.environ.get("VISAGE",1.)); doux=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); loin=lambda q:np.linalg.norm((c-q)*[1,1,1],axis=1)
-poilu=VP*tete*~oreille*doux(np.minimum(loin([.024,.3946,.372]),loin([-.024,.3946,.372])),.015,.034)*doux(loin([0,.362,.400]),.024,.044); crane=doux(c[:,1],.425,.440); long_=long_*(1+.90*poilu*(1-.60*crane)); large=large*(1-.38*poilu)      # fines et couchées, sinon il est ébouriffé
+poilu=VP*tete*~oreille*doux(np.minimum(loin([.024,.3946,.372]),loin([-.024,.3946,.372])),.015,.034)*doux(loin([0,.362,.400]),.024,.044); poilu=poilu*(1-.90*doux(c[:,1],.400,.420)*doux(np.abs(c[:,0]),.022,.032)); crane=doux(c[:,1],.425,.440); court_=long_.copy(); long_=long_*(1+.90*poilu*(1-.60*crane)); large=large*(1-.38*poilu)      # fines et couchées, sinon il est ébouriffé
 # le bout de la queue : un pinceau de poils qui prolonge l'axe, pas un bouchon
 qz=[i for i,o in enumerate(os_) if o.startswith("queue")]; pq=np.zeros(len(S.V)); [np.add.at(pq,np.arange(len(S.V)),np.where(S.A["JOINTS_0"][:,j]==max(qz,key=lambda i:os_[i]),S.A["WEIGHTS_0"][:,j],0)) for j in range(4)]
 Vq=S.V[pq>.5]; bq=S.V[pq>.05].mean(0); boutq=Vq[np.argmax(np.linalg.norm(Vq-bq,axis=1))]; rq=np.linalg.norm(Vq-boutq,axis=1); arr=Vq[(rq>.014)&(rq<.026)].mean(0); axeq=nrm((boutq-arr)[None])[0]; boutq=arr+axeq*((boutq-arr)@axeq); print("bout de queue",boutq.round(3),axeq.round(2))
@@ -28,8 +28,8 @@ def groupes(n):
     tg,pg=S.tire(n,S.ar*np.where(tete,4.,1.)); return cKDTree(pg),pg,rng.random(n),rng.normal(0,1,n)
 A1,P1,g1,a1=groupes(16000); A2,P2,g2,a2=groupes(120000)
 def biais(p): i,j=A1.query(p,workers=-1)[1],A2.query(p,workers=-1)[1]; return i,.55*g1[i]+.45*g2[j],a1[i]*.09+a2[j]*.06
-i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.08+.06*EP,.20+.10*EP,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.35; leve=leve*(1+(.18-.55*crane[t])*poilu[t]); L=np.where(oreille[t],L*.6,L)
-nbs=5200; ts,ps=S.tire(nbs,S.ar*np.where(tete,np.where(oreille,1.2,7.),1.)*(nue<.35)*~paup); Ls=long_[ts]*np.where(tete[ts],rng.uniform(.55,.95,nbs),rng.uniform(1.0,1.4,nbs)); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.30      # poils de garde, seuls, plus relevés
+i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.08+.06*EP,.20+.10*EP,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.35; leve=leve*(1+(-.10-.30*crane[t])*poilu[t]); L=np.where(oreille[t],L*.6,L)
+nbs=5200; ts,ps=S.tire(nbs,S.ar*np.where(tete,np.where(oreille,1.2,7.),1.)*(nue<.35)*~paup); Ls=np.where(tete[ts],court_[ts],long_[ts])*np.where(tete[ts],rng.uniform(.70,1.15,nbs),rng.uniform(1.0,1.4,nbs)); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.30      # poils de garde, seuls, plus relevés
 C=S.C; bord=np.abs(c[:,0]); tt,pt=S.tire(2400,S.ar*(S.face(C[:,1:2])[:,0]>.25)*np.exp(-((bord-(.0455+(c[:,1]-.44)*.45))/.0075)**2)*(c[:,1]<.468)+1e-15); nt=len(tt)      # touffe claire dans l'oreille
 ment=np.exp(-((c[:,0]/.024)**2+((c[:,1]-.322)/.013)**2))*(c[:,2]>.350); tm,pm=S.tire(1000,S.ar*ment*(nue<.35)+1e-15); nm=len(tm)      # menton duveteux
 NJ=int(S.A["JOINTS_0"].max())+1
@@ -59,8 +59,10 @@ def bloc(t,p,L,la,leve,ton,bi,blanc,seg,col,i=None,tire=0.):
 z=lambda n:np.zeros(n); B=[]; court=L<.0075; ic=rng.integers(0,COL,NB).astype(float); tire=np.where(te,.08,.20)
 def pris(m,seg,q): i=np.nonzero(m)[0]; return [(bloc(t[i],p[i],L[i],la[i],leve[i],ton[i],bi[i],z(len(i)),seg,ic[i],i1[i],tire[i][:,None]),q)]
 rang=rng.random(NB); niv=np.where(rang<.45,0,np.where(rang<.75,1,2))
-for q in range(3): B+=pris(court&(niv==q),2,q)+pris(~court&(niv==q),2,q)
-bl=(rng.random(nbs)<.004)*tete[ts]*rng.uniform(.2,.5,nbs); B.append((bloc(ts,ps,Ls,ls,les,tos,bis,bl,2,np.full(nbs,float(COL))),0))
+rond=poilu[t]>.25      # les poils du visage, vus de près, ont une vraie courbe
+for q in range(3): B+=pris(court&~rond&(niv==q),2,q)+pris(~court&~rond&(niv==q),2,q)+pris(rond&(niv==q),4,q)
+bl=(rng.random(nbs)<.004)*tete[ts]*rng.uniform(.2,.5,nbs); les=np.where(tete[ts],les*.45,les)      # couchés comme les autres, et courbes : jamais en crochet
+for m_,sg in((tete[ts],4),(~tete[ts],2)): i=np.nonzero(m_)[0]; B.append((bloc(ts[i],ps[i],Ls[i],ls[i],les[i],tos[i],bis[i],bl[i],sg,np.full(len(i),float(COL))),0))
 B.append((bloc(tt,pt,rng.uniform(.008,.021,nt),np.full(nt,.00020),rng.uniform(.10,.35,nt),rng.random(nt),rng.normal(0,.12,nt),rng.uniform(.10,.50,nt)**1.6,2,np.full(nt,float(COL))),0))
 B.append((bloc(tm,pm,rng.uniform(.006,.011,nm),np.full(nm,.00017),rng.uniform(.30,.60,nm),rng.random(nm),rng.normal(0,.15,nm),rng.uniform(0,.2,nm),2,np.full(nm,float(COL))),0))
 # ---------- formes : dans chaque grande posture, la peau et les poils rejoignent la chair idéale (6b_chair.py)

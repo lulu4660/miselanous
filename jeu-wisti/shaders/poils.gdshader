@@ -104,9 +104,9 @@ void fragment() {
 	// sur la tête, la mèche prend la couleur de la vraie photo à cet endroit
 	float k = v_ph.a * (1.0 - v_c.g);
 	vec3 vrai = v_ph.rgb * mix(0.72, 1.32, f_ton) * mix(0.60, 1.05, f_prof);
-	ALBEDO = mix(ALBEDO, vrai * 1.15 + teinte * 0.16, k);
-	EMISSION = mix(EMISSION, vrai * 0.70 + EMISSION * 0.22, k);
-	EMISSION += velu * (1.0 - 0.60 * k);
+	ALBEDO = mix(ALBEDO, vrai * 0.90 + teinte * 0.10, k);
+	EMISSION = mix(EMISSION, vrai * 0.66 + EMISSION * 0.12, k);
+	EMISSION += velu * (1.0 - 0.80 * k);
 }
 
 void light() {
