@@ -50,6 +50,20 @@ const TEMPS := {
 		[0.36, 0.96],
 		[0.42, 1.0]
 	],
+	# il se penche en avant, pousse sur l'arrière, et la première patte part quand il est levé
+	"leve":
+	[
+		[0.10, 0.86],
+		[0.0, 0.80],
+		[0.0, 0.60],
+		[0.30, 0.9],
+		[0.45, 1.0],
+		[0.22, 0.88],
+		[0.38, 1.0],
+		[0.12, 1.0],
+		[0.16, 0.80],
+		[0.30, 0.94]
+	],
 	"couche":
 	[
 		[0.10, 0.9],
@@ -270,6 +284,12 @@ var _colonne := 1.0  ## 1 : pattes avant bien droites vues de face ; 0 pendant u
 var _tendue := 0.0  ## de la hanche au jarret, debout puis assis (m)
 var _pliee := 0.0
 var _souple := Souple.new()
+var _halte := 0.0  ## il s'arrête un instant en chemin (s)
+var _suspend := 0.0  ## 1 : une patte avant reste en l'air pendant la halte
+var _laquelle := 0
+var _avec_patte := false
+var _tete := Vector3.ZERO  ## la tête suit le corps avec un temps de retard : tangue, tourne, penche
+var _port_tete := 0.0  ## pressé, il porte la tête basse et en avant ; curieux, il la relève
 
 
 func _init(s: Skeleton3D) -> void:
@@ -326,6 +346,10 @@ func pose_net(posture: String, ou := Vector3.ZERO, vers := 0.0) -> void:
 	_elan = Vector2.ZERO
 	_hanches = Vector4.ZERO
 	_epaules = Vector4.ZERO
+	_halte = 0.0
+	_suspend = 0.0
+	_tete = Vector3.ZERO
+	_port_tete = 0.0
 	_souple.remet()
 
 
@@ -341,6 +365,8 @@ func change(posture: String, duree: float) -> void:
 	_t_change = 0.0
 	_d_change = duree
 	_temps_groupes = TEMPS.get(posture, TEMPS[""])
+	if _d_en_bas and posture in ["marche", "debout"]:
+		_temps_groupes = TEMPS["leve"]
 	progres = 0.0
 	gestes.posture(posture)
 	# le repère du corps avance d'un coup, la posture recule d'autant : rien ne bouge à l'image
@@ -456,7 +482,18 @@ func suit(chemin: PackedVector3Array, allure: float, cap_final := INF) -> void:
 	_cap_final = cap_final
 
 
+## En chemin, il s'arrête un instant, souvent une patte encore en l'air, et il écoute.
+func halte(duree: float, avec_patte: bool) -> void:
+	_halte = duree
+	_avec_patte = avec_patte
+
+
+func en_halte() -> bool:
+	return _halte > 0.0
+
+
 func stoppe() -> void:
+	_halte = 0.0
 	_chemin.clear()
 	_cap_final = INF
 
@@ -536,8 +573,9 @@ func maj(delta: float) -> void:
 		for i in 7:
 			var sol: float = hauteur.call(_queue_monde[i]) - place.y if _queue_monde else 0.0
 			# un dossier ou un accoudoir n'est pas un sol ; et le sol ne monte jamais d'un coup
-			sol = 0.0 if sol > 0.10 else sol
-			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -1.0), sol, delta * 0.6)
+			sol = (-0.4 if saut > 0.0 else 0.0) if sol > 0.10 else sol
+			var vite := 2.0 if saut > 0.0 else 0.6
+			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -0.4), sol, delta * vite)
 	corps.calcule(f, v)
 	_queue_monde.resize(7)
 	for i in 7:
@@ -568,15 +606,15 @@ func _avance(delta: float) -> void:
 	var veut := 0.0
 	var ecart := 0.0
 	if not _chemin.is_empty():
-		while _chemin.size() > 1 and _plat(_chemin[0] - place) < 0.07 + 0.05 * vitesse:
+		while _chemin.size() > 1 and _depasse(_chemin[0]):
 			_depuis = _chemin[0]
 			_chemin.remove_at(0)
 		var l := reste()
 		var d := _devant(0.13 + 0.16 * vitesse) - place
 		ecart = angle_difference(cap, atan2(d.x, d.z))
 		veut = minf(_allure, sqrt(2.0 * (1.0 + _allure) * maxf(l - 0.015, 0.0)) + 0.05)
-		# demi-tour : il tourne presque sur place, puis repart
-		veut *= lerpf(1.0, 0.16, smoothstep(0.5, 1.5, absf(ecart)))
+		# demi-tour : il ralentit, mais il tourne en avançant, le corps plié en arc
+		veut *= lerpf(1.0, 0.46, smoothstep(0.5, 1.5, absf(ecart)))
 		veut = minf(veut, 2.6 / maxf(absf(ecart) * 4.0, 0.4) + 0.15)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
 		if place.y < 0.05 and absf(ecart) > 0.15:
@@ -594,6 +632,11 @@ func _avance(delta: float) -> void:
 			_cap_final = INF
 			ecart = 0.0
 			arrive.emit()
+	if _halte > 0.0:
+		_halte -= delta
+		veut = 0.0
+		ecart = 0.0
+	_suspend_une_patte(delta)
 	# il ne démarre que lorsque son corps est prêt : levé, tourné vers le départ
 	if nom not in ["marche", "debout"]:
 		veut = 0.0
@@ -602,9 +645,9 @@ func _avance(delta: float) -> void:
 		var debut := 0.4 if _d_en_bas else 0.05
 		veut *= smoothstep(debut, debut + 0.55, progres)
 		ecart *= smoothstep(debut, debut + 0.45, progres)
-	var force := 1.3 + 2.6 * maxf(_allure - 0.6, 0.0)
+	var force := 0.95 + 2.9 * maxf(_allure - 0.6, 0.0)
 	# il ne marche jamais exactement à la même vitesse, et l'effort monte et retombe en douceur
-	veut *= 1.0 + 0.07 * Foulee.hasard(_vie * 0.9, 1.0)
+	veut *= 1.0 + 0.08 * Foulee.hasard(_vie * 0.9, 1.0) + 0.10 * Foulee.hasard(_vie * 0.31, 3.0)
 	var pousse := clampf((veut - vitesse) * 9.0, -force * 1.4, force)
 	_elan.x = lerpf(_elan.x, pousse, 1.0 - exp(-delta * 14.0))
 	vitesse = maxf(vitesse + _elan.x * delta, 0.0)
@@ -623,6 +666,23 @@ func _avance(delta: float) -> void:
 	place += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
 	place.y = lerpf(place.y, hauteur.call(place), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))
+
+
+## Il a atteint ce point du chemin, ou il l'a passé en coupant un peu le virage.
+func _depasse(point: Vector3) -> bool:
+	if _plat(point - place) < 0.07 + 0.05 * vitesse:
+		return true
+	var ligne := point - _depuis
+	ligne.y = 0.0
+	return _plat(point - place) < 0.22 and (place - _depuis).dot(ligne) >= ligne.length_squared()
+
+
+## La patte qui allait partir reste pliée, la main pendante, tant qu'il est aux aguets.
+func _suspend_une_patte(delta: float) -> void:
+	var tenue := _halte > 0.30 and _avec_patte and vitesse < 0.06 and progres >= 1.0
+	if tenue and _suspend <= 0.0:
+		_laquelle = 0 if _u[0] > _u[1] else 1
+	_suspend = move_toward(_suspend, 1.0 if tenue else 0.0, delta * (2.6 if tenue else 3.4))
 
 
 static func _plat(d: Vector3) -> float:
@@ -658,6 +718,16 @@ func _vise(t: float) -> void:
 			haut[i] = bas[i].lerp(haut[i], smoothstep(0.0, 1.0, _queue_haute))
 		_deplie(haut, _but_v)
 	gestes.installe(nom, _but_f, _but_v)
+	if _suspend > 0.0 and nom in ["marche", "debout"]:
+		var k := smoothstep(0.0, 1.0, _suspend)
+		var c := Corps.COTE * _laquelle
+		_but_f[Corps.APPUI + _laquelle] = 0.0
+		_but_v[c + Corps.PAUME] += Vector3(0, 0.056, 0.040) * k
+		_but_v[c + Corps.MAIN] = _but_v[c + Corps.MAIN].lerp(Vector3(0, -0.86, -0.50), k)
+		_but_v[c + Corps.MAINP] = _but_v[c + Corps.MAINP].lerp(Vector3(0, -0.50, 0.86), k)
+		_but_v[c + Corps.DOIGT] = _but_v[c + Corps.DOIGT].lerp(Vector3(0, -0.95, -0.30), k)
+		_but_v[c + Corps.DOIGTP] = _but_v[c + Corps.DOIGTP].lerp(Vector3(0, -0.30, 0.95), k)
+		_but_v[Corps.BP].x += (0.006 if _laquelle == 1 else -0.006) * k
 	match nom:
 		"debout":
 			_but_v[Corps.BP] += Vector3(0.002 * sin(o), 0.0012 * sin(o + 1.2), 0)
@@ -863,7 +933,7 @@ func _cadence(delta: float, agite: float) -> void:
 		var neutre := v[APPUIS[i]]
 		neutre.z += (0.035 if i > 1 else 0.02) * galop()
 		neutre.x += 0.004 * Foulee.hasard(_vie * 1.7, 5.0 + i)
-		neutre.x *= 1.0 - (0.25 if i < 2 else 0.12) * smoothstep(0.2, 0.7, vitesse)
+		neutre.x *= 1.0 - (0.42 if i < 2 else 0.30) * smoothstep(0.15, 0.6, vitesse)
 		var but: Vector3 = d[0] + Basis(Vector3.UP, d[1]) * Vector3(neutre.x, 0, neutre.z)
 		but.y = hauteur.call(but)
 		_vole(i, but, d[1])
@@ -988,7 +1058,10 @@ func _patte_avant(i: int, ici: Vector3, tourne: Basis, tient: float, delta: floa
 		pose.z += 0.03 * tend
 		pose.x += (0.004 - 0.008 * i) * sin(PI * x) * _ample[i]
 		corps.souplesse[i] = (
-			smoothstep(0.0, 0.24, x) * (1.0 - smoothstep(0.74, 1.0, x)) * droite * _ample[i]
+			smoothstep(0.0, 0.24 + 0.12 * galop(), x)
+			* (1.0 - smoothstep(0.74, 1.0, x))
+			* droite
+			* _ample[i]
 		)
 		corps.poignet[i] = g.z * (1.0 - 0.8 * tend)
 		corps.doigts[i] = g.w
@@ -1019,7 +1092,7 @@ func _patte_avant(i: int, ici: Vector3, tourne: Basis, tient: float, delta: floa
 	corps.vrille = maxf(corps.vrille, 0.6 * droite)
 	f[Corps.OMO + 2 * i] -= _recul[i] * 14.0 * _marche * tient
 	# l'omoplate monte sous le poids, redescend quand la patte part devant
-	var leve_omo := (0.010 * _porte[i] - 0.005) * _marche * tient
+	var leve_omo := (0.016 * _porte[i] - 0.007) * _marche * tient
 	corps.glisse[i] = Vector3(0, leve_omo, -0.006 * _recul[i] * _marche * tient)
 
 
@@ -1143,6 +1216,7 @@ func _corps_en_marche(delta: float) -> void:
 		f[Corps.B] -= _souple.tangue * 1.5
 		f[Corps.COU] += _souple.tangue * 1.2
 		_flotte()
+	_porte_la_tete(delta)
 	if _marche <= 0.0 and absf(_courbe) < 0.001:
 		return
 	var m := smoothstep(0.0, 1.0, _marche)
@@ -1155,19 +1229,19 @@ func _corps_en_marche(delta: float) -> void:
 	_hanches = _hanches.lerp(_port(2, 3, t), doux)
 	_epaules = _epaules.lerp(_port(0, 1, t), doux)
 	var ample := 1.0 - 0.45 * t
-	var bassin := 6.5 * _hanches.x * ample
-	var poitrail := 5.0 * _epaules.x * ample
+	var bassin := 7.8 * _hanches.x * ample
+	var poitrail := 7.2 * _epaules.x * ample
 	f[Corps.BY] += bassin * p
-	f[Corps.BR] += 3.6 * _hanches.y * p * ample
+	f[Corps.BR] += 5.0 * _hanches.y * p * ample
 	for i in 4:
 		f[Corps.SY + i] += [0.20, 0.27, 0.28, 0.25][i] * (poitrail - bassin) * p
-		f[Corps.SR + i] += 0.25 * (2.8 * _epaules.y - 3.6 * _hanches.y) * p * ample
+		f[Corps.SR + i] += 0.25 * (4.0 * _epaules.y - 5.0 * _hanches.y) * p * ample
 	# hanches et épaules montent chacune à leur tour : il ondule de l'arrière vers l'avant
 	var monte := (_hanches.z + _epaules.z) * 0.5
-	v[Corps.BP].y += (0.013 * monte - 0.004 - 0.004 * t) * p
-	f[Corps.B] += 4.2 * (_epaules.z - _hanches.z) * p * ample
-	f[Corps.COU] -= 2.6 * (_epaules.z - _hanches.z) * p * ample
-	v[Corps.BP].x += 0.0055 * (_hanches.w * 0.6 + _epaules.w * 0.4) * p * ample
+	v[Corps.BP].y += (0.017 * monte - 0.004 - 0.004 * t) * p
+	f[Corps.B] += 5.4 * (_epaules.z - _hanches.z) * p * ample
+	f[Corps.COU] -= 2.4 * (_epaules.z - _hanches.z) * p * ample
+	v[Corps.BP].x += 0.0060 * (_hanches.w * 0.6 + _epaules.w * 0.4) * p * ample
 	f[Corps.COU] -= 5.0 * t * m
 	f[Corps.COUY] -= poitrail * 0.6 * p
 	# au galop : les pattes arrière passent devant les avant, dos rond ; puis il s'étire en vol
@@ -1200,6 +1274,23 @@ func _corps_en_marche(delta: float) -> void:
 			* Basis(Vector3.RIGHT, deg_to_rad(souleve * minf(1.0, 0.4 + 0.2 * i)))
 			* v[Corps.QUEUE + i]
 		)
+
+
+## La tête n'est pas vissée : elle hoche à chaque pas et suit les épaules avec un temps de retard.
+func _porte_la_tete(delta: float) -> void:
+	var m := smoothstep(0.0, 1.0, _marche) * (1.0 - galop()) * (1.0 - 0.45 * trot())
+	var suit := Vector3(5.0 * _epaules.z, 4.0 * _epaules.x, 2.4 * _epaules.y) * m
+	_tete = _tete.lerp(suit, 1.0 - exp(-delta * 9.0))
+	f[Corps.TETE] += _tete.x
+	f[Corps.TETE + 1] += _tete.y
+	f[Corps.TETE + 2] += _tete.z
+	# pressé, la tête basse, le cou allongé vers l'avant ; en flânant, il la relève par moments
+	var veut := -9.0 * smoothstep(0.42, 0.95, vitesse) + 6.0 * Foulee.hasard(_vie * 0.45, 61.0)
+	veut = 16.0 if _halte > 0.2 else veut * m  # aux aguets, le cou se dresse
+	_port_tete = lerpf(_port_tete, veut, 1.0 - exp(-delta * (5.0 if _halte > 0.2 else 2.2)))
+	f[Corps.COU] += _port_tete
+	f[Corps.COU + 1] += _port_tete * 0.45
+	f[Corps.TETE] += _port_tete * 0.25
 
 
 ## Il n'est jamais tout à fait immobile, ni tout à fait régulier.

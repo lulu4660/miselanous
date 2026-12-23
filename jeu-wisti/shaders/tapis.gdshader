@@ -8,6 +8,7 @@ uniform float dessous = 0.0; // 1 : des touffes le recouvrent
 uniform sampler2D brins : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 v_sol;
 varying vec3 v_monde;
+varying vec3 v_lampe;
 
 float hasard(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5453); }
 
@@ -38,5 +39,13 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec2 m = vec2(v_monde.x + 0.90, v_monde.z + 0.78) / vec2(1.80, 1.52);
-	IRRADIANCE = vec4(decode(texture(lumiere, m).rgb) * ombre_douce(v_monde), 1.0);
+	vec4 l = texture(lumiere, m);
+	IRRADIANCE = vec4(decode(l.rgb) * ombre_douce(v_monde) * force_reste, 1.0);
+	v_lampe = lampe_au_sol(l.a);
+	EMISSION = col * v_lampe;
+}
+
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += clamp((dot(NORMAL, LIGHT) + 0.3) / 1.3, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	else DIFFUSE_LIGHT -= v_lampe * ombre_lampe(LIGHT, VIEW_MATRIX, ATTENUATION);
 }

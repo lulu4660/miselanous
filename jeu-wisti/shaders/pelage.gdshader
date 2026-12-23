@@ -88,27 +88,29 @@ void fragment() {
 	float poilu = 1.0 - clamp(niv * 0.30, 0.0, 0.85);
 	vec3 vrai = ph.rgb * photo_clarte * mix(0.90, mix(0.52, 1.10, v_relief) * mix(0.62, 1.55, b.g), poilu);
 	ALBEDO = mix(ALBEDO, vrai * 1.15 + poil * 0.16, v_photo); // la tête prend le soleil comme le corps
-	EMISSION = mix(EMISSION, vrai * 0.70 * mix(1.0, clair, 0.6) + EMISSION * 0.22, v_photo);
+	EMISSION = mix(EMISSION, vrai * lueur * 0.70 * mix(1.0, clair, 0.6) + EMISSION * 0.22, v_photo);
 	EMISSION += velu * (1.0 - 0.55 * v_photo);
 	BACKLIGHT = vec3(0.10, 0.035, 0.02) * v_peau * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
 	f_sens = t;
 }
 
 void light() {
+	vec3 lum = clarte(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR) * ATTENUATION;
 	float nl = dot(NORMAL, LIGHT);
 	float enrobe = clamp((nl + 0.08) / 1.08, 0.0, 1.0);
 	float tl = dot(f_sens, LIGHT);
 	float diff = mix(sqrt(max(0.0, 1.0 - tl * tl)) * enrobe, max(nl, 0.0), v_peau);
 	float o = mix(0.35, 1.0, v_relief) * v_creux;
 	o = mix(o, 1.0, v_photo);
-	DIFFUSE_LIGHT += mix(o, v_creux, v_peau) * diff * mix(0.22, 1.0, v_peau) * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += mix(o, v_creux, v_peau) * diff * mix(0.42, 1.0, v_peau) * lum / PI;
 	float d = (v_g - 0.5) * 0.22;
-	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 120.0) * 0.0018;
-	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d - 0.10, 16.0) * 0.0003;
+	float net = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d, 120.0) * 0.0060;
+	float large = eclat_poil(f_sens, NORMAL, VIEW, LIGHT, d - 0.10, 16.0) * 0.0018;
 	vec3 r = (vec3(0.86, 0.94, 1.06) * net + vec3(1.0, 0.92, 0.86) * large) * enrobe * mix(0.2, 2.0, v_g * v_g) * o * brillance;
 	float contre = pow(clamp(1.0 - dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0);
-	r += vec3(0.90, 0.88, 0.88) * contre * 0.006;
+	// à contre-jour, ce sont les pointes de poils qui s'allument, une à une
+	r += vec3(1.0, 0.90, 0.84) * contre * 0.020 * mix(0.10, 2.2, v_g * v_g) * mix(0.25, 1.0, v_relief) * v_creux * smoothstep(-0.35, 0.25, nl);
 	vec3 h = normalize(LIGHT + VIEW);
 	float mat = pow(max(dot(NORMAL, h), 0.0), 22.0) * mix(0.014, 0.006, v_oreille);
-	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux * f_clos), v_peau) * (1.0 - 0.60 * v_photo) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux * f_clos), v_peau) * (1.0 - 0.60 * v_photo) * lum;
 }

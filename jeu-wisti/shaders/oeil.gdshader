@@ -53,7 +53,7 @@ vec3 couleur_iris(vec2 p) {
 
 // la pièce vue dans le reflet : fenêtre à petits carreaux, murs, sol sombre
 vec3 piece(vec3 d) {
-	vec3 c = mix(vec3(0.06, 0.04, 0.03), vec3(0.62, 0.66, 0.72), smoothstep(-0.20, 0.70, d.y));
+	vec3 c = mix(vec3(0.05, 0.028, 0.016), vec3(0.42, 0.25, 0.17), smoothstep(-0.20, 0.70, d.y));
 	vec3 f = normalize(vec3(-0.66, 0.52, 0.54));
 	vec3 fx = normalize(cross(vec3(0.0, 1.0, 0.0), f));
 	vec3 fy = cross(f, fx);
@@ -61,9 +61,9 @@ vec3 piece(vec3 d) {
 	vec2 w = vec2(dot(d, fx), dot(d, fy)) / max(k, 0.05);
 	float carre = smoothstep(0.40, 0.34, abs(w.x)) * smoothstep(0.52, 0.46, abs(w.y)) * step(0.05, k);
 	float barre = smoothstep(0.018, 0.045, abs(w.x)) * smoothstep(0.018, 0.045, abs(w.y - 0.08));
-	c += vec3(0.86, 0.94, 1.06) * carre * mix(0.35, 1.0, barre) * 15.0;
+	c += vec3(0.42, 0.66, 1.10) * carre * mix(0.35, 1.0, barre) * 9.0;
 	// lampe chaude de l'autre côté
-	c += vec3(1.0, 0.72, 0.42) * smoothstep(0.985, 0.996, dot(d, normalize(vec3(0.72, 0.42, 0.55)))) * 9.0;
+	c += vec3(1.0, 0.62, 0.30) * smoothstep(0.978, 0.990, dot(d, normalize(vec3(0.60, 0.44, 0.60)))) * 16.0;
 	return c;
 }
 

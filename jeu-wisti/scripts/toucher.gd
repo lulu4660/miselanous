@@ -1,0 +1,81 @@
+class_name Toucher
+extends RefCounted
+## Le corps de Wisti en formes simples, pour savoir où le doigt se pose.
+
+
+## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
+static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
+	var squelette := chat.squelette
+	var it := squelette.find_bone("tete")
+	var gt := squelette.global_transform * squelette.get_bone_global_pose(it)
+	var br := (
+		squelette.global_transform.basis
+		* squelette.get_bone_global_pose(it).basis
+		* squelette.get_bone_global_rest(it).basis.inverse()
+	)
+	var crane := gt.origin + br * Vector3(0, 0.012, 0.055)
+	var museau := gt.origin + br * Vector3(0, -0.035, 0.125)
+	# la colonne passe au ras du dos : le milieu du corps est 5 cm plus bas
+	var ventre := chat._pres("dos2", Vector3(0, -0.048, 0))
+	var hanches := chat._pres("bassin", Vector3(0, -0.048, 0))
+	var formes := [
+		["tete", crane, crane + br * Vector3(0, 0.03, 0), 0.068],
+		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
+		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
+		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
+		["cou", chat._os("cou1"), chat._os("tete"), 0.070],
+		[
+			"cou",
+			chat._pres("cou1", Vector3(0, -0.075, 0.03)),
+			chat._pres("tete", Vector3(0, -0.02, 0.02)),
+			0.062
+		],
+		["corps", ventre, chat._pres("cou1", Vector3(0, -0.055, 0)), 0.092],
+		["corps", hanches, ventre, 0.094],
+		["corps", hanches, chat._pres("queue1", Vector3(0, -0.03, 0)), 0.070],
+		["queue", chat._os("queue1"), chat._os("queue4"), 0.026],
+		["queue", chat._os("queue4"), chat._os("queue7"), 0.024],
+	]
+	for c in ["L", "R"]:
+		formes.append(["corps", chat._os("epaule." + c), chat._os("avantbras." + c), 0.045])
+		formes.append(["patte", chat._os("avantbras." + c), chat._os("doigts." + c), 0.030])
+		formes.append(["patte", chat._os("jambe." + c), chat._os("meta." + c), 0.040])
+		formes.append(["patte", chat._os("meta." + c), chat._os("pied." + c), 0.028])
+		formes.append(["patte", chat._os("cuisse." + c), chat._os("jambe." + c), 0.060])
+	var meilleur := {}
+	var prof := 1e9
+	for f in formes:
+		var pts := Geometry3D.get_closest_points_between_segments(
+			origine, origine + dir * 6.0, f[1], f[2]
+		)
+		var ecart: float = pts[0].distance_to(pts[1])
+		if ecart < f[3]:
+			var t: float = (pts[0] - origine).dot(dir) - sqrt(f[3] * f[3] - ecart * ecart)
+			if t < prof:
+				prof = t
+				meilleur = {zone = f[0], point = origine + dir * t}
+	if meilleur and meilleur.zone == "corps" and chat.etat == "ventre":
+		meilleur.zone = "ventre"
+	return meilleur
+
+
+## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
+static func boules(chat: Chat) -> PackedVector4Array:
+	var b := PackedVector4Array()
+	for o in [["bassin", 0.088], ["dos2", 0.092], ["cou1", 0.078], ["tete", 0.055]]:
+		var p := chat._pres(o[0], Vector3(0, 0 if o[0] == "tete" else -0.045, 0))
+		b.append(Vector4(p.x, p.y, p.z, o[1]))
+	var q := chat._os("queue5")
+	b.append(Vector4(q.x, q.y, q.z, 0.022))
+	return b
+
+
+## Le bas de ses quatre pattes, du pied au coude ou au jarret :
+## pour leur reflet et leur ombre de contact.
+static func pattes(chat: Chat) -> PackedVector3Array:
+	var b := PackedVector3Array()
+	for o in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
+		b.append(chat._os(o))
+	for o in ["avantbras.L", "avantbras.R", "meta.L", "meta.R"]:
+		b.append(chat._os(o))
+	return b

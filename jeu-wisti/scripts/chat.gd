@@ -64,6 +64,9 @@ var _regard_libre := Vector3.INF
 var _t_regard := 0.0
 var _t := 0.0
 var _repos_patte := 0.0
+var _t_flane := 2.0
+var _curieux := Vector3.ZERO  ## ce qui attire son regard en chemin
+var _t_curieux := 0.0
 var _affut := 0.0  ## depuis combien de temps il guette le plumeau
 var _sous_le_nez := 0.0  ## depuis quand le plumeau est à portée de patte (négatif : parti)
 var _file := 0.0  ## vitesse du plumeau, en m/s
@@ -613,7 +616,11 @@ func _chemine(_delta: float) -> bool:
 		_etape.parti = true
 		endroit = ""
 		if etat != "marche":
-			va("marche", 1.0 if etat in COUCHEES else (0.65 if etat != "debout" else 0.35))
+			var calme: float = 1.0 if _etape.get("allure", 0.4) < 1.0 else 0.75
+			va(
+				"marche",
+				calme * (1.25 if etat in COUCHEES else (0.95 if etat != "debout" else 0.45))
+			)
 		var fin := INF
 		if _etape.has("cap"):
 			fin = (
@@ -624,7 +631,7 @@ func _chemine(_delta: float) -> bool:
 		var trajet := PackedVector3Array()
 		if _etape.fais == "va":
 			trajet = (
-				lieux.chemin(position, _etape.vers)
+				lieux.courbe(position, allure.cap, _etape.vers, fin)
 				if etage == Lieux.SOL
 				else PackedVector3Array([_etape.vers])
 			)
@@ -634,12 +641,31 @@ func _chemine(_delta: float) -> bool:
 			excitation = 1.0
 		return false
 	if allure.en_route():
+		_flane(_delta)
 		return false
 	if _etape.has("lieu"):
 		endroit = _etape.lieu
 	if not _plan.is_empty() and _plan[0].fais != "va":
 		allure.queue_haute = 0.0
 	return true
+
+
+## Un chat ne va presque jamais tout droit d'une traite : il jette un œil de côté, et parfois il
+## s'arrête net, une patte en l'air, pour écouter, puis il repart.
+func _flane(delta: float) -> void:
+	if _etape.get("allure", 0.4) > 0.8 or etage != Lieux.SOL or allure.en_halte():
+		return
+	_t_flane -= delta
+	if _t_flane > 0.0:
+		return
+	_t_flane = randf_range(1.6, 4.2)
+	var cote := global_basis.x * randf_range(0.5, 1.1) * (1.0 if randf() < 0.5 else -1.0)
+	_curieux = global_position + global_basis.z * 0.9 + cote + Vector3(0, randf_range(0.0, 0.5), 0)
+	_t_curieux = randf_range(0.6, 1.1)
+	if randf() < 0.38 and allure.reste() > 0.55 and allure.vitesse > 0.25:
+		var dure := randf_range(0.9, 2.2)
+		_t_curieux = dure
+		allure.halte(dure, randf() < 0.65)
 
 
 ## De face, un peu de trois quarts.
@@ -804,6 +830,10 @@ func _visage(delta: float) -> void:
 		# en marchant, il regarde où il va
 		vise = allure.regarde_devant()
 		att = 0.6
+		_t_curieux -= delta
+		if _t_curieux > 0.0:
+			vise = _curieux
+			att = 1.0 if allure.en_halte() else 0.7
 	elif etat in ["toilette", "ventre", "etire", "rond", "renifle", "gratte"]:
 		att = 0.0
 	elif etat == "patte":
@@ -842,8 +872,8 @@ func _visage(delta: float) -> void:
 	if _cligne < 0.0:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = smoothstep(0.0, 1.0, maxf(0.0, 1.0 - absf(_cligne - 0.12) / 0.12))
-	# pupilles : rondes quand il joue, fines au calme
-	var pu := 0.20 + 0.80 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	# pupilles : larges dans la pénombre, toutes rondes quand il joue
+	var pu := 0.44 + 0.56 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
 		var k := int(o.get_shader_parameter("tache"))
@@ -894,13 +924,11 @@ func _pres(nom: String, ecart: Vector3) -> Vector3:
 
 ## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
 func boules() -> PackedVector4Array:
-	var b := PackedVector4Array()
-	for o in [["bassin", 0.088], ["dos2", 0.092], ["cou1", 0.078], ["tete", 0.055]]:
-		var p := _pres(o[0], Vector3(0, 0 if o[0] == "tete" else -0.045, 0))
-		b.append(Vector4(p.x, p.y, p.z, o[1]))
-	var q := _os("queue5")
-	b.append(Vector4(q.x, q.y, q.z, 0.022))
-	return b
+	return Toucher.boules(self)
+
+
+func croupe() -> Vector3:
+	return _os("bassin")
 
 
 func visage() -> Vector3:
@@ -909,57 +937,7 @@ func visage() -> Vector3:
 
 ## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
 func touche(origine: Vector3, dir: Vector3) -> Dictionary:
-	var it := squelette.find_bone("tete")
-	var gt := squelette.global_transform * squelette.get_bone_global_pose(it)
-	var br := (
-		squelette.global_transform.basis
-		* squelette.get_bone_global_pose(it).basis
-		* squelette.get_bone_global_rest(it).basis.inverse()
-	)
-	var crane := gt.origin + br * Vector3(0, 0.012, 0.055)
-	var museau := gt.origin + br * Vector3(0, -0.035, 0.125)
-	# la colonne passe au ras du dos : le milieu du corps est 5 cm plus bas
-	var ventre := _pres("dos2", Vector3(0, -0.048, 0))
-	var hanches := _pres("bassin", Vector3(0, -0.048, 0))
-	var formes := [
-		["tete", crane, crane + br * Vector3(0, 0.03, 0), 0.068],
-		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
-		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
-		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
-		["cou", _os("cou1"), _os("tete"), 0.070],
-		[
-			"cou",
-			_pres("cou1", Vector3(0, -0.075, 0.03)),
-			_pres("tete", Vector3(0, -0.02, 0.02)),
-			0.062
-		],
-		["corps", ventre, _pres("cou1", Vector3(0, -0.055, 0)), 0.092],
-		["corps", hanches, ventre, 0.094],
-		["corps", hanches, _pres("queue1", Vector3(0, -0.03, 0)), 0.070],
-		["queue", _os("queue1"), _os("queue4"), 0.026],
-		["queue", _os("queue4"), _os("queue7"), 0.024],
-	]
-	for c in ["L", "R"]:
-		formes.append(["corps", _os("epaule." + c), _os("avantbras." + c), 0.045])
-		formes.append(["patte", _os("avantbras." + c), _os("doigts." + c), 0.030])
-		formes.append(["patte", _os("jambe." + c), _os("meta." + c), 0.040])
-		formes.append(["patte", _os("meta." + c), _os("pied." + c), 0.028])
-		formes.append(["patte", _os("cuisse." + c), _os("jambe." + c), 0.060])
-	var meilleur := {}
-	var prof := 1e9
-	for f in formes:
-		var pts := Geometry3D.get_closest_points_between_segments(
-			origine, origine + dir * 6.0, f[1], f[2]
-		)
-		var ecart: float = pts[0].distance_to(pts[1])
-		if ecart < f[3]:
-			var t: float = (pts[0] - origine).dot(dir) - sqrt(f[3] * f[3] - ecart * ecart)
-			if t < prof:
-				prof = t
-				meilleur = {zone = f[0], point = origine + dir * t}
-	if meilleur and meilleur.zone == "corps" and etat == "ventre":
-		meilleur.zone = "ventre"
-	return meilleur
+	return Toucher.touche(self, origine, dir)
 
 
 func caresse(zone: String, point: Vector3, mouvement: Vector3, delta: float) -> void:

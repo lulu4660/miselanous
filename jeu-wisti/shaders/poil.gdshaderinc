@@ -2,7 +2,13 @@
 uniform vec3 racine : source_color = vec3(0.0110, 0.0082, 0.0078);
 uniform vec3 pointe : source_color = vec3(0.042, 0.0290, 0.0245);
 uniform float brillance = 0.85;
-uniform float ambiance = 1.0;
+uniform float ambiance = 1.5;
+uniform vec3 lueur = vec3(1.02, 0.76, 0.68); // la clarté du soir sur la vraie photo de son poil
+
+// Le soir, c'est le bord éclairé qui dessine un chat noir : bleu du côté de la porte, ambre du côté de la lampe.
+uniform float poil_nuit = 4.6;
+uniform float poil_lampe = 26.0;
+vec3 clarte(bool nuit, vec3 couleur) { return couleur * (nuit ? poil_nuit : poil_lampe); }
 uniform float clair = 1.0; // sur le fauteuil ou le buffet, la pièce est plus sombre qu'au milieu du tapis
 
 float eclat_poil(vec3 t, vec3 n, vec3 v, vec3 l, float decale, float force) {

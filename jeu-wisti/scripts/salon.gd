@@ -59,7 +59,8 @@ var _appui := 0.0  ## depuis quand le doigt est posé
 var _bouge := 0.0  ## de combien il a glissé
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
 var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
-var _suivi := Vector3.ZERO
+var _vit_vise := Vector3.ZERO
+var _vit_large := Vector3.ZERO
 var _large := 0.0  ## elle prend un peu de recul quand il se déplace
 var _endroit := ""
 var _marque: MeshInstance3D
@@ -245,6 +246,12 @@ func _fait_etincelles() -> void:
 func _interface() -> void:
 	var c := CanvasLayer.new()
 	add_child(c)
+	var voile := ColorRect.new()
+	voile.material = ShaderMaterial.new()
+	voile.material.shader = load("res://shaders/voile.gdshader")
+	voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.add_child(voile)
 	_bouton = Button.new()
 	_bouton.text = "Plumeau"
 	_bouton.toggle_mode = true
@@ -379,7 +386,7 @@ func _process(delta: float) -> void:
 	var suit := 1.0 - exp(-delta * 18.0)
 	_lacet = lerpf(_lacet, _lacet_voulu, suit)
 	_tangage = lerpf(_tangage, _tangage_voulu, suit)
-	_place_camera(1.0 - exp(-delta * 3.0))
+	_place_camera(1.0 - exp(-delta * 3.0), delta)
 	_adapte(delta)
 
 
@@ -427,42 +434,80 @@ func _bouge_plumeau(delta: float) -> void:
 	chat.plumeau = _pos_plumeau - Vector3(0, 0.07, 0)
 
 
-## La caméra suit Wisti comme quelqu'un qui le filme : en douceur, un peu en retard.
-func _place_camera(k: float) -> void:
+## La caméra suit Wisti comme quelqu'un qui le filme : elle part et s'arrête en douceur,
+## et recule juste assez pour le garder en entier dans l'image.
+func _place_camera(k: float, delta := 0.0) -> void:
 	var haut := 0.255
 	if chat.etat in Chat.COUCHEES:
 		haut = 0.13
-	var but := chat.position + Vector3(0, haut, 0)
+	var avant := chat.global_basis.z
+	var tete := chat.visage()
+	var croupe := chat.croupe()
+	var but := chat.position.lerp((tete + croupe) * 0.5, 0.75)
+	but.y = chat.position.y + haut
 	# elle regarde un peu devant lui quand il avance
-	but += chat.global_basis.z * chat.allure.vitesse * 0.75
+	but += avant * chat.allure.vitesse * 0.36
 	if chat.etat in ["gratte", "etire", "renifle"]:
-		but += chat.global_basis.z * 0.10 - Vector3(0, 0.05, 0)
-	if chat.allure.saut > 0.0:  # et elle anticipe l'endroit où il va retomber
+		but.y -= 0.05
+	var saute := chat.allure.saut > 0.0
+	if saute:  # et elle anticipe l'endroit où il va retomber
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
-	# un bond est bref : elle suit alors plus vivement, puis se calme
-	_bond = lerpf(
-		_bond, 1.0 if chat.allure.saut > 0.0 else 0.0, k * (2.5 if chat.allure.saut > 0.0 else 0.5)
-	)
-	k = minf(1.0, k * (1.0 + 1.6 * _bond))
-	_suivi = _suivi.lerp(but, k * 0.75) if k < 1.0 else but
 	# de près, on cadre son visage
 	var pres := 1.0 - smoothstep(0.85, 1.6, _recul)
-	_vise = _vise.lerp(_suivi.lerp(chat.visage(), pres * 0.85), minf(1.0, k * 1.6))
+	but = but.lerp(tete, pres * 0.85)
+	# un bond est bref : elle suit alors plus vivement, puis se calme
+	_bond = move_toward(_bond, 1.0 if saute else 0.0, delta * (6.0 if saute else 1.2))
+	if k < 1.0:
+		_vise = _glisse(_vise, but, lerpf(0.36, 0.17, _bond), delta)
+	else:
+		_vise = but
+		_vit_vise = Vector3.ZERO
 	_recul = lerpf(_recul, _recul_voulu, k)
-	var va_vite := smoothstep(0.15, 0.9, chat.allure.vitesse) + float(chat.etat == "saut")
-	# vu de côté, il est long : sur un écran étroit, il faut plus de recul
-	var profil := absf(chat.global_basis.z.cross(_dir(_lacet)).y)
-	var taille := get_viewport().get_visible_rect().size
-	var etroit := clampf(1.6 - 1.2 * taille.x / taille.y, 0.0, 1.0)
-	var allonge := 1.0 if chat.etat in Allure.DEBOUTS else 0.0
-	var veut := maxf(minf(va_vite, 1.0) * 0.35, 0.35 if plumeau_actif else 0.0)
-	veut += maxf(minf(va_vite, 1.0), allonge) * 1.05 * profil * etroit
-	_large = lerpf(_large, veut, k * 0.8)
+	var veut := maxf(_pour_tout_voir(tete + avant * 0.09, croupe - avant * 0.07) - _recul, 0.0)
+	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
+		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
+	veut *= 1.0 - pres * float(chat.etat not in Allure.DEBOUTS)
+	veut = clampf(maxf(veut, 0.35 if plumeau_actif else 0.0), 0.0, 1.7)
+	# elle prend du recul sans tarder, et revient sans se presser
+	if k < 1.0:
+		var t := 0.22 if veut > _large else 0.95
+		_large = _glisse(Vector3(_large, 0, 0), Vector3(veut, 0, 0), t, delta, true).x
+	else:
+		_large = veut
+		_vit_large = Vector3.ZERO
 	_montre(k)
 	var recul := _recul + _large
 	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
-	met_au_point()
+	met_au_point(k)
+
+
+## Un ressort bien amorti : ni à-coup au départ, ni dépassement à l'arrivée.
+func _glisse(de: Vector3, vers: Vector3, temps: float, delta: float, large := false) -> Vector3:
+	var v := _vit_large if large else _vit_vise
+	var w := 2.0 / temps
+	var e := exp(-w * delta)
+	var ecart := de - vers
+	var elan := (v + ecart * w) * delta
+	v = (v - elan * w) * e
+	if large:
+		_vit_large = v
+	else:
+		_vit_vise = v
+	return vers + (ecart + elan) * e
+
+
+## Le recul qu'il faut pour que ces deux points tiennent dans la largeur de l'écran.
+func _pour_tout_voir(a: Vector3, b: Vector3) -> float:
+	var taille := get_viewport().get_visible_rect().size
+	var demi := tan(deg_to_rad(camera.fov) * 0.5) * minf(taille.x / taille.y, 1.0) * 0.90
+	var vers := _dir(_lacet + _detour)
+	var cote := Vector3(cos(_lacet + _detour), 0, -sin(_lacet + _detour))
+	var d := 0.0
+	for p: Vector3 in [a, b]:
+		var e := p - _vise
+		d = maxf(d, absf(e.dot(cote)) / demi + e.dot(vers))
+	return d
 
 
 func _dir(lacet: float) -> Vector3:
@@ -509,11 +554,11 @@ func _voit(oeil: Vector3) -> bool:
 
 
 ## Netteté sur Wisti, fond flou, et ombre douce sous lui.
-func met_au_point() -> void:
+func met_au_point(k := 1.0) -> void:
 	var d := camera.global_position.distance_to(chat.visage())
 	_flou.dof_blur_far_distance = d + 0.28
 	_flou.dof_blur_far_transition = 0.5 + d * 0.9
-	piece.assombrit(chat.boules())
+	piece.eclaire(chat, minf(1.0, k * 3.0))
 
 
 func _sur_content(p: Vector3) -> void:

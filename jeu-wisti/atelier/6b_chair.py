@@ -6,10 +6,11 @@ CLES=dict(assis=("assis",0.),couche=("couche",0.),ventre=("ventre",0.),etire=("e
 B=ossature.os_corps(); po.charge(B); T=np.array([(p[0],p[i],p[i+1]) for p in z["F"] for i in range(1,len(p)-1)]); C=chair.Chair(V,T,z["E"],z["W"],nm,B)
 SEULES=os.environ.get("SEULES","").split() or list(CLES)      # SEULES="tapi" : ne refait que celle-ci, garde les autres
 # lu d'avance : les processus ne partagent pas le fichier
-AN=dict(np.load(W+"src/anatomie.npz")); DE=dict(assis="assis",toilette="assis",frotte="assis",patte="assis",couche="couche"); BASE=dict(assis=po.ASSIS_VRAI,couche=po.COUCHE)      # postures relevées sur de vrais chats
+AN=dict(np.load(W+"src/anatomie.npz")); DE=dict(assis="assis",toilette="assis",frotte="assis",patte="assis",couche="couche"); BASE=dict(assis=po.ASSIS_VRAI,couche=po.COUCHE_VRAI)      # postures relevées sur de vrais chats
 def une(k):
     a,t=CLES[k]; P=po.make(po.frotte() if a=="frotte" else po.AUTRES[a][0] if a in po.AUTRES else po.ANIMS[a][0](t)); R,tt=C.os(P); b=DE.get(k)
-    return R,tt,(C.vraie(P,po.make(BASE[b]),AN[b].astype(float)) if b in AN and len(AN[b])==len(V) else C.cible(P))
+    Y=C.vraie(P,po.make(BASE[b]),AN[b].astype(float)) if b in AN and len(AN[b])==len(V) else C.cible(P)
+    return R,tt,(C.echine(P,Y) if k=="couche" else Y)
 if __name__=="__main__":
     with Pool(3) as p: Z=dict(zip(SEULES,p.map(une,SEULES,chunksize=1)))
     if len(Z)<len(CLES): A=np.load(W+"out/formes.npz"); Z={**{str(n):(A["R"][i],A["t"][i],A["Y"][i]) for i,n in enumerate(A["noms"])},**Z}

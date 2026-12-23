@@ -94,11 +94,34 @@ for o in cad:
                 l.new(cb.outputs[0],ti.inputs[0]); l.new(ti.outputs[0],n["Principled BSDF"].inputs["Base Color"])
 # tapis (pour la lumière renvoyée seulement ; le jeu dessine le vrai)
 tap=objet("Tapis",[(-.90,-.74,.012),(.90,-.74,.012),(.90,.78,.012),(-.90,.78,.012)],[(0,1,2,3)],mat("tapis",(.36,.29,.22),1.),[(0,0),(1,0),(1,1),(0,1)])
-# ---------- lumière : soleil bas derrière lui à gauche, jardin dehors
-w=bpy.data.worlds.new("Jardin"); sc.world=w; w.use_nodes=True; nt=w.node_tree; env=nt.nodes.new("ShaderNodeTexEnvironment"); env.image=bpy.data.images.load(PH+"studio_garden.hdr"); mp=nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value=(0,0,math.radians(float(os.environ.get("CIEL","290")))); tc=nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc.outputs["Generated"],mp.inputs[0]); nt.links.new(mp.outputs[0],env.inputs[0]); nt.links.new(env.outputs[0],nt.nodes["Background"].inputs[0]); nt.nodes["Background"].inputs[1].default_value=3.4
-SOLEIL=Vector((.85,-2.0,-1.36)).normalized(); sl=bpy.data.lights.new("Soleil","SUN"); sl.energy=16; sl.angle=math.radians(1.6); sl.color=(1,.84,.64); so=bpy.data.objects.new("Soleil",sl); so.rotation_euler=SOLEIL.to_track_quat("-Z","Y").to_euler(); col.objects.link(so)
-for nom,loc,rot,tx,ty,en in(("Portail_g",(X0+.02,(FG[0]+FG[1])/2,1.45),(0,math.radians(-90),0),1.4,1.5,60),("Portail_f",(m_,Y1-.03,1.09),(math.radians(-90),0,0),1.44,2.1,34)):
-    a=bpy.data.lights.new(nom,"AREA"); a.shape="RECTANGLE"; a.size,a.size_y=tx,ty; a.energy=en; a.color=(.86,.93,1); q=bpy.data.objects.new(nom,a); q.location=loc; q.rotation_euler=rot; q.visible_camera=False; col.objects.link(q)
+# ---------- les lampes du soir : un lampadaire derrière le fauteuil, une boule sur le buffet, une lanterne par terre, une guirlande au mur
+def tourne(nom,profil,m,x=0,y=0,z=0,n=28):      # objet tourné : profil (rayon, hauteur)
+    V=[(x+r*math.cos(a*2*math.pi/n),y+r*math.sin(a*2*math.pi/n),z+h_) for r,h_ in profil for a in range(n)]; F=[(k*n+a,k*n+(a+1)%n,(k+1)*n+(a+1)%n,(k+1)*n+a) for k in range(len(profil)-1) for a in range(n)]; o=objet(nom,V,F,m); [setattr(p_,"use_smooth",True) for p_ in o.data.polygons]; return o
+def luit(nom,coul,force):       # matière qui éclaire l'image sans éclairer la pièce : les vraies sources sont à part, bien plus nettes
+    m=mat(nom,tuple(min(1,c) for c in coul),.9); b=m.node_tree.nodes["Principled BSDF"]; b.inputs["Emission Color"].default_value=(*coul,1); b.inputs["Emission Strength"].default_value=force; return m
+CHAUD=(1.0,.52,.20); AMBRE=(1.0,.44,.14); laiton=bpy.data.materials["laiton"]; noirci=mat("noirci",(.035,.030,.028),.45)
+abat=luit("abatjour",(1.0,.56,.24),2.6); bulbe=luit("ampoule",(1.0,.62,.28),14.); LAMPE=Vector((2.05,.86,1.36)); lx_,ly_=LAMPE[:2]
+tourne("Lampadaire_pied",[(0,.0),(.15,.0),(.15,.018),(.02,.03),(.011,.05),(.011,1.30),(0,1.30)],noirci,lx_,ly_); tourne("Lampadaire_abat",[(.21,1.22),(.182,1.37),(.155,1.52)],abat,lx_,ly_); tourne("Lampadaire_dedans",[(.152,1.52),(.179,1.37),(.207,1.22)],abat,lx_,ly_)
+bx,by,bz=2.24,1.72,.545; tourne("Boule_pied",[(0,0),(.055,0),(.055,.02),(.02,.035),(.02,.05)],laiton,bx,by,bz); tourne("Boule_verre",[(.0,.045)]+[(.088*math.sin(a/12*math.pi),.133-.088*math.cos(a/12*math.pi)) for a in range(1,12)]+[(0,.221)],luit("verre",(1.0,.60,.28),3.4),bx,by,bz)
+fx,fy=-.52,1.28; [boite("Lanterne_m%d"%k,(fx+sx*.062-.006,fy+sy*.062-.006,.012),(fx+sx*.062+.006,fy+sy*.062+.006,.205),noirci) for k,(sx,sy) in enumerate(((-1,-1),(-1,1),(1,-1),(1,1)))]
+boite("Lanterne_bas",(fx-.074,fy-.074,0),(fx+.074,fy+.074,.014),noirci); tourne("Lanterne_toit",[(.108,.205),(.030,.262),(.016,.275),(0,.278)],noirci,fx,fy,n=4); tourne("Lanterne_bougie",[(0,.014),(.030,.014),(.030,.095),(0,.095)],luit("cire",(1.0,.50,.20),1.6),fx,fy,n=16); tourne("Lanterne_flamme",[(0,.100),(.008,.110),(.0055,.128),(0,.146)],luit("flamme",(1.0,.62,.24),40.),fx,fy,n=10)
+def guirlande(nom,A,B,creux,k):     # un fil qui pend, une petite ampoule tous les 15 cm
+    A,B=Vector(A),Vector(B); q=[A.lerp(B,t/60)-Vector((0,0,creux*4*(t/60)*(1-t/60))) for t in range(61)]
+    c_=bpy.data.curves.new(nom+"_fil","CURVE"); c_.dimensions="3D"; c_.bevel_depth=.0022; c_.bevel_resolution=1; s_=c_.splines.new("POLY"); s_.points.add(60); [setattr(s_.points[t],"co",(*q[t],1)) for t in range(61)]; o=bpy.data.objects.new(nom+"_fil",c_); col.objects.link(o); d_=bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o); o=bpy.data.objects.new(nom+"_fil",d_); d_.materials.append(noirci); col.objects.link(o)
+    r=[]
+    for n_ in range(k): t=(n_+.5)/k*60; p_=q[int(t)].lerp(q[min(60,int(t)+1)],t%1); tourne(nom+"_b%d"%n_,[(0,-.052),(.011,-.044),(.0145,-.032),(.010,-.016),(.006,-.008),(.006,.002)],bulbe,*p_,n=10); r.append(p_-Vector((0,0,.032)))
+    return r
+AMPOULES=guirlande("Guirlande1",(-1.98,1.86,2.30),(.12,1.86,2.28),.34,13)+guirlande("Guirlande2",(.15,1.97,1.44),(1.03,1.97,1.32),.33,8)
+# ---------- lumière : l'heure bleue dehors, une lampe chaude dedans
+w=bpy.data.worlds.new("Jardin"); sc.world=w; w.use_nodes=True; nt=w.node_tree; env=nt.nodes.new("ShaderNodeTexEnvironment"); env.image=bpy.data.images.load(PH+"studio_garden.hdr"); mp=nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value=(0,0,math.radians(float(os.environ.get("CIEL","290")))); tc=nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc.outputs["Generated"],mp.inputs[0]); nt.links.new(mp.outputs[0],env.inputs[0])
+nuit=nt.nodes.new("ShaderNodeMix"); nuit.data_type="RGBA"; nuit.blend_type="MULTIPLY"; nuit.inputs[0].default_value=1; gr=nt.nodes.new("ShaderNodeHueSaturation"); gr.inputs["Saturation"].default_value=.35; nt.links.new(env.outputs[0],gr.inputs["Color"]); nt.links.new(gr.outputs[0],nuit.inputs[6]); nuit.inputs[7].default_value=(.10,.26,.62,1); nt.links.new(nuit.outputs[2],nt.nodes["Background"].inputs[0]); nt.nodes["Background"].inputs[1].default_value=float(os.environ.get("NUIT","4"))
+def lampe(nom,genre,en,coul,loc,r=.05): a=bpy.data.lights.new(nom,genre); a.energy=en; a.color=coul; a.shadow_soft_size=r; q=bpy.data.objects.new(nom,a); q.location=loc; q.visible_camera=False; col.objects.link(q); return q
+SOLEIL=Vector((.85,-2.0,-1.36)).normalized(); sl=bpy.data.lights.new("Soleil","SUN"); sl.energy=float(os.environ.get("LUNE","4")); sl.angle=math.radians(1.6); sl.color=(.30,.55,1); so=bpy.data.objects.new("Soleil",sl); so.rotation_euler=SOLEIL.to_track_quat("-Z","Y").to_euler(); col.objects.link(so)
+K=float(os.environ.get("LAMPE",".8")); lampe("Lampe","POINT",95*K,CHAUD,LAMPE,.07); lampe("Boule","POINT",9,AMBRE,(bx,by-.0,bz+.133),.06); lampe("Bougie","POINT",3.2,(1.0,.40,.10),(fx,fy,.128),.012); [lampe("Ampoule%d"%k,"POINT",.42,AMBRE,p_-Vector((0,.03,.02)),.015) for k,p_ in enumerate(AMPOULES)]
+for o in bpy.data.objects:       # les sources sont déjà au bon endroit : verre et abat-jour ne leur font pas d'ombre
+    if o.type=="MESH" and any(m and m.name in("abatjour","verre","flamme","cire","ampoule") for m in o.data.materials): o.visible_shadow=False
+for nom,loc,rot,tx,ty,en,co_ in(("Portail_g",(X0+.02,(FG[0]+FG[1])/2,1.45),(0,math.radians(-90),0),1.4,1.5,5.,(.24,.46,1)),("Portail_f",(m_,Y1-.03,1.09),(math.radians(-90),0,0),1.44,2.1,5.,(.24,.46,1)),("Couloir",(-.6,Y0+.05,1.5),(math.radians(90),0,0),1.6,1.6,float(os.environ.get("FACE","3")),(1,.62,.34))):
+    a=bpy.data.lights.new(nom,"AREA"); a.shape="RECTANGLE"; a.size,a.size_y=tx,ty; a.energy=en; a.color=co_; q=bpy.data.objects.new(nom,a); q.location=loc; q.rotation_euler=rot; q.visible_camera=False; col.objects.link(q)
 sc.render.engine="CYCLES"; sc.cycles.device="CPU"; sc.cycles.use_denoising=True; sc.cycles.max_bounces=8; sc.cycles.sample_clamp_indirect=8; sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High Contrast"
 a=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 if not a: bpy.ops.wm.save_as_mainfile(filepath=O+"piece.blend")

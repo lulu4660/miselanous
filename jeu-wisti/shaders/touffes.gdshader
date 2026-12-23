@@ -11,6 +11,7 @@ uniform float large = 0.021;
 
 varying vec3 v_couleur;
 varying vec3 v_lumiere;
+varying vec3 v_lampe;
 varying vec2 v_uv;
 varying float v_a;
 varying vec3 v_n; // la même des deux côtés de la carte
@@ -32,6 +33,9 @@ void vertex() {
 	// le poil du tapis se couche par plaques, chaque touffe un peu à sa façon
 	vec2 onde = vec2(sin(pied.x * 7.0 + pied.z * 4.0), cos(pied.z * 6.0 - pied.x * 5.0));
 	vec2 penche = onde * 0.30 + (h.xy - 0.5) * 0.95;
+	// au bord du tapis, la laine retombe et cache la tranche
+	vec2 au_bord = smoothstep(vec2(0.82, 0.68), vec2(0.86, 0.72), abs(pied.xz + vec2(0.0, 0.02)));
+	penche += sign(pied.xz) * au_bord * 1.6;
 	// sous son corps et ses pattes, la laine s'écrase et s'écarte
 	float pese = 0.0;
 	for (int i = 0; i < 4; i++) {
@@ -42,7 +46,7 @@ void vertex() {
 		penche -= normalize(d.xz + 1e-4) * p * 0.8;
 	}
 	float t = haut * mix(0.78, 1.12, h.z) * (1.0 - 0.62 * pese);
-	vec3 axe = normalize(vec3(penche.x * a, 1.0, penche.y * a));
+	vec3 axe = normalize(vec3(penche.x * a, 1.0 - 0.75 * max(au_bord.x, au_bord.y) * a, penche.y * a));
 	vec3 vers = CAMERA_POSITION_WORLD - pied;
 	vec3 cote = normalize(cross(vec3(0.0, 1.0, 0.0), vers) + vec3(h.w - 0.5, 0.0, h.x - 0.5) * length(vers.xz) * 0.8);
 	VERTEX = axe * t * a + cote * UV.x * large * mix(0.8, 1.15, h.y);
@@ -52,7 +56,9 @@ void vertex() {
 	v_uv = vec2((floor(h.w * 3.999) + 0.5 + UV.x * 0.98 * (h.x < 0.5 ? -1.0 : 1.0)) / 4.0, 1.0 - a);
 	v_couleur = carreau(pied.xz - vec2(0.0, -0.02)) * mix(0.84, 1.14, h.z);
 	vec2 m = vec2(pied.x + 0.90, pied.z + 0.78) / vec2(1.80, 1.52);
-	v_lumiere = decode(textureLod(lumiere, m, 0.0).rgb) * ombre_douce(pied + vec3(0.0, 0.02, 0.0));
+	vec4 l = textureLod(lumiere, m, 0.0);
+	v_lumiere = decode(l.rgb) * ombre_douce(pied + vec3(0.0, 0.02, 0.0)) * force_reste;
+	v_lampe = lampe_au_sol(l.a);
 }
 
 void fragment() {
@@ -66,10 +72,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	IRRADIANCE = vec4(v_lumiere, 1.0);
+	EMISSION = ALBEDO * v_lampe;
 }
 
 void light() {
-	// la laine laisse passer un peu de soleil : l'ombre d'un brin n'est jamais dure
+	// la laine laisse passer un peu de lumière : l'ombre d'un brin n'est jamais dure
 	float nl = clamp((dot(NORMAL, LIGHT) + 0.45) / 1.45, 0.0, 1.0);
-	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
+	else DIFFUSE_LIGHT -= v_lampe * ombre_lampe(LIGHT, VIEW_MATRIX, ATTENUATION);
 }

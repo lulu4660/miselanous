@@ -46,6 +46,22 @@ class Chair:
             Y=Y+dep[:,None]*n*.7
             for _ in range(3): Y=Y+(s.A@Y-Y)*(.5*np.clip(dep*12,0,1)*reg)[:,None]
         return Y
+    def echine(s,P,Y,rayon=1.6,pas=.04):
+        """Le creux entre le dos et la nuque se remplit : omoplates et peau lâche. Une grosse boule roulée le long du dos n'y tombe pas."""
+        from scipy.ndimage import gaussian_filter1d,grey_closing
+        N=s.normales(Y); y0,y1=P.H["tete"][1]-.1,P.H["dos1"][1]+1.2; y=Y[:,1]; x=np.abs(Y[:,0]); m=(x<.16)&(N[:,2]>.15)&(y<y1)&(y>y0); g=np.arange(y0,y1,pas); h=np.full(len(g),-9.)
+        np.maximum.at(h,np.clip(((y[m]-y0)/pas).round().astype(int),0,len(g)-1),Y[m][:,2]); ok=h>-5; h=gaussian_filter1d(np.interp(g,g[ok],h[ok]),2)
+        n=int(rayon/pas); u=np.arange(-n,n+1)*pas; f=gaussian_filter1d(grey_closing(h,footprint=np.ones(len(u),bool),structure=np.sqrt(np.maximum(rayon**2-u**2,0))-rayon)-h,3).clip(0)
+        k=np.interp(y,g,f,left=0,right=0)*(1-smooth(y,P.H["dos2"][1]+.1,P.H["dos1"][1]+.2))*np.exp(-(x/.62)**2)*smooth(N[:,2],-.15,.55); return Y+s.lisse(k[:,None],.5,10)*np.array([0,.10,1.])
+    def vrille(s,P,X):
+        """L'avant-bras tourne peu à peu du coude au poignet : la peau ne se pince pas comme un papier de bonbon."""
+        import postures as po
+        for S in"LR":
+            f,m="avantbras."+S,"main."+S; a=np.array(s.B[f][1],float); b=np.array(s.B[f][2],float); L=np.linalg.norm(b-a); e=(b-a)/L; reste=po.torsion(P.R[f],P.R[m],b-a); pris=getattr(P,"pris",{}).get(S,0.)
+            if abs(reste)+abs(pris)<.05: continue
+            u=np.clip((s.V-a)@e/L,0,1); u=u*u*(3-2*u); tour=u*(reste+pris)-pris; w=s.W[:,s.nm.index(f)]; ax=P.R[f]@e; Y=np.einsum("ij,vj->vi",P.R[f],s.V-a); co,si=np.cos(tour)[:,None],np.sin(tour)[:,None]
+            Z=Y*co+np.cross(ax,Y)*si+ax*(Y@ax)[:,None]*(1-co); X=X+w[:,None]*(Z-Y)
+        return X
     def vraie(s,P,base,Yb):
         """La posture P part de la peau d'un vrai chat (Yb) relevée dans la posture « base » : même chair, os déplacés."""
         W=s.W; L=lambda Q:(lambda R,t:(np.einsum("vb,bij->vij",W,R,optimize=True),W@t))(*s.os(Q)); A0,t0=L(base); U,d,Vt=np.linalg.svd(A0); d=np.maximum(d,.35); inv=np.einsum("vji,vj,vkj->vik",Vt,1/d,U)
@@ -55,7 +71,7 @@ class Chair:
         for S in"LR":      # une patte qui a quitté le sol reprend sa propre chair
             ang=max(np.degrees(np.arccos(np.clip((np.trace(P.R[k+S].T@base.R[k+S])-1)/2,-1,1))) for k in("epaule.","avantbras.")); m=s.W[:,[s.nm.index(k+S) for k in("epaule.","avantbras.","main.","doigts.")]].sum(1); m=s.lisse(smooth(m,.25,.75)[:,None],.5,6); dep=dep*(1-m*smooth(ang,15,50))
             h=np.linalg.norm(s.V-(np.array(s.B["epaule."+S][2])+np.array(s.B["epaule."+S][1])*.0+np.array([0,.25,.15])),axis=1); pli=np.maximum(pli,smooth(ang,15,50)*(1-smooth(h,.55,1.35))*(1-smooth(s.W[:,[s.nm.index(k+S) for k in("avantbras.","main.","doigts.")]].sum(1),.15,.6)))
-        X=np.einsum("vij,vj->vi",A1,s.V+dep)+t1; c=s.lisse(pli[:,None],.5,8)*.6      # la peau du poitrail se retend sous la patte levée
+        X=s.vrille(P,np.einsum("vij,vj->vi",A1,s.V+dep)+t1); c=s.lisse(pli[:,None],.5,8)*.6      # la peau du poitrail se retend sous la patte levée
         for _ in range(90 if pli.max()>0 else 0): X=X+(s.A@X-X)*c
         return X
     def cible(s,P,sol=True):

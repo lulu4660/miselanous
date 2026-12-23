@@ -1,8 +1,8 @@
 class_name Piece
 extends Node3D
-## Le salon : lumière calculée dans Blender (atelier/piece), soleil en direct pour l'ombre de Wisti.
+## Le salon, le soir : lumière calculée dans Blender (atelier/piece).
+## Ce qui bouge avec Wisti est dans lumieres.gd.
 
-const SOLEIL := Vector3(0.85, -1.36, 2.0)
 ## Selon la finesse : couches du fond du tapis, part des touffes de laine, grains de poussière.
 const COUCHES_TAPIS: Array[int] = [3, 4, 4, 4, 4, 5, 6]
 const TOUFFES: Array[float] = [0.0, 0.0, 0.55, 0.8, 1.0, 1.0, 1.0]
@@ -14,10 +14,12 @@ var _au_sol: Array[ShaderMaterial] = []
 var _poils_tapis: Array[ShaderMaterial] = []
 var _touffes: MultiMeshInstance3D
 var _poussiere: CPUParticles3D
+var _lumieres: Lumieres
 
 
 func _ready() -> void:
-	_lumiere()
+	_lumieres = Lumieres.new()
+	add_child(_lumieres)
 	_decor()
 	_sol()
 	_tapis()
@@ -27,45 +29,14 @@ func _ready() -> void:
 	qualite(COUCHES_TAPIS.size() - 1)
 
 
-## Boules (centre monde, rayon) qui assombrissent le sol autour du chat.
-func assombrit(boules: PackedVector4Array) -> void:
+## La lampe suit Wisti, et des boules (centre monde, rayon) assombrissent le sol autour de lui.
+func eclaire(chat: Chat, k: float) -> void:
+	_lumieres.suit(chat.global_position, chat.etage, k)
+	var boules := chat.boules()
 	for m in _au_sol:
 		m.set_shader_parameter("boules", boules)
-
-
-func _lumiere() -> void:
-	var e := Environment.new()
-	var ciel := PanoramaSkyMaterial.new()
-	ciel.panorama = load("res://decor/salon.hdr")
-	e.sky = Sky.new()
-	e.sky.sky_material = ciel
-	e.sky.radiance_size = Sky.RADIANCE_SIZE_256
-	e.background_mode = Environment.BG_SKY
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.tonemap_exposure = 1.15
-	e.tonemap_agx_contrast = 1.35
-	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.12
-	e.glow_enabled = true
-	e.glow_intensity = 0.35
-	e.glow_strength = 1.0
-	e.glow_bloom = 0.0
-	e.glow_hdr_threshold = 1.0
-	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	var we := WorldEnvironment.new()
-	we.environment = e
-	add_child(we)
-	var soleil := DirectionalLight3D.new()
-	soleil.light_color = Color(1.0, 0.84, 0.64).linear_to_srgb()
-	soleil.light_energy = 16.0 / PI
-	soleil.shadow_enabled = true
-	soleil.shadow_blur = 1.8
-	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	soleil.directional_shadow_max_distance = 4.5
-	add_child(soleil)
-	soleil.look_at_from_position(-SOLEIL, Vector3.ZERO)
+		m.set_shader_parameter("axe_lampe", _lumieres.axe())
+	_au_sol[0].set_shader_parameter("pattes", Toucher.pattes(chat))
 
 
 func _matiere(ombreur: String, textures: Dictionary) -> ShaderMaterial:
@@ -122,6 +93,7 @@ func _sol() -> void:
 			"relief": "parquet_relief.jpg",
 			"brillant": "parquet_brillant.jpg",
 			"lumiere": "sol_lumiere.png",
+			"reflet": "reflet.png",
 		}
 	)
 	_au_sol.append(m)
@@ -191,7 +163,7 @@ func _fait_touffes() -> void:
 	add_child(_touffes)
 
 
-## Les grains de poussière qui flottent dans le soleil de la fenêtre.
+## Les grains de poussière qui flottent dans le rayon de la porte.
 func _fait_poussiere() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.0042, 0.0042)
@@ -218,6 +190,7 @@ func _fait_poussiere() -> void:
 
 ## Moins de couches de tapis quand le téléphone peine.
 func qualite(niveau: int) -> void:
+	_lumieres.qualite(niveau)
 	var n: int = COUCHES_TAPIS[clampi(niveau, 0, COUCHES_TAPIS.size() - 1)]
 	# avec peu de couches, la plus haute reste assez fournie : trop rare, elle ferait des points blancs
 	var haut := minf(1.0, 0.35 + 0.12 * (n - 1))

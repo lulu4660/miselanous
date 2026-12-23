@@ -106,23 +106,24 @@ void fragment() {
 	float k = v_ph.a * (1.0 - v_c.g);
 	vec3 vrai = v_ph.rgb * mix(0.72, 1.32, f_ton) * mix(0.60, 1.05, f_prof);
 	ALBEDO = mix(ALBEDO, vrai * 0.90 + teinte * 0.10, k);
-	EMISSION = mix(EMISSION, vrai * 0.66 * mix(1.0, clair, 0.6) + EMISSION * 0.12, k);
+	EMISSION = mix(EMISSION, vrai * lueur * 0.66 * mix(1.0, clair, 0.6) + EMISSION * 0.12, k);
 	EMISSION += velu * (1.0 - 0.88 * smoothstep(0.02, 0.6, k)); // pas de liseré clair au bord de la joue
 }
 
 void light() {
+	vec3 lum = clarte(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR) * ATTENUATION;
 	float nl = dot(f_norm, LIGHT);
 	float enrobe = clamp((nl + 0.10) / 1.10, 0.0, 1.0);
 	float tl = dot(f_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * enrobe * f_prof * 0.6 * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * enrobe * f_prof * 0.45 * lum / PI;
 	// deux reflets, comme sur un vrai poil : un blanc net vers la racine, un brun large vers la pointe
 	float d = (f_ton - 0.5) * 0.26;
-	float net = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d + 0.06, 90.0) * 0.020;
-	float large = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d - 0.14, 14.0) * 0.0040;
+	float net = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d + 0.06, 90.0) * 0.012;
+	float large = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d - 0.14, 14.0) * 0.0026;
 	// à contre-jour, la lumière traverse les poils du bord
 	float contre = pow(clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0), 2.0) * pow(1.0 - abs(dot(f_norm, VIEW)), 2.0) * 0.014;
 	contre *= (v_uv.z > 6.5 ? 0.35 : 1.0) * (1.0 - 0.92 * smoothstep(0.02, 0.3, v_ph.a));
 	vec3 r = vec3(0.88, 0.95, 1.05) * net + vec3(1.0, 0.80, 0.64) * large;
-	r = r * enrobe + vec3(1.0, 0.72, 0.50) * contre * smoothstep(-0.45, 0.15, nl);
-	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.45 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
+	r = r * enrobe + vec3(1.0, 0.86, 0.76) * contre * 1.7 * smoothstep(-0.45, 0.15, nl);
+	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.45 * v_ph.a) * lum;
 }

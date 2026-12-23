@@ -25,6 +25,10 @@ class Pose:
         d0=uni(RB[b][2]-RB[a][1]); r0=RB[a][2]-RB[a][1]; c0=uni(np.cross(d0,r0-d0*(r0@d0))); c1=uni(np.cross(d,p)); f=lambda x,h: np.stack([uni(x),h,np.cross(uni(x),h)],1)
         s.put(a,f(K-A,c1)@f(r0,c0).T); s.put(b,f(A+d*L-K,c1)@f(RB[b][2]-RB[b][1],c0).T)
 MAIN,DOIGT=(0,-.08,-.38),(0,-.33,-.07); PIED,ORTEIL=(0,-.02,-.90),(0,-.44,-.11)
+def autour(ax,a): x,y,z=ax; K=np.array([[0,-z,y],[z,0,-x],[-y,x,0]]); return np.eye(3)+math.sin(a)*K+(1-math.cos(a))*K@K
+def torsion(Rf,Rm,axe):
+    "de combien la main est tournée autour de l'avant-bras (radians), sans compter le pli du poignet"
+    R=Rf.T@Rm; w=1+np.trace(R); q=V(R[2,1]-R[1,2],R[0,2]-R[2,0],R[1,0]-R[0,1]); a=2*math.atan2(float(q@uni(axe)),w); return (a+math.pi)%(2*math.pi)-math.pi
 def make(P):
     """P: paramètres -> Pose"""
     o=Pose(); g=lambda k,d: P.get(k,d); o.affale=g("affale",0.); o.surledos="RT" in P; o.put("racine",np.eye(3))
@@ -47,6 +51,8 @@ def make(P):
         om=g("omo"+S,(0,0)); o.put("omo."+S,Rd@ry(s*om[1])@rx(om[0]))      # l'omoplate glisse sur les côtes : + = l'épaule avance
         w=V(*g("av"+S,(s*.37,-2.08,.52))); o.ik2("epaule."+S,"avantbras."+S,w,RT@V(*g("coude"+S,(s*.10,1,-.15))))
         o.aim("main."+S,V(*g("main"+S,MAIN)),V(0,-1,0),V(*g("mpole"+S,(0,-1,.001)))); o.aim("doigts."+S,V(*g("doigt"+S,DOIGT)),V(0,0,1),V(*g("dpole"+S,(0,0,1))))
+        if "vrille"+S in P:      # la main tournée : l'avant-bras en prend une part, le poignet ne fait que plier
+            f,m="avantbras."+S,"main."+S; ax=uni(o.R[f]@(RB[f][2]-RB[f][1])); a=torsion(o.R[f],o.R[m],RB[f][2]-RB[f][1])*P["vrille"+S]; o.R[f]=autour(ax,a)@o.R[f]; o.pris={**getattr(o,"pris",{}),S:a}
         gp=V(*P["genouW"+S]) if "genouW"+S in P else RT@V(*g("genou"+S,(s*.12,-1,.1))); o.ik2("cuisse."+S,"jambe."+S,V(*g("jar"+S,(s*.33,2.00,1.08))),gp)
         pw=V(*g("pied"+S,(s*.30,1.98,.18))); o.aim("meta."+S,pw-o.head("meta."+S),V(0,1,0),V(*g("tpole"+S,(0,1,.001)))); o.aim("pied."+S,V(*g("orteil"+S,ORTEIL)),V(0,0,1),V(*g("opole"+S,(0,0,1))))
     return o
@@ -82,7 +88,12 @@ def couche():      # calculé sur un vrai chat couché en sphinx reconstruit en 
         d["av"+S]=(s*0.46,-2.68,.18); d["omo"+S]=(-9.06,0); d["main"+S]=(-s*.02,-.38,-.03); d["mpole"+S]=(0,0,1); d["coude"+S]=(s*.22,1,-.9); d["doigt"+S]=(0,-.33,-.03)
         d["jar"+S]=(s*0.48,0.9,0.17); d["pied"+S]=(s*0.56,-0.0,.15); d["genou"+S]=(s*0.42,-1.,0.93); d["orteil"+S]=(s*.03,-.44,-.05); d["tpole"+S]=(0,.05,-1)
     d["qW"]=((0.1, 0.8, -0.85), (0.4, 0.75, -0.62), (0.86, 0.45, -0.16), (1, -0.1, 0.0), (0.85, -0.55, 0), (0.45, -0.9, 0), (0.05, -1, 0.03)); return d
-COUCHE=couche()
+COUCHE_VRAI=couche()      # la posture du chat reconstruit : c'est d'elle que part la chair (6b_chair.py)
+def couche_detendu():      # Wisti couché : dos bombé, poitrail plein posé au sol, coudes sous les épaules, la tête au-dessus des pattes
+    d=dict(COUCHE_VRAI,b=56,sp=(-30,-22,-10,-2),cou=(30,28),bp=(0,-.55,-2.33))
+    for S,s in(("L",1),("R",-1)): d["av"+S]=(s*.36,-2.40,.17); d["omo"+S]=(-18.,0); d["coude"+S]=(s*.22,1,.5)
+    return d
+COUCHE=couche_detendu()
 def f_debout(t): d=dict(DEBOUT); d["bp"]=(0.02*s2(t),0,-.01+.012*s2(t,.2)); d["q"]=tuple(x+4*s2(t,-i*.1) for i,x in enumerate(d["q"])); d["qy"]=tuple(3*s2(t,-i*.09) for i in range(7)); return d
 def f_assis(t):
     d=dict(ASSIS); a=d["sp"]; d["sp"]=(a[0]+.5*s2(t),a[1],a[2],a[3]+.6*s2(t)); q=[list(x) for x in d["qW"]]; q[5][2]+=.10+.10*s2(t); q[6][2]+=.35+.35*s2(t,-.1); q[6][0]+=.3*s2(t,.2); d["qW"]=tuple(map(tuple,q)); return d
@@ -108,29 +119,31 @@ def f_etire(t):
     k=S3(t/.32)*(1-S3((t-.70)/.30)); d=mix(DEBOUT,dict(bp=(0,.20,-.08),b=-22,sp=(-9,-6,4,7),cou=(26,16),teteW=(10,0,0),avL=(.36,-3.62,.26),avR=(-.36,-3.55,.26),jarL=(.35,1.98,1.02),jarR=(-.35,2.04,1.02),piedL=(.35,1.90,.18),piedR=(-.35,2.02,.18),q=(34,18,8,0,-8,-12,-14),qy=(0,)*7),k)
     for S,s in(("L",1),("R",-1)): d["omo"+S]=(16*k,0); d["main"+S]=lerp(MAIN,(0,-.33,-.17),k); d["coude"+S]=(s*.15,1,-.2); d["mpole"+S]=(0,-1+.5*k,.001+.9*k)
     d["oreille"]=(-18*k,12*k); return d
-def _patte_au_visage(d,tete,cou,point,ecart,n,dm,casse,coude,avance=0.):
-    """la patte avant droite touche le visage : point (repère de la tête au repos), ecart vers l'extérieur, n : côté du dessus de la patte, dm : direction de la main, casse : pli des doigts"""
-    d=dict(d,teteW=tete,cou=cou); o=make(d); R=o.R["tete"]; C=o.H["tete"]+R@(V(*point)-RB["tete"][1])+R@V(*ecart); n=uni(V(*n)); dm=uni(V(*dm)); n=uni(n-dm*(n@dm)); a=math.radians(casse)
-    d["avR"]=tuple(C-n*.15-dm*.30); d["mainR"]=tuple(dm); d["mpoleR"]=tuple(n); d["doigtR"]=tuple(dm*math.cos(a)-n*math.sin(a)); d["dpoleR"]=tuple(n*math.cos(a)+dm*math.sin(a)); d["coudeR"]=coude; d["omoR"]=(8.+avance,0); return d
+def _patte_au_visage(d,tete,cou,point,ecart,n,dm,casse,coude,avance=0.,roule=0.):
+    """la patte avant droite touche le visage : point (repère de la tête au repos), ecart vers l'extérieur, n : côté du dessus de la patte,
+    dm : direction de la main, casse : pli des doigts, roule : la main tourne sur elle-même vers le côté du pouce"""
+    d=dict(d,teteW=tete,cou=cou); o=make(d); R=o.R["tete"]; C=o.H["tete"]+R@(V(*point)-RB["tete"][1])+R@V(*ecart); n=uni(V(*n)); dm=uni(V(*dm)); n=autour(dm,math.radians(roule))@n; n=uni(n-dm*(n@dm)); a=math.radians(casse)
+    d["avR"]=tuple(C-n*.15-dm*.30); d["mainR"]=tuple(dm); d["mpoleR"]=tuple(n); d["doigtR"]=tuple(dm*math.cos(a)-n*math.sin(a)); d["dpoleR"]=tuple(n*math.cos(a)+dm*math.sin(a)); d["coudeR"]=coude; d["omoR"]=(8.+avance,0); d["vrilleR"]=.55; return d
 def assise_toilette():      # tout le poids passe sur la patte gauche, ramenée sous lui
     d=dict(ASSIS); d.update(avL=(.20,-1.66,.52),coudeL=(.05,1,-.05),br=1.5,bp=(.05,-.70,-2.51)); a=ASSIS["sp"]; d["sp"]=(a[0],a[1],a[2]-3,a[3]-5); return colonne(d,"L")
 # la toilette : il lèche le dessus de sa patte, repliée devant sa bouche ; puis il la passe derrière l'oreille et la ramène sur l'œil et la joue
-def leche(): return _patte_au_visage(assise_toilette(),(-27,-9,-7),(4,-4),(0,-4.20,3.50),(-.04,-.10,-.05),(0,.62,.78),(.30,-.80,.42),42,(-.30,.45,-1))
-def frotte1(): return _patte_au_visage(assise_toilette(),(-34,-16,-24),(2,-6),(-.60,-3.02,4.28),(-.06,.02,.06),(-.72,-.25,.40),(.34,.42,.80),30,(-.75,-.2,-1))
-def frotte2(): return _patte_au_visage(assise_toilette(),(-38,-13,-20),(-2,-9),(-.50,-3.66,4.12),(-.08,-.08,.04),(-.60,-.72,.25),(.48,-.10,.80),34,(-.60,.1,-1))
-def frotte3(): return _patte_au_visage(assise_toilette(),(-31,-10,-12),(1,-7),(-.32,-4.02,3.60),(-.08,-.12,0),(-.30,-.72,.45),(.55,-.20,.60),40,(-.45,.3,-1))
+# le poignet ne fait que plier : la patte pend en crochet, le pouce contre le visage ; plus de torsion que ce qu'un chat peut faire (80° en tout)
+def leche(): return _patte_au_visage(assise_toilette(),(-27,-9,-7),(4,-4),(0,-4.20,3.50),(-.02,-.06,-.03),(0,-.4,.9),(.20,-.85,-.35),35,(-.35,.45,-1))
+def frotte1(): return _patte_au_visage(assise_toilette(),(-36,-10,-30),(0,-8),(-.52,-3.02,4.30),(.04,.06,.02),(-.45,.45,.75),(.80,-.35,.10),30,(-.6,-.5,-1),roule=-55)
+def frotte2(): return _patte_au_visage(assise_toilette(),(-38,-8,-26),(-4,-10),(-.44,-3.62,4.16),(.10,-.06,.08),(-.45,-.35,.80),(.65,-.60,-.35),30,(-.5,-.6,-1),roule=-55)
+def frotte3(): return _patte_au_visage(assise_toilette(),(-31,-6,-16),(0,-7),(-.26,-4.02,3.62),(.06,-.08,.14),(-.45,-.85,.25),(.55,-.35,-.75),30,(-.35,-.5,-1),roule=-65)
 def frotte(): return mix(frotte1(),frotte2(),.45)      # la chair de la patte levée
 def f_toilette(t):
     k=S3(t/.14)*(1-S3((t-.86)/.14)); return mix(ASSIS,leche(),k)
 def f_patte(t):      # deux coups de patte rapides
     k=S3(t/.18)*(1-S3((t-.80)/.20)); w=k*math.sin(2*math.pi*2*max(0,min(1,(t-.18)/.62))); d=dict(ASSIS)
-    d["avL"]=lerp(ASSIS["avL"],(.28-.36*w,-2.95-.10*abs(w),2.45-.32*w),k); d["mainL"]=lerp(MAIN,(-.18*w-.02,-.36,.08-.20*w),k); d["doigtL"]=lerp(DOIGT,(-.1*w,-.30,-.13),k); d["mpoleL"]=(0,-1+1.0*k,.001+1*k); d["coudeL"]=lerp((.20,1,-.1),(.14,.25,-1),k); d["omoL"]=lerp(ASSIS["omoL"],(14,0),k)
+    d["avL"]=lerp(ASSIS["avL"],(.28-.36*w,-2.95-.10*abs(w),2.45-.32*w),k); d["mainL"]=lerp(MAIN,(-.18*w-.02,-.36,.08-.20*w),k); d["doigtL"]=lerp(DOIGT,(-.1*w,-.30,-.13),k); d["mpoleL"]=(0,-1+1.0*k,.001+1*k); d["coudeL"]=lerp((.20,1,-.1),(.14,.25,-1),k); d["omoL"]=lerp(ASSIS["omoL"],(14,0),k); d["vrilleL"]=.55*k
     a=ASSIS["sp"]; d["b"]=ASSIS["b"]-3*k; d["sp"]=(*a[:3],a[3]-3*k); a=ASSIS["cou"]; d["cou"]=(a[0]-3*k,a[1]-2*k); d["teteW"]=(-2+3*k,-4*w,3*w); d["oreille"]=(8*k,-6*k); return d
 def f_ventre(t):      # sur le dos, pattes en l'air (photo du tapis)
     d=dict(RT=ry(172),b=0,sp=(2,-2,-4,-6),cou=(-20,-22),tete=(-34,8,10+3*s2(t)),bp=(0,0,-2.55))
     for S,s in(("L",1),("R",-1)):
         m=.12*s2(t,.25*(s+1)); x=-s
-        d["omo"+S]=(4,-4); d["av"+S]=(x*(.50+.1*m),-2.66+m,2.15+.06*s2(t,.1*s)); d["coude"+S]=(s*.35,1,-.1); d["main"+S]=(x*.02,-.34,.12+.08*s2(t,.2*s)); d["mpole"+S]=(0,-.3,-1.0); d["doigt"+S]=(0,-.30,.02+.08*s2(t,.3*s)); d["dpole"+S]=(0,-.1,-1)
+        d["omo"+S]=(4,-4); d["vrille"+S]=.55; d["av"+S]=(x*(.50+.1*m),-2.66+m,2.15+.06*s2(t,.1*s)); d["coude"+S]=(s*.35,1,-.1); d["main"+S]=(x*.02,-.34,.12+.08*s2(t,.2*s)); d["mpole"+S]=(0,-.3,-1.0); d["doigt"+S]=(0,-.30,.02+.08*s2(t,.3*s)); d["dpole"+S]=(0,-.1,-1)
         d["jar"+S]=(x*.66,1.30+m*.6,2.10); d["genouW"+S]=(x*.55,-.70,.75); d["pied"+S]=(x*.68,.52+m,2.46); d["tpole"+S]=(0,.35,1); d["orteil"+S]=(x*.03,-.42,.09); d["opole"+S]=(0,-.1,-1)
     d["qW"]=((.1,.95,-.40),(.25,.95,-.20),(.5,.85,-.05),(.75,.6,0),(.9,.3,.02+.05*s2(t)),(.9,.1,.05+.15*s2(t)),(.8,-.1,.1+.25*s2(t,-.1))); d["qpole"]=(0,-.05,-1); return d
 ANIMS=dict(debout=(f_debout,4,True,4),assis=(f_assis,4,True,4),couche=(f_couche,4,True,4),marche=(f_marche,1.0,True,1),etire=(f_etire,3.4,False,3),toilette=(f_toilette,5,False,2),patte=(f_patte,1.5,False,1),ventre=(f_ventre,3.2,True,3))
@@ -145,7 +158,7 @@ TAPI=cote(dict(DEBOUT,bp=(0,.02,-1.14),b=-3,sp=(1,3,1,-2),cou=(-14,-8),teteW=(0,
 # en l'air : pattes arrière tendues derrière, pattes avant repliées (allure.gd les fait passer devant)
 VOL=cote(dict(DEBOUT,bp=(0,0,-.90),b=0,sp=(2,2,1,0),cou=(-14,-6),teteW=(0,0,0),q=(-16,-8,-2,0,2,4,4)),av=(.26,-2.70,.78),main=(0,.20,-.33),mpole=(0,-1,-.6),doigt=(0,-.12,-.31),coude=(.10,1,-.3),omo=(4,0),jar=(.32,2.72,.70),pied=(.32,3.35,.12),orteil=(0,-.05,-.45),opole=(0,-1,.1),genou=(.12,-1,.1))
 # le pain : couché, pattes avant pliées sous la poitrine
-PAIN=cote(dict(COUCHE,cou=(2,12)),av=(.30,-2.46,.24),main=(-.10,.34,-.06),mpole=(0,-.1,1),doigt=(-.05,.32,-.02),dpole=(0,0,1),coude=(.30,1,-.5),omo=(-10,0))
+PAIN=cote(dict(COUCHE,sp=(-32,-26,-6,4),cou=(34,26)),av=(.30,-2.50,.22),main=(-.10,.34,-.06),mpole=(0,-.1,1),doigt=(-.05,.32,-.02),dpole=(0,0,1),coude=(.05,1,-.75),omo=(-16,0))
 # en rond : dos courbé vers sa gauche, la tête contre les pattes arrière, la queue qui referme le cercle
 def rond():
     d=dict(COUCHE); d.update(b=12,by=-72,br=-50,sp=(-16,-13,-8,-6),sy=(30,31,31,30),sr=(7,7,7,6),cou=(-30,-26),couy=(26,24),teteW=(-20,150,26),bp=(-.45,.05,-2.45))

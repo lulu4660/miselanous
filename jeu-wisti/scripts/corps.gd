@@ -23,6 +23,7 @@ const NF := 42
 
 # vecteurs
 const BP := 0  ## déplacement du bassin
+const PART := 0.55  ## patte en l'air : part de la torsion prise par l'avant-bras
 const COTE := 12  ## nombre de vecteurs par côté, à partir de 1
 const PAUME := 1  ## point d'appui de la patte avant
 const COUDE := 2
@@ -291,6 +292,12 @@ static func _pose_au_sol(d: Vector3, de: Vector3, long: float, sol: float) -> Ve
 	return Vector3(plat.x, y, plat.y)
 
 
+## De combien la main est tournée autour de l'avant-bras (radians), sans compter le pli du poignet.
+static func _torsion(bras: Basis, main: Basis, axe: Vector3) -> float:
+	var q := (bras.transposed() * main).get_rotation_quaternion()
+	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axe), q.w), -PI, PI)
+
+
 ## La main et les doigts, au bout de l'avant-bras qui vient d'être placé.
 func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
 	var g := COTE * k
@@ -325,6 +332,12 @@ func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
 			angle = signf(angle) * 0.9 * (PI - absf(angle)) / (PI - 0.9)
 		tour[c + 2] = Basis(bras, angle * vrille) * tour[c + 2]
 	_vise(c + 3, main, dessus)
+	if libres[k] > 0.0:
+		# patte en l'air : l'avant-bras prend sa part, le poignet ne fait que plier
+		var tors := _torsion(tour[c + 2], tour[c + 3], _bras[c + 3].normalized())
+		if absf(tors) > 1.6:
+			tors = signf(tors) * 1.6 * (PI - absf(tors)) / (PI - 1.6)
+		tour[c + 2] = Basis(bras, tors * PART * libres[k] * (1.0 - w)) * tour[c + 2]
 	_vise(c + 4, doigt, dessus_doigt)
 
 

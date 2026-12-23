@@ -31,5 +31,5 @@ void fragment() {
 }
 void light() {
 	float tl = dot(v_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.45 * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * (LIGHT_IS_DIRECTIONAL ? 1.4 : 7.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

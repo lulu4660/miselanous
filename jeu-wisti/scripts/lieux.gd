@@ -19,6 +19,8 @@ const RONDS: Array[Vector3] = [
 	Vector3(1.62, -0.11, 0.42),  # fauteuil
 	Vector3(0.46, -1.42, 0.22),  # petite plante
 	Vector3(-1.84, -1.38, 0.27),  # grande plante
+	Vector3(-0.52, -1.28, 0.10),  # lanterne
+	Vector3(2.05, -0.86, 0.15),  # lampadaire
 ]
 ## Le fauteuil : centre, direction de l'avant, et hauteur de l'assise tous les 8 cm
 ## (du dossier vers l'avant, puis de gauche à droite).
@@ -151,6 +153,54 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 		i = j + 1
 	net.append(Vector3(b.x, 0, b.y))
 	return net
+
+
+## Le même chemin, mais comme un chat le fait : il part dans le sens où il est tourné, s'incurve,
+## et arrive déjà presque dans le bon sens. S'il n'y a pas la place, il garde les lignes droites.
+func courbe(de: Vector3, cap_de: float, vers: Vector3, cap_vers := INF) -> PackedVector3Array:
+	var droit := chemin(de, vers)
+	var pts := PackedVector3Array([Vector3(de.x, 0, de.z)])
+	pts.append_array(droit)
+	if pts[0].distance_to(pts[-1]) < 0.35:
+		return droit
+	var sens := PackedVector3Array()
+	for i in pts.size():
+		var avant := (pts[i] - pts[i - 1]).normalized() if i > 0 else Vector3.ZERO
+		var apres := (pts[i + 1] - pts[i]).normalized() if i < pts.size() - 1 else Vector3.ZERO
+		sens.append((avant + apres).normalized())
+	sens[0] = _penche_vers(sens[0], cap_de, 2.3)
+	if cap_vers != INF:
+		sens[-1] = _penche_vers(sens[-1], cap_vers, 2.1)
+	var net := PackedVector3Array()
+	for i in pts.size() - 1:
+		var l := pts[i].distance_to(pts[i + 1])
+		var n := maxi(ceili(l / 0.09), 2)
+		var elan := minf(l * 1.2, 0.95)
+		for k in range(1, n + 1):
+			var p := _hermite(pts[i], sens[i] * elan, pts[i + 1], sens[i + 1] * elan, float(k) / n)
+			var bout := minf(p.distance_to(pts[0]), p.distance_to(pts[-1]))
+			if air(Vector2(p.x, p.z)) < LARGEUR * (0.35 if bout < 0.2 else 1.05):
+				return droit
+			net.append(p)
+	return net
+
+
+## La direction d, tournée vers cap, mais de pas plus que limite.
+static func _penche_vers(d: Vector3, cap: float, limite: float) -> Vector3:
+	var a := atan2(d.x, d.z)
+	a += clampf(angle_difference(a, cap), -limite, limite)
+	return Vector3(sin(a), 0, cos(a))
+
+
+static func _hermite(a: Vector3, va: Vector3, b: Vector3, vb: Vector3, t: float) -> Vector3:
+	var u := t * t
+	var w := u * t
+	return (
+		a * (2.0 * w - 3.0 * u + 1.0)
+		+ va * (w - 2.0 * u + t)
+		+ b * (3.0 * u - 2.0 * w)
+		+ vb * (w - u)
+	)
 
 
 func _voit(a: Vector2, b: Vector2) -> bool:
