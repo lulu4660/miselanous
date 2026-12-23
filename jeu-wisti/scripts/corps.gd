@@ -1,6 +1,6 @@
 class_name Corps
 extends RefCounted
-## Transforme une posture (42 nombres, 39 vecteurs) en os : dos, pattes par deux os, queue.
+## Transforme une posture (44 nombres, 39 vecteurs) en os : dos, pattes par deux os, queue.
 ## Même calcul que atelier/postures.py, mais en direct : on mélange, et chaque patte reste au sol.
 
 # nombres : angles en degrés
@@ -16,10 +16,10 @@ const TETE := 19  ## tête, dans le repère du monde : hauteur, côté, penchée
 const RT := 22  ## tout le corps roule (sur le dos)
 const OMO := 23  ## omoplates : 2 par côté
 const OREILLE := 27
-const CHAIR := 29  ## 8 formes de peau
-const APPUI := 37  ## pattes au sol : avant gauche, avant droite, arrière gauche, arrière droite
-const CENTRE := 41  ## 1 : la place du corps est celle de son milieu, 0 : celle du bassin
-const NF := 42
+const CHAIR := 29  ## 10 formes de peau
+const APPUI := 39  ## pattes au sol : avant gauche, avant droite, arrière gauche, arrière droite
+const CENTRE := 43  ## 1 : la place du corps est celle de son milieu, 0 : celle du bassin
+const NF := 44
 
 # vecteurs
 const BP := 0  ## déplacement du bassin

@@ -168,7 +168,13 @@ def rond():
     d["qW"]=((.40,.75,-.62),(.90,.35,-.48),(1,-.05,-.22),(.85,-.55,-.04),(.40,-.92,0),(-.05,-1,0),(-.55,-.83,.06)); return d
 # le nez au sol
 RENIFLE=dict(MARCHE,bp=(0,-.02,-.16),b=-6,sp=(-5,-4,-3,0),cou=(-44,-24),teteW=(-38,0,0),q=(-6,0,4,4,2,-4,-8))
+# campé : arrêté, l'arrière-train ramené sous lui, le dos rond, la tête un peu basse, la queue en point d'interrogation (relevé sur sa vidéo)
+CAMPE=cote(dict(DEBOUT,bp=(0,.05,.02),b=18,sp=(-4,-13,-20,4),cou=(-6,30),teteW=(0,0,0),q=(101,10,4,6,14,28,34)),omo=(4,0)); CAMPE.update(avL=(.34,-1.90,.52),avR=(-.34,-1.72,.52),piedL=(.34,1.00,.18),piedR=(-.34,1.16,.18),jarL=(.36,1.20,1.00),jarR=(-.36,1.36,1.00))
+# il lèche sa cuisse : assis, le dos rond, une patte arrière tendue devant lui, les orteils en l'air (relevé sur sa vidéo)
+def soin():
+    d=dict(ASSIS,b=83,br=-7,by=4,sp=(-17,-14,-33,-28),sy=(3,4,5,5),cou=(-23,-25),couy=(11,12),teteW=(-84,28,13),bp=(-.05,-.62,-2.50),avR=(-.44,-1.62,.52),avL=(.26,-1.98,.52),coudeR=(-.1,1,-.05),coudeL=(.05,1,-.05),omoL=(-6,0),omoR=(-10,0))
+    d.update(jarL=(.72,-1.72,.44),piedL=(.84,-2.58,.52),genouL=(.45,-.3,1),orteilL=(.06,-.26,.33),tpoleL=(0,.05,-1),opoleL=(0,.8,.6),qW=((.05,.92,-.45),(0,1,-.10),(-.05,1,-.02),(-.08,1,0),(-.10,1,0),(-.10,1,.05),(-.06,1,.16))); return d
 # griffes dans le tapis : l'avant baissé, l'arrière haut, il tire une patte après l'autre
 GRATTE=mix(f_etire(.5),TAPI,.22); GRATTE.update(b=-17,cou=(6,10),teteW=(4,0,0))
-AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couche=1)),rond=(rond(),dict(couche=.15),(0,0,0,0)),renifle=(RENIFLE,),gratte=(GRATTE,dict(etire=.7)))
+AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couche=1)),rond=(rond(),dict(couche=.15),(0,0,0,0)),renifle=(RENIFLE,),gratte=(GRATTE,dict(etire=.7)),campe=(CAMPE,dict(campe=1)),soin=(soin(),dict(soin=1),(1,1,0,1)))
 def autres(): return dict(AUTRES,frotte1=(frotte1(),dict(frotte=1),(1,0,1,1)),frotte2=(frotte2(),dict(frotte=1),(1,0,1,1)),frotte3=(frotte3(),dict(frotte=.45,toilette=.55),(1,0,1,1)))      # nom : (posture, chair, pattes au sol)

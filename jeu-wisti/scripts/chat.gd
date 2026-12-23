@@ -6,8 +6,20 @@ signal content(position: Vector3)
 
 const COUCHES_MAX := 4
 ## Chair de chaque posture (atelier/6b_chair.py) : le ventre s'étale, la cuisse se plie.
-const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte", "tapi", "frotte"]
-const OUVERTE := 8  ## la forme d'après : la mâchoire qui descend
+const FORMES := [
+	"assis",
+	"couche",
+	"ventre",
+	"etire",
+	"toilette",
+	"patte",
+	"tapi",
+	"frotte",
+	"campe",
+	"soin",
+	"mi_assis"
+]
+const OUVERTE := 11  ## la forme d'après : la mâchoire qui descend
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
@@ -41,7 +53,7 @@ var _jarre: ShaderMaterial
 var _meches: Array[MeshInstance3D] = []
 var _maille: MeshInstance3D
 var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
-var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _duree := 6.0
 var _cligne := 2.0
 var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
@@ -259,8 +271,9 @@ func _au_sol(delta: float) -> void:
 
 ## La forme de la peau suit la posture : ventre qui s'étale, cuisse qui se plie.
 func _chair() -> void:
+	var chair := allure.chair()
 	for i in FORMES.size():
-		var but := snappedf(allure.f[Corps.CHAIR + i], 0.004)
+		var but := snappedf(chair[i], 0.004)
 		if _poids[i] != but:
 			_poids[i] = but
 			for m in _souples:
@@ -280,7 +293,7 @@ func _chair() -> void:
 
 ## Un petit miaulement, très court ; la bouche s'ouvre avec le son.
 func miaule(doux := false) -> void:
-	if _voix.playing or etat in ["toilette", "saut", "rond"]:
+	if _voix.playing or etat in ["toilette", "soin", "saut", "rond"]:
 		return
 	var choix: Array = (ROUCOULES if doux else MIAOUS).filter(
 		func(n: String) -> bool: return n != _dernier_cri
@@ -300,7 +313,7 @@ func _parle(delta: float) -> void:
 	_t_voix -= delta
 	if _t_voix > 0.0 or _joue() or _caresse > 0.1:
 		return
-	if etat in ["assis", "debout"] and etage == Lieux.SOL and allure.progres >= 1.0:
+	if etat in ["assis", "debout", "campe"] and etage == Lieux.SOL and allure.progres >= 1.0:
 		miaule(randf() < 0.25)
 	else:
 		_t_voix = 3.0
@@ -358,10 +371,10 @@ func _cajole() -> void:
 	_duree = 2.5
 	if etat in ["marche", "renifle", "gratte", "tapi"]:
 		if allure.vitesse < 0.05:
-			va("debout", 0.5)
-	elif etat == "debout" and _temps_cajole > 2.5:
+			va("campe", 0.7)
+	elif etat in ["debout", "campe"] and _temps_cajole > 3.0:
 		va("assis", 1.3)
-	elif etat in ["assis", "debout"] and _temps_cajole > 5.0:
+	elif etat in ["assis", "debout", "campe"] and _temps_cajole > 5.0:
 		va("couche", 1.3)
 		_temps_cajole = 1.5
 	elif etat in ["rond", "pain"] and _temps_cajole > 3.0:
@@ -374,18 +387,19 @@ func _cajole() -> void:
 
 func _choisit() -> void:
 	# de temps en temps, il s'ébroue avant de passer à autre chose
-	if etat == "debout" and randf() < 0.12:
+	if etat in ["debout", "campe"] and randf() < 0.12:
 		allure.gestes.fait("ebroue", 0.7)
 	# il ne quitte pas une position confortable d'un bond
 	if etat == "ventre":
-		_plan = [_pose("couche", 1.2, randf_range(4, 8))]
+		_plan = [Envies.pose("couche", 1.2, randf_range(4, 8))]
 		return
 	if etat in COUCHEES:
-		_plan.append_array(_se_leve())
+		_plan.append_array(Envies.se_leve(self))
 	var envies := {
 		"toi": 2.0 + 2.5 * _loin,
 		"fenetre": 1.6,
 		"soleil": 1.3,
+		"coin": 1.0,
 		"plante": 0.8,
 		"feuillage": 0.7,
 		"tapis": 0.9,
@@ -413,7 +427,7 @@ func _choisit() -> void:
 func va_vers(quoi: String, vitesse := MARCHE) -> void:
 	oublie()
 	if etat in ["rond", "ventre"]:
-		_plan.append(_pose("couche", 1.2, 0.3))
+		_plan.append(Envies.pose("couche", 1.2, 0.3))
 	_entreprend(quoi, vitesse)
 
 
@@ -421,101 +435,20 @@ func _entreprend(quoi: String, vitesse: float) -> void:
 	_dernier = quoi
 	match quoi:
 		"toilette":
-			_plan.append(_pose("assis", 1.3, 0.8))
-			_plan.append(_pose("toilette", 0.8, randf_range(10, 18)))
-			_plan.append(_pose("assis", 0.9, 1.5))
+			_plan.append(Envies.pose("assis", 1.3, 0.8))
+			_plan.append_array(Envies.toilette())
 		"folie":  # le petit quart d'heure de folie
 			for i in randi_range(3, 5):
 				var p := lieux.accessible(
 					Vector3(randf_range(-1.5, 0.9), 0, randf_range(-0.9, 1.0))
 				)
 				_plan.append({fais = "va", vers = p, allure = COURSE if i > 0 else TROT})
-			_plan.append(_pose("tapi", 0.35, 0.9))
-			_plan.append_array(_vers_toi(MARCHE))
+			_plan.append(Envies.pose("tapi", 0.35, 0.9))
+			_plan.append_array(Envies.vers_toi(self, MARCHE))
 		"toi":
-			_plan.append_array(_vers_toi(vitesse))
+			_plan.append_array(Envies.vers_toi(self, vitesse))
 		_:
-			_plan.append_array(_vers(quoi, vitesse))
-
-
-## Vient s'asseoir devant toi, la queue en l'air.
-func _vers_toi(vitesse: float) -> Array[Dictionary]:
-	var c := camera.global_position if camera else Vector3(0, 0, 2)
-	var d := Vector3(c.x, 0, c.z)
-	var devant := lieux.accessible(
-		Vector3(0, 0, 0.25).lerp(d, 0.18) + Vector3(randf_range(-0.2, 0.2), 0, 0)
-	)
-	var suite: Array[Dictionary] = [
-		{fais = "va", vers = devant, allure = vitesse, cap = "toi", queue = 1.0},
-		_pose("assis", 1.3, randf_range(5, 9)),
-	]
-	var r := randf()
-	if r < 0.35:
-		suite.append(_pose("toilette", 0.8, randf_range(9, 15)))
-		suite.append(_pose("assis", 0.9, randf_range(2, 4)))
-	elif r < 0.75:
-		suite.append(_pose("couche", 1.3, randf_range(6, 11)))
-		if randf() < 0.3:
-			suite.append(_pose("ventre", 1.3, randf_range(5, 8)))
-	return suite
-
-
-## Tout ce qu'il fait en allant quelque part : le trajet, puis ce qui l'intéresse là-bas.
-func _vers(lieu: String, vitesse: float) -> Array[Dictionary]:
-	var l: Dictionary = Lieux.ENDROITS[lieu]
-	var suite: Array[Dictionary] = []
-	if l.etage != Lieux.SOL:
-		var s: Array = Lieux.SAUTS[l.etage].monte
-		suite.append({fais = "va", vers = s[0], allure = vitesse, cap = _cap(s[0], s[1])})
-		suite.append({fais = "saute", vers = s[1], etage = l.etage, lieu = lieu})
-	else:
-		suite.append({fais = "va", vers = l.ou, allure = vitesse, cap = l.cap, lieu = lieu})
-	match lieu:
-		"fenetre":  # il regarde dehors
-			suite.append(_pose("assis", 1.3, randf_range(9, 16)))
-			if randf() < 0.4:
-				suite.append(_pose("pain", 1.4, randf_range(8, 14)))
-		"soleil":  # la sieste au chaud
-			suite.append(_pose("couche", 1.4, randf_range(5, 9)))
-			suite.append(
-				_pose(
-					"rond" if energie < 0.5 or randf() < 0.4 else "pain", 1.6, randf_range(12, 22)
-				)
-			)
-		"plante", "feuillage":
-			suite.append(_pose("renifle", 0.7, randf_range(2, 3.5)))
-			suite.append(_pose("debout", 0.6, randf_range(0.8, 1.6)))
-		"tapis":  # il fait ses griffes, puis s'étire
-			suite.append(_pose("gratte", 0.8, randf_range(2.6, 4)))
-			suite.append(_pose("etire", 0.6, 1.3))
-			suite.append(_pose("debout", 0.7, 0.8))
-		"fauteuil":  # il se tourne, se couche, puis s'endort en rond
-			suite.append({fais = "tourne", cap = l.cap})
-			suite.append(_pose("couche", 1.4, randf_range(4, 7)))
-			suite.append(_pose("rond", 1.8, randf_range(18, 32)))
-		"buffet":  # il surveille son royaume
-			suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
-			suite.append(_pose("assis", 1.35, randf_range(9, 15)))
-			if randf() < 0.35:
-				suite.append(_pose("pain", 1.4, randf_range(8, 14)))
-	return suite
-
-
-## Se lever, pour un chat, c'est toute une histoire : se redresser, puis s'étirer.
-func _se_leve() -> Array[Dictionary]:
-	var suite: Array[Dictionary] = []
-	if etat in ["rond", "ventre"]:
-		suite.append(_pose("couche", 1.5, 1.2))
-	if randf() < 0.65 and etage == Lieux.SOL:
-		suite.append(_pose("etire", 1.1, 1.4))
-		suite.append(_pose("debout", 0.8, 0.5))
-	else:
-		suite.append(_pose("debout", 1.1, 0.5))
-	return suite
-
-
-func _pose(nom: String, fondu: float, dure: float) -> Dictionary:
-	return {fais = "pose", nom = nom, fondu = fondu, dure = dure}
+			_plan.append_array(Envies.vers(self, quoi, vitesse))
 
 
 static func _cap(de: Vector3, vers: Vector3) -> float:
@@ -526,7 +459,7 @@ func _descend() -> void:
 	oublie()
 	var s: Array = Lieux.SAUTS[etage].descend
 	if etat in ["rond", "ventre"]:
-		_plan.append(_pose("couche", 1.0, 0.1))
+		_plan.append(Envies.pose("couche", 1.0, 0.1))
 	_plan.append({fais = "va", vers = s[0], allure = 0.3, cap = _cap(s[0], s[1])})
 	_plan.append({fais = "saute", vers = s[1], etage = Lieux.SOL})
 
@@ -548,9 +481,9 @@ func appelle(ou: int, point: Vector3) -> void:
 		var p := lieux.accessible(point)
 		var vite := TROT if p.distance_to(position) > 1.3 else 0.75
 		_plan.append({fais = "va", vers = p, allure = vite, cap = "toi", queue = 1.0})
-		_plan.append(_pose("assis", 1.3, randf_range(7, 11)))
+		_plan.append(Envies.pose("assis", 1.3, randf_range(7, 11)))
 	else:
-		_plan.append_array(_vers("fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
+		_plan.append_array(Envies.vers(self, "fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
 
 
 # ---------------------------------------------------------------- actions
@@ -560,10 +493,10 @@ func _commence() -> void:
 	var nom: String = _etape.get("nom", "")
 	if etat in ["rond", "ventre"] and nom not in ["couche", etat] and _etape.fais != "reste":
 		_plan.push_front(_etape)
-		_etape = _pose("couche", 1.3, 0.2)
+		_etape = Envies.pose("couche", 1.3, 0.2)
 	elif nom in ["rond", "ventre"] and etat not in ["couche", nom]:
 		_plan.push_front(_etape)
-		_etape = _pose("couche", 1.3, 0.6)
+		_etape = Envies.pose("couche", 1.3, 0.6)
 	elif _etape.fais == "va" and etage != Lieux.SOL and _etape.vers.y < 0.1:
 		# il descend d'abord, si c'est ailleurs
 		var suite := _plan.duplicate()
@@ -573,6 +506,8 @@ func _commence() -> void:
 		_etape = {fais = "reste", dure = 0.0}
 	if _etape.fais == "pose":
 		va(_etape.nom, _etape.fondu)
+		if _etape.has("geste"):
+			allure.gestes.prevu = _etape.geste
 
 
 ## Continue l'étape en cours ; vrai quand elle est finie.
@@ -610,17 +545,15 @@ func _chemine(_delta: float) -> bool:
 		if _etape.fais == "va":
 			_regard_libre = _etape.vers + Vector3(0, 0.12, 0)
 			_t_regard = 0.8
-		var presse: float = 0.0 if etat in ["marche", "debout"] else 0.35
+		var presse: float = 0.0 if etat in ["marche", "debout", "campe"] else 0.35
+		if etat == "assis" and _etape.has("vers"):  # il se lèche les babines, puis il y va
+			presse = _etape.get_or_add("avant", 0.8 if randf() < 0.5 else 0.35)
+			if presse > 0.5 and not allure.gestes.occupe() and _t_etape < 0.1:
+				allure.gestes.fait("babines", 0.75)
 		if _t_etape < presse:
 			return false
 		_etape.parti = true
 		endroit = ""
-		if etat != "marche":
-			var calme: float = 1.0 if _etape.get("allure", 0.4) < 1.0 else 0.75
-			va(
-				"marche",
-				calme * (1.25 if etat in COUCHEES else (0.95 if etat != "debout" else 0.45))
-			)
 		var fin := INF
 		if _etape.has("cap"):
 			fin = (
@@ -628,14 +561,29 @@ func _chemine(_delta: float) -> bool:
 				if _etape.cap is String
 				else float(_etape.cap)
 			)
+		allure.tout_droit = _devant_libre(_etape.get("vers", position))
+		if etat != "marche":
+			var calme: float = 1.0 if _etape.get("allure", 0.4) < 1.0 else 0.75
+			va(
+				"marche",
+				(
+					calme
+					* (
+						1.25
+						if etat in COUCHEES
+						else (0.95 if etat not in ["debout", "campe"] else 0.45)
+					)
+				)
+			)
+		allure.queue_haute = _etape.get("queue", 0.0)
+		# le chemin part de là où il se retrouve : en se levant, il a déjà avancé d'une longueur de patte
 		var trajet := PackedVector3Array()
 		if _etape.fais == "va":
 			trajet = (
-				lieux.courbe(position, allure.cap, _etape.vers, fin)
+				lieux.courbe(allure.place, allure.cap, _etape.vers, fin)
 				if etage == Lieux.SOL
 				else PackedVector3Array([_etape.vers])
 			)
-		allure.queue_haute = _etape.get("queue", 0.0)
 		allure.suit(trajet, _etape.get("allure", 0.4), fin)
 		if _etape.get("allure", 0.0) > 1.6:
 			excitation = 1.0
@@ -648,6 +596,17 @@ func _chemine(_delta: float) -> bool:
 	if not _plan.is_empty() and _plan[0].fais != "va":
 		allure.queue_haute = 0.0
 	return true
+
+
+## Ce point est plutôt devant lui, et rien ne gêne ses premiers pas.
+func _devant_libre(vers: Vector3) -> bool:
+	if etage != Lieux.SOL or position.distance_to(vers) < 0.5:
+		return false
+	var nez := position + global_basis.z * 0.42
+	return (
+		absf(angle_difference(rotation.y, _cap(position, vers))) < 1.1
+		and Lieux.air(Vector2(nez.x, nez.z)) > 0.16
+	)
 
 
 ## Un chat ne va presque jamais tout droit d'une traite : il jette un œil de côté, et parfois il
@@ -754,7 +713,7 @@ func _chasse(delta: float) -> void:
 		)
 	else:
 		allure.stoppe()
-		if etat in ["marche", "debout"]:
+		if etat in ["marche", "debout", "campe"]:
 			# il ne s'assoit que si le plumeau se calme sous son nez
 			if allure.vitesse < 0.05 and _sous_le_nez > 0.5 and _file < 0.45:
 				va("assis", 0.6)
@@ -830,11 +789,20 @@ func _visage(delta: float) -> void:
 		# en marchant, il regarde où il va
 		vise = allure.regarde_devant()
 		att = 0.6
+		# il vient vers toi sans te quitter des yeux
+		if allure.queue_haute > 0.5 and camera and endroit == "":
+			var toi := camera.global_position - global_position
+			if absf(angle_difference(rotation.y, atan2(toi.x, toi.z))) < 0.9:
+				vise = camera.global_position
+				att = 0.9
 		_t_curieux -= delta
 		if _t_curieux > 0.0:
 			vise = _curieux
 			att = 1.0 if allure.en_halte() else 0.7
-	elif etat in ["toilette", "ventre", "etire", "rond", "renifle", "gratte"]:
+	elif (
+		allure.gestes.se_frotte()
+		or etat in ["soin", "toilette", "ventre", "etire", "rond", "renifle", "gratte"]
+	):
 		att = 0.0
 	elif etat == "patte":
 		att = 0.7

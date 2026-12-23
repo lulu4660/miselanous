@@ -220,6 +220,9 @@ dd=np.linalg.norm((P-ec)/np.array([.05,.08,.030]),axis=1); kk=np.where(eL,np.cli
 AN_=np.load(R_+"src/anatomie.npz")["repos"]
 if len(AN_)==len(P): print("anatomie : déplacement max",np.abs(AN_-P).max().round(3)); P=AN_.astype(float)
 else: print("ATTENTION : anatomie.npz ne correspond plus au maillage",len(AN_),len(P))
+# ---------- 5. d'après sa vidéo : le ventre qui pend devant les cuisses, les oreilles bien pointues ----------
+import sys; sys.path.insert(0,R_); import silhouette
+P=P+silhouette.retouche(P)
 me.vertices.foreach_set("co",P.ravel()); me.update()
 np.savez(R_+"src/eye.npz",c=EYE["c"],r=EYE["r"],f=f,lat=lat,up=up,TILT=TILT,ouv=np.array([OUV[k] for k in('hw','hu','hl','ex','ey')]))
 bpy.ops.object.shade_smooth()

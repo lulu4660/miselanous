@@ -185,7 +185,11 @@ func _vie_libre() -> void:
 	var vus := {}
 	var pres := INF
 	var etages := {}
+	var marche := 0
+	var longue := 0
 	for i in 30 * 240:
+		marche = marche + 1 if chat.etat == "marche" else 0
+		longue = maxi(longue, marche)
 		vus[chat.etat] = true
 		etages[chat.etage] = true
 		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0:
@@ -194,6 +198,7 @@ func _vie_libre() -> void:
 	print("      en 4 minutes : ", vus.keys(), " au plus près d'un meuble %.2f m" % pres)
 	_verifie("il vit sa vie", vus.size() >= 8)
 	_verifie("il grimpe sur les meubles", etages.size() >= 2)
+	_verifie("il arrive toujours où il va, sans tourner en rond", longue < 30 * 25)
 	_verifie("il ne traverse aucun meuble", pres > 0.10 and chat.position.is_finite())
 
 

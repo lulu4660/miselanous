@@ -107,6 +107,11 @@ for zone,k_,noms in((tete_f&~bouche_f,2.3,"tete"),(bouche_f,2.3,"bouche"),(poit_
 me.polygons.foreach_set("select",np.ones(len(me.polygons),bool)); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method="FRACTION",margin=.0015,shape_method="CONCAVE"); bpy.ops.object.mode_set(mode="OBJECT")
 uv=np.zeros(len(me.loops)*2); me.uv_layers[0].data.foreach_get("uv",uv); uv=uv.reshape(-1,2)
+# la découpe ne change plus quand on retouche la forme : pelage.png et les textures des photos restent à leur place (effacer src/decoupe.npz pour en refaire une)
+if os.path.exists(R_+"src/decoupe.npz"):
+    de_=np.load(R_+"src/decoupe.npz"); vi_=np.zeros(len(me.loops),int); me.loops.foreach_get("vertex_index",vi_)
+    if len(vi_)==len(de_["vi"]) and (vi_==de_["vi"]).all(): uv=de_["uv"].astype(float); me.uv_layers[0].data.foreach_set("uv",uv.ravel()); print("découpe reprise de src/decoupe.npz")
+    else: print("ATTENTION : decoupe.npz ne correspond plus au maillage")
 aw=sum(p.area for p in me.polygons); 
 def pa(p): q=uv[list(p.loop_indices)]; x,y=q[:,0],q[:,1]; return abs(np.dot(x,np.roll(y,1))-np.dot(y,np.roll(x,1)))/2
 au=np.array([pa(p) for p in me.polygons]); al=np.array([p.area for p in me.polygons]); den=np.sqrt(al/np.maximum(au,1e-12)); print("aire",aw,"uv",au.sum(),"unités/UV pct",np.percentile(den,[2,25,50,75,98]).round(2))

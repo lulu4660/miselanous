@@ -1,22 +1,23 @@
 class_name Foulee
 extends RefCounted
 ## Le geste d'une patte, relevé image par image sur les chats de Muybridge
-## (Animal Locomotion, 1887, domaine public). Les courbes passent en douceur par tous les relevés.
+## (Animal Locomotion, 1887, domaine public). Les courbes passent en douceur par tous les relevés ;
+## le pli du poignet est un peu étalé dans le temps, pour que la main pende sans claquer.
 
 ## Patte avant en l'air. Moment du geste, puis : chemin fait par le poignet (0 -> 1), hauteur qu'il
 ## gagne (part du maximum), pli du poignet (la main part derrière l'avant-bras, en degrés),
 ## ouverture des doigts par rapport à la main.
 const AVANT := [
 	[0.00, 0.00, 0.00, -10.0, 40.0],
-	[0.10, 0.08, 0.32, 20.0, 24.0],
-	[0.20, 0.20, 0.68, 48.0, 12.0],
-	[0.30, 0.31, 0.89, 66.0, 8.0],
-	[0.40, 0.43, 0.98, 74.0, 10.0],
+	[0.10, 0.07, 0.42, 11.0, 28.0],
+	[0.20, 0.19, 0.80, 33.0, 17.0],
+	[0.30, 0.31, 0.97, 53.0, 12.0],
+	[0.40, 0.43, 1.00, 66.0, 11.0],
 	[0.50, 0.57, 1.00, 72.0, 12.0],
-	[0.61, 0.71, 0.98, 58.0, 13.0],
-	[0.72, 0.85, 0.84, 35.0, 12.0],
-	[0.84, 0.96, 0.54, 12.0, 14.0],
-	[0.93, 0.993, 0.22, 6.0, 30.0],
+	[0.61, 0.71, 0.98, 64.0, 13.0],
+	[0.72, 0.85, 0.84, 43.0, 13.0],
+	[0.84, 0.96, 0.54, 20.0, 18.0],
+	[0.93, 0.993, 0.22, 9.0, 31.0],
 	[1.00, 1.00, 0.00, 8.0, 44.0],
 ]
 ## Patte arrière en l'air : chemin du jarret, hauteur des coussinets (part du maximum),

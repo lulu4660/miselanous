@@ -12,6 +12,8 @@ var langue := 0.0  ## 0 rentrée, 1 sortie
 var courbe := 0.0  ## langue : + le bout remonte, - il traîne derrière
 var yeux := 0.0  ## paupières baissées par le geste
 var oreille := 0.0  ## l'oreille droite, couchée par la patte
+var queue_derriere := false  ## assis, la queue droite derrière lui plutôt qu'autour des pattes
+var prevu := {}  ## un geste voulu, dès qu'il est installé : {quoi, dure, sens}
 var ebroue := 0.0  ## les deux oreilles claquent quand il secoue la tête
 
 var _t := 0.0
@@ -26,6 +28,7 @@ var _pattes: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]  ## où il repose ses
 var _t_patte := 5.0
 var _caractere := PackedFloat32Array([0, 0, 0, 0, 0, 0])  ## jamais deux fois assis pareil
 var _soin := {}  ## toilette : ce qu'il fait en ce moment
+var _endroit := Vector2.ZERO  ## soin de la cuisse : où il en est
 var _hauteur := 0.0  ## toilette : 0 devant la bouche, 3 derrière l'oreille
 var _bases: Array[Array] = []
 
@@ -54,6 +57,11 @@ func miaule(duree: float) -> void:
 	_voix_dure = duree
 
 
+## Il frotte sa joue contre un meuble : il ne regarde plus rien.
+func se_frotte() -> bool:
+	return _nom == "joue"
+
+
 func occupe() -> bool:
 	return _nom != "" or _voix > 0.0
 
@@ -76,7 +84,7 @@ func installe(nom: String, f: PackedFloat32Array, v: PackedVector3Array) -> void
 			f[Corps.COU] += 5.0 * c[1]
 			f[Corps.BR] += 2.5 * c[2]
 			f[Corps.COUY] += 5.0 * c[3]
-		"debout":
+		"debout", "campe":
 			f[Corps.COU] += 4.0 * c[1]
 			f[Corps.SY + 1] += 2.0 * c[2]
 
@@ -84,7 +92,7 @@ func installe(nom: String, f: PackedFloat32Array, v: PackedVector3Array) -> void
 ## Après le mélange des postures : ce que le geste ajoute.
 func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
 	_t += dt
-	if nom != "toilette":
+	if nom not in ["toilette", "soin"]:
 		gueule = move_toward(gueule, 0.0, dt * 6.0)
 		langue = move_toward(langue, 0.0, dt * 6.0)
 		yeux = move_toward(yeux, 0.0, dt * 3.0)
@@ -113,12 +121,16 @@ func _repose_une_patte(nom: String, dt: float) -> void:
 
 
 func _au_hasard(nom: String) -> void:
+	if not prevu.is_empty() and _voix <= 0.0:
+		fait(prevu.quoi, prevu.dure)
+		_sens = prevu.sens
+		prevu = {}
 	if _nom != "" or _voix > 0.0 or _t < _prochain:
 		return
 	_prochain = _t + randf_range(4.0, 11.0)
 	var r := randf()
 	match nom:
-		"assis", "debout":
+		"assis", "debout", "campe":
 			if r < 0.34:
 				fait("penche", randf_range(1.2, 2.6))
 			elif r < 0.62:
@@ -161,6 +173,8 @@ func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			f[Corps.SR + 3] += 3.0 * o * env
 			ebroue = o * env
 			yeux = maxf(yeux, 0.75 * env)
+		"joue":  # il appuie sa joue, avance en la faisant glisser jusqu'à l'oreille, et recommence
+			_joue(x, f, v)
 		"babines":  # un coup de langue sur le nez
 			var l := smoothstep(0.05, 0.3, x) * (1.0 - smoothstep(0.6, 0.95, x))
 			gueule = maxf(gueule, 0.30 * l)
@@ -179,6 +193,27 @@ func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			f[Corps.OREILLE + 1] += 12.0 * g
 			v[Corps.BP].y += 0.002 * g
 			yeux = maxf(yeux, 0.92 * smoothstep(0.1, 0.4, x) * (1.0 - smoothstep(0.8, 1.0, x)))
+
+
+## Contre un coin de meuble, du côté _sens (1 : sa gauche).
+func _joue(x: float, f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	var t := _t - _debut
+	var env := smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.88, 1.0, x))
+	var p := fposmod(t / 1.25, 1.0)
+	# il pousse lentement vers l'avant, puis revient vite prendre un nouvel appui
+	var glisse := smoothstep(0.0, 0.70, p) * (1.0 - smoothstep(0.72, 1.0, p))
+	var appuie := smoothstep(0.0, 0.18, p) * (1.0 - smoothstep(0.66, 0.92, p))
+	v[Corps.BP].z += (0.030 * glisse - 0.008) * env
+	v[Corps.BP].x += _sens * (0.006 + 0.010 * appuie) * env
+	f[Corps.BR] += _sens * 3.0 * appuie * env
+	f[Corps.SY + 3] += _sens * 5.0 * env
+	f[Corps.COUY] += _sens * lerpf(15.0, 8.0, glisse) * env
+	f[Corps.COUY + 1] += _sens * lerpf(12.0, 2.0, glisse) * env
+	f[Corps.TETE + 1] += _sens * lerpf(20.0, -16.0, glisse) * env
+	f[Corps.TETE + 2] += _sens * -26.0 * appuie * env
+	f[Corps.TETE] += lerpf(-4.0, 12.0, glisse) * env
+	f[Corps.COU] -= 6.0 * env
+	yeux = maxf(yeux, (0.55 + 0.40 * appuie) * env)
 
 
 func _miaule(f: PackedFloat32Array, dt: float) -> void:
@@ -273,6 +308,42 @@ func toilette(t: float, f: PackedFloat32Array, v: PackedVector3Array, dt: float)
 	oreille = lerpf(oreille, sur_oreille, 1.0 - exp(-dt * 16.0))
 	var ferme := 0.95 if _hauteur > 0.9 and ecarte < 0.5 else 0.50 + 0.12 * tete
 	yeux = lerpf(yeux, ferme, 1.0 - exp(-dt * 9.0))
+
+
+## Assis, une patte arrière tendue devant lui : il lèche l'intérieur de sa cuisse et son ventre.
+func soin(t: float, f: PackedFloat32Array, dt: float) -> void:
+	if _soin.is_empty():
+		_soin = {de = t, dure = 1.0, reste = randi_range(4, 7), force = 0.0, ou = Vector2.ZERO}
+	var x: float = (t - _soin.de) / _soin.dure
+	if x >= 1.0:
+		x = 0.0
+		_soin.de = t
+		_soin.reste -= 1
+		_soin.dure = randf_range(0.44, 0.62)
+		_soin.force = randf_range(0.75, 1.1)
+		if _soin.reste < 0:  # un peu plus loin
+			_soin.reste = randi_range(4, 9)
+			_soin.ou = Vector2(randf_range(-1.0, 1.0), randf_range(-0.6, 1.0))
+			_soin.dure = randf_range(0.45, 0.8)
+			_soin.force = 0.0
+	_endroit = _endroit.lerp(_soin.ou, 1.0 - exp(-dt * 5.0))
+	var p := 0.5 * x / 0.62 if x < 0.62 else 0.5 + 0.5 * (x - 0.62) / 0.38
+	var tete: float = -cos(TAU * p) * _soin.force
+	var leche: float = minf(_soin.force * 2.0, 1.0)
+	f[Corps.TETE] += 9.0 * tete
+	f[Corps.COU + 1] += 4.0 * tete + 4.0 * _endroit.y
+	f[Corps.COU] += 3.0 * tete + 4.0 * _endroit.y
+	f[Corps.SP + 3] += 1.0 * tete
+	f[Corps.COUY] += 6.0 * _endroit.x
+	f[Corps.TETE + 1] += 7.0 * _endroit.x
+	f[Corps.TETE + 2] += 4.0 * Foulee.hasard(_t * 0.5, 76.0)
+	courbe = lerpf(0.6, -1.7, smoothstep(0.10, 0.62, x))
+	var vite := 1.0 - exp(-dt * 40.0)
+	var sortie := smoothstep(0.0, 0.14, x) * (1.0 - smoothstep(0.60, 0.76, x))
+	var ouvre := smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.66, 0.90, x))
+	langue = lerpf(langue, sortie * leche, vite)
+	gueule = lerpf(gueule, 0.40 * ouvre * leche, vite)
+	yeux = lerpf(yeux, 0.52 + 0.10 * tete, 1.0 - exp(-dt * 6.0))
 
 
 func _suite_du_soin(t: float) -> void:

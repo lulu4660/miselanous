@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.12.0, il vit et se déplace seul dans le salon, le soir.
+État : version 0.13.0, il vit et se déplace seul dans le salon, le soir.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
@@ -11,11 +11,12 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` la lampe, la nuit bleue, la brume et les ombres, `menu.gd` |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` la lampe, la nuit bleue, la brume et les ombres, `menu.gd` |
 | `shaders/` | pelage (peau, photo et duvet), poils fins du contour, moustaches, yeux, langue, tapis et ses brins de laine, poussière, parquet ciré et ses reflets, halos des lampes, rayons de la porte, coins assombris, décor |
 | `decor/` | le salon : modèles, matières et lumière calculée d'avance |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `chair.py` la chair de chaque pose, `7_fourrure.py` la fourrure, `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` la fourrure, `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
 | `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
+| `atelier/src/decoupe.npz`, `atelier/src/mi_assis.npz` | la découpe de la peau, figée pour que le pelage tombe toujours au même endroit ; les os à mi-chemin entre debout et assis |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
 | `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante, ou plan serré du visage avec `PORTRAIT=1` |
 | `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
@@ -49,6 +50,9 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 - Assis ou debout, chaque patte avant est une colonne droite de l'épaule au pied ; il ne s'assoit jamais deux fois tout à fait pareil.
 - Pour sa toilette, il lèche sa patte plusieurs fois, puis la passe derrière l'oreille et sur la joue.
 - De temps en temps il bâille, s'ébroue, hume l'air, penche la tête ou lâche un tout petit miaulement.
+- Quand il s'arrête, il se tasse souvent, le dos rond ; pour se lever, il avance d'abord une patte avant.
+- Il se frotte la joue au coin de la petite table, la queue haute, et se lave parfois la cuisse.
+- Il coupe ses virages : s'il rate un point de son chemin, il file vers le suivant au lieu d'y revenir.
 - Pour sauter, il se ramasse, pousse sur ses pattes arrière, puis suit la trajectoire d'un corps qui vole.
 
 ## Crédits

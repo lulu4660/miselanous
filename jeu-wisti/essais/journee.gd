@@ -61,7 +61,7 @@ func _fais(s: Node3D, chat: Chat, a: PackedStringArray) -> void:
 			s._t_vue = 0.0
 		"pose":
 			chat.oublie()
-			chat._plan.append(chat._pose(a[1], 0.6, 60.0))
+			chat._plan.append(Envies.pose(a[1], 0.6, 60.0))
 		"chair":  # essai : force une forme de peau
 			Allure._bases[a[1]][0][Corps.CHAIR + int(a[2])] = float(a[3])
 		"cap":

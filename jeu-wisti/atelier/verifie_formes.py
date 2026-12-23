@@ -20,7 +20,7 @@ def os_(anim,t):
 def peau(m,M,poids):
     p=m["primitives"][0]; A=p["attributes"]; X=acc(A["POSITION"]).copy(); nom=m["extras"]["targetNames"]
     for k,w in poids.items(): X+=w*acc(p["targets"][nom.index(k)]["POSITION"])
-    j=acc(A["JOINTS_0"]).astype(int); w=acc(A["WEIGHTS_0"]); w=w/w.sum(1)[:,None]; return np.einsum("nk,nkij,nj->ni",w,M[j],np.c_[X,np.ones(len(X))])[:,:3],acc(p["indices"]).reshape(-1,3).astype(int),acc(A["POSITION"])
+    j=np.hstack([acc(A[c]) for c in ("JOINTS_0","JOINTS_1") if c in A]).astype(int); w=np.hstack([acc(A[c]) for c in ("WEIGHTS_0","WEIGHTS_1") if c in A]); w=w/w.sum(1)[:,None]; return np.einsum("nk,nkij,nj->ni",w,M[j],np.c_[X,np.ones(len(X))])[:,:3],acc(p["indices"]).reshape(-1,3).astype(int),acc(A["POSITION"])
 if __name__=="__main__":
     fo=np.load(W+"out/formes.npz"); noms=[str(x) for x in fo["noms"]]; mauvais=0
     for anim,t,poids in [("assis",0,{"assis":1}),("couche",0,{"couche":1}),("ventre",0,{"ventre":1}),("etire",1.7,{"etire":1}),("toilette",2.5,{"toilette":1}),("toilette",2.0,{"toilette":1}),("patte",.5025,{"patte":1}),("patte",.4,{"patte":1}),("patte",.7,{"patte":1}),("toilette",.35,{"toilette":.5,"assis":.5})]:

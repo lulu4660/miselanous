@@ -16,6 +16,7 @@ const float FOND = 0.40; // hauteur du plan de l'iris : la cornée culmine à 1.
 const float LOUPE = 0.80; // l'eau de l'œil grossit l'iris vu de face
 const float EAU = 0.7485; // 1 / 1.336
 const float BORD = 0.80; // bord de l'iris, vu de face
+const vec3 TEINTE = vec3(0.92, 1.36, 1.90); // jaune citron, comme sur ses photos, malgré la lumière orangée du salon
 
 varying vec2 v_iris; // point touché sur l'iris, repère de l'œil
 varying vec3 v_nl; // relief de l'iris, repère de l'œil
@@ -48,7 +49,7 @@ vec3 couleur_iris(vec2 p) {
 	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (fibres - 0.5) * 0.09);
 	calcul = mix(calcul, vec3(0.42, 0.18, 0.04), o * tache * 0.75);
 	vec3 vrai = texture(iris_photo, vec2(clamp(uv.x, 0.005, 0.995) * 0.5 + 0.5 * tache, uv.y)).rgb;
-	return mix(calcul, vrai, photo) * mix(0.90, 1.08, fibres) * vec3(0.70, 0.86, 1.45);
+	return mix(calcul, vrai, photo) * mix(0.90, 1.08, fibres) * TEINTE;
 }
 
 // la pièce vue dans le reflet : fenêtre à petits carreaux, murs, sol sombre
@@ -104,7 +105,7 @@ void fragment() {
 	float creux = 0.42 * smoothstep(0.18, 0.40, r) * (1.0 - smoothstep(0.55, 0.85, r));
 	v_nl = normalize(vec3(-pente + normalize(p + 1e-4) * creux * 0.6, 1.0));
 	c *= mix(0.62, 1.0, smoothstep(1.0, 1.55, e)); // bord de la pupille plus sombre
-	c *= mix(vec3(1.0), vec3(0.20, 0.15, 0.10), smoothstep(BORD - 0.26, BORD + 0.02, r)); // l'iris s'enfonce sous le blanc
+	c *= mix(vec3(1.0), vec3(0.20, 0.15, 0.10), smoothstep(BORD - 0.17, BORD + 0.03, r)); // l'iris s'enfonce sous le blanc
 	c = mix(c, vec3(0.012, 0.009, 0.007), smoothstep(BORD, BORD + 0.10, r));
 	vec3 fond = vec3(0.0010, 0.0016, 0.0022);
 	c = mix(c, fond, trou);
@@ -131,7 +132,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = c * 0.10 * v_ombre * (1.0 - v_trou);
+	EMISSION = c * 0.13 * v_ombre * (1.0 - v_trou);
 	AO = v_ombre;
 	AO_LIGHT_AFFECT = 0.0;
 	// surface mouillée : reflet de la pièce, plus fort en vue rasante

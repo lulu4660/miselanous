@@ -12,18 +12,22 @@ def queue_epaisse(s):
     V=s.V0.copy(); pq=part_queue(s); i=np.nonzero(pq>.05)[0]; u,q=sur_axe(V[i]); f=np.interp(u,[.3,.9,1.6,3,4,5,6,6.6,7.2],[0,.09,.22,.31,.35,.39,.46,.56,.50])*GROS*np.clip((pq[i]-.05)/.6,0,1); V[i]+=(V[i]-q)*f[:,None]; return V
 W=os.path.dirname(os.path.abspath(__file__))+"/"; S=Surface(W+"out/sans_poils.glb",bouge=queue_epaisse); rng=np.random.default_rng(5); COL=7   # 7 dessins de mèche, 8e case = poil seul
 c=S.cf; tete=(c[:,2]>.30)&(c[:,1]>.30); L_=S.face(S.Lg); nue=S.face(S.Nue); k2=S.face(S.K)[:,0]; oreille=tete&(c[:,1]>.432)&(np.abs(c[:,0])>.034); dessous=S.fn[:,1]<-.55
-os_=[S.J["nodes"][i]["name"] for i in S.J["skins"][0]["joints"]]; lv=np.array([1. if "paup" in o else 0. for o in os_]); paup=((lv[S.A["JOINTS_0"].astype(int)]*S.A["WEIGHTS_0"]).sum(1))[S.F].max(1)>.3
+os_=[S.J["nodes"][i]["name"] for i in S.J["skins"][0]["joints"]]; lv=np.array([1. if "paup" in o else 0. for o in os_]); f0_=np.load(W+"out/formes.npz"); d0_,i0_=cKDTree(np.stack([f0_["V"][:,0],f0_["V"][:,2],-f0_["V"][:,1]],1)*.1).query(S.V0); sur_=d0_<2e-5; NOS=f0_["poids"].shape[1]
+# huit os par point au lieu de quatre (attaches.py) ; les paupières gardent le leur
+_j=np.zeros((len(S.V),NOS),np.uint8); _w=np.zeros((len(S.V),NOS),np.float32); _j[:,:4]=S.A["JOINTS_0"]; _w[:,:4]=S.A["WEIGHTS_0"]; _j[sur_]=np.array([os_.index(str(k)) for k in f0_["os"]])[f0_["attache"]][i0_[sur_]]; _w[sur_]=f0_["poids"][i0_[sur_]]; _j[_w<=0]=0; S.A["JOINTS_0"],S.A["WEIGHTS_0"]=_j,_w/np.maximum(_w.sum(1),1e-9)[:,None]
+paup=((lv[S.A["JOINTS_0"].astype(int)]*S.A["WEIGHTS_0"]).sum(1))[S.F].max(1)>.3
 # aucun poil à cheval entre les deux lèvres, ni dans la bouche : ils feraient des fils quand elle s'ouvre
-import bouche; f0_=np.load(W+"out/formes.npz"); wm_,po_=bouche.machoire(f0_["V"].astype(float),f0_["T"]); d0_,i0_=cKDTree(np.stack([f0_["V"][:,0],f0_["V"][:,2],-f0_["V"][:,1]],1)*.1).query(S.V0); wm_=np.where(d0_<2e-5,wm_[i0_],0.)[S.F]; levres=(np.ptp(wm_,axis=1)>.12)|((d0_<2e-5)&po_[i0_])[S.F].any(1); S.ar=np.where(levres,0.,S.ar); print("entre les lèvres :",int(levres.sum()),"triangles sans poil")
+import bouche; wm_,po_=bouche.machoire(f0_["V"].astype(float),f0_["T"]); wm_=np.where(d0_<2e-5,wm_[i0_],0.)[S.F]; levres=(np.ptp(wm_,axis=1)>.12)|((d0_<2e-5)&po_[i0_])[S.F].any(1); S.ar=np.where(levres,0.,S.ar); print("entre les lèvres :",int(levres.sum()),"triangles sans poil")
 long_=np.where(oreille,np.minimum(L_,.0060),np.maximum(L_,.0026)); long_=np.where(tete&~oreille,long_*1.18,long_); large=np.where(tete,np.interp(long_,[.003,.012],[.00050,.00085]),np.interp(long_,[.005,.016],[.00092,.00153]))
 long_=np.where(dessous&~tete,np.minimum(long_*.80,.0100),long_)      # le ventre reste net
+poche=dessous&~tete&(c[:,1]<.24)&(c[:,2]<.03)&(c[:,2]>-.16)&(np.abs(c[:,0])<.07); long_=np.where(poche,.0145,long_)      # sauf la poche devant les cuisses, qui fait des mèches
 # pelage bien fourni : plus long et plus gonflé sur le corps, à peine sur le visage pour garder ses traits
 EP=float(os.environ.get("EPAIS",1.7)); corps=S.face(np.where((S.V[:,2]>.30)&(S.V[:,1]>.30),0.,1.)[:,None])[:,0]; long_=long_*np.where(oreille,1.,1+EP*(.08+.20*corps))
 # visage plus poilu : joues, menton, haut du crâne et pied des oreilles ; rien autour des yeux ni sur le museau, ce sont eux qui le font reconnaître
 VP=float(os.environ.get("VISAGE",1.)); doux=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); loin=lambda q:np.linalg.norm((c-q)*[1,1,1],axis=1)
 poilu=VP*tete*~oreille*doux(np.minimum(loin([.024,.3946,.372]),loin([-.024,.3946,.372])),.015,.034)*doux(loin([0,.362,.400]),.024,.044); poilu=poilu*(1-.90*doux(c[:,1],.400,.420)*doux(np.abs(c[:,0]),.022,.032)); crane=doux(c[:,1],.425,.440); court_=long_.copy(); long_=long_*(1+.90*poilu*(1-.60*crane)); large=large*(1-.38*poilu)      # fines et couchées, sinon il est ébouriffé
 # le bout de la queue : un pinceau de poils qui prolonge l'axe, pas un bouchon
-qz=[i for i,o in enumerate(os_) if o.startswith("queue")]; pq=np.zeros(len(S.V)); [np.add.at(pq,np.arange(len(S.V)),np.where(S.A["JOINTS_0"][:,j]==max(qz,key=lambda i:os_[i]),S.A["WEIGHTS_0"][:,j],0)) for j in range(4)]
+qz=[i for i,o in enumerate(os_) if o.startswith("queue")]; pq=np.zeros(len(S.V)); [np.add.at(pq,np.arange(len(S.V)),np.where(S.A["JOINTS_0"][:,j]==max(qz,key=lambda i:os_[i]),S.A["WEIGHTS_0"][:,j],0)) for j in range(NOS)]
 Vq=S.V[pq>.5]; bq=S.V[pq>.05].mean(0); boutq=Vq[np.argmax(np.linalg.norm(Vq-bq,axis=1))]; rq=np.linalg.norm(Vq-boutq,axis=1); arr=Vq[(rq>.014)&(rq<.026)].mean(0); axeq=nrm((boutq-arr)[None])[0]; boutq=arr+axeq*((boutq-arr)@axeq); print("bout de queue",boutq.round(3),axeq.round(2))
 def pinceau(p): h=(p-boutq)@axeq; r=np.linalg.norm(p-boutq-h[:,None]*axeq,axis=1); return np.clip((h+.022)/.018,0,1)*(r<.02)*(h>-.03)
 fq=pinceau(c); long_=long_*(1-.30*fq)
@@ -66,8 +70,8 @@ def bloc(t,p,L,la,leve,ton,bi,blanc,seg,col,i=None,tire=0.):
     # chaque point de la mèche suit la peau juste sous lui : quand il s'assoit, le poil se plie avec le poitrail
     js,ws,ft,fb=[],[],[],[]
     for ti,pi,_,_ in tr:
-        wt=np.clip(S.bary(ti,pi),0,1); J=S.A["JOINTS_0"][S.F[ti]].reshape(n,12); wj=(S.A["WEIGHTS_0"][S.F[ti]]*wt[:,:,None]).reshape(n,12); M=np.zeros((n,NJ),np.float32); np.add.at(M,(np.repeat(np.arange(n),12),J.ravel()),wj.ravel()); o=np.argsort(-M,1)[:,:4]; w4=np.take_along_axis(M,o,1); w4/=w4.sum(1)[:,None]; js+=[o.astype(np.uint8)]*2; ws+=[w4]*2; ft+=[ti]*2; fb+=[wt]*2
-    return dict(P=r(P),N=r(N),T=r(T),U=r(U),U2=r(U2),K=r(K),J=np.stack(js,1).reshape(n*m,4),W=r(ws),FT=np.stack(ft,1).reshape(n*m),FB=r(fb),I=I,n=n,m=m)
+        wt=np.clip(S.bary(ti,pi),0,1); J=S.A["JOINTS_0"][S.F[ti]].reshape(n,3*NOS); wj=(S.A["WEIGHTS_0"][S.F[ti]]*wt[:,:,None]).reshape(n,3*NOS); M=np.zeros((n,NJ),np.float32); np.add.at(M,(np.repeat(np.arange(n),3*NOS),J.ravel()),wj.ravel()); o=np.argsort(-M,1)[:,:NOS]; w4=np.take_along_axis(M,o,1); w4/=w4.sum(1)[:,None]; js+=[o.astype(np.uint8)]*2; ws+=[w4]*2; ft+=[ti]*2; fb+=[wt]*2
+    return dict(P=r(P),N=r(N),T=r(T),U=r(U),U2=r(U2),K=r(K),J=np.stack(js,1).reshape(n*m,NOS),W=r(ws),FT=np.stack(ft,1).reshape(n*m),FB=r(fb),I=I,n=n,m=m)
 z=lambda n:np.zeros(n); B=[]; court=L<.0075; ic=rng.integers(0,COL,NB).astype(float); tire=np.where(te,.08,.20)
 def pris(m,seg,q): i=np.nonzero(m)[0]; return [(bloc(t[i],p[i],L[i],la[i],leve[i],ton[i],bi[i],z(len(i)),seg,ic[i],i1[i],tire[i][:,None]),q)]
 rang=rng.random(NB); niv=np.where(rang<.45,0,np.where(rang<.75,1,2))
@@ -112,6 +116,7 @@ def add(X,ty,ct,tgt):
     if ct==5123: a["normalized"]=True
     if ty=="VEC3" and tgt==34962: a["min"]=X.min(0).tolist();a["max"]=X.max(0).tolist()
     J["accessors"].append(a); return len(J["accessors"])-1
+def attache(J_,W_): return {k_+str(i):v for i in range(NOS//4) for k_,v in(("JOINTS_",add(np.ascontiguousarray(J_[:,4*i:4*i+4]).astype(np.uint8),"VEC4",5121,34962)),("WEIGHTS_",add(u16(W_[:,4*i:4*i+4]),"VEC4",5123,34962)))}
 def creux(X,vit):      # accesseur « creux » : on n'écrit que les points qui bougent
     i=np.nonzero(vit)[0].astype("<u4"); v=[]; q=X[i].astype("<f4")
     for Y in(i,q):
@@ -123,10 +128,10 @@ def cibles(P,N,T,f):
     for k in range(len(FORMES)):
         p,n,t=f(k); p,n,t=[(a-b).astype("<f4") for a,b in((p,P),(n,N),(t,T))]; vp,vn,vt=[np.linalg.norm(x,axis=1)>u for x,u in((p,1.5e-4),(n,.10),(t,.10))]; [x.__setitem__(~v,0) for x,v in((p,vp),(n,vn),(t,vt))]; L.append({"POSITION":creux(p,vp),"NORMAL":creux(n,vn),"TANGENT":creux(t,vt)})
     return L
-pm=J["meshes"][S.mi]; pm["primitives"][0]["targets"]=cibles(S.V,S.Nm,S.Fl,formes_peau); pm["extras"]={"targetNames":FORMES}; pm["weights"]=[0]*len(FORMES)
+pm=J["meshes"][S.mi]; pm["primitives"][0]["attributes"].update(attache(S.A["JOINTS_0"],S.A["WEIGHTS_0"])); pm["primitives"][0]["targets"]=cibles(S.V,S.Nm,S.Fl,formes_peau); pm["extras"]={"targetNames":FORMES}; pm["weights"]=[0]*len(FORMES)
 for q in range(3):
     b=[x for x,k in B if k==q]; o=np.cumsum([0]+[len(x["P"]) for x in b]); cat=lambda k:np.concatenate([x[k] for x in b]).astype("<f4"); I=np.concatenate([(x["I"]+o[i]).reshape(-1) for i,x in enumerate(b)]); total+=len(I)//3; nv+=o[-1]
-    at={"POSITION":add(cat("P"),"VEC3",5126,34962),"NORMAL":add(cat("N"),"VEC3",5126,34962),"TANGENT":add(cat("T"),"VEC4",5126,34962),"TEXCOORD_0":add(cat("U"),"VEC2",5126,34962),"TEXCOORD_1":add(u16(cat("U2")),"VEC2",5123,34962),"COLOR_0":add(u16(cat("K")),"VEC4",5123,34962),"JOINTS_0":add(np.concatenate([x["J"] for x in b]),"VEC4",5121,34962),"WEIGHTS_0":add(u16(cat("W")),"VEC4",5123,34962)}
+    at={"POSITION":add(cat("P"),"VEC3",5126,34962),"NORMAL":add(cat("N"),"VEC3",5126,34962),"TANGENT":add(cat("T"),"VEC4",5126,34962),"TEXCOORD_0":add(cat("U"),"VEC2",5126,34962),"TEXCOORD_1":add(u16(cat("U2")),"VEC2",5123,34962),"COLOR_0":add(u16(cat("K")),"VEC4",5123,34962),**attache(np.concatenate([x["J"] for x in b]),cat("W"))}
     tg=cibles(cat("P"),cat("N"),cat("T")[:,:3],lambda k:formes_poils(k,*[np.concatenate([x[c_] for x in b]).astype(float if c_ not in("J","FT") else int) for c_ in("P","N","T","J","W","FT","FB")])) if True else None
     J["meshes"].append({"name":f"Poils{q+1}","primitives":[{"attributes":at,"indices":add(I.astype("<u4"),"SCALAR",5125,34963),"targets":tg}],"extras":{"targetNames":FORMES},"weights":[0]*len(FORMES)}); J["nodes"].append({"name":f"Poils{q+1}","mesh":len(J["meshes"])-1,"skin":J["nodes"][ref]["skin"]}); ni=len(J["nodes"])-1
     for x in J["nodes"]:

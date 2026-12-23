@@ -43,6 +43,15 @@ const ENDROITS := {
 	"fenetre": {ou = Vector3(-0.98, 0, -1.36), cap = 3.0, etage = SOL, vue = Vector2(0.55, 0.20)},
 	"soleil": {ou = Vector3(-0.12, 0, 0.10), cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24)},
 	"plante": {ou = Vector3(0.17, 0, -1.02), cap = 2.53, etage = SOL, vue = Vector2(-0.35, 0.18)},
+	"coin":  # par : il arrive par là, pour longer le meuble sans se cogner
+	{
+		ou = Vector3(-1.69, 0, -0.44),
+		par = Vector3(-1.50, 0, -0.94),
+		cap = 0.06,
+		cote = -1.0,
+		etage = SOL,
+		vue = Vector2(0.35, 0.16),
+	},
 	"feuillage":
 	{ou = Vector3(-1.40, 0, -1.05), cap = -2.21, etage = SOL, vue = Vector2(0.5, 0.18)},
 	"tapis": {ou = Vector3(0.45, 0, 0.38), cap = -0.9, etage = SOL, vue = Vector2(-0.1, 0.20)},
