@@ -10,6 +10,7 @@ func _ready() -> void:
 	var pas := int(60.0 / float(args[1]))
 	var portrait := OS.has_environment("PORTRAIT")
 	var s: Node3D = load("res://salon.tscn").instantiate()
+	seed(7)
 	RenderingServer.render_loop_enabled = false
 	add_child(s)
 	s.set_process(false)
@@ -28,7 +29,8 @@ func _ready() -> void:
 	for plan in args.slice(4):
 		chat.va(plan.get_slice(":", 0), 0.0 if n == 0 else 0.6)
 		for i in int(float(plan.get_slice(":", 1)) * 60.0):
-			var angle := 0.55 + TAU * float(n) / (total * 60.0)
+			# un aller-retour devant lui : son visage reste presque toujours visible
+			var angle := 0.30 - 1.25 * cos(TAU * float(n) / (total * 60.0))
 			var vise := Vector3(0, 0.19, 0)
 			# devant le fauteuil, la caméra s'approche en ouvrant son angle : Wisti garde sa taille
 			var recul := 1.75 - 0.72 * exp(-pow((angle - 1.6) / 0.55, 2.0))

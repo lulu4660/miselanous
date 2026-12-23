@@ -144,13 +144,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		var gh := s.get_bone_global_pose(h)
 		var suit := clampf(-_yeux.y, -0.1, 0.25) * 0.5
 		# en se plissant, la fente se redresse : sinon il a l'air fâché au lieu d'être content
-		var roule := Basis(Vector3.UP, (-0.24 if k == 0 else 0.24) * f)
+		var roule := Basis(Vector3.UP, (-0.32 if k == 0 else 0.32) * f)
+		# content, il remonte surtout la paupière du bas ; surpris, il ouvre surtout celle du haut
+		var part := 0.56 if f > 0.0 else 0.72
 		s.set_bone_global_pose(
-			h, Transform3D(gh.basis * roule * Basis(Vector3.RIGHT, -f * 0.72 - suit), gh.origin)
+			h, Transform3D(gh.basis * roule * Basis(Vector3.RIGHT, -f * part - suit), gh.origin)
 		)
 		var gbas := s.get_bone_global_pose(b)
 		s.set_bone_global_pose(
-			b, Transform3D(gbas.basis * roule * Basis(Vector3.RIGHT, f * 0.56), gbas.origin)
+			b,
+			Transform3D(gbas.basis * roule * Basis(Vector3.RIGHT, f * (1.28 - part)), gbas.origin)
 		)
 	# oreilles
 	for k in 2:

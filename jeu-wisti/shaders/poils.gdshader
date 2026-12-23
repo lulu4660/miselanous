@@ -44,6 +44,7 @@ void vertex() {
 	float l = COLOR.b * 0.003 * mix(finesse, 1.0 - 0.75 * a, seul);
 	float mini = px * mix(1.6, 1.0, seul);
 	v_fin = clamp(l / mini, 0.0, 1.0);
+	v_fin *= mix(1.0, smoothstep(0.20, 0.55, v_fin), seul); // de loin, un poil seul s'efface au lieu de scintiller
 	float u = fract(UV.x);
 	v_ph = textureLod(peau_photo, UV2, 1.0) * vec4(vec3(photo_clarte), photo);
 	// de face, on laisse voir la peau et son vrai poil ; la mèche ne sort que là où le corps tourne

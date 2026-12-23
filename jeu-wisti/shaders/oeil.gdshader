@@ -117,8 +117,9 @@ void fragment() {
 	float y = -az * 0.2756 + el * 0.9613;
 	float tt = x / 0.9948;
 	float arche = pow(max(1.0 - pow(abs(tt), 2.4), 0.0), 0.5263);
-	float bord_haut = (0.611 - ferme * 0.72) * arche - y;
-	float bord_bas = y + (0.611 - ferme * 0.56) * arche;
+	float part = ferme > 0.0 ? 0.56 : 0.72; // même partage entre les deux paupières que dans vivant.gd
+	float bord_haut = (0.611 - ferme * part) * arche - y;
+	float bord_bas = y + (0.611 - ferme * (1.28 - part)) * arche;
 	// ombre portée de la paupière du haut, plus longue au fond de l'œil qu'à sa surface
 	v_ombre = mix(0.10, 1.0, smoothstep(0.0, 0.42, bord_haut + (q.y - s.y) * 0.6));
 	v_ombre *= mix(0.45, 1.0, smoothstep(0.0, 0.10, bord_bas));
