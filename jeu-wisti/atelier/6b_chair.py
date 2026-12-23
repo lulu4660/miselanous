@@ -4,7 +4,10 @@ import numpy as np,ossature,postures as po,chair; from multiprocessing import Po
 W=os.path.dirname(os.path.abspath(__file__))+"/"; z=np.load(W+"out/chair.npz",allow_pickle=True); V=z["V"]; nm=[str(k) for k in z["nm"]]
 CLES=dict(assis=("assis",0.),couche=("couche",0.),ventre=("ventre",0.),etire=("etire",.5),toilette=("toilette",.5),patte=("patte",.335))      # forme : (animation, instant)
 B=ossature.os_corps(); po.charge(B); T=np.array([(p[0],p[i],p[i+1]) for p in z["F"] for i in range(1,len(p)-1)]); C=chair.Chair(V,T,z["E"],z["W"],nm,B)
-def une(k): a,t=CLES[k]; P=po.make(po.ANIMS[a][0](t)); R,tt=C.os(P); return R,tt,C.cible(P)
+AN=np.load(W+"src/anatomie.npz"); DE=dict(assis="assis",toilette="assis",patte="assis",couche="couche")      # postures relevées sur de vrais chats
+def une(k):
+    a,t=CLES[k]; P=po.make(po.ANIMS[a][0](t)); R,tt=C.os(P); b=DE.get(k)
+    return R,tt,(C.vraie(P,po.make(getattr(po,b.upper())),AN[b].astype(float)) if b in AN.files and len(AN[b])==len(V) else C.cible(P))
 if __name__=="__main__":
     with Pool(3) as p: Z=p.map(une,CLES,chunksize=1)
     np.savez(W+"out/formes.npz",noms=np.array(list(CLES)),os=np.array(nm),V=V,T=T,R=np.stack([x[0] for x in Z]),t=np.stack([x[1] for x in Z]),Y=np.stack([x[2] for x in Z])); print("formes",list(CLES),[round(float(np.abs(x[2]-V).max()),2) for x in Z])

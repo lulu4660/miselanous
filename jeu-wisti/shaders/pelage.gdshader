@@ -68,11 +68,13 @@ void fragment() {
 	SPECULAR = mix(0.0, 0.30, v_peau);
 	vec3 c = ciel_poil(t, n, VIEW, b.g, INV_VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
 	EMISSION = c * 0.068 * ambiance * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
+	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, b.g) * occ * ambiance * (1.0 - v_peau);
 	vec4 ph = texture(peau_photo, UV);
 	v_photo = ph.a * photo;
 	vec3 vrai = ph.rgb * photo_clarte * mix(0.80, 1.0, v_relief);
 	ALBEDO = mix(ALBEDO, vrai * 0.45, v_photo);
 	EMISSION = mix(EMISSION, vrai * 0.62 + EMISSION * 0.12, v_photo);
+	EMISSION += velu * (1.0 - 0.45 * v_photo);
 	BACKLIGHT = vec3(0.10, 0.035, 0.02) * v_peau * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
 	f_sens = t;
 }

@@ -14,8 +14,9 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `shaders/` | duvet, mèches en volume, moustaches, yeux, tapis, sol, décor |
 | `decor/` | le salon : modèles, matières et lumière calculée d'avance |
 | `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `chair.py` la chair de chaque pose, `7_fourrure.py` la fourrure |
+| `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
-| `essais/mesure.tscn`, `essais/passages.tscn` | coût de chaque niveau de qualité ; photos des passages d'une pose à l'autre |
+| `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante |
 | `atelier/piece/` | refait le salon : `./piece.sh` (Cycles, quelques minutes) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |

@@ -216,6 +216,10 @@ eL=(P[:,0]>.35)&(P[:,2]>4.35); tip=P[eL][P[eL][:,2].argmax()]; print("pointe ore
 band=eL&(P[:,2]<tip[2]-.02)&(P[:,2]>tip[2]-.30); 
 zc=tip[2]-.13; edge=P[band&(abs(P[:,2]-zc)<.03)]; ec=edge[edge[:,0].argmax()]; print("bord",ec)
 dd=np.linalg.norm((P-ec)/np.array([.05,.08,.030]),axis=1); kk=np.where(eL,np.clip(1-dd,0,1),0); P[:,0]-=.034*kk
+# ---------- 4. le corps entier rejoint la forme mesurée sur de vrais chats (src/anatomie.npz, voir LISEZMOI) ; le visage ne bouge pas ----------
+AN_=np.load(R_+"src/anatomie.npz")["repos"]
+if len(AN_)==len(P): print("anatomie : déplacement max",np.abs(AN_-P).max().round(3)); P=AN_.astype(float)
+else: print("ATTENTION : anatomie.npz ne correspond plus au maillage",len(AN_),len(P))
 me.vertices.foreach_set("co",P.ravel()); me.update()
 np.savez(R_+"src/eye.npz",c=EYE["c"],r=EYE["r"],f=f,lat=lat,up=up,TILT=TILT,ouv=np.array([OUV[k] for k in('hw','hu','hl','ex','ey')]))
 bpy.ops.object.shade_smooth()

@@ -52,20 +52,20 @@ def lerp(a,b,t): return tuple(lerp(x,y,t) for x,y in zip(a,b)) if isinstance(a,(
 S3=lambda t:(lambda t:t*t*(3-2*t))(max(0,min(1,t)))
 s2=lambda t,p=0: math.sin(2*math.pi*(t+p))
 # ---------------- POSES ----------------
-DEBOUT=dict(b=0,sp=(0,)*4,cou=(4,4),teteW=(0,0,0),avL=(.36,-2.13,.52),avR=(-.36,-2.01,.52),jarL=(.33,1.94,1.08),jarR=(-.33,2.10,1.08),piedL=(.31,1.92,.18),piedR=(-.31,2.08,.18),q=(14,8,2,-8,-14,-18,-18),qy=(0,)*7)
-def assis():      # calé sur le contour de Wisti assis de profil devant la fenêtre
-    d=dict(b=70,sp=(-8,-11,-10,-5),cou=(5,5),teteW=(0,0,0),bp=(0,-.38,-2.66))
+DEBOUT=dict(b=0,sp=(0,)*4,cou=(4,4),teteW=(0,0,0),avL=(.36,-2.13,.52),avR=(-.36,-2.01,.52),jarL=(.33,1.94,1.08),jarR=(-.33,2.10,1.08),piedL=(.31,1.92,.18),piedR=(-.31,2.08,.18),q=(-26,-20,-10,2,12,18,20),qy=(0,)*7)
+def assis():      # calculé sur un vrai chat assis reconstruit en volume : bassin posé, dos rond, genoux près des coudes
+    d=dict(b=88.7,sp=(-16.8,-8.0,-31.2,-15.4),cou=(20,14),teteW=(0,0,0),bp=(0,-0.78,-2.51))
     for S,s in(("L",1),("R",-1)):
-        d["av"+S]=(s*.25,-1.52,.52); d["omo"+S]=(-4,0); d["coude"+S]=(s*.20,1,-.1)
-        d["jar"+S]=(s*.50,.70,.22); d["pied"+S]=(s*.58,-.20,.15); d["genou"+S]=(s*.46,-1.,.7); d["orteil"+S]=(s*.05,-.44,-.05); d["tpole"+S]=(0,.05,-1)
-    d["qW"]=((.10,.95,-.30),(.40,.88,-.14),(.85,.40,-.02),(1,-.25,0),(.75,-.75,0),(.30,-1,0),(-.10,-1,.04)); return d
+        d["av"+S]=(s*0.26,-1.34,.52); d["omo"+S]=(-15.0,0); d["coude"+S]=(s*.20,1,-.1)
+        d["jar"+S]=(s*0.44,0.14,0.21); d["pied"+S]=(s*0.49,-0.76,.15); d["genou"+S]=(s*0.72,-1.,0.87); d["orteil"+S]=(s*.05,-.44,-.05); d["tpole"+S]=(0,.05,-1)
+    d["qW"]=((.10,.90,-.55),(.45,.86,-.16),(.88,.42,-.02),(1,-.20,0),(.80,-.70,0),(.35,-1,0),(-.05,-1,.03)); return d
 ASSIS=assis()
-def couche():      # calé sur le contour d'un vrai chat couché en sphinx
-    d=dict(b=25,sp=(-9,-9,-7,-1),cou=(8,10),teteW=(0,0,0),bp=(0,-.42,-2.30),affale=.80)
+def couche():      # calculé sur un vrai chat couché en sphinx reconstruit en volume
+    d=dict(b=50.5,sp=(-36.7,-19.2,3.5,-0.9),cou=(6,14),teteW=(0,0,0),bp=(0,-0.35,-2.33))
     for S,s in(("L",1),("R",-1)):
-        d["av"+S]=(s*.38,-3.12,.17); d["omo"+S]=(8,0); d["main"+S]=(-s*.02,-.38,-.03); d["mpole"+S]=(0,0,1); d["coude"+S]=(s*.22,1,-.9); d["doigt"+S]=(0,-.33,-.03)
-        d["jar"+S]=(s*.54,.84,.22); d["pied"+S]=(s*.64,-.05,.15); d["genou"+S]=(s*.34,-1.,.6); d["orteil"+S]=(s*.03,-.44,-.05); d["tpole"+S]=(0,.05,-1)
-    d["qW"]=((.10,.95,-.62),(.40,.88,-.50),(.80,.55,-.22),(1,.05,0),(.90,-.45,0),(.5,-.85,0),(.1,-1,.03)); return d
+        d["av"+S]=(s*0.46,-2.68,.18); d["omo"+S]=(-9.06,0); d["main"+S]=(-s*.02,-.38,-.03); d["mpole"+S]=(0,0,1); d["coude"+S]=(s*.22,1,-.9); d["doigt"+S]=(0,-.33,-.03)
+        d["jar"+S]=(s*0.48,0.9,0.17); d["pied"+S]=(s*0.56,-0.0,.15); d["genou"+S]=(s*0.42,-1.,0.93); d["orteil"+S]=(s*.03,-.44,-.05); d["tpole"+S]=(0,.05,-1)
+    d["qW"]=((0.1, 0.8, -0.85), (0.4, 0.75, -0.62), (0.86, 0.45, -0.16), (1, -0.1, 0.0), (0.85, -0.55, 0), (0.45, -0.9, 0), (0.05, -1, 0.03)); return d
 COUCHE=couche()
 def f_debout(t): d=dict(DEBOUT); d["bp"]=(0.02*s2(t),0,-.01+.012*s2(t,.2)); d["q"]=tuple(x+4*s2(t,-i*.1) for i,x in enumerate(d["q"])); d["qy"]=tuple(3*s2(t,-i*.09) for i in range(7)); return d
 def f_assis(t):

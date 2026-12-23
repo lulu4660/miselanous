@@ -51,7 +51,7 @@ void vertex() {
 	v_c = COLOR;
 	v_c.g = COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0;
 	v_uv = vec3(u, a, floor(UV.x));
-	v_ph = textureLod(peau_photo, UV2, 2.0) * vec4(vec3(photo_clarte), photo);
+	v_ph = textureLod(peau_photo, UV2, 1.0) * vec4(vec3(photo_clarte), photo);
 	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a) * entre_cuisses(monde);
 }
 
@@ -92,11 +92,14 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
 	EMISSION = ciel_poil(t, n, VIEW, f_ton, INV_VIEW_MATRIX) * mix(0.25, 1.9, f_ton * f_ton) * 0.108 * ambiance * brillance * f_prof * v_occ;
+	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, f_ton) * mix(0.35, 1.0, f_prof) * v_occ * ambiance;
 	// sur la tête, la mèche prend la couleur de la vraie photo à cet endroit
 	float k = v_ph.a * (1.0 - v_c.g);
 	vec3 vrai = v_ph.rgb * mix(0.50, 1.75, f_ton) * mix(0.45, 1.15, f_prof);
+	vrai *= mix(0.72, 1.85, smoothstep(0.004, 0.045, dot(v_ph.rgb, vec3(0.33)))); // son poil lustré : reflets plus nets, creux plus noirs
 	ALBEDO = mix(ALBEDO, vrai * 0.45, k);
-	EMISSION = mix(EMISSION, vrai * 0.66 + EMISSION * 0.45, k);
+	EMISSION = mix(EMISSION, vrai * 0.84 + EMISSION * 0.70, k);
+	EMISSION += velu * (1.0 - 0.45 * k);
 }
 
 void light() {
@@ -113,5 +116,5 @@ void light() {
 	contre *= v_uv.z > 6.5 ? 0.35 : 1.0;
 	vec3 r = vec3(0.88, 0.95, 1.05) * net + vec3(1.0, 0.80, 0.64) * large;
 	r = r * enrobe + vec3(1.0, 0.72, 0.50) * contre * smoothstep(-0.45, 0.15, nl);
-	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.45 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.20 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
 }

@@ -46,6 +46,16 @@ class Chair:
             Y=Y+dep[:,None]*n*.7
             for _ in range(3): Y=Y+(s.A@Y-Y)*(.5*np.clip(dep*12,0,1)*reg)[:,None]
         return Y
+    def vraie(s,P,base,Yb):
+        """La posture P part de la peau d'un vrai chat (Yb) relevée dans la posture « base » : même chair, os déplacés."""
+        W=s.W; L=lambda Q:(lambda R,t:(np.einsum("vb,bij->vij",W,R,optimize=True),W@t))(*s.os(Q)); A0,t0=L(base); U,d,Vt=np.linalg.svd(A0); d=np.maximum(d,.35); inv=np.einsum("vji,vj,vkj->vik",Vt,1/d,U)
+        dep=np.einsum("vij,vj->vi",inv,Yb-(np.einsum("vij,vj->vi",A0,s.V)+t0)); A1,t1=L(P); pli=np.zeros(len(s.V))
+        for S in"LR":      # une patte qui a quitté le sol reprend sa propre chair
+            ang=max(np.degrees(np.arccos(np.clip((np.trace(P.R[k+S].T@base.R[k+S])-1)/2,-1,1))) for k in("epaule.","avantbras.")); m=s.W[:,[s.nm.index(k+S) for k in("epaule.","avantbras.","main.","doigts.")]].sum(1); m=s.lisse(smooth(m,.25,.75)[:,None],.5,6); dep=dep*(1-m*smooth(ang,15,50))
+            h=np.linalg.norm(s.V-(np.array(s.B["epaule."+S][2])+np.array(s.B["epaule."+S][1])*.0+np.array([0,.25,.15])),axis=1); pli=np.maximum(pli,smooth(ang,15,50)*(1-smooth(h,.55,1.35))*(1-smooth(s.W[:,[s.nm.index(k+S) for k in("avantbras.","main.","doigts.")]].sum(1),.15,.6)))
+        X=np.einsum("vij,vj->vi",A1,s.V+dep)+t1; c=s.lisse(pli[:,None],.5,8)*.6      # la peau du poitrail se retend sous la patte levée
+        for _ in range(90 if pli.max()>0 else 0): X=X+(s.A@X-X)*c
+        return X
     def cible(s,P,sol=True):
         R,t=s.os(P); X=s.lbs(s.W,R,t); M=np.einsum("vb,bij->vij",s.Wm,R,optimize=True); U,_,Vt=np.linalg.svd(M); M=U@Vt      # rotation moyenne de chaque point
         Y=s.etale(X,70)+np.einsum("vij,vj->vi",M,s.d)

@@ -11,6 +11,7 @@ const VITESSE := 0.297
 const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte"]
 const BOUCLES := ["debout", "assis", "couche", "marche", "ventre"]
 
+var modele: Node3D
 var squelette: Skeleton3D
 var anim: AnimationPlayer
 var vivant: Vivant
@@ -31,6 +32,8 @@ var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de form
 var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _duree := 6.0
 var _cligne := 2.0
+var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
+var _roule_duree := 1.0
 var _pupille := 0.4
 var _but := Vector3.INF
 var _allure := 1.0
@@ -48,7 +51,7 @@ var _son: AudioStreamPlayer
 
 
 func _ready() -> void:
-	var modele: Node3D = load("res://modeles/wisti.glb").instantiate()
+	modele = load("res://modeles/wisti.glb").instantiate()
 	add_child(modele)
 	squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
 	anim = modele.find_children("*", "AnimationPlayer", true, false)[0]
@@ -144,6 +147,9 @@ func pelage(n: int, paquets: int) -> void:
 
 
 func va(nom: String, fondu := -1.0, allure := 1.0) -> void:
+	if (etat == "ventre") != (nom == "ventre") and fondu > 0.0:
+		_roule = 1.0
+		_roule_duree = fondu
 	etat = nom
 	anim.play(nom, fondu, allure)
 
@@ -161,6 +167,7 @@ func _process(delta: float) -> void:
 		_decide(delta)
 	_marche(delta)
 	_chair(delta)
+	_au_sol(delta)
 	_visage(delta)
 	var force := _caresse
 	for m in _pelage:
@@ -170,6 +177,22 @@ func _process(delta: float) -> void:
 		_son.volume_db = lerpf(
 			_son.volume_db, linear_to_db(clampf(plaisir * 1.1, 0.001, 0.9)), 1.0 - exp(-delta * 2.0)
 		)
+
+
+## Quand il roule, son flanc reste posé sur le tapis.
+func _au_sol(delta: float) -> void:
+	if _roule <= 0.0:
+		return
+	_roule = maxf(0.0, _roule - delta / _roule_duree)
+	var bas := INF
+	for nom: String in ["bassin", "dos2", "dos4"]:
+		bas = minf(bas, _pres(nom, Vector3(0, -0.048, 0)).y - 0.058)
+	bas = minf(bas, _pres("tete", Vector3(0, 0.012, 0.055)).y - 0.055)
+	for c: String in ["L", "R"]:
+		bas = minf(bas, _os("avantbras." + c).y - 0.016)
+		bas = minf(bas, _os("doigts." + c).y - 0.012)
+	var part := smoothstep(0.0, 0.3, _roule) * (1.0 - smoothstep(0.7, 1.0, _roule))
+	modele.position.y -= (bas - global_position.y) * part + modele.position.y * (1.0 - part)
 
 
 ## Mélange les formes comme l'AnimationPlayer mélange les postures.
@@ -276,8 +299,13 @@ func _chasse() -> void:
 	var dist := v.length()
 	var angle := absf(angle_difference(rotation.y, atan2(v.x, v.z)))
 	if dist > 0.44 or angle > 1.0:
-		if etat == "ventre" or etat == "couche":
-			va("assis", 0.6)
+		if etat == "ventre":  # il roule d'abord sur ses pattes
+			va("couche", 0.8)
+			_repos_patte = 0.8
+			return
+		if etat == "couche":
+			if _repos_patte < 0.0:
+				va("assis", 0.6)
 			return
 		_but = p - v.normalized() * 0.30
 		_allure = 1.7

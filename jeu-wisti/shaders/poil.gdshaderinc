@@ -1,7 +1,7 @@
 // Lumière sur un poil noir : la couleur ne compte presque pas, tout est dans le reflet le long du poil.
-uniform vec3 racine : source_color = vec3(0.0065, 0.0058, 0.0062);
-uniform vec3 pointe : source_color = vec3(0.019, 0.0165, 0.0168);
-uniform float brillance = 0.62;
+uniform vec3 racine : source_color = vec3(0.0110, 0.0082, 0.0078);
+uniform vec3 pointe : source_color = vec3(0.042, 0.0290, 0.0245);
+uniform float brillance = 0.85;
 uniform float ambiance = 1.0;
 
 float eclat_poil(vec3 t, vec3 n, vec3 v, vec3 l, float decale, float force) {
@@ -33,8 +33,20 @@ vec3 ciel_poil(vec3 t, vec3 n, vec3 v, float g, mat4 inv_vue) {
 	vec3 c = net * (0.35 + 0.9 * dot(net, vec3(0.3, 0.5, 0.2))) * (0.66 + 0.75 * rasant);
 	c += vers_salle(large, 1.0) * 0.20;
 	// un poil noir ne garde qu'une partie de la couleur de la pièce
-	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.45) * vec3(0.95, 0.98, 1.05);
+	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.40) * vec3(1.03, 0.97, 0.93);
+	c *= 1.0 / (1.0 + 0.35 * dot(c, vec3(0.3, 0.5, 0.2))) * mix(1.0, 0.72, smoothstep(0.55, 1.0, (mat3(inv_vue) * n).y)); // le dessus des pattes reste noir sous la fenêtre
 	return c;
+}
+
+// Le velours : les milliers de pointes de poils accrochent la lumière douce de la pièce, surtout là où le corps fuit.
+// C'est lui qui montre les volumes, avec le brun chaud de ses poils.
+uniform float velours = 0.070;
+vec3 duvet(vec3 n, vec3 v, mat4 inv_vue) {
+	vec3 m = mat3(inv_vue) * n;
+	float nv = clamp(dot(n, v), 0.0, 1.0);
+	vec3 c = vers_salle(normalize(m + vec3(0.0, 0.35, 0.0)), 1.0);
+	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.35);
+	return c * vec3(1.0, 0.77, 0.68) * (0.30 + 1.10 * pow(1.0 - nv, 1.6)) * (0.88 + 0.12 * m.y) * velours;
 }
 
 // Sa tête fait de l'ombre à son cou et à son poitrail (centre monde, w = rayon).
