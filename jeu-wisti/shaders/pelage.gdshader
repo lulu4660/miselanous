@@ -71,7 +71,9 @@ void fragment() {
 	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, b.g) * occ * ambiance * (1.0 - v_peau);
 	vec4 ph = texture(peau_photo, UV);
 	v_photo = ph.a * photo;
-	vec3 vrai = ph.rgb * photo_clarte * mix(0.80, 1.0, v_relief);
+	// les poils se détachent un à un sur la photo, sans changer sa clarté moyenne ; de loin, ils se fondent
+	float poilu = 1.0 - clamp(niv * 0.30, 0.0, 0.85);
+	vec3 vrai = ph.rgb * photo_clarte * mix(0.90, mix(0.52, 1.10, v_relief) * mix(0.62, 1.55, b.g), poilu);
 	ALBEDO = mix(ALBEDO, vrai * 1.15 + poil * 0.16, v_photo); // la tête prend le soleil comme le corps
 	EMISSION = mix(EMISSION, vrai * 0.70 + EMISSION * 0.22, v_photo);
 	EMISSION += velu * (1.0 - 0.55 * v_photo);

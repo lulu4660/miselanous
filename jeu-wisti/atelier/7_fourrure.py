@@ -9,6 +9,9 @@ long_=np.where(oreille,np.minimum(L_,.0060),np.maximum(L_,.0026)); long_=np.wher
 long_=np.where(dessous&~tete,np.minimum(long_*.80,.0100),long_)      # le ventre reste net
 # pelage bien fourni : plus long et plus gonflé sur le corps, à peine sur le visage pour garder ses traits
 EP=float(os.environ.get("EPAIS",1.7)); corps=S.face(np.where((S.V[:,2]>.30)&(S.V[:,1]>.30),0.,1.)[:,None])[:,0]; long_=long_*np.where(oreille,1.,1+EP*(.08+.20*corps))
+# visage plus poilu : joues, menton, haut du crâne et pied des oreilles ; rien autour des yeux ni sur le museau, ce sont eux qui le font reconnaître
+VP=float(os.environ.get("VISAGE",1.)); doux=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); loin=lambda q:np.linalg.norm((c-q)*[1,1,1],axis=1)
+poilu=VP*tete*~oreille*doux(np.minimum(loin([.024,.3946,.372]),loin([-.024,.3946,.372])),.015,.034)*doux(loin([0,.362,.400]),.024,.044); crane=doux(c[:,1],.425,.440); long_=long_*(1+.90*poilu*(1-.60*crane)); large=large*(1-.38*poilu)      # fines et couchées, sinon il est ébouriffé
 # le bout de la queue : un pinceau de poils qui prolonge l'axe, pas un bouchon
 qz=[i for i,o in enumerate(os_) if o.startswith("queue")]; pq=np.zeros(len(S.V)); [np.add.at(pq,np.arange(len(S.V)),np.where(S.A["JOINTS_0"][:,j]==max(qz,key=lambda i:os_[i]),S.A["WEIGHTS_0"][:,j],0)) for j in range(4)]
 Vq=S.V[pq>.5]; bq=S.V[pq>.05].mean(0); boutq=Vq[np.argmax(np.linalg.norm(Vq-bq,axis=1))]; rq=np.linalg.norm(Vq-boutq,axis=1); arr=Vq[(rq>.014)&(rq<.026)].mean(0); axeq=nrm((boutq-arr)[None])[0]; boutq=arr+axeq*((boutq-arr)@axeq); print("bout de queue",boutq.round(3),axeq.round(2))
@@ -18,14 +21,14 @@ fo_=np.load(W+"out/formes.npz"); aire=lambda X:np.linalg.norm(np.cross(X[fo_["T"
 etire=np.clip(np.median(et[cKDTree(m_).query(c,8)[1]],1),1,2.4)**.9; etire[tete]=1      # plus serrées là où la peau s'étire dans une posture (cuisse assise, dos rond)
 def nappe(nb,couv):      # nb mèches réparties pour couvrir partout pareil
     d=S.ar*couv*etire/(long_*large)*(nue<.35)*~paup*np.where(dessous&~tete,.70,1.)*(1+1.2*fq); t,p=S.tire(nb,d); return t,p
-couv=np.where(tete,np.where(oreille,.9,1.35),1.); D_=[]
-NB=int(os.environ.get("MECHES",15000)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*np.where(te,.85,.44)*rng.uniform(.8,1.25,NB)
+couv=np.where(tete,np.where(oreille,.9,1.35),1.)*(1+1.5*poilu); D_=[]
+NB=int(os.environ.get("MECHES",16800)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*np.where(te,.85,.44)*rng.uniform(.8,1.25,NB)
 # grandes mèches : les poils voisins penchent ensemble et leurs pointes se rejoignent
 def groupes(n):
     tg,pg=S.tire(n,S.ar*np.where(tete,4.,1.)); return cKDTree(pg),pg,rng.random(n),rng.normal(0,1,n)
 A1,P1,g1,a1=groupes(16000); A2,P2,g2,a2=groupes(120000)
 def biais(p): i,j=A1.query(p,workers=-1)[1],A2.query(p,workers=-1)[1]; return i,.55*g1[i]+.45*g2[j],a1[i]*.09+a2[j]*.06
-i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.08+.06*EP,.20+.10*EP,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.35; L=np.where(oreille[t],L*.6,L)
+i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.08+.06*EP,.20+.10*EP,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.35; leve=leve*(1+(.18-.55*crane[t])*poilu[t]); L=np.where(oreille[t],L*.6,L)
 nbs=5200; ts,ps=S.tire(nbs,S.ar*np.where(tete,np.where(oreille,1.2,7.),1.)*(nue<.35)*~paup); Ls=long_[ts]*np.where(tete[ts],rng.uniform(.55,.95,nbs),rng.uniform(1.0,1.4,nbs)); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.30      # poils de garde, seuls, plus relevés
 C=S.C; bord=np.abs(c[:,0]); tt,pt=S.tire(2400,S.ar*(S.face(C[:,1:2])[:,0]>.25)*np.exp(-((bord-(.0455+(c[:,1]-.44)*.45))/.0075)**2)*(c[:,1]<.468)+1e-15); nt=len(tt)      # touffe claire dans l'oreille
 ment=np.exp(-((c[:,0]/.024)**2+((c[:,1]-.322)/.013)**2))*(c[:,2]>.350); tm,pm=S.tire(1000,S.ar*ment*(nue<.35)+1e-15); nm=len(tm)      # menton duveteux

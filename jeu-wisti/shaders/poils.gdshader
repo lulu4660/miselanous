@@ -50,7 +50,7 @@ void vertex() {
 	// de face, on laisse voir la peau et son vrai poil ; la mèche ne sort que là où le corps tourne
 	float face = dot(normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	// sur le corps, le pelage est plus fourni : la mèche sort plus tôt que sur la tête
-	float sort = 1.0 - smoothstep(0.10, mix(0.50, 0.34, v_ph.a), face);
+	float sort = 1.0 - smoothstep(0.10, mix(0.50, 0.40, v_ph.a), face);
 	sort *= smoothstep(-0.75, -0.45, face);
 	sort = COLOR.g > 0.01 && COLOR.g < 0.5 ? 1.0 : sort; // les poils clairs de l'oreille et du menton restent
 	v_fin *= sort;
