@@ -54,12 +54,14 @@ def trace(t,p,L,pas,biais):
 SX=TX*2; im=np.zeros(SX*SX,np.uint32)   # dessiné deux fois plus grand puis réduit : poils lisses
 mech=cKDTree(Ps[:260000]); mg=rng.random(260000); ma=rng.normal(0,1,260000)   # mèches : les poils voisins vont ensemble
 def meche(p): i=mech.query(p,workers=-1)[1]; return mg[i],ma[i]
+def touffe(p): i=cKDTree(Ps[-70000:]).query(p,workers=-1)[1]; return mg[i],ma[i]   # le corps : des mèches plus larges, un pelage plus fourni
 cf=V[F].mean(1); tete=(cf[:,2]>.30)&(cf[:,1]>.30)   # repère Godot : z avant, y haut
 poit=~tete&(np.abs(cf[:,0])<.075)&(cf[:,1]>.12)&(cf[:,1]<.335)&(cf[:,2]>.10); lf=Lg[F].mean(1); vis=np.maximum(lf,.003); repos=(V,Nm,Fl)
 for cle,nb,pas in(("corps",400000,9),("tete",230000,9),("poitrail",120000,9)):
     if cle=="poitrail": V,Nm,Fl=assis(); forme(); semis(); mech=cKDTree(Ps[:260000])
     m=dict(tete=tete,poitrail=poit,corps=~tete&~poit)[cle]; mt=1/np.linalg.norm(JU[m],axis=(1,2)).mean()*1.414/SX   # taille d'une maille de texture en mètres
     t,p=tire(nb,ar*m/np.maximum(vis,.004)*(1-Nue[F].mean(1)*.9)+1e-12); w=bary(t,p); L=itp(Lg,t,w)*rng.uniform(.65,1.15,nb); gm,am=meche(p); g=np.clip(.22*gm+.78*rng.random(nb),0,1); hb=rng.uniform(.55,1.,nb)*(.80+.20*gm)
+    if cle!="tete": gt,at_=touffe(p); q=np.clip((.40-p[:,2])/.10,0,1)*np.clip(L/.006,0,1); L=L*(1+.32*q); g=np.clip(g+q*.16*(gt-.5),0,1); hb=hb*(1-.26*q*(1-gt)); am=am+q*1.1*at_
     tr=trace(t,p,L,pas,am*.045+rng.normal(0,.05,nb)); sub=int(np.ceil(np.percentile(L,95)/pas/mt/.8)); print(cle,"maille %.2f mm"%(mt*1e3),"sous-pas",sub,"long",L.mean())
     for k,(ti,pi,di,ni,an) in enumerate(tr):
         uv0=itp(U,ti,bary(ti,pi)); du=np.einsum("ijk,ik->ij",JU[ti],di)*(L/pas)[:,None]; la=np.einsum("ijk,ik->ij",JU[ti],np.cross(ni,di)); la=la/np.maximum(np.linalg.norm(la,axis=1),1e-9)[:,None]/SX

@@ -7,7 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, alpha_to_coverage; // l
 
 uniform float couche : hint_range(0.0, 1.0) = 0.0;
 uniform float longueur = 0.020;
-uniform float epaisseur = 0.11; // le duvet, sous les mèches
+uniform float epaisseur = 0.15; // le duvet, sous les mèches
 uniform sampler2D poils : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0); // xyz monde, w = force
 uniform vec3 sens_caresse = vec3(0.0);
