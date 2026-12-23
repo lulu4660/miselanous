@@ -12,6 +12,7 @@ uniform sampler2D poils : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0); // xyz monde, w = force
 uniform vec3 sens_caresse = vec3(0.0);
 uniform float souffle = 0.0;
+uniform vec3 ballant = vec3(0.0); // le ventre suit les pas avec un temps de retard
 uniform sampler2D peau_photo : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // vrai pelage, A = confiance
 uniform float photo = 0.0;
 uniform float photo_clarte = 1.0;
@@ -35,7 +36,7 @@ void vertex() {
 	v_nue = COLOR.a;
 	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde);
 	VERTEX += NORMAL * couche * v_long * epaisseur * (1.0 - 0.55 * appui);
-	VERTEX += NORMAL * souffle * smoothstep(0.45, 0.65, COLOR.b);
+	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = (MODELVIEW_MATRIX * vec4(sens, 0.0)).xyz;
 }
 

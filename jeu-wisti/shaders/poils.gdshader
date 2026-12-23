@@ -10,6 +10,7 @@ uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0);
 uniform vec3 sens_caresse = vec3(0.0);
 uniform float finesse = 1.0; // largeur des mèches : plus grande quand il y en a moins
 uniform float souffle = 0.0;
+uniform vec3 ballant = vec3(0.0); // le ventre suit les pas avec un temps de retard
 uniform sampler2D meches : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D peau_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent;
 uniform float photo = 0.0;
@@ -34,7 +35,7 @@ void vertex() {
 	float seul = step(7.0, UV.x);
 	// la main couche le poil et l'entraîne
 	VERTEX += (sens_caresse * 0.0050 - NORMAL * 0.0028) * appui * a;
-	VERTEX += NORMAL * souffle * max(COLOR.g - 0.55, 0.0) / 0.45;
+	VERTEX += (NORMAL * souffle + ballant) * max(COLOR.g - 0.55, 0.0) / 0.45;
 	// la mèche se tourne toujours vers nous, et un poil seul ne devient jamais plus fin qu'un pixel
 	vec3 oeil = (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * mat3(MODEL_MATRIX); // le chat n'est jamais agrandi : pas besoin d'inverser
 	vec3 vers = oeil - VERTEX;

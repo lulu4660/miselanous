@@ -805,6 +805,7 @@ func _visage(delta: float) -> void:
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	for m: ShaderMaterial in _pelage + ([_jarre] as Array[ShaderMaterial]):
 		m.set_shader_parameter("souffle", souffle)
+		m.set_shader_parameter("ballant", allure.ballant())
 		m.set_shader_parameter("queue_monde", pli)
 		m.set_shader_parameter("tete_monde", tete)
 		m.set_shader_parameter("creux_haut", cuisses)

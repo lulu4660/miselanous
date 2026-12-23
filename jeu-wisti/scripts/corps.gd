@@ -89,6 +89,12 @@ var tensions := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var libres := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## 1 : la patte ne tient pas au sol
 var meta := 0.09  ## longueur du pied, du jarret aux doigts
 var assiette := Vector3.ZERO  ## correction de la place du corps
+## Patte avant en l'air : la main se plie dans le plan de la patte, elle ne peut pas se tordre.
+var souplesse := PackedFloat32Array([0.0, 0.0])  ## 1 : ce pli-là, 0 : la direction de la posture
+var poignet := PackedFloat32Array([0.0, 0.0])  ## la main part derrière l'avant-bras (degrés)
+var doigts := PackedFloat32Array([0.0, 0.0])  ## les doigts s'ouvrent devant la main (degrés)
+var vrille := 0.0  ## part de la rotation de la main que l'avant-bras prend pour lui
+var glisse := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])  ## les omoplates coulissent (m)
 
 var _s: Skeleton3D
 var _id := PackedInt32Array()
@@ -100,6 +106,7 @@ var _bras := PackedVector3Array()  ## de la tête du parent à celle de l'os, au
 var _vise_repos: Array[Basis] = []  ## repère de repos des os orientés directement
 var _pli_repos: Array[Basis] = []  ## repère de repos des os pliés par deux
 var _long := PackedFloat32Array()
+var _axe := Vector3.RIGHT  ## charnière de la dernière patte pliée
 
 
 func _init(s: Skeleton3D) -> void:
@@ -199,6 +206,7 @@ func _plie(a: int, but: Vector3, pole: Vector3, ligne: Vector3, patte: int) -> v
 	var p := (pole - d * pole.dot(d)).normalized()
 	var pli := d * l1 * c + p * l1 * sqrt(1.0 - c * c)
 	var h := d.cross(p).normalized()
+	_axe = h
 	_pose(a, _charniere(pli.normalized(), h) * _pli_repos[a])
 	_pose(a + 1, _charniere((d * l - pli).normalized(), h) * _pli_repos[a + 1])
 
@@ -239,6 +247,7 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var g := COTE * k
 		var s := 1.0 - 2.0 * k
 		_pose(c, r * penche(s * f[OMO + 1 + 2 * k]) * leve(f[OMO + 2 * k]))
+		lieu[c] += r * glisse[k]
 		var main := v[g + MAIN].normalized()
 		_plie(
 			c + 1,
@@ -247,14 +256,43 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			roule * v[LIGNE + 3 * k],
 			k
 		)
-		_vise(c + 3, main, v[g + MAINP])
-		_vise(c + 4, v[g + DOIGT], v[g + DOIGTP])
+		_bout(k, c, main, v)
 		_plie(c + 5, v[g + JARRET], roule * v[g + GENOU], roule * v[LIGNE + 3 * k + 1], 2 + k)
 		var pied := v[g + PIED] - lieu[c + 6] - tour[c + 6] * _bras[c + 7]
 		_vise(c + 7, pied, porte(v[LIGNE + 3 * k + 2], pied, v[g + METAP]))
 		_vise(c + 8, v[g + ORTEIL], v[g + ORTEILP])
 		_pose(c + 9, tour[8] * leve(f[OREILLE]) * tourne(-s * f[OREILLE + 1]))
 	tension = maxf(maxf(tensions[0], tensions[1]), maxf(tensions[2], tensions[3]))
+
+
+## La main et les doigts, au bout de l'avant-bras qui vient d'être placé.
+func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
+	var g := COTE * k
+	var dessus := v[g + MAINP]
+	var doigt := v[g + DOIGT].normalized()
+	var dessus_doigt := v[g + DOIGTP]
+	var bras := (tour[c + 2] * _bras[c + 3]).normalized()
+	var w := souplesse[k]
+	if w > 0.0:
+		var m := bras.rotated(_axe, deg_to_rad(poignet[k]))
+		var d := m.rotated(_axe, -deg_to_rad(doigts[k]))
+		var q := _repere(main, dessus).get_rotation_quaternion()
+		var qd := _repere(doigt, dessus_doigt).get_rotation_quaternion()
+		q = q.slerp(_repere(m, m.cross(_axe)).get_rotation_quaternion(), w)
+		qd = qd.slerp(_repere(d, d.cross(_axe)).get_rotation_quaternion(), w)
+		main = q * Vector3.RIGHT
+		dessus = q * Vector3.UP
+		doigt = qd * Vector3.RIGHT
+		dessus_doigt = qd * Vector3.UP
+	if vrille > 0.0:
+		# comme chez un vrai chat, c'est l'avant-bras qui tourne sur lui-même, pas le poignet
+		var a := main.cross(_axe)
+		a = (a - main * a.dot(main)).normalized()
+		var b := (dessus - main * dessus.dot(main)).normalized()
+		var angle := clampf(atan2(a.cross(b).dot(main), a.dot(b)), -0.9, 0.9)
+		tour[c + 2] = Basis(bras, angle * vrille) * tour[c + 2]
+	_vise(c + 3, main, dessus)
+	_vise(c + 4, doigt, dessus_doigt)
 
 
 ## Pour une posture de poses.gd : la ligne de chaque patte, et le côté du coude, du genou, du pied.
@@ -282,3 +320,6 @@ func applique() -> void:
 		var local := (_repos_inv[p] * tour[p].transposed()) * (tour[i] * _repos[i])
 		_s.set_bone_pose_rotation(_id[i], local.get_rotation_quaternion())
 	_s.set_bone_pose_position(_id[1], _repos_inv[0] * (lieu[1] - _depart[0]))
+	for k in 2:
+		var o := 16 + 10 * k
+		_s.set_bone_pose_position(_id[o], _repos_inv[_parent[o]] * (_bras[o] + glisse[k]))

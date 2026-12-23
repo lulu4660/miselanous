@@ -64,8 +64,15 @@ func _ready() -> void:
 		if chat.allure.corps.tension > 1.02 and chat.allure.saut <= 0.0:
 			tendu += 1
 		for k in 4:
-			var b := s.global_transform * chat.allure.corps.lieu[[20, 30, 24, 34][k]]
+			var os: int = [20, 30, 24, 34][k]
+			# le bout des doigts : le talon, lui, se lève avant la fin du pas
+			var bout := (chat.allure.corps.tour[os] * chat.allure.corps._repos[os]).y
+			bout *= Allure.DOIGTS if k < 2 else Allure.ORTEILS
+			var b := s.global_transform * (chat.allure.corps.lieu[os] + bout)
 			var posee: bool = chat.allure._etat[k] == Allure.POSEE and chat.allure._libre[k] <= 0.0
+			# couché, il replie ses pattes, puis les déplie en se levant : ce n'est pas un pas
+			posee = posee and chat.allure.nom not in ["pain", "rond", "couche"]
+			posee = posee and not (chat.allure._d_en_bas and chat.allure.progres < 1.0)
 			if posee and pose[k] and image > 3:
 				var dg := Vector2(b.x - avant[k].x, b.z - avant[k].z).length()
 				if bavard and dg > 0.0015:

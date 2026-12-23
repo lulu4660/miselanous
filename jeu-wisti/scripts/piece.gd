@@ -131,8 +131,10 @@ func _tapis() -> void:
 ## Moins de couches de tapis quand le téléphone peine.
 func qualite(niveau: int) -> void:
 	var n: int = COUCHES_TAPIS[clampi(niveau, 0, COUCHES_TAPIS.size() - 1)]
+	# avec peu de couches, la plus haute reste assez fournie : trop rare, elle ferait des points blancs
+	var haut := minf(1.0, 0.35 + 0.12 * (n - 1))
 	for i in n:
-		_poils_tapis[i].set_shader_parameter("couche", i / (n - 1.0))
+		_poils_tapis[i].set_shader_parameter("couche", haut * i / (n - 1.0))
 		_poils_tapis[i].next_pass = _poils_tapis[i + 1] if i < n - 1 else null
 
 

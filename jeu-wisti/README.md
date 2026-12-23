@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.9.0, il vit et se déplace seul dans le salon.
+État : version 0.10.0, il vit et se déplace seul dans le salon.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
@@ -11,7 +11,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `vivant.gd` regard, paupières, oreilles, `salon.gd` caméra et gestes, `piece.gd` décor et lumière, `menu.gd` |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `vivant.gd` regard, paupières, oreilles, `salon.gd` caméra et gestes, `piece.gd` décor et lumière, `menu.gd` |
 | `shaders/` | pelage (peau, photo et duvet), poils fins du contour, moustaches, yeux, tapis, sol, décor |
 | `decor/` | le salon : modèles, matières et lumière calculée d'avance |
 | `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `chair.py` la chair de chaque pose, `7_fourrure.py` la fourrure, `8_poses.py` les postures pour le jeu |
@@ -20,6 +20,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante, ou plan serré du visage avec `PORTRAIT=1` |
 | `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
 | `essais/journee.tscn` | filme le vrai jeu avec sa vraie caméra, selon un petit scénario |
+| `essais/profil.tscn` | Wisti sur un tapis roulant, de profil ou de face, pour comparer ses pattes à celles d'un vrai chat |
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
 | `atelier/piece/` | refait le salon : `./piece.sh` (Cycles, quelques minutes) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
@@ -42,6 +43,8 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 
 - Une patte posée ne bouge plus tant qu'elle ne se lève pas.
 - Le pas, le trot et le galop s'enchaînent selon la vitesse, avec des rythmes et des longueurs de pas mesurés sur de vrais chats.
+- Le corps est porté par les pattes : hanches et épaules montent, penchent et tournent selon celles qui sont au sol.
+- La queue et le ventre suivent avec un temps de retard, et aucun pas n'est tout à fait pareil au précédent.
 - Le dos et les pattes suivent les planches de Muybridge (*Animal Locomotion*, 1887, domaine public).
 - Pour sauter, il se ramasse, pousse sur ses pattes arrière, puis suit la trajectoire d'un corps qui vole.
 

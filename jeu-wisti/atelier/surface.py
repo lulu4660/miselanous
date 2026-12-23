@@ -3,10 +3,10 @@ import json,struct,numpy as np; from scipy.spatial import cKDTree
 T_={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; N_={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}
 def nrm(x): return x/np.maximum(np.linalg.norm(x,axis=1),1e-9)[:,None]
 class Surface:
-    def __init__(s,chemin,graines=1200000,alea=11):
+    def __init__(s,chemin,graines=1200000,alea=11,bouge=None):      # bouge : retouche des sommets avant tout calcul
         s.rng=np.random.default_rng(alea); b=open(chemin,"rb").read(); n=struct.unpack("<I",b[12:16])[0]; s.J=json.loads(b[20:20+n]); s.D=b[28+n:]
         s.mi=[i for i,m in enumerate(s.J["meshes"]) if m["name"].startswith("Wisti")][0]; pr=s.J["meshes"][s.mi]["primitives"][0]; A=s.A={k:s.acc(v) for k,v in pr["attributes"].items()}; F=s.acc(pr["indices"]).reshape(-1,3).astype(int)
-        s.V=V=A["POSITION"].astype(float); s.Nm=A["NORMAL"].astype(float); s.Fl=A["TANGENT"][:,:3].astype(float); s.U=A["TEXCOORD_0"].astype(float); s.C=A["COLOR_0"].astype(float)/65535; s.K=A["TEXCOORD_1"].astype(float); s.Lg=s.C[:,2]*.020; s.Nue=s.C[:,3]
+        s.V0=A["POSITION"].astype(float); s.V=V=s.V0 if bouge is None else bouge(s); s.Nm=A["NORMAL"].astype(float); s.Fl=A["TANGENT"][:,:3].astype(float); s.U=A["TEXCOORD_0"].astype(float); s.C=A["COLOR_0"].astype(float)/65535; s.K=A["TEXCOORD_1"].astype(float); s.Lg=s.C[:,2]*.020; s.Nue=s.C[:,3]
         e1,e2=V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]; nx=np.cross(e1,e2); ar=np.linalg.norm(nx,axis=1)/2; ok=ar>1e-12; s.F=F=F[ok]; e1=e1[ok];e2=e2[ok]; s.e1,s.e2,s.ar=e1,e2,ar[ok]; s.fn=nrm(nx[ok]); s.cf=V[F].mean(1)
         d11=(e1*e1).sum(1);d12=(e1*e2).sum(1);d22=(e2*e2).sum(1);dt=np.maximum(d11*d22-d12**2,1e-24); s.g1=(d22[:,None]*e1-d12[:,None]*e2)/dt[:,None]; s.g2=(d11[:,None]*e2-d12[:,None]*e1)/dt[:,None]
         s.ts,s.Ps=s.tire(graines,s.ar+1e-9); s.arbre=cKDTree(s.Ps)

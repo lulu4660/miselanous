@@ -140,6 +140,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_onde += delta * lerpf(1.1, 5.5, agitation)
 	for i in range(3, 8):
 		var a := sin(_onde - i * 0.55) * lerpf(0.035, 0.17, agitation)
+		a *= 0.75 + 0.5 * Foulee.hasard(_t * 0.7, 41.0)
 		a -= _lache * 0.055
 		_tourne("queue%d" % i, Basis(Vector3.UP, a))
 	if ronron > 0.0:
