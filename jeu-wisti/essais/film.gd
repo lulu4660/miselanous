@@ -1,11 +1,14 @@
 extends Node
 ## Filme Wisti image par image, la caméra tournant autour de lui.
 ## Arguments : dossier, images par seconde, première image, dernière image, puis état:secondes …
+## À lancer avec --fixed-fps 60.
+## PORTRAIT=1 : plan serré sur son visage (calme, puis joueur, puis câlin).
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var pas := int(30.0 / float(args[1]))
+	var pas := int(60.0 / float(args[1]))
+	var portrait := OS.has_environment("PORTRAIT")
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	RenderingServer.render_loop_enabled = false
 	add_child(s)
@@ -23,18 +26,29 @@ func _ready() -> void:
 	var n := 0
 	var image := 0
 	for plan in args.slice(4):
-		chat.va(plan.get_slice(":", 0), 0.0 if n == 0 else 0.45)
-		for i in int(float(plan.get_slice(":", 1)) * 30.0):
-			var angle := 0.55 + TAU * float(n) / (total * 30.0)
+		chat.va(plan.get_slice(":", 0), 0.0 if n == 0 else 0.6)
+		for i in int(float(plan.get_slice(":", 1)) * 60.0):
+			var angle := 0.55 + TAU * float(n) / (total * 60.0)
 			var vise := Vector3(0, 0.19, 0)
 			# devant le fauteuil, la caméra s'approche en ouvrant son angle : Wisti garde sa taille
-			var recul := 1.45 - 0.42 * exp(-pow((angle - 1.6) / 0.55, 2.0))
-			s.camera.fov = 2.0 * rad_to_deg(atan(tan(deg_to_rad(ouverture * 0.5)) * 1.45 / recul))
+			var recul := 1.75 - 0.72 * exp(-pow((angle - 1.6) / 0.55, 2.0))
+			s.camera.fov = 2.0 * rad_to_deg(atan(tan(deg_to_rad(ouverture * 0.5)) * 1.75 / recul))
 			var place := vise + Vector3(sin(angle), 0.21, cos(angle)) * recul
 			chat.position = Vector3.ZERO
 			chat.rotation.y = 0.0
 			chat.vivant.cible = Vector3(0.5, 0.35, 2.0)
+			if portrait:
+				var u := float(n) / (total * 60.0)
+				vise = chat.visage() + Vector3(0, -0.012, 0)
+				angle = 0.30 + 0.75 * sin(TAU * u)
+				place = vise + Vector3(sin(angle), 0.10, cos(angle)) * 1.45
+				s.camera.fov = 11.5
+				chat.vivant.cible = place
+				chat.excitation = smoothstep(0.30, 0.38, u) * (1.0 - smoothstep(0.58, 0.66, u))
+				chat.plaisir = smoothstep(0.70, 0.80, u)
 			s.camera.look_at_from_position(place, vise)
+			if portrait:
+				s.met_au_point()
 			n += 1
 			if n % pas != 0:
 				await get_tree().process_frame

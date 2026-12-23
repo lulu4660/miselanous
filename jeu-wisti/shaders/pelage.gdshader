@@ -61,7 +61,7 @@ void fragment() {
 	peau = mix(peau, vec3(0.036, 0.0195, 0.0170), smoothstep(0.5, 0.65, UV2.x));
 	peau = mix(peau, vec3(0.012, 0.010, 0.010), smoothstep(0.85, 0.95, UV2.x));
 	ALBEDO = mix(poil, peau, v_peau);
-	float occ = mix(0.30, 1.0, v_relief) * v_creux;
+	float occ = mix(0.30, 1.0, v_relief) * v_creux * (FRONT_FACING ? 1.0 : 0.10); // un pli qui montre son envers reste noir
 	AO = mix(occ, v_creux, v_peau);
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = mix(0.80, 0.55, v_peau);
@@ -72,9 +72,9 @@ void fragment() {
 	vec4 ph = texture(peau_photo, UV);
 	v_photo = ph.a * photo;
 	vec3 vrai = ph.rgb * photo_clarte * mix(0.80, 1.0, v_relief);
-	ALBEDO = mix(ALBEDO, vrai * 0.45, v_photo);
-	EMISSION = mix(EMISSION, vrai * 0.62 + EMISSION * 0.12, v_photo);
-	EMISSION += velu * (1.0 - 0.45 * v_photo);
+	ALBEDO = mix(ALBEDO, vrai * 1.15 + poil * 0.16, v_photo); // la tête prend le soleil comme le corps
+	EMISSION = mix(EMISSION, vrai * 0.70 + EMISSION * 0.22, v_photo);
+	EMISSION += velu * (1.0 - 0.55 * v_photo);
 	BACKLIGHT = vec3(0.10, 0.035, 0.02) * v_peau * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
 	f_sens = t;
 }
@@ -95,5 +95,5 @@ void light() {
 	r += vec3(0.90, 0.88, 0.88) * contre * 0.006;
 	vec3 h = normalize(LIGHT + VIEW);
 	float mat = pow(max(dot(NORMAL, h), 0.0), 22.0) * mix(0.014, 0.006, v_oreille);
-	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux), v_peau) * (1.0 - 0.82 * v_photo) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux), v_peau) * (1.0 - 0.60 * v_photo) * ATTENUATION * LIGHT_COLOR;
 }

@@ -6,12 +6,12 @@ const CHEMIN := "user://wisti.cfg"
 ## couches de duvet, paquets de mèches, largeur de l'image 3D, anticrénelage, fond flou.
 const ETAGES := [
 	[0, 1, 600, 2, false],
-	[0, 2, 720, 2, false],
-	[0, 2, 900, 2, true],
-	[1, 2, 1080, 2, true],
-	[2, 2, 1080, 4, true],
-	[2, 3, 1080, 4, true],
-	[4, 3, 1440, 4, true],
+	[0, 1, 720, 2, false],
+	[0, 2, 900, 2, false],
+	[0, 2, 1080, 2, true],
+	[0, 3, 1080, 2, true],
+	[0, 3, 1080, 4, true],
+	[0, 3, 1440, 4, true],
 ]
 
 var chat: Chat
@@ -22,6 +22,9 @@ var plumeau_actif := false
 
 var _lacet := 0.0
 var _tangage := 0.16
+var _lacet_voulu := 0.0
+var _tangage_voulu := 0.16
+var _elan := Vector2.ZERO  ## la vue continue un peu sur sa lancée quand le doigt se lève
 var _recul := 1.75
 var _recul_voulu := 1.75
 var _vise := Vector3(0, 0.24, 0)
@@ -38,6 +41,7 @@ var _images := 0
 var _finesse := 3
 var _essais := 0
 var _plafond := 6
+var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
 var _bouton: Button
 var _menu: Menu
@@ -45,7 +49,7 @@ var _flou: CameraAttributesPractical
 
 
 func _ready() -> void:
-	Engine.max_fps = 60  # régulier plutôt que rapide, et le téléphone chauffe moins
+	_regle_cadence()
 	piece = Piece.new()
 	add_child(piece)
 	chat = Chat.new()
@@ -273,8 +277,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_doigts[e.index] = e.position
 		_ecran = e.position
 		if _mode == "tourne":
-			_lacet = clampf(_lacet - e.relative.x * 0.0032, -1.25, 1.25)
-			_tangage = clampf(_tangage + e.relative.y * 0.0022, 0.03, 0.85)
+			var geste := Vector2(-e.relative.x * 0.0032, e.relative.y * 0.0022)
+			_tourne_vue(geste)
+			_elan = _elan.lerp(geste * 60.0, 0.35)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_recul_voulu = maxf(0.75, _recul_voulu * 0.93)
@@ -282,8 +287,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			_recul_voulu = minf(2.4, _recul_voulu * 1.07)
 
 
+func _tourne_vue(geste: Vector2) -> void:
+	_lacet_voulu = clampf(_lacet_voulu + geste.x, -1.25, 1.25)
+	_tangage_voulu = clampf(_tangage_voulu + geste.y, 0.03, 0.85)
+
+
 func _debut(p: Vector2) -> void:
 	_ecran = p
+	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
 	if plumeau_actif:
 		_mode = "plumeau"
@@ -296,6 +307,12 @@ func _debut(p: Vector2) -> void:
 func _process(delta: float) -> void:
 	_geste(delta)
 	_bouge_plumeau(delta)
+	if _mode != "tourne":
+		_tourne_vue(_elan * delta)
+	_elan *= exp(-delta * 4.5)
+	var suit := 1.0 - exp(-delta * 18.0)
+	_lacet = lerpf(_lacet, _lacet_voulu, suit)
+	_tangage = lerpf(_tangage, _tangage_voulu, suit)
 	_place_camera(1.0 - exp(-delta * 3.0))
 	_adapte(delta)
 
@@ -373,6 +390,21 @@ func _sur_content(p: Vector3) -> void:
 
 
 ## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.
+## Une image par battement de l'écran, ou une sur deux s'il est très rapide : c'est la régularité
+## qui rend le mouvement fluide.
+func _regle_cadence() -> void:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	if hz < 50.0:
+		hz = 60.0
+		Engine.max_fps = 60
+	elif hz > 100.0:
+		hz *= 0.5
+		Engine.max_fps = roundi(hz)
+	else:
+		Engine.max_fps = 0  # l'écran donne déjà le rythme ; un second limiteur ferait des à-coups
+	_cadence = hz
+
+
 func _adapte(delta: float) -> void:
 	_t_images += delta
 	_images += 1
@@ -385,10 +417,12 @@ func _adapte(delta: float) -> void:
 	_essais += 1
 	if _essais == 1:
 		return  # la première seconde sert à charger, elle ne compte pas
-	if ips < 50.0 and _finesse > 0:
+	# sur un écran rapide on vise plus haut, mais jamais au prix d'une image grossière
+	var assez := _cadence * 0.84 if _finesse > 3 else minf(50.0, _cadence * 0.84)
+	if ips < assez and _finesse > 0:
 		_plafond = _finesse - 1
 		regle_qualite(_finesse - (2 if ips < 30.0 and _finesse > 1 else 1))
-	elif ips > 58.0 and _finesse < _plafond:
+	elif ips > _cadence * 0.96 and _finesse < _plafond:
 		regle_qualite(_finesse + 1)
 
 

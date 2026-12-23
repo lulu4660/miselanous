@@ -44,7 +44,7 @@ def vue(v,miroir):
     bon=N.binary_erosion(m,iterations=3)&~oeil; idx=N.distance_transform_edt(~bon,return_indices=True)[1]; im2=im[idx[0],idx[1]]
     fo_=N.binary_dilation(~bon,iterations=1); lis=np.stack([N.gaussian_filter(im2[...,i],7*k) for i in range(3)],-1); fo_=N.gaussian_filter((~bon&m).astype(float),2*k)[...,None]; im2=im2*(1-fo_*.8)+lis*fo_*.8
     # l'éclairage figé de la photo est adouci : c'est la lumière du jeu qui doit bouger sur lui
-    lum=N.gaussian_filter(im2.mean(2)*m,26*k)/np.maximum(N.gaussian_filter(m.astype(float),26*k),1e-3); med=np.median(lum[m]); im2=im2*np.clip((med*1.25/np.maximum(lum,1e-5)),.12,2.2)[...,None]**.55
+    lum=N.gaussian_filter(im2.mean(2)*m,26*k)/np.maximum(N.gaussian_filter(m.astype(float),26*k),1e-3); med=np.median(lum[m]); im2=im2*np.clip((med*1.25/np.maximum(lum,1e-5)),.12,2.2)[...,None]**.30
     co_=np.stack([py,px]); col=np.stack([N.map_coordinates(im2[...,i],co_,order=1,mode="nearest") for i in range(3)],1); cf=N.map_coordinates(conf,co_,order=1,mode="constant")
     mi=MIN.get(v,.12); return col,np.clip((co-mi)/.75,0,1)**1.5*vis*cf*(1 if v in "FT" else 1-np.clip(Or*3,0,1))
 Fc,Fw=vue("F",False); cen=np.clip((np.abs(P[:,0])-.10)/.18,0,1); cen=np.where(P[:,1]<-3.75,cen,1); num=Fc*(Fw**4)[:,None]; s=Fw**4; fort=Fw.copy()
@@ -56,7 +56,7 @@ for v,mi_,po in(("T",0,.30),("T",1,.30),("E",0,.62),("A",0,.55),("E",1,.45),("A"
     lc=np.log(C_+1e-3); a_,b_2=np.median(lf_[m],0),np.median(lc[m],0); k_=np.clip(np.std(lf_[m].mean(1))/np.std(lc[m].mean(1)),.6,1.25); C_=np.exp((lc-b_2)*k_+a_)-1e-3; y_=C_.mean(1,keepdims=True); C_=y_+(C_-y_)*.45+y_*(np.exp(a_)/np.exp(a_).mean()-1)*.55   # teinte ramenée à celle de la photo de face
     w_=W_*po*(cen if mi_ or v=="T" else 1); print(v,"miroir" if mi_ else "","commun",int(m.sum()),"contraste",round(float(k_),2),"apport",round(float((w_>fort).mean()),3)); fort=np.maximum(fort,w_); num+=C_*(w_**4)[:,None]; s+=w_**4
 col=np.clip(num/np.maximum(s,1e-12)[:,None],0,1)
-col*=lisere[:,None]; al=np.clip(s**(1/4)/.08,0,1); al*=1-np.clip((3.42-P[:,2])/.15,0,1)*np.clip((P[:,1]+3.66)/.14,0,1); al*=np.clip((-P[:,1]-2.55)/.5,0,1)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
+col*=lisere[:,None]; al=np.clip(s**(1/4)/.08,0,1); al*=1-np.clip((3.42-P[:,2])/.15,0,1)*np.clip((P[:,1]+3.66)/.14,0,1); fondu=np.clip((-P[:,1]-2.70)/.90,0,1); al*=fondu*fondu*(3-2*fondu)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
 im=np.zeros((TX,TX,4)); im[ok,:3]=srgb(np.clip(col,0,1)); im[ok,3]=al
 # déborde un peu autour des îlots pour éviter les coutures
 idx=N.distance_transform_edt(~(ok&(im[...,3]>0)),return_distances=True,return_indices=True); dd,ii=idx; im2=im[ii[0],ii[1]]; im2[...,3]=np.where(ok,im[...,3],np.where(dd<12,im2[...,3],0)); im2[dd>60,:3]=0

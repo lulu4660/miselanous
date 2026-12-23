@@ -17,6 +17,7 @@ var regard_force := Vector2.INF  ## essais : impose la direction des yeux
 var axes := [Vector3.BACK, Vector3.BACK]  ## direction de chaque pupille, monde (gauche, droite)
 var dessus := [Vector3.UP, Vector3.UP]  ## haut de chaque œil, monde
 var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
+var traine := 0.0  ## vitesse à laquelle le corps tourne : la queue suit avec retard
 var pousse := Vector2.ZERO  ## la tête vient chercher la main (lacet, tangage)
 
 var _os := {}
@@ -27,6 +28,44 @@ var _saccade := Vector2.ZERO
 var _t := 0.0
 var _t_saccade := 0.0
 var _tic := [0.0, 0.0]
+var _calme := 1.0  ## 0 -> 1 après un changement de posture
+var _calme_duree := 1.0
+var _tours: Array[Quaternion] = []
+var _places: Array[Vector3] = []
+var _lache := 0.0
+var _onde := 0.0  ## où en est le balancement de la queue
+
+
+## Une nouvelle posture commence : pendant ce temps, chaque os part et arrive en douceur.
+func change(duree: float) -> void:
+	_calme = 0.0
+	_calme_duree = maxf(duree, 0.05) + 0.35
+
+
+## Les animations se mélangent en ligne droite ; on arrondit le départ et l'arrivée de chaque os.
+func _adoucit(s: Skeleton3D, delta: float) -> void:
+	var n := s.get_bone_count()
+	var neuf := _tours.size() != n
+	if neuf:
+		_tours.resize(n)
+		_places.resize(n)
+	_calme = minf(1.0, _calme + delta / _calme_duree)
+	var k := 1.0 - exp(-delta * lerpf(9.0, 70.0, _calme * _calme * _calme))
+	if neuf or _calme >= 1.0:
+		for i in n:
+			_tours[i] = s.get_bone_pose_rotation(i)
+			_places[i] = s.get_bone_pose_position(i)
+		return
+	for i in n:
+		_tours[i] = _tours[i].slerp(s.get_bone_pose_rotation(i), k)
+		_places[i] = _places[i].lerp(s.get_bone_pose_position(i), k)
+		s.set_bone_pose_rotation(i, _tours[i])
+		s.set_bone_pose_position(i, _places[i])
+
+
+## Fermeture des paupières : 1 fermé, 0 au repos, négatif quand il écarquille les yeux.
+func ferme() -> float:
+	return clampf(paupieres + (1.0 - paupieres) * clin, -0.4, 1.0)
 
 
 func _os_id(nom: String) -> int:
@@ -47,6 +86,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if s == null:
 		return
 	_t += delta
+	_adoucit(s, delta)
 	var it := _os_id("tete")
 	var gt := s.get_bone_global_pose(it)
 	var tour := gt.basis * s.get_bone_global_rest(it).basis.inverse()
@@ -98,7 +138,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var repos := s.get_bone_global_rest(_os_id("oeil." + c)).basis
 		var haut := (Vector3.UP - repos.y.normalized() * repos.y.normalized().y).normalized()
 		dessus[k] = (s.global_transform.basis * pose.basis * repos.inverse() * haut).normalized()
-		var f := clampf(maxf(paupieres, clin), 0.0, 1.0)
+		var f := ferme()
 		var h := _os_id("paupH." + c)
 		var b := _os_id("paupB." + c)
 		var gh := s.get_bone_global_pose(h)
@@ -124,9 +164,12 @@ func _process_modification_with_delta(delta: float) -> void:
 			"oreille." + ("L" if k == 0 else "R"),
 			Basis(gb.y, pivote) * Basis(gb.x, -oreilles_arriere * 0.28)
 		)
-	# queue
+	# queue : elle ondule, et traîne derrière quand le corps tourne
+	_lache = lerpf(_lache, clampf(traine, -2.5, 2.5), 1.0 - exp(-delta * 3.5))
+	_onde += delta * lerpf(1.1, 5.5, agitation)
 	for i in range(3, 8):
-		var a := sin(_t * lerpf(1.1, 5.5, agitation) - i * 0.55) * lerpf(0.03, 0.17, agitation)
+		var a := sin(_onde - i * 0.55) * lerpf(0.035, 0.17, agitation)
+		a -= _lache * 0.055
 		_tourne("queue%d" % i, Basis(Vector3.UP, a))
 	if ronron > 0.0:
 		_tourne("cou1", Basis(Vector3.RIGHT, sin(_t * 150.0) * 0.0028 * ronron))

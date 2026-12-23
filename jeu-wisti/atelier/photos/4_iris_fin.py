@@ -27,3 +27,17 @@ for j in(0,1):
     q=im/md; doux=np.stack([G(q[...,i],16) for i in range(3)],-1); q=doux+(q-doux)*1.35; coul=np.array([198,187,122.]); rr=R/BORD
     te=np.stack([np.interp(rr,[.1,.45,1.],[.93,1.,1.03]),np.interp(rr,[.1,.45,1.],[1.0,1.0,.96]),np.interp(rr,[.1,.45,1.],[.96,1.,.88])],-1); o.append(q*coul*te*np.interp(rr,[.10,.30,.62,.85,1.05],[.90,.98,1.04,.98,.84])[...,None])
 im=np.concatenate(o,1).clip(0,255).astype(np.uint8); Image.fromarray(im).save(M+"../../prive/iris.png")
+# dessin final : couleurs et tache orange de ses vrais yeux, fibres fines en rayons (la photo n'est nette qu'au milieu, et salie par les cils au bord)
+b=np.asarray(Image.open(M+"../../prive/iris.png").convert("RGB")).astype(float); al=np.random.default_rng(11); o=[]; A_=np.arctan2(dy,dx)
+def fibres(n,lon,graine):      # bruit serré autour du centre, étiré le long du rayon
+    g=np.random.default_rng(graine).normal(0,1,(int(256/lon)+3,n)); g=N.gaussian_filter1d(g,.8,axis=1,mode="wrap"); g/=g.std(); torsade=A_+.05*np.sin(R/19.+graine)+.03*np.sin(R/7.+2.*graine); return N.map_coordinates(g,[R/lon,(torsade/(2*np.pi)%1)*n],order=3,mode="grid-wrap")
+for j in(0,1):
+    c=b[:,j*S:(j+1)*S]; anneau=np.arange(0,256); prof=np.array([np.median(c[(R>=r-3)&(R<r+3)],0) if 40<=r<=112 else [np.nan]*3 for r in anneau]); ok_=~np.isnan(prof[:,0]); prof=np.stack([np.interp(anneau,anneau[ok_],N.gaussian_filter1d(prof[ok_,i],5)) for i in range(3)],-1)
+    bord=np.clip((anneau-112)/95,0,1)[:,None]; prof=prof*(1-bord*np.array([.10,.17,.34])); base=np.stack([np.interp(R,anneau,prof[:,i]) for i in range(3)],-1)      # plus doré et plus sombre vers le bord
+    large=np.stack([G(c[...,i],22) for i in range(3)],-1)/np.maximum(np.stack([G(base[...,i],22) for i in range(3)],-1),1); base*=1+(np.clip(large,.88,1.12)-1)*np.clip((130-R)/40,0,1)[...,None]
+    f=.50*fibres(150,60,3+j)+.42*fibres(300,42,13+j)+.30*fibres(520,30,23+j); f*=np.interp(R,[20,55,90,190,215],[.3,1.,1.15,.9,.5]); creux=np.clip(fibres(46,46,33+j)-1.05,0,1.2)*np.interp(R,[70,95,150,185],[0,1,.8,0])
+    n=base*(1+.062*f-.16*creux)[...,None]*(1+.075*np.exp(-((R-84-5*fibres(26,400,43+j))/9)**2))[...,None]      # collerette claire autour de la pupille
+    fin=c/np.maximum(np.stack([G(c[...,i],9) for i in range(3)],-1),1); n*=1+(np.clip(fin,.9,1.1)-1)*(np.clip((100-R)/18,0,1)*np.clip((np.abs(dx)-30)/14,0,1))[...,None]*.7      # vrai détail, là où la photo est propre
+    if j==1: t=np.clip((c[...,0]-c[...,2]-88)/40,0,1)*np.exp(-(((dx-96)/34)**2+((dy+25)/22)**2)**2); t=G(t,1.3)[...,None]; n=n*(1-t)+(c*.92)*t      # sa petite tache orange
+    o.append(n)
+Image.fromarray(np.concatenate(o,1).clip(0,255).astype(np.uint8)).save(M+"../../prive/iris.png")

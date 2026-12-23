@@ -40,13 +40,13 @@ vec3 ciel_poil(vec3 t, vec3 n, vec3 v, float g, mat4 inv_vue) {
 
 // Le velours : les milliers de pointes de poils accrochent la lumière douce de la pièce, surtout là où le corps fuit.
 // C'est lui qui montre les volumes, avec le brun chaud de ses poils.
-uniform float velours = 0.070;
+uniform float velours = 0.084;
 vec3 duvet(vec3 n, vec3 v, mat4 inv_vue) {
 	vec3 m = mat3(inv_vue) * n;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	vec3 c = vers_salle(normalize(m + vec3(0.0, 0.35, 0.0)), 1.0);
 	c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.35);
-	return c * vec3(1.0, 0.77, 0.68) * (0.30 + 1.10 * pow(1.0 - nv, 1.6)) * (0.88 + 0.12 * m.y) * velours;
+	return c * vec3(1.0, 0.77, 0.68) * (0.30 + 1.10 * pow(1.0 - nv, 1.6)) * mix(0.30, 1.0, smoothstep(-0.85, 0.15, m.y)) * velours;
 }
 
 // Sa tête fait de l'ombre à son cou et à son poitrail (centre monde, w = rayon).

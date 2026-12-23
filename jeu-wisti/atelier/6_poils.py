@@ -70,5 +70,14 @@ for cle,nb,pas in(("corps",400000,9),("tete",230000,9),("poitrail",120000,9)):
                 q=uv0+du*(s/sub)+la*lat; ix=np.floor(q*SX).astype(int); g_=(ix>=0).all(1)&(ix<SX).all(1)&(L>.0009)
                 val=(np.clip(h*at*255,1,255).astype(np.uint32)<<16)|((g*255).astype(np.uint32)<<8)|B8
                 np.maximum.at(im,ix[g_,1]*SX+ix[g_,0],val[g_])
-im=im.reshape(TX,2,TX,2).transpose(0,2,1,3).reshape(TX,TX,4); h_=((im>>16)&255).astype(np.float32); p_=h_**2+1e-3; p_/=p_.sum(2)[:,:,None]; R=np.stack([.5*h_.max(2)+.5*h_.mean(2),(((im>>8)&255)*p_).sum(2),((im&255)*p_).sum(2)],-1); R[h_.max(2)==0]=(0,90,128); R=np.clip(R,0,255).astype(np.uint8); Image.fromarray(R).save(W+"../textures/pelage.png"); print("rempli",(im>0).mean())
+im=im.reshape(TX,2,TX,2).transpose(0,2,1,3).reshape(TX,TX,4); h_=((im>>16)&255).astype(np.float32); p_=h_**2+1e-3; p_/=p_.sum(2)[:,:,None]; R=np.stack([.5*h_.max(2)+.5*h_.mean(2),(((im>>8)&255)*p_).sum(2),((im&255)*p_).sum(2)],-1); R[h_.max(2)==0]=(0,90,128); 
+# au bord de chaque morceau de peau, le dessin continue de l'autre côté (comme dans un miroir) : aucune couture sombre
+from scipy import ndimage as N_
+def ilots():
+    from PIL import Image as I_,ImageDraw as D_; m=I_.new("L",(TX*2,TX*2)); d=D_.Draw(m)
+    for f in F: d.polygon([tuple(x) for x in (U[f]*TX*2).tolist()],fill=255)
+    return np.asarray(m).reshape(TX,2,TX,2).min((1,3))>0
+dedans=N_.binary_erosion(ilots(),iterations=3); (iy,ix_)=N_.distance_transform_edt(~dedans,return_distances=False,return_indices=True); yy,xx=np.mgrid[0:TX,0:TX]
+my,mx=np.clip(2*iy-yy,0,TX-1),np.clip(2*ix_-xx,0,TX-1); ok_=dedans[my,mx]; my,mx=np.where(ok_,my,iy),np.where(ok_,mx,ix_); R=np.where(dedans[...,None],R,R[my,mx]); print("bords prolongés",round(1-float(dedans.mean()),3))
+R=np.clip(R,0,255).astype(np.uint8); Image.fromarray(R).save(W+"../textures/pelage.png"); print("rempli",(im>0).mean())
 V,Nm,Fl=repos; forme(); semis(); mech=cKDTree(Ps[:260000])

@@ -103,7 +103,13 @@ func _camera() -> void:
 	for i in 10:
 		_glisse(Vector2(60 + i * 10, 60), Vector2(10, 0))
 	_appuie(Vector2(160, 60), false)
+	# la vue rejoint le doigt en glissant, puis finit de s'arrêter toute seule
+	await _attend(0.4)
 	_verifie("on tourne autour de lui", absf(salon._lacet - l) > 0.1)
+	await _attend(2.5)
+	var pose: float = salon._lacet
+	await _attend(0.5)
+	_verifie("la vue s'arrête", absf(salon._lacet - pose) < 0.002)
 	var r: float = salon._recul_voulu
 	_appuie(Vector2(400, 300), true, 0)
 	_appuie(Vector2(600, 300), true, 1)

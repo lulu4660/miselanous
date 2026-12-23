@@ -33,6 +33,8 @@ func _ready() -> void:
 			cos(float(a[3])) * cos(float(a[4]))
 		)
 		s.camera.look_at_from_position(vise + dir * float(a[5]), vise)
+		if OS.has_environment("FOCALE"):
+			s.camera.fov = float(OS.get_environment("FOCALE"))
 		s.met_au_point()
 		s._bouton.visible = false
 		s._menu.visible = false

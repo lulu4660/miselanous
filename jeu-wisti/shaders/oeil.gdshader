@@ -48,7 +48,7 @@ vec3 couleur_iris(vec2 p) {
 	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (fibres - 0.5) * 0.09);
 	calcul = mix(calcul, vec3(0.42, 0.18, 0.04), o * tache * 0.75);
 	vec3 vrai = texture(iris_photo, vec2(clamp(uv.x, 0.005, 0.995) * 0.5 + 0.5 * tache, uv.y)).rgb;
-	return mix(calcul, vrai, photo) * mix(0.90, 1.08, fibres) * vec3(0.65, 0.67, 0.68);
+	return mix(calcul, vrai, photo) * mix(0.90, 1.08, fibres) * vec3(0.66, 0.71, 0.82);
 }
 
 // la pièce vue dans le reflet : fenêtre à petits carreaux, murs, sol sombre

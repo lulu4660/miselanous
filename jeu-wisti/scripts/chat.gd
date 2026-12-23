@@ -34,6 +34,10 @@ var _duree := 6.0
 var _cligne := 2.0
 var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
 var _roule_duree := 1.0
+var _fondu := 0.5
+var _respire := 0.0
+var _elan := 0.0  ## part de sa vitesse de marche
+var _tour := 0.0  ## vitesse à laquelle il tourne sur lui-même
 var _pupille := 0.4
 var _but := Vector3.INF
 var _allure := 1.0
@@ -150,6 +154,9 @@ func va(nom: String, fondu := -1.0, allure := 1.0) -> void:
 	if (etat == "ventre") != (nom == "ventre") and fondu > 0.0:
 		_roule = 1.0
 		_roule_duree = fondu
+	if fondu > 0.0:
+		vivant.change(fondu)
+		_fondu = fondu
 	etat = nom
 	anim.play(nom, fondu, allure)
 
@@ -217,7 +224,7 @@ func _chair(delta: float) -> void:
 	for i in FORMES.size():
 		var but: float = veut.get(FORMES[i], 0.0)
 		if _poids[i] != but:
-			_poids[i] = move_toward(_poids[i], but, delta / 0.5)
+			_poids[i] = move_toward(_poids[i], but, delta / maxf(0.35, _fondu))
 			for m in _souples:
 				if m.visible:
 					m.set_blend_shape_value(i, _poids[i])
@@ -324,7 +331,13 @@ func _fini(nom: StringName) -> void:
 
 
 func _marche(delta: float) -> void:
+	vivant.traine = _tour
 	if _but == Vector3.INF:
+		if _elan > 0.0:
+			_elan = 0.0
+			anim.speed_scale = 1.0
+		if absf(_tour) > 0.0 and not _pivote():
+			_tourne_vers(0.0, delta)
 		return
 	var v := _but - position
 	v.y = 0
@@ -340,26 +353,46 @@ func _marche(delta: float) -> void:
 		return
 	if etat != "marche":
 		va("marche", 0.35, _allure)
-	anim.speed_scale = 1.0
 	var cap := atan2(v.x, v.z)
 	var ecart := angle_difference(rotation.y, cap)
-	rotation.y += clampf(ecart, -2.2 * delta * _allure, 2.2 * delta * _allure)
+	_tourne_vers(clampf(ecart * 3.2, -2.2 * _allure, 2.2 * _allure), delta)
 	var va_tout_droit := clampf(cos(ecart), 0.15, 1.0)
-	position += (
-		Vector3(sin(rotation.y), 0, cos(rotation.y)) * VITESSE * _allure * va_tout_droit * delta
-	)
+	# il ralentit avant d'arriver, et ses pattes ralentissent avec lui
+	var veut := va_tout_droit * clampf(v.length() / 0.16, 0.45, 1.0)
+	_elan = move_toward(_elan, veut, delta * 2.6)
+	anim.speed_scale = clampf(_elan, 0.35, 1.0)
+	position += Vector3(sin(rotation.y), 0, cos(rotation.y)) * VITESSE * _allure * _elan * delta
+
+
+## Tourne sur lui-même sans à-coup.
+func _tourne_vers(vitesse: float, delta: float) -> void:
+	_tour = move_toward(_tour, vitesse, delta * 7.0)
+	rotation.y += _tour * delta
 
 
 # ---------------------------------------------------------------- expression
 
 
+func _ecart_vers_toi() -> float:
+	var c := camera.global_position - global_position
+	return angle_difference(rotation.y, atan2(c.x, c.z) + 0.30)
+
+
+func _pivote() -> bool:
+	return (
+		etat in ["assis", "couche"]
+		and _but == Vector3.INF
+		and camera != null
+		and not _joue()
+		and absf(_ecart_vers_toi()) > 0.5
+	)
+
+
 func _visage(delta: float) -> void:
 	if etat in ["assis", "couche"] and _but == Vector3.INF and camera and not _joue():
 		# se tourne doucement vers toi quand il est posé
-		var c := camera.global_position - global_position
-		var e := angle_difference(rotation.y, atan2(c.x, c.z) + 0.30)
-		if absf(e) > 0.5 and anim.current_animation_position < 99.0:
-			rotation.y += clampf(e, -0.5 * delta, 0.5 * delta)
+		var e := _ecart_vers_toi()
+		_tourne_vers(clampf(e, -0.45, 0.45) if _pivote() else 0.0, delta)
 	_t_regard -= delta
 	if _t_regard < 0.0:
 		_t_regard = randf_range(2.0, 5.5)
@@ -392,7 +425,7 @@ func _visage(delta: float) -> void:
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
-		0.10 * (1.0 - excitation)
+		lerpf(0.08, -0.34, smoothstep(0.1, 0.8, excitation))
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat == "toilette":
@@ -400,12 +433,12 @@ func _visage(delta: float) -> void:
 	elif etat == "couche" and _caresse < 0.1:
 		ferme = 0.18 + 0.12 * sin(_t * 0.4)
 	if _joue():
-		ferme = 0.0
+		ferme = -0.34
 	vivant.paupieres = lerpf(vivant.paupieres, ferme, 1.0 - exp(-delta * 3.5))
 	_cligne -= delta
 	if _cligne < 0.0:
 		_cligne = randf_range(2.2, 6.5)
-	vivant.clin = maxf(0.0, 1.0 - absf(_cligne - 0.11) / 0.11)
+	vivant.clin = smoothstep(0.0, 1.0, maxf(0.0, 1.0 - absf(_cligne - 0.12) / 0.12))
 	# pupilles : rondes quand il joue, fines au calme
 	var pu := 0.20 + 0.80 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
@@ -415,8 +448,9 @@ func _visage(delta: float) -> void:
 		o.set_shader_parameter("axe", vivant.axes[k])
 		o.set_shader_parameter("dessus", vivant.dessus[k])
 		o.set_shader_parameter("angle", vivant.angles[k])
-		o.set_shader_parameter("ferme", maxf(vivant.paupieres, vivant.clin))
-	var souffle := sin(_t * lerpf(2.1, 3.4, excitation)) * 0.0016
+		o.set_shader_parameter("ferme", vivant.ferme())
+	_respire += delta * lerpf(2.1, 3.4, excitation)
+	var souffle := sin(_respire) * 0.0016
 	var crane := visage() + Vector3(0, 0.005, -0.01)
 	var tete := Vector4(crane.x, crane.y, crane.z, 0.056)
 	var genoux := (_os("jambe.L") + _os("jambe.R")) * 0.5

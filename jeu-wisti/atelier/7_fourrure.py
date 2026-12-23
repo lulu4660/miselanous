@@ -1,4 +1,5 @@
-# La vraie fourrure : des mèches en volume, couchées dans le sens du poil, chacune portant une dizaine de poils (textures/meches.png).
+# Les poils du contour : des mèches fines couchées dans le sens du poil (textures/meches.png). La peau (pelage.png et la photo) porte le détail,
+# les mèches n'apparaissent que là où le corps tourne : elles adoucissent sa silhouette sans cacher son vrai poil.
 # Trois maillages Poils1, Poils2, Poils3 : un téléphone lent peut en cacher un ou deux.
 import os,sys,struct,json,numpy as np; from scipy.spatial import cKDTree; from surface import Surface,nrm
 W=os.path.dirname(os.path.abspath(__file__))+"/"; S=Surface(W+"out/sans_poils.glb"); rng=np.random.default_rng(5); COL=7   # 7 dessins de mèche, 8e case = poil seul
@@ -15,15 +16,15 @@ fo_=np.load(W+"out/formes.npz"); aire=lambda X:np.linalg.norm(np.cross(X[fo_["T"
 etire=np.clip(np.median(et[cKDTree(m_).query(c,8)[1]],1),1,2.4)**.9; etire[tete]=1      # plus serrées là où la peau s'étire dans une posture (cuisse assise, dos rond)
 def nappe(nb,couv):      # nb mèches réparties pour couvrir partout pareil
     d=S.ar*couv*etire/(long_*large)*(nue<.35)*~paup*np.where(dessous&~tete,.70,1.)*(1+1.2*fq); t,p=S.tire(nb,d); return t,p
-couv=np.where(tete,np.where(oreille,.9,1.55),1.); D_=[]
-NB=int(os.environ.get("MECHES",36000)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*1.32*rng.uniform(.8,1.25,NB)
+couv=np.where(tete,np.where(oreille,.9,1.35),1.); D_=[]
+NB=int(os.environ.get("MECHES",15000)); t,p=nappe(NB,couv); w=S.bary(t,p); te=tete[t]; L=long_[t]*rng.uniform(.80,1.25,NB); la=large[t]*np.where(te,.85,.44)*rng.uniform(.8,1.25,NB)
 # grandes mèches : les poils voisins penchent ensemble et leurs pointes se rejoignent
 def groupes(n):
     tg,pg=S.tire(n,S.ar*np.where(tete,4.,1.)); return cKDTree(pg),pg,rng.random(n),rng.normal(0,1,n)
 A1,P1,g1,a1=groupes(16000); A2,P2,g2,a2=groupes(120000)
 def biais(p): i,j=A1.query(p,workers=-1)[1],A2.query(p,workers=-1)[1]; return i,.55*g1[i]+.45*g2[j],a1[i]*.09+a2[j]*.06
-i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.17,.34,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.45
-nbs=5500; ts,ps=S.tire(nbs,S.ar*np.where(tete,5.,1.)*(nue<.35)*~paup); Ls=long_[ts]*rng.uniform(1.1,1.6,nbs); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.45      # poils de garde, seuls, plus relevés
+i1,ton,bi=biais(p); leve=np.where(te,rng.uniform(.12,.28,NB),rng.uniform(.08,.20,NB))+.05*(g1[i1]-.5); leve[oreille[t]]*=.35; L=np.where(oreille[t],L*.6,L)
+nbs=5200; ts,ps=S.tire(nbs,S.ar*np.where(tete,np.where(oreille,1.2,7.),1.)*(nue<.35)*~paup); Ls=long_[ts]*np.where(tete[ts],rng.uniform(.55,.95,nbs),rng.uniform(1.0,1.4,nbs)); ls=np.where(tete[ts],.00016,.00022); is_,tos,bis=biais(ps); les=rng.uniform(.22,.55,nbs); les[oreille[ts]]*=.30      # poils de garde, seuls, plus relevés
 C=S.C; bord=np.abs(c[:,0]); tt,pt=S.tire(2400,S.ar*(S.face(C[:,1:2])[:,0]>.25)*np.exp(-((bord-(.0455+(c[:,1]-.44)*.45))/.0075)**2)*(c[:,1]<.468)+1e-15); nt=len(tt)      # touffe claire dans l'oreille
 ment=np.exp(-((c[:,0]/.024)**2+((c[:,1]-.322)/.013)**2))*(c[:,2]>.350); tm,pm=S.tire(1000,S.ar*ment*(nue<.35)+1e-15); nm=len(tm)      # menton duveteux
 NJ=int(S.A["JOINTS_0"].max())+1
@@ -40,8 +41,9 @@ def bloc(t,p,L,la,leve,ton,bi,blanc,seg,col,i=None,tire=0.):
     seul=col>=COL; sf=S.itp(S.C[:,2],t,w0); sf=np.clip((sf-.45)/.20,0,1); sf=sf*sf*(3-2*sf); vert=np.where(blanc>.02,.45*np.minimum(blanc,1),np.where(sf>0,.55+.45*sf,0))      # même souffle que la peau
     for k in range(seg+1):
         dv=nrm(pts[min(k+1,seg)]-pts[max(k-1,0)]); u=np.where(saut[:,None],u0,us[k])
+        lat=nrm(np.cross(dv,tr[k][3])); ul=S.itp(S.U,tr[k][0],S.bary(tr[k][0],tr[k][1]+lat*la[:,None]*.5))-us[k]; ul*=np.minimum(1,(la*6)/np.maximum(np.linalg.norm(ul,axis=1),1e-9))[:,None]*(~saut)[:,None]
         for e in(0.,1.):
-            P.append(pts[k]); N.append(nrm(tr[k][3]*(1-.75*fz[:,None])+nz*.75*fz[:,None])); T.append(np.c_[dv,np.where(seul,-1.,1.)]); U.append(np.stack([(col+.02+.96*e),np.full(n,k/seg)],1)); U2.append(u); K.append(np.stack([ton,vert,la/.003,occ],1))
+            P.append(pts[k]); N.append(nrm(tr[k][3]*(1-.75*fz[:,None])+nz*.75*fz[:,None])); T.append(np.c_[dv,np.where(seul,-1.,1.)]); U.append(np.stack([(col+.02+.96*e),np.full(n,k/seg)],1)); U2.append(u+(2*e-1)*ul); K.append(np.stack([ton,vert,la/.003,occ],1))
     m=2*(seg+1); f=np.array([q for k in range(seg) for q in((2*k,2*k+1,2*k+2),(2*k+1,2*k+3,2*k+2))]); I=(np.arange(n)[:,None,None]*m+f[None]).reshape(n,-1)
     r=lambda X:np.stack(X,1).reshape(n*m,-1)
     # chaque point de la mèche suit la peau juste sous lui : quand il s'assoit, le poil se plie avec le poitrail
@@ -53,7 +55,7 @@ z=lambda n:np.zeros(n); B=[]; court=L<.0075; ic=rng.integers(0,COL,NB).astype(fl
 def pris(m,seg,q): i=np.nonzero(m)[0]; return [(bloc(t[i],p[i],L[i],la[i],leve[i],ton[i],bi[i],z(len(i)),seg,ic[i],i1[i],tire[i][:,None]),q)]
 rang=rng.random(NB); niv=np.where(rang<.45,0,np.where(rang<.75,1,2))
 for q in range(3): B+=pris(court&(niv==q),2,q)+pris(~court&(niv==q),2,q)
-bl=(rng.random(nbs)<.006)*rng.uniform(.3,.8,nbs); B.append((bloc(ts,ps,Ls,ls,les,tos,bis,bl,2,np.full(nbs,float(COL))),0))
+bl=(rng.random(nbs)<.004)*tete[ts]*rng.uniform(.2,.5,nbs); B.append((bloc(ts,ps,Ls,ls,les,tos,bis,bl,2,np.full(nbs,float(COL))),0))
 B.append((bloc(tt,pt,rng.uniform(.008,.021,nt),np.full(nt,.00020),rng.uniform(.10,.35,nt),rng.random(nt),rng.normal(0,.12,nt),rng.uniform(.10,.50,nt)**1.6,2,np.full(nt,float(COL))),0))
 B.append((bloc(tm,pm,rng.uniform(.006,.011,nm),np.full(nm,.00017),rng.uniform(.30,.60,nm),rng.random(nm),rng.normal(0,.15,nm),rng.uniform(0,.2,nm),2,np.full(nm,float(COL))),0))
 # ---------- formes : dans chaque grande posture, la peau et les poils rejoignent la chair idéale (6b_chair.py)
@@ -109,6 +111,19 @@ for q in range(3):
     for x in J["nodes"]:
         if ref in x.get("children",[]): x["children"].append(ni)
     if ref in J["scenes"][0]["nodes"]: J["scenes"][0]["nodes"].append(ni)
+# ---------- moustaches : un ruban par poil, que l'ordinateur graphique tourne vers nous (shaders/moustaches.gdshader)
+mm=[m for m in J["meshes"] if m["name"].startswith("Moust")][0]["primitives"][0]; lit=lambda i:(lambda a,v:np.frombuffer(S.D,{5121:np.uint8,5123:np.uint16,5126:np.float32}[a["componentType"]],a["count"]*{"VEC3":3,"VEC4":4}[a["type"]],v.get("byteOffset",0)+a.get("byteOffset",0)).reshape(a["count"],-1))(J["accessors"][i],J["bufferViews"][J["accessors"][i]["bufferView"]])
+q=lit(mm["attributes"]["POSITION"]).astype(float); assert len(q)%39==0,len(q); q=q.reshape(-1,13,3,3).mean(2); nw=len(q); 
+# la moustache sort de la peau puis passe au-dessus du poil, jamais dedans
+_k=cKDTree(S.V)
+for _ in range(12):
+    dd,ii=_k.query(q.reshape(-1,3),k=6); w_=1/np.maximum(dd,1e-5)**2; w_/=w_.sum(1,keepdims=True); n_=nrm((S.Nm[ii]*w_[...,None]).sum(1)); h_=(((q.reshape(-1,1,3)-S.V[ii])*n_[:,None]).sum(2)*w_).sum(1); pres=(dd[:,0]<.012)
+    veut=np.tile(np.interp(np.arange(13),[0,1,3,12],[-.0004,.0012,.0032,.0040]),nw); f_=np.where(pres,np.maximum(veut-h_,0),0).reshape(nw,13); f_=np.maximum(f_,np.apply_along_axis(lambda x:np.convolve(np.pad(x,1,mode="edge"),[.25,.5,.25],"valid"),1,f_)); f_[:,0]=np.clip(f_[:,0],0,.0005); q+=(n_.reshape(nw,13,3)*f_[...,None])*.6
+d=nrm(np.gradient(q,axis=1).reshape(-1,3)).reshape(nw,13,3); sourcil=(q[:,0,1]>.405); print("moustaches",nw,"dont sourcils",int(sourcil.sum()))
+t_=np.linspace(0,1,13); ep=np.where(sourcil,.00009,.00016)[:,None]*(1-t_[None])**.55*rng.uniform(.85,1.15,nw)[:,None]; un=np.where(sourcil,.45,1.)[:,None]*rng.uniform(.75,1.,nw)[:,None]*np.ones((1,13))
+P_=np.repeat(q.reshape(-1,3),2,0); N_2=np.repeat(d.reshape(-1,3),2,0); cote=np.tile([0.,1.],nw*13); uv=np.c_[cote,np.repeat(np.tile(t_,nw),2)]; uv2=np.c_[np.repeat(ep.ravel(),2)/.001,np.repeat(un.ravel(),2)]
+b0=(np.arange(nw)[:,None]*26+np.arange(12)[None]*2).ravel(); I_=np.stack([b0,b0+1,b0+2,b0+1,b0+3,b0+2],1).ravel(); j0=lit(mm["attributes"]["JOINTS_0"])[0]; w0_=lit(mm["attributes"]["WEIGHTS_0"])[0].astype(float); w0_/=w0_.sum()
+mm["attributes"]={"POSITION":add(P_.astype("<f4"),"VEC3",5126,34962),"NORMAL":add(N_2.astype("<f4"),"VEC3",5126,34962),"TEXCOORD_0":add(uv.astype("<f4"),"VEC2",5126,34962),"TEXCOORD_1":add(uv2.astype("<f4"),"VEC2",5126,34962),"JOINTS_0":add(np.tile(j0.astype(np.uint8),(len(P_),1)),"VEC4",5121,34962),"WEIGHTS_0":add(np.tile(w0_.astype("<f4"),(len(P_),1)),"VEC4",5126,34962)}; mm["indices"]=add(I_.astype("<u4"),"SCALAR",5125,34963)
 while len(blob)%4: blob.append(0)
 J["buffers"][0]["byteLength"]=len(blob); js=json.dumps(J,separators=(",",":")).encode(); js+=b" "*(-len(js)%4)
 open(W+"../modeles/wisti.glb","wb").write(struct.pack("<III",0x46546C67,2,28+len(js)+len(blob))+struct.pack("<II",len(js),0x4E4F534A)+js+struct.pack("<II",len(blob),0x004E4942)+bytes(blob))
