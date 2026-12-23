@@ -8,10 +8,10 @@ const ETAGES := [
 	[0, 1, 600, 2, false],
 	[0, 1, 720, 2, false],
 	[0, 2, 900, 2, false],
-	[0, 2, 1080, 2, true],
 	[0, 3, 1080, 2, true],
 	[0, 3, 1080, 4, true],
-	[0, 3, 1440, 4, true],
+	[0, 3, 1300, 4, true],
+	[0, 3, 1600, 4, true],
 ]
 
 ## Ce qui peut cacher Wisti (centre, rayon) : fauteuil, petite plante, grande plante, petite table.
@@ -47,7 +47,7 @@ var _vit_plumeau := Vector3.ZERO
 var _t_vibre := 0.0
 var _t_images := 0.0
 var _images := 0
-var _finesse := 3
+var _finesse := 4
 var _essais := 0
 var _plafond := 6
 var _cadence := 60.0  ## images par seconde visées
@@ -118,7 +118,7 @@ func _charge() -> void:
 		_menu.son = bool(f.get_value("reglages", "son", true))
 		_menu.vibrations = bool(f.get_value("reglages", "vibrations", true))
 		_menu.applique()
-		_finesse = clampi(int(f.get_value("reglages", "finesse", 3)), 0, ETAGES.size() - 1)
+		_finesse = clampi(int(f.get_value("reglages", "nettete", 4)), 0, ETAGES.size() - 1)
 
 
 func _sauve() -> void:
@@ -128,7 +128,7 @@ func _sauve() -> void:
 	f.set_value("wisti", "affection", chat.affection)
 	f.set_value("reglages", "son", _menu.son)
 	f.set_value("reglages", "vibrations", _menu.vibrations)
-	f.set_value("reglages", "finesse", _finesse)
+	f.set_value("reglages", "nettete", _finesse)
 	f.save(CHEMIN)
 
 

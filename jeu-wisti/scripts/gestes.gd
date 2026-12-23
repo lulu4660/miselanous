@@ -1,0 +1,291 @@
+class_name Gestes
+extends RefCounted
+## Les petits gestes d'un chat, par-dessus sa posture : se lécher, se frotter l'oreille, bâiller,
+## s'ébrouer, pencher la tête, reposer une patte. Rien n'est régulier : chaque fois est différente.
+
+## Du plus près de la bouche au plus haut : la patte suit ce chemin sur son visage.
+const CHEMIN := ["toilette", "frotte3", "frotte2", "frotte1"]
+const PATTE := Corps.COTE  ## il se lave avec la patte avant droite
+
+var gueule := 0.0  ## 0 fermée, 1 bien ouverte
+var langue := 0.0  ## 0 rentrée, 1 sortie
+var courbe := 0.0  ## langue : + le bout remonte, - il traîne derrière
+var yeux := 0.0  ## paupières baissées par le geste
+var oreille := 0.0  ## l'oreille droite, couchée par la patte
+var ebroue := 0.0  ## les deux oreilles claquent quand il secoue la tête
+
+var _t := 0.0
+var _nom := ""  ## le geste en cours
+var _debut := 0.0
+var _dure := 1.0
+var _sens := 1.0
+var _prochain := 4.0
+var _voix := 0.0  ## temps qu'il reste à miauler
+var _voix_dure := 0.5
+var _pattes: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]  ## où il repose ses pattes avant
+var _t_patte := 5.0
+var _caractere := PackedFloat32Array([0, 0, 0, 0, 0, 0])  ## jamais deux fois assis pareil
+var _soin := {}  ## toilette : ce qu'il fait en ce moment
+var _hauteur := 0.0  ## toilette : 0 devant la bouche, 3 derrière l'oreille
+var _bases: Array[Array] = []
+
+
+## Une nouvelle posture commence : il la prend à sa façon.
+func posture(_quelle: String) -> void:
+	for i in _caractere.size():
+		_caractere[i] = randf_range(-1.0, 1.0)
+	_pattes = [Vector2.ZERO, Vector2.ZERO]
+	_t_patte = randf_range(1.5, 4.0)
+	_soin = {}
+	if _nom != "ebroue":
+		_nom = ""
+	_prochain = _t + randf_range(2.5, 6.0)
+
+
+func fait(quoi: String, duree: float) -> void:
+	_nom = quoi
+	_debut = _t
+	_dure = duree
+	_sens = 1.0 if randf() < 0.5 else -1.0
+
+
+func miaule(duree: float) -> void:
+	_voix = duree
+	_voix_dure = duree
+
+
+func occupe() -> bool:
+	return _nom != "" or _voix > 0.0
+
+
+## La posture visée : le caractère du moment, et les pattes qu'il replace de temps en temps.
+func installe(nom: String, f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	var c := _caractere
+	match nom:
+		"assis":
+			f[Corps.SP + 2] += 2.5 * c[0]
+			f[Corps.SP + 3] += 2.0 * c[0]
+			f[Corps.COU] += 4.0 * c[1]
+			f[Corps.COUY] += 3.0 * c[2]
+			v[Corps.BP].x += 0.004 * c[3]
+			for k in 2:
+				var ici := _pattes[k]
+				v[Corps.COTE * k + Corps.PAUME] += Vector3(ici.x, 0, ici.y)
+		"couche", "pain":
+			f[Corps.SP + 1] += 2.0 * c[0]
+			f[Corps.COU] += 5.0 * c[1]
+			f[Corps.BR] += 2.5 * c[2]
+			f[Corps.COUY] += 5.0 * c[3]
+		"debout":
+			f[Corps.COU] += 4.0 * c[1]
+			f[Corps.SY + 1] += 2.0 * c[2]
+
+
+## Après le mélange des postures : ce que le geste ajoute.
+func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
+	_t += dt
+	if nom != "toilette":
+		gueule = move_toward(gueule, 0.0, dt * 6.0)
+		langue = move_toward(langue, 0.0, dt * 6.0)
+		yeux = move_toward(yeux, 0.0, dt * 3.0)
+		oreille = move_toward(oreille, 0.0, dt * 4.0)
+	ebroue = 0.0
+	if calme:
+		_repose_une_patte(nom, dt)
+		_au_hasard(nom)
+	elif _nom != "" and _nom != "ebroue":
+		_nom = ""
+	if _nom != "":
+		_joue_geste(f, v)
+	if _voix > 0.0:
+		_miaule(f, dt)
+	_bouge_la_queue(nom, v)
+
+
+func _repose_une_patte(nom: String, dt: float) -> void:
+	_t_patte -= dt
+	if _t_patte > 0.0 or nom != "assis":
+		return
+	_t_patte = randf_range(5.0, 14.0)
+	var k := randi() % 2
+	var s := 1.0 - 2.0 * k
+	_pattes[k] = Vector2(s * randf_range(-0.010, 0.008), randf_range(-0.012, 0.022))
+
+
+func _au_hasard(nom: String) -> void:
+	if _nom != "" or _voix > 0.0 or _t < _prochain:
+		return
+	_prochain = _t + randf_range(4.0, 11.0)
+	var r := randf()
+	match nom:
+		"assis", "debout":
+			if r < 0.34:
+				fait("penche", randf_range(1.2, 2.6))
+			elif r < 0.62:
+				fait("hume", randf_range(1.1, 2.0))
+			elif r < 0.70:
+				fait("ebroue", randf_range(0.55, 0.8))
+			elif r < 0.78:
+				fait("babines", 0.75)
+		"couche", "pain":
+			if r < 0.20:
+				fait("baille", randf_range(1.9, 2.6))
+			elif r < 0.45:
+				fait("penche", randf_range(1.2, 2.6))
+			elif r < 0.60:
+				fait("babines", 0.75)
+
+
+func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	var x := (_t - _debut) / _dure
+	if x >= 1.0:
+		_nom = ""
+		return
+	var env := smoothstep(0.0, 0.2, x) * (1.0 - smoothstep(0.72, 1.0, x))
+	match _nom:
+		"penche":  # intrigué, il incline la tête d'un coup, puis la redresse sans se presser
+			env = smoothstep(0.0, 0.14, x) * (1.0 - smoothstep(0.66, 1.0, x))
+			f[Corps.TETE + 2] += _sens * 15.0 * env
+			f[Corps.COUY] += _sens * 5.0 * env
+		"hume":  # le nez levé, il prend l'air par petits coups
+			f[Corps.TETE] += (9.0 + 1.5 * sin(TAU * 4.2 * (_t - _debut))) * env
+			f[Corps.COU] += 5.0 * env
+			f[Corps.COU + 1] += 4.0 * env
+			yeux = maxf(yeux, 0.22 * env)
+		"ebroue":  # il secoue la tête : les oreilles claquent
+			env = smoothstep(0.0, 0.18, x) * (1.0 - smoothstep(0.6, 1.0, x))
+			var o := sin(TAU * 5.6 * (_t - _debut))
+			f[Corps.TETE + 2] += 24.0 * o * env
+			f[Corps.TETE + 1] += 7.0 * cos(TAU * 5.6 * (_t - _debut)) * env
+			f[Corps.COU + 1] -= 6.0 * env
+			f[Corps.SR + 3] += 3.0 * o * env
+			ebroue = o * env
+			yeux = maxf(yeux, 0.75 * env)
+		"babines":  # un coup de langue sur le nez
+			var l := smoothstep(0.05, 0.3, x) * (1.0 - smoothstep(0.6, 0.95, x))
+			gueule = maxf(gueule, 0.30 * l)
+			langue = maxf(langue, 1.35 * l)
+			courbe = lerpf(1.6, 3.3, smoothstep(0.15, 0.6, x))
+			f[Corps.TETE] += 3.0 * l
+		"baille":  # la gueule s'ouvre lentement, tient, puis se referme vite
+			var g := smoothstep(0.0, 0.42, x) * (1.0 - smoothstep(0.74, 0.92, x))
+			gueule = maxf(gueule, 1.45 * g)
+			langue = maxf(langue, 0.10 * g)
+			courbe = 0.6 * g
+			f[Corps.TETE] += 13.0 * g
+			f[Corps.COU] += 7.0 * g
+			f[Corps.COU + 1] += 7.0 * g
+			f[Corps.OREILLE] -= 10.0 * g
+			f[Corps.OREILLE + 1] += 12.0 * g
+			v[Corps.BP].y += 0.002 * g
+			yeux = maxf(yeux, 0.92 * smoothstep(0.1, 0.4, x) * (1.0 - smoothstep(0.8, 1.0, x)))
+
+
+func _miaule(f: PackedFloat32Array, dt: float) -> void:
+	var x := 1.0 - _voix / _voix_dure
+	_voix = maxf(_voix - dt, 0.0)
+	var g := smoothstep(0.0, 0.22, x) * (1.0 - smoothstep(0.55, 1.0, x))
+	gueule = maxf(gueule, 0.62 * g)
+	courbe = 0.5
+	f[Corps.TETE] += 6.0 * g
+	f[Corps.COU] += 3.0 * g
+	f[Corps.COU + 1] += 2.0 * g
+
+
+## Assis ou couché, seul le bout de sa queue vit : de longs calmes, puis un petit coup sec.
+func _bouge_la_queue(nom: String, v: PackedVector3Array) -> void:
+	if nom in Allure.DEBOUTS or nom in ["ventre", "rond"]:
+		return
+	var calme := smoothstep(0.05, 0.45, Foulee.hasard(_t * 0.22, 61.0))
+	var coup := Foulee.hasard(_t * 1.7, 62.0) * calme
+	for i in range(4, 7):
+		var p := (i - 3) / 3.0
+		v[Corps.QUEUE + i] += Vector3(0.75 * coup, 0.42 * absf(coup) + 0.10 * calme, 0) * p
+
+
+# ---------------------------------------------------------------- toilette
+
+
+## Il lèche sa patte à grands coups, puis la passe derrière son oreille et la ramène sur sa joue.
+func toilette(t: float, f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
+	if _bases.is_empty():
+		for n: String in CHEMIN:
+			_bases.append(Allure._base(n))
+	if _soin.is_empty():
+		_soin = {quoi = "monte", de = t, dure = 0.62, reste = 0}
+	var x: float = (t - _soin.de) / _soin.dure
+	if x >= 1.0:
+		_suite_du_soin(t)
+		x = 0.0
+	var ecarte := 0.0
+	var l := 0.0
+	var tete := 0.0
+	var ouvre := 0.0
+	match _soin.quoi:
+		"leche":
+			# la langue part du bas de la patte et la tête remonte en la tirant ; le retour est vif
+			var p := 0.5 * x / 0.62 if x < 0.62 else 0.5 + 0.5 * (x - 0.62) / 0.38
+			tete = -cos(TAU * p) * _soin.force
+			l = smoothstep(0.0, 0.14, x) * (1.0 - smoothstep(0.60, 0.76, x))
+			ouvre = smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.66, 0.90, x))
+			courbe = lerpf(0.6, -1.7, smoothstep(0.10, 0.62, x))
+			_hauteur = lerpf(_hauteur, 0.0, 1.0 - exp(-dt * 9.0))
+		"frotte":
+			var monte := smoothstep(0.0, 0.48, x)
+			var descend := smoothstep(0.50, 1.0, x)
+			_hauteur = lerpf(_soin.depart, _soin.haut, monte)
+			if x >= 0.49:
+				_hauteur = lerpf(_soin.haut, 0.55, descend)
+			ecarte = sin(PI * clampf(x / 0.50, 0.0, 1.0))
+			tete = -0.35 * descend
+	_hauteur = clampf(_hauteur, 0.0, 3.0)
+	var i := mini(int(_hauteur), 2)
+	var part := _hauteur - i
+	var a := _bases[i]
+	var b := _bases[i + 1]
+	for n in Corps.NF:
+		f[n] = lerpf(a[0][n], b[0][n], part)
+	for n in Corps.NV:
+		v[n] = a[1][n].lerp(b[1][n], part)
+		if n > 0 and n % Corps.COTE not in [Corps.PAUME, Corps.JARRET, Corps.PIED] or n >= 25:
+			v[n] = v[n].normalized()
+	for p: int in [Corps.MAIN, Corps.DOIGT]:  # main et doigts tournent d'un mouvement régulier
+		var de := Allure._oriente(a[1][PATTE + p], a[1][PATTE + p + 1])
+		var q := de.slerp(Allure._oriente(b[1][PATTE + p], b[1][PATTE + p + 1]), part)
+		v[PATTE + p] = q * Vector3.RIGHT
+		v[PATTE + p + 1] = q * Vector3.UP
+	# pour monter, la patte s'écarte du visage ; en descendant, elle appuie
+	v[PATTE + Corps.PAUME] += Vector3(-0.020, 0.004, 0.022) * ecarte
+	v[PATTE + Corps.PAUME] += Vector3(0.0, 0.0035 * tete, 0.0)
+	v[PATTE + Corps.PAUME] += (
+		Vector3(Foulee.hasard(_t * 0.8, 71.0), Foulee.hasard(_t * 0.7, 72.0), 0.0) * 0.003
+	)
+	v[PATTE + Corps.MAIN] += Vector3(0.22 * Foulee.hasard(_t * 0.55, 73.0), 0.0, 0.0)
+	f[Corps.TETE] += 8.5 * tete
+	f[Corps.COU + 1] += 4.0 * tete
+	f[Corps.COU] += 2.5 * tete
+	f[Corps.TETE + 2] += 3.0 * Foulee.hasard(_t * 0.6, 74.0)
+	f[Corps.TETE + 1] += 3.0 * Foulee.hasard(_t * 0.5, 75.0)
+	var vite := 1.0 - exp(-dt * 40.0)
+	langue = lerpf(langue, l, vite)
+	gueule = lerpf(gueule, 0.40 * ouvre, vite)
+	var sur_oreille := smoothstep(1.7, 2.7, _hauteur) * (1.0 - 0.8 * ecarte)
+	oreille = lerpf(oreille, sur_oreille, 1.0 - exp(-dt * 16.0))
+	var ferme := 0.95 if _hauteur > 0.9 and ecarte < 0.5 else 0.50 + 0.12 * tete
+	yeux = lerpf(yeux, ferme, 1.0 - exp(-dt * 9.0))
+
+
+func _suite_du_soin(t: float) -> void:
+	var reste: int = _soin.reste - 1
+	var quoi: String = _soin.quoi
+	if reste < 0:
+		quoi = "frotte" if quoi == "leche" else "leche"
+		reste = randi_range(3, 6) if quoi == "leche" else randi_range(1, 2)
+	_soin = {quoi = quoi, de = t, reste = reste}
+	if quoi == "leche":
+		_soin.dure = randf_range(0.52, 0.72)
+		_soin.force = randf_range(0.75, 1.1)
+	else:
+		_soin.dure = randf_range(1.35, 1.75)
+		_soin.depart = _hauteur
+		_soin.haut = randf_range(2.35, 3.0)

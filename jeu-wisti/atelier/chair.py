@@ -49,7 +49,9 @@ class Chair:
     def vraie(s,P,base,Yb):
         """La posture P part de la peau d'un vrai chat (Yb) relevée dans la posture « base » : même chair, os déplacés."""
         W=s.W; L=lambda Q:(lambda R,t:(np.einsum("vb,bij->vij",W,R,optimize=True),W@t))(*s.os(Q)); A0,t0=L(base); U,d,Vt=np.linalg.svd(A0); d=np.maximum(d,.35); inv=np.einsum("vji,vj,vkj->vik",Vt,1/d,U)
-        dep=np.einsum("vij,vj->vi",inv,Yb-(np.einsum("vij,vj->vi",A0,s.V)+t0)); A1,t1=L(P); pli=np.zeros(len(s.V))
+        dep=np.einsum("vij,vj->vi",inv,Yb-(np.einsum("vij,vj->vi",A0,s.V)+t0)); A1,t1=L(P)
+        # les pattes avant gardent leur propre forme, bien droites : celles du chat relevé se resserraient au poignet
+        av=smooth(s.W[:,[s.nm.index(k+S) for S in"LR" for k in("avantbras.","main.","doigts.")]].sum(1)+.55*s.W[:,[s.nm.index("epaule."+S) for S in"LR"]].sum(1),.12,.62); dep=dep*(1-s.lisse(av[:,None],.5,14)); pli=np.zeros(len(s.V))
         for S in"LR":      # une patte qui a quitté le sol reprend sa propre chair
             ang=max(np.degrees(np.arccos(np.clip((np.trace(P.R[k+S].T@base.R[k+S])-1)/2,-1,1))) for k in("epaule.","avantbras.")); m=s.W[:,[s.nm.index(k+S) for k in("epaule.","avantbras.","main.","doigts.")]].sum(1); m=s.lisse(smooth(m,.25,.75)[:,None],.5,6); dep=dep*(1-m*smooth(ang,15,50))
             h=np.linalg.norm(s.V-(np.array(s.B["epaule."+S][2])+np.array(s.B["epaule."+S][1])*.0+np.array([0,.25,.15])),axis=1); pli=np.maximum(pli,smooth(ang,15,50)*(1-smooth(h,.55,1.35))*(1-smooth(s.W[:,[s.nm.index(k+S) for k in("avantbras.","main.","doigts.")]].sum(1),.15,.6)))

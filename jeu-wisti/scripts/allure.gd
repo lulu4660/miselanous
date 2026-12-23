@@ -22,7 +22,7 @@ const PAS := [
 	[3.2, 1.15, 0.30],
 ]
 ## À quel moment du changement de posture chaque partie bouge (début, fin) :
-## bassin, dos, tête, avant gauche, avant droite, arrière gauche, arrière droite, queue.
+## bassin, dos, tête, avant gauche, avant droite, arrière gauche, arrière droite, queue, talons.
 const TEMPS := {
 	"":
 	[
@@ -33,18 +33,22 @@ const TEMPS := {
 		[0.1, 0.9],
 		[0.0, 0.8],
 		[0.1, 0.9],
-		[0.1, 1.0]
+		[0.1, 1.0],
+		[0.0, 0.8],
+		[0.1, 0.9]
 	],
 	"assis":
 	[
-		[0.12, 1.0],
+		[0.16, 1.0],
 		[0.05, 0.95],
 		[0.0, 0.8],
-		[0.3, 0.8],
-		[0.4, 0.9],
-		[0.0, 0.6],
-		[0.2, 0.8],
-		[0.35, 1.0]
+		[0.40, 0.9],
+		[0.10, 0.65],
+		[0.0, 0.55],
+		[0.24, 0.8],
+		[0.35, 1.0],
+		[0.36, 0.96],
+		[0.42, 1.0]
 	],
 	"couche":
 	[
@@ -55,9 +59,14 @@ const TEMPS := {
 		[0.15, 0.85],
 		[0.2, 0.9],
 		[0.3, 1.0],
+		[0.3, 1.0],
+		[0.25, 0.95],
 		[0.3, 1.0]
 	],
 }
+const PETIT_PAS := 0.13  ## de combien les pattes avant reculent quand il s'assoit (m)
+## Peaux dont la cuisse est repliée : elles ne se forment que si la patte l'est vraiment.
+const PLIEES := [0, 1, 4, 5, 7]
 const GROUPE_F := [
 	0,
 	0,
@@ -95,6 +104,7 @@ const GROUPE_F := [
 	0,
 	0,
 	0,
+	0,
 	3,
 	4,
 	5,
@@ -112,9 +122,9 @@ const GROUPE_V := [
 	5,
 	5,
 	5,
+	8,
 	5,
 	5,
-	5,
 	4,
 	4,
 	4,
@@ -124,7 +134,7 @@ const GROUPE_V := [
 	6,
 	6,
 	6,
-	6,
+	9,
 	6,
 	6,
 	7,
@@ -137,10 +147,10 @@ const GROUPE_V := [
 	7,
 	3,
 	5,
-	5,
+	8,
 	4,
 	6,
-	6
+	9
 ]
 const QUEUE_HAUTE: Array[Vector3] = [
 	Vector3(0, 0.35, -0.94),
@@ -200,6 +210,7 @@ var affut := 0.0  ## 1 : il avance ventre à terre
 var queue_haute := 0.0  ## 1 : la queue dressée, le bout recourbé : il est content de te voir
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
 
+var gestes := Gestes.new()
 var _but_f := PackedFloat32Array()
 var _but_v := PackedVector3Array()
 var _ecart_f := PackedFloat32Array()  ## ce qu'il reste de la posture d'avant
@@ -254,6 +265,10 @@ var _porte := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## poids que chaque patt
 var _recul := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## -1 : patte devant, 1 : patte derrière
 var _hanches := Vector4.ZERO  ## bassin : tourne, penche, monte ; et décalage du corps de côté
 var _epaules := Vector4.ZERO
+var _queue_monde := PackedVector3Array()  ## bout de chaque anneau de la queue, dans la pièce
+var _colonne := 1.0  ## 1 : pattes avant bien droites vues de face ; 0 pendant un saut
+var _tendue := 0.0  ## de la hanche au jarret, debout puis assis (m)
+var _pliee := 0.0
 var _souple := Souple.new()
 
 
@@ -266,6 +281,10 @@ func _init(s: Skeleton3D) -> void:
 	_queue_de.resize(7)
 	for posture: String in Poses.TOUTES:
 		corps.complete(_base(posture)[0], _base(posture)[1])
+	corps.calcule(_base("debout")[0], _base("debout")[1])
+	_tendue = corps.lieu[21].distance_to(corps.lieu[23])
+	corps.calcule(_base("assis")[0], _base("assis")[1])
+	_pliee = corps.lieu[21].distance_to(corps.lieu[23])
 
 
 ## Le met d'un coup dans une posture, à un endroit.
@@ -323,6 +342,7 @@ func change(posture: String, duree: float) -> void:
 	_d_change = duree
 	_temps_groupes = TEMPS.get(posture, TEMPS[""])
 	progres = 0.0
+	gestes.posture(posture)
 	# le repère du corps avance d'un coup, la posture recule d'autant : rien ne bouge à l'image
 	var d := Vector3(0, 0, avance)
 	place += Basis(Vector3.UP, cap) * d
@@ -403,10 +423,12 @@ static func _deplie(plis: PackedVector3Array, a: PackedVector3Array) -> void:
 func _ancre(avant: String, apres: String) -> float:
 	var a := _base(avant)
 	var b := _base(apres)
+	var avance: float = a[1][Corps.PAUME].z - b[1][Corps.PAUME].z
+	# les pattes avant reculent d'un pas, les pattes arrière avancent d'un pas : il se tasse sur place
 	if avant in ["debout", "marche"] and apres in ["assis", "toilette", "patte"]:
-		return a[1][Corps.PAUME].z - b[1][Corps.PAUME].z
+		return avance - PETIT_PAS
 	if avant in ["assis", "toilette", "patte"] and apres == "debout":
-		return a[1][Corps.PAUME].z - b[1][Corps.PAUME].z
+		return avance + PETIT_PAS
 	if apres == "marche":
 		return 0.0
 	return a[1][Corps.BP].z - b[1][Corps.BP].z
@@ -501,6 +523,7 @@ func maj(delta: float) -> void:
 	_vie += delta
 	_vise(temps)
 	_melange(delta)
+	gestes.vit(nom, saut <= 0.0 and progres >= 1.0 and not _en_marche, f, v, delta)
 	_pas(delta)
 	if saut > 0.0:
 		_corps_en_saut()
@@ -509,13 +532,35 @@ func maj(delta: float) -> void:
 	_pattes(delta)
 	_souple.queue(v, cap, 1.0 if nom in DEBOUTS else 0.0, delta)
 	corps.libres = _libre
+	if corps.bouts.size() == 7:  # le sol sous la queue, là où elle était à l'image d'avant
+		for i in 7:
+			var sol: float = hauteur.call(_queue_monde[i]) - place.y if _queue_monde else 0.0
+			# un dossier ou un accoudoir n'est pas un sol ; et le sol ne monte jamais d'un coup
+			sol = 0.0 if sol > 0.10 else sol
+			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -1.0), sol, delta * 0.6)
 	corps.calcule(f, v)
+	_queue_monde.resize(7)
+	for i in 7:
+		_queue_monde[i] = place + Basis(Vector3.UP, cap) * corps.bouts[i]
+	var pli := smoothstep(0.35, 1.0, _repli())
+	for i: int in PLIEES:
+		f[Corps.CHAIR + i] *= pli
 	_souple.poids(place + Basis(Vector3.UP, cap) * corps.lieu[Corps.MILIEU], cap, delta)
 	if saut <= 0.0:
 		_tasse = lerpf(_tasse, 0.0, 1.0 - exp(-delta * 3.0))
 		if corps.tension > 0.985 and _etat.count(LIBRE) == 0:
 			_tasse = minf(_tasse + (corps.tension - 0.985) * delta * 6.0, 0.02)
 	corps.applique()
+
+
+## À quel point les cuisses sont repliées : 0 debout, 1 assis. La moins pliée compte.
+func _repli() -> float:
+	return minf(_longueur_arriere(21), _longueur_arriere(31))
+
+
+func _longueur_arriere(cuisse: int) -> float:
+	var d := corps.lieu[cuisse].distance_to(corps.lieu[cuisse + 2])
+	return clampf((_tendue - d) / maxf(_tendue - _pliee, 0.001), 0.0, 1.0)
 
 
 ## Avance le long du chemin comme un animal : il accélère, tourne en avançant, freine.
@@ -612,6 +657,7 @@ func _vise(t: float) -> void:
 		for i in 7:
 			haut[i] = bas[i].lerp(haut[i], smoothstep(0.0, 1.0, _queue_haute))
 		_deplie(haut, _but_v)
+	gestes.installe(nom, _but_f, _but_v)
 	match nom:
 		"debout":
 			_but_v[Corps.BP] += Vector3(0.002 * sin(o), 0.0012 * sin(o + 1.2), 0)
@@ -619,17 +665,14 @@ func _vise(t: float) -> void:
 		"assis", "toilette", "patte":
 			_but_f[Corps.SP] += 0.5 * sin(o)
 			_but_f[Corps.SP + 3] += 0.6 * sin(o)
-			# le bout de la queue se soulève et se repose
-			_but_v[Corps.QUEUE + 5].y += 0.09 + 0.10 * sin(o)
-			_but_v[Corps.QUEUE + 6] += Vector3(0.28 * sin(o + 1.2), 0.33 + 0.33 * sin(o - 0.6), 0)
+			_but_v[Corps.QUEUE + 5].y += 0.09
+			_but_v[Corps.QUEUE + 6].y += 0.20
 		"couche":
 			_but_f[Corps.SP] += 0.5 * sin(o)
 			_but_f[Corps.SP + 3] += 0.5 * sin(o)
 	match nom:
 		"toilette":
-			var l := maxf(0.0, sin(TAU * 1.2 * t))
-			_but_v[Corps.COTE + Corps.PAUME].y += 0.005 * l
-			_but_f[Corps.TETE] -= 9.0 * l
+			gestes.toilette(t, _but_f, _but_v, _dt)
 		"patte":
 			var w := sin(TAU * 2.0 * clampf((t - 0.24) / 0.93, 0.0, 1.0))
 			_but_v[Corps.PAUME] += Vector3(-0.036 * w, -0.032 * w, 0.010 * absf(w))
@@ -889,7 +932,7 @@ func _replace(delta: float) -> void:
 			continue
 		var e := (
 			_plat(_au_sol(_but_v[APPUIS[i]]) - _sol[i])
-			+ 0.05 * absf(wrapf(cap - _sol_cap[i], -PI, PI))
+			+ 0.13 * absf(wrapf(cap - _sol_cap[i], -PI, PI))  # à l'arrêt, aucun pied de travers
 			+ tiree
 		)
 		if e > pire:
@@ -899,7 +942,7 @@ func _replace(delta: float) -> void:
 		_leve(qui)
 		_duree[qui] = clampf(0.18 + pire * 1.3, 0.2, 0.42)
 		_hausse[qui] = clampf(0.008 + pire * 0.10, 0.010, 0.026)
-		_ample[qui] = clampf(pire / 0.09, 0.25, 0.8)
+		_ample[qui] = clampf(pire / 0.14, 0.2, 0.55)
 
 
 ## Ramène chaque patte dans le repère du corps, avec le poignet et la cheville qui suivent.
@@ -959,6 +1002,13 @@ func _patte_avant(i: int, ici: Vector3, tourne: Basis, tient: float, delta: floa
 	pose += tourne * (dd - bout) * DOIGTS  # le bout des doigts reste posé, la paume se soulève
 	dd = bout
 	v[c + Corps.PAUME] = pose.lerp(neutre, 1.0 - tient)
+	# vue de face, la patte est d'un seul tenant : la main prolonge la ligne de l'épaule au pied
+	var epaule := corps.lieu[17 + 10 * i]
+	var haut := epaule.y - v[c + Corps.PAUME].y
+	_colonne = move_toward(_colonne, 1.0 if saut <= 0.0 else 0.0, delta * 2.5)
+	if haut > 0.05:
+		var pente := clampf((v[c + Corps.PAUME].x - epaule.x) / haut, -0.4, 0.4)
+		mm.x = lerpf(mm.x, -pente * mm.y, droite * tient * smoothstep(0.0, 1.0, _colonne))
 	_dirige(c + Corps.MAIN, c + Corps.MAINP, mm, tourne)
 	_dirige(c + Corps.DOIGT, c + Corps.DOIGTP, dd, tourne)
 	# quand la patte est de travers, tout le bras tourne un peu, pas seulement le poignet
@@ -1054,7 +1104,9 @@ func _appuis(delta: float) -> void:
 	var course := clampf(_selon(vitesse, 1) * part * 0.5, 0.06, 0.17)
 	for i in 4:
 		var p := inv * (_sol[i] - place)
-		_recul[i] = clampf((_but_v[APPUIS[i]].z - p.z) / course, -1.4, 1.4)
+		var recul := clampf((_but_v[APPUIS[i]].z - p.z) / course, -1.4, 1.4)
+		# quand il s'arrête pour s'asseoir, sa place change d'un coup : les épaules suivent en douceur
+		_recul[i] = lerpf(_recul[i], recul, 1.0 if nom == "marche" else 1.0 - exp(-delta * 6.0))
 		var poids := 0.0
 		if _etat[i] != LEVEE:
 			poids = 1.0

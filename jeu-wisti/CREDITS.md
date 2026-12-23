@@ -6,6 +6,8 @@
   Modifications : tête, corps, yeux, paupières, moustaches, squelette, animations et pelage refaits pour ressembler à Wisti.
 - **Salon** (meubles, plantes, parquet, plâtre, ciel) : [Poly Haven](https://polyhaven.com), licence CC0.
 - **Moteur** : Godot Engine 4.8, licence MIT.
+- Miaulements et roucoulements (`sons/miaou1` à `4`, `sons/rrr1` à `4`) : MBPL, Freesound, licence CC0, raccourcis pour le jeu.
+  Sons 668816, 668817, 668814, 668815 (miaulements) et 668820, 668824, 668821, 668823 (roucoulements).
 - Textures, ronronnement, décor, code : créés pour ce jeu.
 
 La mention du modèle est obligatoire : elle figure aussi dans le menu du jeu. Ne pas la retirer.

@@ -1,7 +1,7 @@
 shader_type spatial;
 // Pelage court et couché : la peau porte le dessin de chaque poil (pelage.png),
 // et des couches fines au-dessus donnent l'épaisseur.
-// TANGENT = sens du poil, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau.
+// TANGENT = sens du poil, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau (-1 : dans la bouche).
 render_mode blend_mix, depth_draw_opaque, cull_disabled, alpha_to_coverage; // les deux faces : dans un pli, la peau se retourne
 #include "res://shaders/poil.gdshaderinc"
 
@@ -16,6 +16,7 @@ uniform vec3 ballant = vec3(0.0); // le ventre suit les pas avec un temps de ret
 uniform sampler2D peau_photo : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // vrai pelage, A = confiance
 uniform float photo = 0.0;
 uniform float photo_clarte = 1.0;
+uniform float gueule = 0.0; // bouche ouverte : on voit le rose
 
 varying vec3 v_sens;
 varying vec3 f_sens;
@@ -27,6 +28,7 @@ varying float v_relief;
 varying float v_peau;
 varying float v_oreille;
 varying float v_photo;
+varying float f_clos;
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -34,7 +36,7 @@ void vertex() {
 	vec3 sens = normalize(TANGENT + sens_caresse * appui * 1.4);
 	v_long = COLOR.b * longueur;
 	v_nue = COLOR.a;
-	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde);
+	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * autour_du_visage(monde) * entre_cuisses(monde) * sous_la_queue(monde);
 	VERTEX += NORMAL * couche * v_long * epaisseur * (1.0 - 0.55 * appui);
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = (MODELVIEW_MATRIX * vec4(sens, 0.0)).xyz;
@@ -59,8 +61,11 @@ void fragment() {
 	vec3 poil = mix(racine, pointe, v_relief) * mix(0.70, 1.35, b.g);
 	vec3 peau = vec3(0.0120, 0.0108, 0.0112);
 	peau = mix(peau, vec3(0.115, 0.082, 0.076), smoothstep(0.15, 0.3, UV2.x));
-	peau = mix(peau, vec3(0.036, 0.0195, 0.0170), smoothstep(0.5, 0.65, UV2.x));
+	peau = mix(peau, vec3(0.074, 0.044, 0.040), smoothstep(0.5, 0.65, UV2.x));
 	peau = mix(peau, vec3(0.012, 0.010, 0.010), smoothstep(0.85, 0.95, UV2.x));
+	// l'intérieur de la bouche : rose sombre et humide, noir au fond
+	float bouche = smoothstep(0.2, 0.7, -UV2.x);
+	peau = mix(peau, mix(vec3(0.012, 0.008, 0.008), vec3(0.088, 0.026, 0.025), smoothstep(0.02, 0.25, gueule)), bouche);
 	ALBEDO = mix(poil, peau, v_peau);
 	float occ = mix(0.30, 1.0, v_relief) * v_creux * (FRONT_FACING ? 1.0 : 0.55); // un pli qui montre son envers : même poil, dans l'ombre
 	AO = mix(occ, v_creux, v_peau);
@@ -69,9 +74,16 @@ void fragment() {
 	SPECULAR = mix(0.0, 0.30, v_peau);
 	vec3 c = ciel_poil(t, n, VIEW, b.g, INV_VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
 	EMISSION = c * 0.068 * ambiance * clair * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
+	// fermée, la bouche est un trait noir ; ouverte, elle est humide
+	ROUGHNESS = mix(ROUGHNESS, mix(1.0, 0.62, smoothstep(0.02, 0.25, gueule)), bouche);
+	float clos = bouche * (1.0 - smoothstep(0.02, 0.25, gueule));
+	SPECULAR *= 1.0 - clos;
+	f_clos = 1.0 - 0.95 * clos;
+	AO *= 1.0 - 0.95 * clos;
+	EMISSION *= 1.0 - clos;
 	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, b.g) * occ * ambiance * clair * (1.0 - v_peau) * (FRONT_FACING ? 1.0 : 0.3);
 	vec4 ph = texture(peau_photo, UV);
-	v_photo = ph.a * photo;
+	v_photo = ph.a * photo * (1.0 - bouche);
 	// les poils se détachent un à un sur la photo, sans changer sa clarté moyenne ; de loin, ils se fondent
 	float poilu = 1.0 - clamp(niv * 0.30, 0.0, 0.85);
 	vec3 vrai = ph.rgb * photo_clarte * mix(0.90, mix(0.52, 1.10, v_relief) * mix(0.62, 1.55, b.g), poilu);
@@ -98,5 +110,5 @@ void light() {
 	r += vec3(0.90, 0.88, 0.88) * contre * 0.006;
 	vec3 h = normalize(LIGHT + VIEW);
 	float mat = pow(max(dot(NORMAL, h), 0.0), 22.0) * mix(0.014, 0.006, v_oreille);
-	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux), v_peau) * (1.0 - 0.60 * v_photo) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += mix(r, vec3(mat * v_creux * f_clos), v_peau) * (1.0 - 0.60 * v_photo) * ATTENUATION * LIGHT_COLOR;
 }

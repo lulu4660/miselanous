@@ -56,6 +56,8 @@ for v,mi_,po in(("T",0,.30),("T",1,.30),("E",0,.62),("A",0,.55),("E",1,.45),("A"
     lc=np.log(C_+1e-3); a_,b_2=np.median(lf_[m],0),np.median(lc[m],0); k_=np.clip(np.std(lf_[m].mean(1))/np.std(lc[m].mean(1)),.6,1.25); C_=np.exp((lc-b_2)*k_+a_)-1e-3; y_=C_.mean(1,keepdims=True); C_=y_+(C_-y_)*.45+y_*(np.exp(a_)/np.exp(a_).mean()-1)*.55   # teinte ramenée à celle de la photo de face
     w_=W_*po*(cen if mi_ or v=="T" else 1); print(v,"miroir" if mi_ else "","commun",int(m.sum()),"contraste",round(float(k_),2),"apport",round(float((w_>fort).mean()),3)); fort=np.maximum(fort,w_); num+=C_*(w_**4)[:,None]; s+=w_**4
 col=np.clip(num/np.maximum(s,1e-12)[:,None],0,1)
+# son poil est mat, noir un peu brun : les reflets froids et les mèches qui brillent sur les photos viennent de la pièce, pas de lui
+y_=col.mean(1,keepdims=True); med_=np.median(y_[s>0]); fort_=np.maximum(y_/med_,1e-4); fort_=np.where(fort_>1.25,1.25*(fort_/1.25)**.62,fort_); col=(y_+(col-y_)*.40)*np.array([1.05,.99,.95])*(fort_*med_/np.maximum(y_,1e-6))
 col*=lisere[:,None]; al=np.clip(s**(1/4)/.08,0,1); al*=1-np.clip((3.42-P[:,2])/.15,0,1)*np.clip((P[:,1]+3.66)/.14,0,1); fondu=np.clip((-P[:,1]-2.70)/.90,0,1); al*=fondu*fondu*(3-2*fondu)*np.clip((P[:,2]-3.02-.10*np.clip((np.abs(P[:,0])-.2)/.3,0,1))/.20,0,1)
 im=np.zeros((TX,TX,4)); im[ok,:3]=srgb(np.clip(col,0,1)); im[ok,3]=al
 # déborde un peu autour des îlots pour éviter les coutures

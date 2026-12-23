@@ -59,6 +59,11 @@ float sous_la_tete(vec3 monde) {
 	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * 0.85;
 }
 
+// Du visage au poitrail, la clarté du poil change peu à peu : pas de masque autour de la tête.
+float autour_du_visage(vec3 monde) {
+	return mix(0.50, 1.0, smoothstep(1.15, 3.0, distance(monde, tete_monde.xyz) / tete_monde.w));
+}
+
 // Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).
 uniform vec4 creux_haut = vec4(0.0, -9.0, 0.0, 0.0);
 uniform vec3 creux_bas = vec3(0.0, -9.0, 0.0);

@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_lambert_wrap;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D lumiere : filter_linear, repeat_disable;
 uniform float couche = 0.0;
+uniform float dessous = 0.0; // 1 : des touffes le recouvrent
 uniform sampler2D brins : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 v_sol;
 varying vec3 v_monde;
@@ -12,7 +13,7 @@ float hasard(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5453
 
 void vertex() {
 	v_sol = VERTEX.xz;
-	VERTEX.y += couche * 0.022;
+	VERTEX.y += couche * mix(0.022, 0.013, dessous);
 	VERTEX.xz += vec2(sin(VERTEX.x * 31.0 + VERTEX.z * 17.0), cos(VERTEX.z * 27.0 - VERTEX.x * 13.0)) * 0.006 * couche * couche;
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -23,7 +24,7 @@ void fragment() {
 	if (couche > 0.0 && b.r < couche * 0.95) discard;
 	vec2 bord = vec2(0.86, 0.72) - abs(v_sol);
 	if (min(bord.x, bord.y) < (doux - 0.5) * 0.03) discard;
-	vec2 c = v_sol * 5.2 + (doux - 0.5) * 0.35;
+	vec2 c = v_sol * 5.2 + (doux - 0.5) * mix(0.35, 0.12, dessous);
 	vec2 id = floor(c);
 	float h = hasard(id);
 	vec3 creme = vec3(0.72, 0.62, 0.48);
@@ -32,7 +33,7 @@ void fragment() {
 	vec3 sable = vec3(0.55, 0.42, 0.29);
 	vec3 rouille = vec3(0.42, 0.19, 0.09);
 	vec3 col = mod(id.x + id.y, 2.0) < 0.5 ? creme : (h < 0.35 ? brun : (h < 0.65 ? bleu : (h < 0.88 ? sable : rouille)));
-	col *= mix(0.80, 1.15, b.g) * mix(0.42, 1.0, couche);
+	col *= mix(0.80, 1.15, b.g) * mix(0.42, 1.0, couche) * mix(1.0, 0.62, dessous);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

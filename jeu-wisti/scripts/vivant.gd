@@ -18,6 +18,8 @@ var axes := [Vector3.BACK, Vector3.BACK]  ## direction de chaque pupille, monde 
 var dessus := [Vector3.UP, Vector3.UP]  ## haut de chaque œil, monde
 var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
 var traine := 0.0  ## vitesse à laquelle le corps tourne : la queue suit avec retard
+var couchee := 0.0  ## l'oreille droite, pliée par la patte quand il se lave
+var claque := 0.0  ## les oreilles quand il s'ébroue
 var pousse := Vector2.ZERO  ## la tête vient chercher la main (lacet, tangage)
 
 var _os := {}
@@ -131,9 +133,15 @@ func _process_modification_with_delta(delta: float) -> void:
 			_tic[k] = 1.0
 		var tic := sin(_tic[k] * PI) * 0.30
 		var pivote := signe * (oreilles_arriere * 0.55 + tic + 0.04 * sin(_t * 0.7 + k))
+		var plie := couchee * float(k)
+		pivote += signe * 0.55 * plie + 0.55 * claque
 		_tourne(
 			"oreille." + ("L" if k == 0 else "R"),
-			Basis(gb.y, pivote) * Basis(gb.x, -oreilles_arriere * 0.28)
+			(
+				Basis(gb.y, pivote)
+				* Basis(gb.x, -oreilles_arriere * 0.28 + 0.35 * plie)
+				* Basis(gb.z, -signe * (0.75 * plie + 0.30 * absf(claque)))
+			)
 		)
 	# queue : elle ondule, et traîne derrière quand le corps tourne
 	_lache = lerpf(_lache, clampf(traine, -2.5, 2.5), 1.0 - exp(-delta * 3.5))

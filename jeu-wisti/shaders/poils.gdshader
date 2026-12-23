@@ -61,7 +61,7 @@ void vertex() {
 	v_c = COLOR;
 	v_c.g = COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0;
 	v_uv = vec3(u, a, floor(UV.x));
-	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a) * entre_cuisses(monde) * sous_la_queue(monde);
+	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde) * autour_du_visage(monde), 1.0, v_ph.a) * entre_cuisses(monde) * sous_la_queue(monde);
 }
 
 void fragment() {
@@ -107,7 +107,7 @@ void fragment() {
 	vec3 vrai = v_ph.rgb * mix(0.72, 1.32, f_ton) * mix(0.60, 1.05, f_prof);
 	ALBEDO = mix(ALBEDO, vrai * 0.90 + teinte * 0.10, k);
 	EMISSION = mix(EMISSION, vrai * 0.66 * mix(1.0, clair, 0.6) + EMISSION * 0.12, k);
-	EMISSION += velu * (1.0 - 0.80 * k);
+	EMISSION += velu * (1.0 - 0.88 * smoothstep(0.02, 0.6, k)); // pas de liseré clair au bord de la joue
 }
 
 void light() {
@@ -121,8 +121,8 @@ void light() {
 	float large = eclat_poil(f_sens, f_norm, VIEW, LIGHT, d - 0.14, 14.0) * 0.0040;
 	// à contre-jour, la lumière traverse les poils du bord
 	float contre = pow(clamp(0.5 - 0.5 * dot(VIEW, LIGHT), 0.0, 1.0), 2.0) * pow(1.0 - abs(dot(f_norm, VIEW)), 2.0) * 0.014;
-	contre *= v_uv.z > 6.5 ? 0.35 : 1.0;
+	contre *= (v_uv.z > 6.5 ? 0.35 : 1.0) * (1.0 - 0.92 * smoothstep(0.02, 0.3, v_ph.a));
 	vec3 r = vec3(0.88, 0.95, 1.05) * net + vec3(1.0, 0.80, 0.64) * large;
 	r = r * enrobe + vec3(1.0, 0.72, 0.50) * contre * smoothstep(-0.45, 0.15, nl);
-	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.20 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += r * mix(0.25, 1.8, f_ton) * f_prof * v_occ * v_fin * brillance * (1.0 - 0.45 * v_ph.a) * ATTENUATION * LIGHT_COLOR;
 }

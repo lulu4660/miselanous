@@ -1,6 +1,6 @@
 class_name Corps
 extends RefCounted
-## Transforme une posture (41 nombres, 39 vecteurs) en os : dos, pattes par deux os, queue.
+## Transforme une posture (42 nombres, 39 vecteurs) en os : dos, pattes par deux os, queue.
 ## Même calcul que atelier/postures.py, mais en direct : on mélange, et chaque patte reste au sol.
 
 # nombres : angles en degrés
@@ -16,10 +16,10 @@ const TETE := 19  ## tête, dans le repère du monde : hauteur, côté, penchée
 const RT := 22  ## tout le corps roule (sur le dos)
 const OMO := 23  ## omoplates : 2 par côté
 const OREILLE := 27
-const CHAIR := 29  ## 7 formes de peau
-const APPUI := 36  ## pattes au sol : avant gauche, avant droite, arrière gauche, arrière droite
-const CENTRE := 40  ## 1 : la place du corps est celle de son milieu, 0 : celle du bassin
-const NF := 41
+const CHAIR := 29  ## 8 formes de peau
+const APPUI := 37  ## pattes au sol : avant gauche, avant droite, arrière gauche, arrière droite
+const CENTRE := 41  ## 1 : la place du corps est celle de son milieu, 0 : celle du bassin
+const NF := 42
 
 # vecteurs
 const BP := 0  ## déplacement du bassin
@@ -81,6 +81,7 @@ const NOMS := [
 	["oreille.R", 8],
 ]
 const MILIEU := 4  ## dos3 : le milieu du corps
+const EPAIS := [0.021, 0.021, 0.020, 0.019, 0.018, 0.016, 0.013]  ## la queue posée : rayon (m)
 
 var tour: Array[Basis] = []  ## rotation de chaque os depuis la pose de repos
 var lieu := PackedVector3Array()  ## tête de chaque os
@@ -95,6 +96,9 @@ var poignet := PackedFloat32Array([0.0, 0.0])  ## la main part derrière l'avant
 var doigts := PackedFloat32Array([0.0, 0.0])  ## les doigts s'ouvrent devant la main (degrés)
 var vrille := 0.0  ## part de la rotation de la main que l'avant-bras prend pour lui
 var glisse := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])  ## les omoplates coulissent (m)
+## Hauteur du sol sous chaque anneau de la queue, dans le repère du corps : elle s'y pose.
+var sol_queue := PackedFloat32Array([-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0])
+var bouts := PackedVector3Array()  ## bout de chaque anneau de la queue
 
 var _s: Skeleton3D
 var _id := PackedInt32Array()
@@ -234,9 +238,14 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 	_pose(8, roule * tourne(f[TETE + 1]) * leve(f[TETE]) * penche(f[TETE + 2]))
 	# chaque anneau de la queue tourne juste ce qu'il faut depuis le précédent
 	var avant := tour[1]
+	bouts.resize(7)
+	var bas := lieu[1] + tour[1] * _bras[9]
 	for i in 7:
 		var d := avant * _repos[9 + i].y
-		var but := v[QUEUE + i].normalized()
+		var long := _bras[10 + i].length() if i < 6 else 0.05
+		var but := _pose_au_sol(v[QUEUE + i].normalized(), bas, long, sol_queue[i] + EPAIS[i])
+		bas += but * long
+		bouts[i] = bas
 		var axe := d.cross(but)
 		var sinus := axe.length()
 		if sinus > 1e-5:
@@ -265,6 +274,23 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 	tension = maxf(maxf(tensions[0], tensions[1]), maxf(tensions[2], tensions[3]))
 
 
+## La queue ne traverse jamais le sol : l'anneau qui passerait dessous se couche dessus.
+static func _pose_au_sol(d: Vector3, de: Vector3, long: float, sol: float) -> Vector3:
+	var manque := sol - de.y - d.y * long
+	if manque <= -0.004:
+		return d
+	# un peu avant de toucher, elle commence déjà à s'arrondir
+	var y := clampf(
+		d.y + (manque + 0.004) ** 2 / (0.016 * long) if manque < 0.004 else d.y + manque / long,
+		-0.97,
+		0.97
+	)
+	var plat := Vector2(d.x, d.z)
+	plat = Vector2(0, -1) if plat.length() < 0.05 else plat.normalized()
+	plat *= sqrt(1.0 - y * y)
+	return Vector3(plat.x, y, plat.y)
+
+
 ## La main et les doigts, au bout de l'avant-bras qui vient d'être placé.
 func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
 	var g := COTE * k
@@ -278,8 +304,12 @@ func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
 		var d := m.rotated(_axe, -deg_to_rad(doigts[k]))
 		var q := _repere(main, dessus).get_rotation_quaternion()
 		var qd := _repere(doigt, dessus_doigt).get_rotation_quaternion()
-		q = q.slerp(_repere(m, m.cross(_axe)).get_rotation_quaternion(), w)
-		qd = qd.slerp(_repere(d, d.cross(_axe)).get_rotation_quaternion(), w)
+		# les doigts se replient par rapport à la main : pas de demi-tour par l'autre côté
+		var qm := _repere(m, m.cross(_axe)).get_rotation_quaternion()
+		var plie := qm.inverse() * _repere(d, d.cross(_axe)).get_rotation_quaternion()
+		var reste := q.inverse() * qd
+		q = q.slerp(qm, w)
+		qd = q * reste.slerp(plie, w)
 		main = q * Vector3.RIGHT
 		dessus = q * Vector3.UP
 		doigt = qd * Vector3.RIGHT
@@ -289,7 +319,10 @@ func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
 		var a := main.cross(_axe)
 		a = (a - main * a.dot(main)).normalized()
 		var b := (dessus - main * dessus.dot(main)).normalized()
-		var angle := clampf(atan2(a.cross(b).dot(main), a.dot(b)), -0.9, 0.9)
+		var angle := atan2(a.cross(b).dot(main), a.dot(b))
+		# au-delà de ce qu'un avant-bras peut tourner, il revient peu à peu : jamais de volte-face
+		if absf(angle) > 0.9:
+			angle = signf(angle) * 0.9 * (PI - absf(angle)) / (PI - 0.9)
 		tour[c + 2] = Basis(bras, angle * vrille) * tour[c + 2]
 	_vise(c + 3, main, dessus)
 	_vise(c + 4, doigt, dessus_doigt)

@@ -5,9 +5,12 @@ extends Node3D
 signal content(position: Vector3)
 
 const COUCHES_MAX := 4
-## Du plus léger au plus beau : couches fines sur la peau, puis paquets de mèches en volume.
 ## Chair de chaque posture (atelier/6b_chair.py) : le ventre s'étale, la cuisse se plie.
-const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte", "tapi"]
+const FORMES := ["assis", "couche", "ventre", "etire", "toilette", "patte", "tapi", "frotte"]
+const OUVERTE := 8  ## la forme d'après : la mâchoire qui descend
+## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
+const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
+const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
 ## Postures où il est par terre : il faut d'abord se relever.
 const COUCHEES := ["couche", "pain", "rond", "ventre"]
 ## Vitesses en m/s : un chat flâne, marche, trotte, galope.
@@ -38,7 +41,7 @@ var _jarre: ShaderMaterial
 var _meches: Array[MeshInstance3D] = []
 var _maille: MeshInstance3D
 var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
-var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _duree := 6.0
 var _cligne := 2.0
 var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
@@ -69,6 +72,11 @@ var _vise := 0.0  ## il a décidé de s'aplatir : il s'arrête, même si le plum
 var _plumeau_avant := Vector3.INF
 var _rampe := 0.0  ## 1 : il s'approche ventre à terre
 var _son: AudioStreamPlayer
+var _voix: AudioStreamPlayer
+var _bouche: Gueule
+var _ouverte := -1.0  ## la forme de la mâchoire, déjà donnée à la peau
+var _t_voix := 14.0  ## avant son prochain miaulement
+var _dernier_cri := ""
 
 
 func _ready() -> void:
@@ -87,6 +95,11 @@ func _ready() -> void:
 		_son.volume_db = -60.0
 		add_child(_son)
 		_son.play()
+	_voix = AudioStreamPlayer.new()
+	_voix.volume_db = -7.0
+	add_child(_voix)
+	_bouche = Gueule.new(squelette)
+	squelette.add_child(_bouche)
 	_applique()
 	# la forme de départ, sur la peau comme sur les poils
 	for m in _souples:
@@ -157,6 +170,7 @@ func pelage(n: int, paquets: int) -> void:
 		_meches[i].visible = i < paquets
 		for k in FORMES.size():
 			_meches[i].set_blend_shape_value(k, _poids[k])
+		_meches[i].set_blend_shape_value(OUVERTE, maxf(_ouverte, 0.0))
 	# moins de mèches : on les élargit pour couvrir pareil
 	_jarre.set_shader_parameter("finesse", [1.6, 1.2, 1.0][paquets - 1])
 	for i in _pelage.size():
@@ -212,6 +226,7 @@ func _process(delta: float) -> void:
 	_applique()
 	_chair()
 	_au_sol(delta)
+	_parle(delta)
 	_visage(delta)
 	var force := _caresse
 	for m in _pelage:
@@ -248,6 +263,44 @@ func _chair() -> void:
 			for m in _souples:
 				if m.visible:
 					m.set_blend_shape_value(i, but)
+	var g := snappedf(allure.gestes.gueule, 0.01)
+	if g != _ouverte:
+		_ouverte = g
+		for m in _souples:
+			m.set_blend_shape_value(OUVERTE, g)
+		_pelage[0].set_shader_parameter("gueule", g)
+	_bouche.regle(g, allure.gestes.langue, allure.gestes.courbe)
+
+
+# ---------------------------------------------------------------- voix
+
+
+## Un petit miaulement, très court ; la bouche s'ouvre avec le son.
+func miaule(doux := false) -> void:
+	if _voix.playing or etat in ["toilette", "saut", "rond"]:
+		return
+	var choix: Array = (ROUCOULES if doux else MIAOUS).filter(
+		func(n: String) -> bool: return n != _dernier_cri
+	)
+	_dernier_cri = choix.pick_random()
+	_voix.stream = load("res://sons/%s.wav" % _dernier_cri)
+	_voix.pitch_scale = randf_range(0.96, 1.07)
+	_voix.play()
+	# il roucoule la bouche fermée
+	if not doux:
+		allure.gestes.miaule(_voix.stream.get_length() / _voix.pitch_scale)
+	_t_voix = randf_range(28.0, 65.0)
+
+
+## De temps en temps, assis devant toi, il te réclame quelque chose.
+func _parle(delta: float) -> void:
+	_t_voix -= delta
+	if _t_voix > 0.0 or _joue() or _caresse > 0.1:
+		return
+	if etat in ["assis", "debout"] and etage == Lieux.SOL and allure.progres >= 1.0:
+		miaule(randf() < 0.25)
+	else:
+		_t_voix = 3.0
 
 
 # ---------------------------------------------------------------- décisions
@@ -304,7 +357,7 @@ func _cajole() -> void:
 		if allure.vitesse < 0.05:
 			va("debout", 0.5)
 	elif etat == "debout" and _temps_cajole > 2.5:
-		va("assis", 1.0)
+		va("assis", 1.3)
 	elif etat in ["assis", "debout"] and _temps_cajole > 5.0:
 		va("couche", 1.3)
 		_temps_cajole = 1.5
@@ -317,6 +370,9 @@ func _cajole() -> void:
 
 
 func _choisit() -> void:
+	# de temps en temps, il s'ébroue avant de passer à autre chose
+	if etat == "debout" and randf() < 0.12:
+		allure.gestes.fait("ebroue", 0.7)
 	# il ne quitte pas une position confortable d'un bond
 	if etat == "ventre":
 		_plan = [_pose("couche", 1.2, randf_range(4, 8))]
@@ -362,8 +418,8 @@ func _entreprend(quoi: String, vitesse: float) -> void:
 	_dernier = quoi
 	match quoi:
 		"toilette":
-			_plan.append(_pose("assis", 1.0, 0.8))
-			_plan.append(_pose("toilette", 0.7, randf_range(4, 8)))
+			_plan.append(_pose("assis", 1.3, 0.8))
+			_plan.append(_pose("toilette", 0.8, randf_range(10, 18)))
 			_plan.append(_pose("assis", 0.9, 1.5))
 		"folie":  # le petit quart d'heure de folie
 			for i in randi_range(3, 5):
@@ -388,11 +444,11 @@ func _vers_toi(vitesse: float) -> Array[Dictionary]:
 	)
 	var suite: Array[Dictionary] = [
 		{fais = "va", vers = devant, allure = vitesse, cap = "toi", queue = 1.0},
-		_pose("assis", 1.0, randf_range(5, 9)),
+		_pose("assis", 1.3, randf_range(5, 9)),
 	]
 	var r := randf()
 	if r < 0.35:
-		suite.append(_pose("toilette", 0.7, randf_range(4, 7)))
+		suite.append(_pose("toilette", 0.8, randf_range(9, 15)))
 		suite.append(_pose("assis", 0.9, randf_range(2, 4)))
 	elif r < 0.75:
 		suite.append(_pose("couche", 1.3, randf_range(6, 11)))
@@ -413,7 +469,7 @@ func _vers(lieu: String, vitesse: float) -> Array[Dictionary]:
 		suite.append({fais = "va", vers = l.ou, allure = vitesse, cap = l.cap, lieu = lieu})
 	match lieu:
 		"fenetre":  # il regarde dehors
-			suite.append(_pose("assis", 1.0, randf_range(9, 16)))
+			suite.append(_pose("assis", 1.3, randf_range(9, 16)))
 			if randf() < 0.4:
 				suite.append(_pose("pain", 1.4, randf_range(8, 14)))
 		"soleil":  # la sieste au chaud
@@ -436,7 +492,7 @@ func _vers(lieu: String, vitesse: float) -> Array[Dictionary]:
 			suite.append(_pose("rond", 1.8, randf_range(18, 32)))
 		"buffet":  # il surveille son royaume
 			suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
-			suite.append(_pose("assis", 1.1, randf_range(9, 15)))
+			suite.append(_pose("assis", 1.35, randf_range(9, 15)))
 			if randf() < 0.35:
 				suite.append(_pose("pain", 1.4, randf_range(8, 14)))
 	return suite
@@ -479,6 +535,8 @@ func appelle(ou: int, point: Vector3) -> void:
 	oublie()
 	energie = maxf(energie, 0.6)
 	_dernier = ""
+	if _t_voix < 45.0 and randf() < 0.6:  # il répond quand on l'appelle
+		miaule(randf() < 0.5)
 	if ou == etage and ou != Lieux.SOL:
 		return
 	if etage != Lieux.SOL:
@@ -487,7 +545,7 @@ func appelle(ou: int, point: Vector3) -> void:
 		var p := lieux.accessible(point)
 		var vite := TROT if p.distance_to(position) > 1.3 else 0.75
 		_plan.append({fais = "va", vers = p, allure = vite, cap = "toi", queue = 1.0})
-		_plan.append(_pose("assis", 1.0, randf_range(7, 11)))
+		_plan.append(_pose("assis", 1.3, randf_range(7, 11)))
 	else:
 		_plan.append_array(_vers("fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
 
@@ -764,9 +822,7 @@ func _visage(delta: float) -> void:
 		lerpf(0.08, -0.34, smoothstep(0.1, 0.8, excitation))
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
-	if etat == "toilette":
-		ferme = 0.45
-	elif etat == "rond":
+	if etat == "rond":
 		ferme = 0.96
 	elif etat == "pain":
 		ferme = maxf(ferme, 0.50 + 0.25 * sin(_t * 0.3))
@@ -776,7 +832,12 @@ func _visage(delta: float) -> void:
 		ferme = 0.18 + 0.12 * sin(_t * 0.4)
 	if _joue():
 		ferme = -0.34
-	vivant.paupieres = lerpf(vivant.paupieres, ferme, 1.0 - exp(-delta * 3.5))
+	ferme = maxf(ferme, allure.gestes.yeux)
+	vivant.couchee = allure.gestes.oreille
+	vivant.claque = allure.gestes.ebroue
+	vivant.paupieres = lerpf(
+		vivant.paupieres, ferme, 1.0 - exp(-delta * (9.0 if allure.gestes.yeux > 0.1 else 3.5))
+	)
 	_cligne -= delta
 	if _cligne < 0.0:
 		_cligne = randf_range(2.2, 6.5)
@@ -799,7 +860,9 @@ func _visage(delta: float) -> void:
 	var tete := Vector4(crane.x, crane.y, crane.z, 0.056)
 	var genoux := (_os("jambe.L") + _os("jambe.R")) * 0.5
 	var talons := (_os("meta.L") + _os("meta.R")) * 0.5
-	var cuisses := Vector4(genoux.x, genoux.y, genoux.z, _poids[0] + _poids[4] + _poids[5])
+	var cuisses := Vector4(
+		genoux.x, genoux.y, genoux.z, _poids[0] + _poids[4] + _poids[5] + _poids[7]
+	)
 	# le pli sous la queue : juste derrière et sous son premier anneau
 	var croupe := squelette.global_transform.basis * Vector3(0, -0.018, -0.006)
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
