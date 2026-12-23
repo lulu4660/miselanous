@@ -189,7 +189,7 @@ func _vie_libre() -> void:
 		vus[chat.etat] = true
 		etages[chat.etage] = true
 		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0:
-			pres = minf(pres, Lieux._air(Vector2(chat.position.x, chat.position.z)))
+			pres = minf(pres, Lieux.air(Vector2(chat.position.x, chat.position.z)))
 		await get_tree().process_frame
 	print("      en 4 minutes : ", vus.keys(), " au plus près d'un meuble %.2f m" % pres)
 	_verifie("il vit sa vie", vus.size() >= 8)

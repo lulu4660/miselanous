@@ -33,7 +33,7 @@ void vertex() {
 	vec3 sens = normalize(TANGENT + sens_caresse * appui * 1.4);
 	v_long = COLOR.b * longueur;
 	v_nue = COLOR.a;
-	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * entre_cuisses(monde);
+	v_creux = mix(0.42, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde);
 	VERTEX += NORMAL * couche * v_long * epaisseur * (1.0 - 0.55 * appui);
 	VERTEX += NORMAL * souffle * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = (MODELVIEW_MATRIX * vec4(sens, 0.0)).xyz;

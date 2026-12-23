@@ -225,6 +225,7 @@ var _marche := 0.0  ## part des mouvements de marche dans le corps
 var _courbe := 0.0
 var _tasse := 0.0  ## il se baisse un peu quand une patte est tendue à fond
 var _chemin := PackedVector3Array()
+var _depuis := Vector3.ZERO  ## le début de la ligne qu'il suit
 var _allure := 0.6
 var _cap_final := INF
 var _saut := {}
@@ -395,6 +396,7 @@ static func _base(posture: String) -> Array:
 ## Suit un chemin (points au sol), à une vitesse en m/s, puis se tourne vers cap_final.
 func suit(chemin: PackedVector3Array, allure: float, cap_final := INF) -> void:
 	_chemin = chemin
+	_depuis = place
 	_allure = allure
 	_cap_final = cap_final
 
@@ -421,9 +423,15 @@ func reste() -> float:
 	return l
 
 
-## Le point du chemin un peu devant lui.
+## Le point du chemin un peu devant lui. S'il a débordé dans un virage, il revient sur sa ligne.
 func _devant(avance: float) -> Vector3:
 	var p := place
+	if not _chemin.is_empty():
+		var ligne := _chemin[0] - _depuis
+		ligne.y = 0.0
+		var long2 := ligne.length_squared()
+		if long2 > 1e-4:
+			p = _depuis + ligne * clampf((place - _depuis).dot(ligne) / long2, 0.0, 1.0)
 	for q in _chemin:
 		var l := Vector2(q.x - p.x, q.z - p.z).length()
 		if l >= avance:
@@ -475,6 +483,7 @@ func _avance(delta: float) -> void:
 	var ecart := 0.0
 	if not _chemin.is_empty():
 		while _chemin.size() > 1 and _plat(_chemin[0] - place) < 0.07 + 0.05 * vitesse:
+			_depuis = _chemin[0]
 			_chemin.remove_at(0)
 		var l := reste()
 		var d := _devant(0.13 + 0.16 * vitesse) - place
@@ -483,6 +492,10 @@ func _avance(delta: float) -> void:
 		# demi-tour : il tourne presque sur place, puis repart
 		veut *= lerpf(1.0, 0.16, smoothstep(0.5, 1.5, absf(ecart)))
 		veut = minf(veut, 2.6 / maxf(absf(ecart) * 4.0, 0.4) + 0.15)
+		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
+		if place.y < 0.05 and absf(ecart) > 0.15:
+			var nez := place + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
+			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, Lieux.air(Vector2(nez.x, nez.z))))
 		if l < 0.035 or (l < 0.10 and absf(ecart) > 1.2):
 			_chemin.clear()
 			veut = 0.0
@@ -721,12 +734,13 @@ func _cadence(delta: float, agite: float) -> void:
 		var ecart := wrapf(veut - _u[i], -0.5, 0.5)
 		var a := appui + (0.02 + 0.09 * galop() if i > 1 else -0.01)
 		var avance := delta / duree * (1.0 + clampf(ecart * 4.0, -0.55, 0.9))
-		if _etat[i] == LEVEE:  # même en retard, une patte ne traverse pas l'air en un éclair
-			avance = minf(avance, delta * (1.0 - a) / 0.17)
+		if _etat[i] == LEVEE:  # en l'air, ni un éclair pour rattraper son rang, ni un ralenti
+			avance = clampf(avance, delta * (1.0 - a) / 0.36, delta * (1.0 - a) / 0.17)
 		_u[i] += avance
 		if _etat[i] != LEVEE:
 			# trop tendue, ou son tour est venu : elle se lève
-			if _u[i] >= a or (corps.tensions[i] > 0.996 and _u[i] > a * 0.5):
+			var bout: float = corps.tensions[i]
+			if _u[i] >= a or bout > 1.03 or (bout > 0.996 and _u[i] > a * 0.5):
 				_u[i] = maxf(_u[i], a)
 				_leve(i)
 			else:

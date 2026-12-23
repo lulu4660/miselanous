@@ -62,6 +62,11 @@ var _t_regard := 0.0
 var _t := 0.0
 var _repos_patte := 0.0
 var _affut := 0.0  ## depuis combien de temps il guette le plumeau
+var _sous_le_nez := 0.0  ## depuis quand le plumeau est à portée de patte (négatif : parti)
+var _file := 0.0  ## vitesse du plumeau, en m/s
+var _coups := 0  ## coups de patte donnés d'affilée
+var _vise := 0.0  ## il a décidé de s'aplatir : il s'arrête, même si le plumeau bouge encore
+var _plumeau_avant := Vector3.INF
 var _rampe := 0.0  ## 1 : il s'approche ventre à terre
 var _son: AudioStreamPlayer
 
@@ -593,6 +598,10 @@ func _vers_camera(de: Vector3) -> float:
 func _chasse(delta: float) -> void:
 	excitation = maxf(excitation, 0.75)
 	allure.queue_haute = 0.0
+	if _plumeau_avant.is_finite():
+		var saut := plumeau.distance_to(_plumeau_avant) / maxf(delta, 0.001)
+		_file = lerpf(_file, saut, 1.0 - exp(-delta * 5.0))
+	_plumeau_avant = plumeau
 	if etat in COUCHEES:
 		if allure.progres >= 1.0:
 			va("couche" if etat in ["ventre", "rond"] else "debout", 0.8)
@@ -612,10 +621,14 @@ func _chasse(delta: float) -> void:
 	var angle := absf(angle_difference(rotation.y, cap))
 	if etat == "tapi":
 		_affut += delta
-		if dist < 0.32 or dist > 1.3:
+		# prêt depuis assez longtemps, ou la proie lui passe sous le nez : il bondit
+		var pret := _affut > 1.1 and dist > 0.40
+		if allure.progres >= 1.0 and dist < 0.52:
+			pret = true
+		if dist < 0.22 or dist > 1.3:
 			va("debout", 0.35)
 			_repos_patte = 0.3
-		elif _affut > 1.1 and angle < 0.5 and dist > 0.40:
+		elif pret and angle < 0.9:  # au besoin, il se tourne en l'air
 			_affut = 0.0
 			etat = "saut"
 			# il retombe les pattes sur le plumeau
@@ -627,21 +640,26 @@ func _chasse(delta: float) -> void:
 			}
 			_etape.parti = true
 			allure.saute(_etape.vers, cap, true)
-		elif angle > 0.7:
+		elif angle > 1.3:
 			va("marche", 0.3)
+			_repos_patte = 0.4
 		return
-	if dist > 0.46 or angle > 0.9:
-		if etat == "assis" and _repos_patte > 0.0:
+	# assis, il suit d'abord des yeux : il ne se relève pas au premier écart
+	var a_portee := dist <= 0.46 and angle <= 0.9
+	if etat == "assis":
+		a_portee = dist <= 0.60 and angle <= 1.2
+	_sous_le_nez = maxf(_sous_le_nez, 0.0) + delta if a_portee else minf(_sous_le_nez, 0.0) - delta
+	if not a_portee:
+		if etat == "assis" and (_repos_patte > 0.0 or _sous_le_nez > -0.4 or allure.temps < 1.6):
 			return
 		if etat != "marche":
 			va("marche", 0.4)
 		# assez près et bien en face : il s'aplatit et vise
-		if dist < 1.05 and dist > 0.45 and angle < 0.3 and _repos_patte < 0.0:
-			allure.stoppe()
-			if allure.vitesse < 0.12:
-				_affut = 0.0
-				_repos_patte = randf_range(2.5, 5.0)
-				va("tapi", 0.35)
+		if dist < 1.05 and dist > 0.40 and angle < 0.7 and _repos_patte < 0.0:
+			_vise = 0.7
+		_vise -= delta
+		if _vise > 0.0 and _repos_patte < 0.0:
+			_s_aplatit()
 			return
 		var but := p - v.normalized() * 0.30 if dist > 0.35 else position
 		# loin, il fonce ; à portée de bond, il rampe
@@ -653,12 +671,30 @@ func _chasse(delta: float) -> void:
 	else:
 		allure.stoppe()
 		if etat in ["marche", "debout"]:
-			if allure.vitesse < 0.05:
+			# il ne s'assoit que si le plumeau se calme sous son nez
+			if allure.vitesse < 0.05 and _sous_le_nez > 0.5 and _file < 0.45:
 				va("assis", 0.6)
 				_repos_patte = 0.5
+			elif _file >= 0.45 and dist > 0.30 and _repos_patte < 0.0:
+				_s_aplatit()
 		elif etat == "assis" and allure.progres >= 1.0 and _repos_patte < 0.0:
+			# quelques coups de patte, puis il se couche en affût pour bondir
+			if _coups >= 2 and dist > 0.30 and randf() < 0.5:
+				_s_aplatit()
+				return
+			_coups += 1
 			va("patte", 0.24)
 			_repos_patte = randf_range(1.7, 3.0)
+
+
+func _s_aplatit() -> void:
+	allure.stoppe()
+	if allure.vitesse < 0.12:
+		_affut = randf_range(-0.4, 0.4)  # parfois il hésite, parfois non
+		_repos_patte = randf_range(1.8, 4.0)
+		_vise = 0.0
+		_coups = 0
+		va("tapi", 0.35)
 
 
 # ---------------------------------------------------------------- expression
@@ -764,8 +800,12 @@ func _visage(delta: float) -> void:
 	var genoux := (_os("jambe.L") + _os("jambe.R")) * 0.5
 	var talons := (_os("meta.L") + _os("meta.R")) * 0.5
 	var cuisses := Vector4(genoux.x, genoux.y, genoux.z, _poids[0] + _poids[4] + _poids[5])
+	# le pli sous la queue : juste derrière et sous son premier anneau
+	var croupe := squelette.global_transform.basis * Vector3(0, -0.018, -0.006)
+	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	for m: ShaderMaterial in _pelage + ([_jarre] as Array[ShaderMaterial]):
 		m.set_shader_parameter("souffle", souffle)
+		m.set_shader_parameter("queue_monde", pli)
 		m.set_shader_parameter("tete_monde", tete)
 		m.set_shader_parameter("creux_haut", cuisses)
 		m.set_shader_parameter("creux_bas", talons)

@@ -60,7 +60,7 @@ void vertex() {
 	v_c = COLOR;
 	v_c.g = COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0;
 	v_uv = vec3(u, a, floor(UV.x));
-	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a) * entre_cuisses(monde);
+	v_occ = mix(0.42, 1.0, smoothstep(0.20, 0.90, COLOR.a)) * mix(sous_la_tete(monde), 1.0, v_ph.a) * entre_cuisses(monde) * sous_la_queue(monde);
 }
 
 void fragment() {

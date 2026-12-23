@@ -68,3 +68,9 @@ float entre_cuisses(vec3 monde) {
 	float e = distance(monde, creux_haut.xyz + d * t);
 	return 1.0 - creux_haut.w * 0.88 * (1.0 - smoothstep(0.034, 0.066, e));
 }
+
+// Sous la base de la queue, le pli reste dans l'ombre même quand la queue part sur le côté.
+uniform vec3 queue_monde = vec3(0.0, -9.0, 0.0);
+float sous_la_queue(vec3 monde) {
+	return mix(0.22, 1.0, smoothstep(0.012, 0.036, distance(monde, queue_monde)));
+}

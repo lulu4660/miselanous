@@ -19,6 +19,7 @@ func _ready() -> void:
 	avant.resize(4)
 	var pose := [false, false, false, false]
 	var glisse := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var pied: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	var pire_glisse := 0.0
 	var glisses := 0
 	var pas := 0
@@ -59,7 +60,7 @@ func _ready() -> void:
 					)
 				)
 		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0 and chat.allure.vitesse > 0.1:
-			serre = minf(serre, Lieux._air(Vector2(chat.position.x, chat.position.z)))
+			serre = minf(serre, Lieux.air(Vector2(chat.position.x, chat.position.z)))
 		if chat.allure.corps.tension > 1.02 and chat.allure.saut <= 0.0:
 			tendu += 1
 		for k in 4:
@@ -82,7 +83,8 @@ func _ready() -> void:
 							]
 						)
 					)
-				glisse[k] += dg
+				# l'écart avec l'endroit où elle s'est posée : la respiration va et vient, elle ne glisse pas
+				glisse[k] = maxf(glisse[k], Vector2(b.x - pied[k].x, b.z - pied[k].z).length())
 			else:
 				if glisse[k] > 0.004:
 					glisses += 1
@@ -98,6 +100,7 @@ func _ready() -> void:
 							)
 						)
 				glisse[k] = 0.0
+				pied[k] = b
 			pose[k] = posee
 			avant[k] = b
 		for i in n:

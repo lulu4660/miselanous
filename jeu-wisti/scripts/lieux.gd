@@ -75,7 +75,7 @@ func _init() -> void:
 	for y in CASES.y:
 		for x in CASES.x:
 			var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
-			var d := _air(p)
+			var d := air(p)
 			if d < LARGEUR:
 				_carte.set_point_solid(Vector2i(x, y))
 			else:
@@ -86,7 +86,7 @@ func _init() -> void:
 
 
 ## Distance au premier obstacle.
-static func _air(p: Vector2) -> float:
+static func air(p: Vector2) -> float:
 	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
 	for r in CARRES:
 		var q := p.clamp(r.position, r.end)
@@ -97,7 +97,7 @@ static func _air(p: Vector2) -> float:
 
 
 static func libre(p: Vector3) -> bool:
-	return _air(Vector2(p.x, p.z)) >= LARGEUR
+	return air(Vector2(p.x, p.z)) >= LARGEUR
 
 
 func _case(p: Vector2) -> Vector2i:
@@ -124,7 +124,7 @@ func _case(p: Vector2) -> Vector2i:
 ## Le point libre le plus proche.
 func accessible(p: Vector3) -> Vector3:
 	var q := Vector2(p.x, p.z)
-	if _air(q) >= LARGEUR:
+	if air(q) >= LARGEUR:
 		return Vector3(p.x, 0, p.z)
 	var c := _carte.get_point_position(_case(q))
 	return Vector3(c.x, 0, c.y)
@@ -159,7 +159,7 @@ func _voit(a: Vector2, b: Vector2) -> bool:
 		var p := a.lerp(b, float(i) / n)
 		# les deux bouts peuvent être tout près d'un meuble : il y va, ou il en vient
 		var bord := minf(p.distance_to(a), p.distance_to(b))
-		if _air(p) < LARGEUR * (0.35 if bord < 0.25 else 1.0):
+		if air(p) < LARGEUR * (0.35 if bord < 0.25 else 1.0):
 			return false
 	return true
 
