@@ -18,5 +18,9 @@ def poids(V,E,W,nm):
     cou=(1-smooth(-V[:,1],2.95,3.15)*(V[:,2]>3.1)); W=lisse(W,(V[:,2]>.55)*cou*.6,30)
     W=lisse(W,smooth(V[:,2],1.35,1.7)*(1-smooth(-V[:,1],2.75,3.0)*(V[:,2]>3.0))*(1-smooth(V[:,1],2.05,2.35))*.6,60)      # épaules et hanches
     W=lisse(W,smooth(V[:,1],-.1,.4)*(1-smooth(V[:,1],1.9,2.1))*smooth(V[:,2],.9,1.25)*(1-smooth(V[:,2],2.4,2.8))*.6,GENOU)
+    # le ventre pend sous le dos : les pattes le frôlent en marchant, elles ne le tirent presque pas
+    pat=[i for i,k in enumerate(nm) if k.startswith(("epaule","avantbras","main","cuisse","jambe","meta"))]; y,z=V[:,1],V[:,2]
+    m=(1-smooth(np.abs(V[:,0]),.60,.82))*(1-smooth(z,1.95,2.45))*smooth(z,1.25,1.45)*smooth(y,-1.40,-1.10)*(1-smooth(y,.35,.75)); l=W[:,pat].sum(1); l2=l+m*(smooth(l,.52,.94)-l); tr=np.maximum(1-l,1e-6)
+    aut=[i for i in range(len(nm)) if i not in pat]; ok=(1-l)>.02; l2=np.where(ok,l2,l); W[:,pat]*=(l2/np.maximum(l,1e-6))[:,None]; W[:,aut]*=((1-l2)/tr)[:,None]; W=lisse(W,m*.5,14)
     s=-np.sort(-W,1)[:,4:5]; W=np.maximum(W-s,0); return W/W.sum(1)[:,None]
 GENOU=80
