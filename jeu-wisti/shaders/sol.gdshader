@@ -15,8 +15,8 @@ void fragment() {
 	ALBEDO = texture(couleur, uv).rgb;
 	NORMAL_MAP = texture(relief, uv).rgb;
 	NORMAL_MAP_DEPTH = 0.7;
-	ROUGHNESS = clamp(texture(brillant, uv).r * 0.75, 0.18, 1.0);
-	SPECULAR = 0.45;
+	ROUGHNESS = clamp(texture(brillant, uv).r * 0.95, 0.40, 1.0); // assez mat pour que le soleil n'y fasse pas une tache blanche
+	SPECULAR = 0.17;
 	float o = ombre_douce(v_monde);
 	IRRADIANCE = vec4(decode(texture(lumiere, vec2(m.x / 4.8, 1.0 - m.y / 4.6)).rgb) * o, 1.0);
 	AO = mix(0.4, 1.0, o);

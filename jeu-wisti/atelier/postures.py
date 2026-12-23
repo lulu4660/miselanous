@@ -109,3 +109,27 @@ def f_ventre(t):      # sur le dos, pattes en l'air (photo du tapis)
         d["jar"+S]=(x*.66,1.30+m*.6,2.10); d["genouW"+S]=(x*.55,-.70,.75); d["pied"+S]=(x*.68,.52+m,2.46); d["tpole"+S]=(0,.35,1); d["orteil"+S]=(x*.03,-.42,.09); d["opole"+S]=(0,-.1,-1)
     d["qW"]=((.1,.95,-.40),(.25,.95,-.20),(.5,.85,-.05),(.75,.6,0),(.9,.3,.02+.05*s2(t)),(.9,.1,.05+.15*s2(t)),(.8,-.1,.1+.25*s2(t,-.1))); d["qpole"]=(0,-.05,-1); return d
 ANIMS=dict(debout=(f_debout,4,True,4),assis=(f_assis,4,True,4),couche=(f_couche,4,True,4),marche=(f_marche,1.0,True,1),etire=(f_etire,3.4,False,3),toilette=(f_toilette,5,False,2),patte=(f_patte,1.5,False,1),ventre=(f_ventre,3.2,True,3))
+# ---------------- POSES CALCULÉES EN DIRECT DANS LE JEU (8_poses.py) ----------------
+MARCHE=dict(DEBOUT,bp=(0,-.02,-.09),b=-1,cou=(-14,-4),teteW=(-5,0,0),avL=(.27,-2.10,.52),avR=(-.27,-2.10,.52),piedL=(.24,1.80,.18),piedR=(-.24,1.80,.18),jarL=(.28,2.08,1.02),jarR=(-.28,2.08,1.02),q=(-10,-4,2,2,2,-6,-10))
+def cote(d,**k):      # mêmes valeurs à gauche et à droite : la première coordonnée change de signe
+    for n,v in k.items():
+        for S,s in(("L",1),("R",-1)): d[n+S]=(s*v[0],*v[1:]) if len(v)==3 else v
+    return d
+# ramassé : avant un saut, à la réception, à l'affût. Les omoplates dépassent du dos.
+TAPI=cote(dict(DEBOUT,bp=(0,.02,-1.14),b=-3,sp=(1,3,1,-2),cou=(-14,-8),teteW=(0,0,0),q=(-34,-14,14,16,8,2,0)),av=(.34,-2.18,.50),coude=(.60,1,.30),omo=(-4,4),jar=(.40,1.72,.60),pied=(.36,1.30,.18),genou=(.34,-1,.35),orteil=(.03,-.44,-.11))
+# en l'air : pattes arrière tendues derrière, pattes avant repliées (allure.gd les fait passer devant)
+VOL=cote(dict(DEBOUT,bp=(0,0,-.90),b=0,sp=(2,2,1,0),cou=(-14,-6),teteW=(0,0,0),q=(-16,-8,-2,0,2,4,4)),av=(.26,-2.70,.78),main=(0,.20,-.33),mpole=(0,-1,-.6),doigt=(0,-.12,-.31),coude=(.10,1,-.3),omo=(4,0),jar=(.32,2.72,.70),pied=(.32,3.35,.12),orteil=(0,-.05,-.45),opole=(0,-1,.1),genou=(.12,-1,.1))
+# le pain : couché, pattes avant pliées sous la poitrine
+PAIN=cote(dict(COUCHE,cou=(2,12)),av=(.30,-2.46,.24),main=(-.10,.34,-.06),mpole=(0,-.1,1),doigt=(-.05,.32,-.02),dpole=(0,0,1),coude=(.30,1,-.5),omo=(-10,0))
+# en rond : dos courbé vers sa gauche, la tête contre les pattes arrière, la queue qui referme le cercle
+def rond():
+    d=dict(COUCHE); d.update(b=12,by=-72,br=-50,sp=(-16,-13,-8,-6),sy=(30,31,31,30),sr=(7,7,7,6),cou=(-30,-26),couy=(26,24),teteW=(-20,150,26),bp=(-.45,.05,-2.45))
+    c=lambda x,y,z: (x,y,z)
+    d.update(avL=c(1.35,-1.05,.26),avR=c(1.25,-1.42,.18),mainL=(.20,.33,-.05),mainR=(.30,.24,-.03),doigtL=(.10,.32,-.03),doigtR=(.20,.26,-.03),mpoleL=(0,0,1),mpoleR=(0,0,1),coudeL=(-.4,-1,-.4),coudeR=(-1,-.4,-.4),omoL=(-6,0),omoR=(-2,0))
+    d.update(jarL=c(1.05,.98,.34),jarR=c(.80,1.30,.17),piedL=c(1.80,.45,.20),piedR=c(1.62,.80,.15),genouL=(-.2,-1,.5),genouR=(-.2,-1,-.1),orteilL=(.36,-.25,-.05),orteilR=(.40,-.18,-.05),tpoleL=(-.3,.05,-1),tpoleR=(-.3,.05,-1))
+    d["qW"]=((.40,.75,-.62),(.90,.35,-.48),(1,-.05,-.22),(.85,-.55,-.04),(.40,-.92,0),(-.05,-1,0),(-.55,-.83,.06)); return d
+# le nez au sol
+RENIFLE=dict(MARCHE,bp=(0,-.02,-.16),b=-6,sp=(-5,-4,-3,0),cou=(-44,-24),teteW=(-38,0,0),q=(-6,0,4,4,2,-4,-8))
+# griffes dans le tapis : l'avant baissé, l'arrière haut, il tire une patte après l'autre
+GRATTE=mix(f_etire(.5),TAPI,.22); GRATTE.update(b=-17,cou=(6,10),teteW=(4,0,0))
+AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couche=1)),rond=(rond(),dict(couche=.15),(0,0,0,0)),renifle=(RENIFLE,),gratte=(GRATTE,dict(etire=.7)))      # nom : (posture, chair, pattes au sol)

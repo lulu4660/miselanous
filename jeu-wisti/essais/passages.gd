@@ -18,11 +18,12 @@ func _ready() -> void:
 	var rangs: Array[Image] = []
 	for passage in args.slice(1):
 		var p := passage.split(">")
-		chat.position = Vector3.ZERO
-		chat.rotation.y = 0.0
-		chat.va(p[0], 0.0)
+		chat.etat = p[0]
+		chat.place(Vector3.ZERO, 0.0)
 		await _tourne(50, chat)
-		chat.va(p[1])
+		chat.va(p[1], 0.7)
+		if p[1] == "marche":
+			chat.allure.suit(PackedVector3Array([Vector3(0, 0, 1.0)]), Chat.MARCHE)
 		var n := 0
 		for q: int in QUAND:
 			await _tourne(q - n - 1, chat)

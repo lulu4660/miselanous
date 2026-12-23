@@ -61,21 +61,21 @@ void fragment() {
 	peau = mix(peau, vec3(0.036, 0.0195, 0.0170), smoothstep(0.5, 0.65, UV2.x));
 	peau = mix(peau, vec3(0.012, 0.010, 0.010), smoothstep(0.85, 0.95, UV2.x));
 	ALBEDO = mix(poil, peau, v_peau);
-	float occ = mix(0.30, 1.0, v_relief) * v_creux * (FRONT_FACING ? 1.0 : 0.10); // un pli qui montre son envers reste noir
+	float occ = mix(0.30, 1.0, v_relief) * v_creux * (FRONT_FACING ? 1.0 : 0.55); // un pli qui montre son envers : même poil, dans l'ombre
 	AO = mix(occ, v_creux, v_peau);
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = mix(0.80, 0.55, v_peau);
 	SPECULAR = mix(0.0, 0.30, v_peau);
 	vec3 c = ciel_poil(t, n, VIEW, b.g, INV_VIEW_MATRIX) * mix(0.18, 2.1, b.g * b.g) * occ;
-	EMISSION = c * 0.068 * ambiance * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
-	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, b.g) * occ * ambiance * (1.0 - v_peau);
+	EMISSION = c * 0.068 * ambiance * clair * brillance * (1.0 - v_peau) + peau * v_peau * v_oreille * 0.16;
+	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, b.g) * occ * ambiance * clair * (1.0 - v_peau) * (FRONT_FACING ? 1.0 : 0.3);
 	vec4 ph = texture(peau_photo, UV);
 	v_photo = ph.a * photo;
 	// les poils se détachent un à un sur la photo, sans changer sa clarté moyenne ; de loin, ils se fondent
 	float poilu = 1.0 - clamp(niv * 0.30, 0.0, 0.85);
 	vec3 vrai = ph.rgb * photo_clarte * mix(0.90, mix(0.52, 1.10, v_relief) * mix(0.62, 1.55, b.g), poilu);
 	ALBEDO = mix(ALBEDO, vrai * 1.15 + poil * 0.16, v_photo); // la tête prend le soleil comme le corps
-	EMISSION = mix(EMISSION, vrai * 0.70 + EMISSION * 0.22, v_photo);
+	EMISSION = mix(EMISSION, vrai * 0.70 * mix(1.0, clair, 0.6) + EMISSION * 0.22, v_photo);
 	EMISSION += velu * (1.0 - 0.55 * v_photo);
 	BACKLIGHT = vec3(0.10, 0.035, 0.02) * v_peau * smoothstep(0.5, 0.65, UV2.x) * (1.0 - smoothstep(0.8, 0.9, UV2.x));
 	f_sens = t;

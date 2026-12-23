@@ -18,10 +18,10 @@ func _ready() -> void:
 	chat.automatique = false
 	for ligne in plans:
 		var a := ligne.split(",")
-		chat.position = Vector3.ZERO
-		chat.rotation.y = float(a[7]) if a.size() > 7 else 0.0
-		chat.va(a[1], 0.0)
-		chat.anim.seek(float(a[2]), true)
+		chat.etat = a[1]
+		chat.place(Vector3.ZERO, float(a[7]) if a.size() > 7 else 0.0)
+		for i in int(float(a[2]) * 60.0):
+			chat.allure.maj(1.0 / 60.0)
 		chat.plaisir = float(a[8]) if a.size() > 8 else 0.0
 		chat.excitation = float(a[9]) if a.size() > 9 else 0.0
 		var vise := Vector3(0, float(a[6]), 0.02)
@@ -45,7 +45,6 @@ func _ready() -> void:
 		if OS.has_environment("REGARD"):
 			var v := OS.get_environment("REGARD").split_floats(":")
 			chat._regard_libre = Vector3(v[0], v[1], v[2])
-		chat.anim.speed_scale = 0.0
 		chat.plumeau = Vector3.INF
 		if a.size() > 11:
 			var j := a[11].split_floats(":")

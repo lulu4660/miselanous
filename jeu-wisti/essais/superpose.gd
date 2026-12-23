@@ -11,8 +11,6 @@ func _ready() -> void:
 	var cameras: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var chat: Chat = s.chat
 	chat.automatique = false
-	chat.position = Vector3.ZERO
-	chat.rotation = Vector3.ZERO
 	s._bouton.visible = false
 	s._menu.visible = false
 	for n in s.get_children():
@@ -20,9 +18,8 @@ func _ready() -> void:
 			n.visible = false
 		elif n is WorldEnvironment:
 			n.environment.background_color = Color(0.0, 0.45, 0.75)
-	chat.va("assis", 0.0)
-	chat.anim.seek(1.0, true)
-	chat.anim.speed_scale = 0.0
+	chat.etat = "assis"
+	chat.place(Vector3.ZERO, 0.0)
 	chat.plumeau = Vector3.INF
 	for nom in args.slice(2):
 		var c: Dictionary = cameras[nom]

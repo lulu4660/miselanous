@@ -14,6 +14,14 @@ const ETAGES := [
 	[0, 3, 1440, 4, true],
 ]
 
+## Ce qui peut cacher Wisti (centre, rayon) : fauteuil, petite plante, grande plante, petite table.
+const CACHES: Array[Vector4] = [
+	Vector4(1.70, 0.52, -0.14, 0.56),
+	Vector4(0.50, 0.30, -1.42, 0.24),
+	Vector4(-1.86, 0.70, -1.40, 0.34),
+	Vector4(-2.05, 0.35, -0.45, 0.32),
+]
+
 var chat: Chat
 var piece: Piece
 var camera: Camera3D
@@ -26,6 +34,7 @@ var _lacet_voulu := 0.0
 var _tangage_voulu := 0.16
 var _elan := Vector2.ZERO  ## la vue continue un peu sur sa lancée quand le doigt se lève
 var _recul := 1.75
+var _bond := 0.0  ## 1 pendant un saut
 var _recul_voulu := 1.75
 var _vise := Vector3(0, 0.24, 0)
 var _doigts := {}
@@ -46,6 +55,14 @@ var _etincelles: CPUParticles3D
 var _bouton: Button
 var _menu: Menu
 var _flou: CameraAttributesPractical
+var _appui := 0.0  ## depuis quand le doigt est posé
+var _bouge := 0.0  ## de combien il a glissé
+var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
+var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
+var _suivi := Vector3.ZERO
+var _large := 0.0  ## elle prend un peu de recul quand il se déplace
+var _endroit := ""
+var _marque: MeshInstance3D
 
 
 func _ready() -> void:
@@ -53,8 +70,8 @@ func _ready() -> void:
 	piece = Piece.new()
 	add_child(piece)
 	chat = Chat.new()
-	add_child(chat)
 	chat.rotation.y = 0.35
+	add_child(chat)
 	camera = Camera3D.new()
 	camera.fov = 30.0
 	camera.near = 0.05
@@ -68,6 +85,7 @@ func _ready() -> void:
 	chat.content.connect(_sur_content)
 	_fait_plumeau()
 	_fait_etincelles()
+	_fait_marque()
 	_interface()
 	_menu = Menu.new()
 	add_child(_menu)
@@ -168,6 +186,25 @@ func _plume() -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 
+## Le rond qui s'ouvre au sol là où tu l'appelles.
+func _fait_marque() -> void:
+	var anneau := TorusMesh.new()
+	anneau.inner_radius = 0.075
+	anneau.outer_radius = 0.085
+	anneau.rings = 40
+	anneau.ring_segments = 6
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.96, 0.86, 0.85)
+	_marque = MeshInstance3D.new()
+	_marque.mesh = anneau
+	_marque.material_override = m
+	_marque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marque.visible = false
+	add_child(_marque)
+
+
 func _fait_etincelles() -> void:
 	_etincelles = CPUParticles3D.new()
 	_etincelles.emitting = false
@@ -264,6 +301,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		else:
 			_doigts.erase(e.index)
 			if _doigts.is_empty():
+				# un petit coup de doigt par terre ou sur un meuble : on l'appelle
+				if _mode == "tourne" and _appui < 0.35 and _bouge < 24.0:
+					_appelle(e.position)
 				_mode = ""
 				_dernier_point = Vector3.INF
 	elif e is InputEventScreenDrag:
@@ -276,7 +316,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		_doigts[e.index] = e.position
 		_ecran = e.position
+		_bouge += e.relative.length()
 		if _mode == "tourne":
+			_t_vue = 0.0
 			var geste := Vector2(-e.relative.x * 0.0032, e.relative.y * 0.0022)
 			_tourne_vue(geste)
 			_elan = _elan.lerp(geste * 60.0, 0.35)
@@ -294,6 +336,8 @@ func _tourne_vue(geste: Vector2) -> void:
 
 func _debut(p: Vector2) -> void:
 	_ecran = p
+	_appui = 0.0
+	_bouge = 0.0
 	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
 	if plumeau_actif:
@@ -304,7 +348,29 @@ func _debut(p: Vector2) -> void:
 		_mode = "tourne"
 
 
+func _appelle(p: Vector2) -> void:
+	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
+	if ou.is_empty():
+		return
+	chat.appelle(ou.etage, ou.point)
+	var cible: Vector3 = ou.point
+	if ou.etage == Lieux.SOL:
+		cible = chat.lieux.accessible(ou.point)
+		_marque.position = cible + Vector3(0, 0.012, 0)
+		var t := create_tween()
+		_marque.visible = true
+		_marque.scale = Vector3.ONE * 0.4
+		_marque.transparency = 0.0
+		t.set_parallel().tween_property(_marque, "scale", Vector3.ONE, 0.55).set_ease(
+			Tween.EASE_OUT
+		)
+		t.tween_property(_marque, "transparency", 1.0, 0.55)
+		t.chain().tween_callback(_marque.hide)
+
+
 func _process(delta: float) -> void:
+	_appui += delta
+	_t_vue += delta
 	_geste(delta)
 	_bouge_plumeau(delta)
 	if _mode != "tourne":
@@ -345,7 +411,7 @@ func _geste(delta: float) -> void:
 		)
 		if p != null:
 			_but_plumeau = p + Vector3(0, 0.05, 0)
-			_but_plumeau = _but_plumeau.clamp(Vector3(-0.75, 0.15, -0.6), Vector3(0.75, 0.85, 0.75))
+			_but_plumeau = _but_plumeau.clamp(Vector3(-1.5, 0.15, -1.1), Vector3(0.95, 0.85, 1.1))
 
 
 func _bouge_plumeau(delta: float) -> void:
@@ -361,18 +427,85 @@ func _bouge_plumeau(delta: float) -> void:
 	chat.plumeau = _pos_plumeau - Vector3(0, 0.07, 0)
 
 
+## La caméra suit Wisti comme quelqu'un qui le filme : en douceur, un peu en retard.
 func _place_camera(k: float) -> void:
 	var haut := 0.255
-	if chat.etat in ["couche", "ventre"]:
-		haut = 0.15
-	var corps := chat.position * Vector3(0.75, 0, 0.6) + Vector3(0, haut, 0.02)
+	if chat.etat in Chat.COUCHEES:
+		haut = 0.13
+	var but := chat.position + Vector3(0, haut, 0)
+	# elle regarde un peu devant lui quand il avance
+	but += chat.global_basis.z * chat.allure.vitesse * 0.75
+	if chat.etat in ["gratte", "etire", "renifle"]:
+		but += chat.global_basis.z * 0.10 - Vector3(0, 0.05, 0)
+	if chat.allure.saut > 0.0:  # et elle anticipe l'endroit où il va retomber
+		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
+	# un bond est bref : elle suit alors plus vivement, puis se calme
+	_bond = lerpf(
+		_bond, 1.0 if chat.allure.saut > 0.0 else 0.0, k * (2.5 if chat.allure.saut > 0.0 else 0.5)
+	)
+	k = minf(1.0, k * (1.0 + 1.6 * _bond))
+	_suivi = _suivi.lerp(but, k * 0.75) if k < 1.0 else but
 	# de près, on cadre son visage
 	var pres := 1.0 - smoothstep(0.85, 1.6, _recul)
-	_vise = _vise.lerp(corps.lerp(chat.visage(), pres * 0.85), k * 0.6)
+	_vise = _vise.lerp(_suivi.lerp(chat.visage(), pres * 0.85), minf(1.0, k * 1.6))
 	_recul = lerpf(_recul, _recul_voulu, k)
-	var dir := Vector3(sin(_lacet) * cos(_tangage), sin(_tangage), cos(_lacet) * cos(_tangage))
-	camera.look_at_from_position(_vise + dir * _recul, _vise)
+	var va_vite := smoothstep(0.15, 0.9, chat.allure.vitesse) + float(chat.etat == "saut")
+	# vu de côté, il est long : sur un écran étroit, il faut plus de recul
+	var profil := absf(chat.global_basis.z.cross(_dir(_lacet)).y)
+	var taille := get_viewport().get_visible_rect().size
+	var etroit := clampf(1.6 - 1.2 * taille.x / taille.y, 0.0, 1.0)
+	var allonge := 1.0 if chat.etat in Allure.DEBOUTS else 0.0
+	var veut := maxf(minf(va_vite, 1.0) * 0.35, 0.35 if plumeau_actif else 0.0)
+	veut += maxf(minf(va_vite, 1.0), allonge) * 1.05 * profil * etroit
+	_large = lerpf(_large, veut, k * 0.8)
+	_montre(k)
+	var recul := _recul + _large
+	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
+	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
 	met_au_point()
+
+
+func _dir(lacet: float) -> Vector3:
+	return Vector3(sin(lacet) * cos(_tangage), sin(_tangage), cos(lacet) * cos(_tangage))
+
+
+## Quand il s'installe, la vue glisse vers le bon angle, sauf si tu viens de la tourner.
+func _montre(k: float) -> void:
+	if chat.endroit != _endroit:
+		_endroit = chat.endroit
+		_t_vue = maxf(_t_vue, 3.0)
+	if _t_vue < 6.0 or _mode != "":
+		return
+	var vue := Vector2(clampf(_lacet_voulu, -0.55, 0.55), 0.16)
+	if Lieux.ENDROITS.has(_endroit):
+		vue = Lieux.ENDROITS[_endroit].vue
+	if chat.etat == "rond":  # d'un peu plus haut, pour voir son visage endormi
+		vue.y = maxf(vue.y, 0.60)
+	var force := k * 0.22
+	_lacet_voulu = lerpf(_lacet_voulu, vue.x, force)
+	_tangage_voulu = lerpf(_tangage_voulu, vue.y, force)
+
+
+## De combien tourner autour de lui pour qu'aucun meuble ni mur ne le cache.
+func _contourne(recul: float) -> float:
+	for i in 16:
+		for signe: float in [1.0, -1.0]:
+			var d := signe * i * 0.12 * (1.0 if _detour >= 0.0 else -1.0)
+			if absf(_lacet + d) < 1.45 and _voit(_vise + _dir(_lacet + d) * recul):
+				return d
+	return 0.0
+
+
+func _voit(oeil: Vector3) -> bool:
+	if absf(oeil.x) > 2.28 or oeil.z < -1.7:
+		return false
+	for o: Vector4 in CACHES:
+		var c := Vector3(o.x, o.y, o.z)
+		if chat.etage == Lieux.FAUTEUIL and o == CACHES[0]:
+			continue
+		if Geometry3D.get_closest_point_to_segment(c, oeil, _vise).distance_to(c) < o.w:
+			return false
+	return true
 
 
 ## Netteté sur Wisti, fond flou, et ombre douce sous lui.

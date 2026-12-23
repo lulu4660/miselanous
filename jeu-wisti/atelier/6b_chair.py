@@ -2,13 +2,16 @@
 import os; os.environ.setdefault("OPENBLAS_NUM_THREADS","1")
 import numpy as np,ossature,postures as po,chair; from multiprocessing import Pool
 W=os.path.dirname(os.path.abspath(__file__))+"/"; z=np.load(W+"out/chair.npz",allow_pickle=True); V=z["V"]; nm=[str(k) for k in z["nm"]]
-CLES=dict(assis=("assis",0.),couche=("couche",0.),ventre=("ventre",0.),etire=("etire",.5),toilette=("toilette",.5),patte=("patte",.335))      # forme : (animation, instant)
+CLES=dict(assis=("assis",0.),couche=("couche",0.),ventre=("ventre",0.),etire=("etire",.5),toilette=("toilette",.5),patte=("patte",.335),tapi=("tapi",0.))      # forme : (animation, instant)
 B=ossature.os_corps(); po.charge(B); T=np.array([(p[0],p[i],p[i+1]) for p in z["F"] for i in range(1,len(p)-1)]); C=chair.Chair(V,T,z["E"],z["W"],nm,B)
+SEULES=os.environ.get("SEULES","").split() or list(CLES)      # SEULES="tapi" : ne refait que celle-ci, garde les autres
 # lu d'avance : les processus ne partagent pas le fichier
 AN=dict(np.load(W+"src/anatomie.npz")); DE=dict(assis="assis",toilette="assis",patte="assis",couche="couche")      # postures relevées sur de vrais chats
 def une(k):
-    a,t=CLES[k]; P=po.make(po.ANIMS[a][0](t)); R,tt=C.os(P); b=DE.get(k)
+    a,t=CLES[k]; P=po.make(po.AUTRES[a][0] if a in po.AUTRES else po.ANIMS[a][0](t)); R,tt=C.os(P); b=DE.get(k)
     return R,tt,(C.vraie(P,po.make(getattr(po,b.upper())),AN[b].astype(float)) if b in AN and len(AN[b])==len(V) else C.cible(P))
 if __name__=="__main__":
-    with Pool(3) as p: Z=p.map(une,CLES,chunksize=1)
+    with Pool(3) as p: Z=dict(zip(SEULES,p.map(une,SEULES,chunksize=1)))
+    if len(Z)<len(CLES): A=np.load(W+"out/formes.npz"); Z={**{str(n):(A["R"][i],A["t"][i],A["Y"][i]) for i,n in enumerate(A["noms"])},**Z}
+    Z=[Z[k] for k in CLES]
     np.savez(W+"out/formes.npz",noms=np.array(list(CLES)),os=np.array(nm),V=V,T=T,R=np.stack([x[0] for x in Z]),t=np.stack([x[1] for x in Z]),Y=np.stack([x[2] for x in Z])); print("formes",list(CLES),[round(float(np.abs(x[2]-V).max()),2) for x in Z])

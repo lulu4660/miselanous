@@ -50,7 +50,8 @@ func _process(delta: float) -> void:
 		_bilan()
 		return
 	if PLAN[_etape][0] == "marche":
-		chat._but = chat.position + Vector3(0.5, 0, 0.35)
+		var but := chat.position + Vector3(0.9, 0, 0.6)
+		chat.allure.suit(PackedVector3Array([but]), Chat.MARCHE)
 	chat.va(PLAN[_etape][0], 0.7)
 
 

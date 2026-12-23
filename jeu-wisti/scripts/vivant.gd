@@ -28,39 +28,8 @@ var _saccade := Vector2.ZERO
 var _t := 0.0
 var _t_saccade := 0.0
 var _tic := [0.0, 0.0]
-var _calme := 1.0  ## 0 -> 1 après un changement de posture
-var _calme_duree := 1.0
-var _tours: Array[Quaternion] = []
-var _places: Array[Vector3] = []
 var _lache := 0.0
 var _onde := 0.0  ## où en est le balancement de la queue
-
-
-## Une nouvelle posture commence : pendant ce temps, chaque os part et arrive en douceur.
-func change(duree: float) -> void:
-	_calme = 0.0
-	_calme_duree = maxf(duree, 0.05) + 0.35
-
-
-## Les animations se mélangent en ligne droite ; on arrondit le départ et l'arrivée de chaque os.
-func _adoucit(s: Skeleton3D, delta: float) -> void:
-	var n := s.get_bone_count()
-	var neuf := _tours.size() != n
-	if neuf:
-		_tours.resize(n)
-		_places.resize(n)
-	_calme = minf(1.0, _calme + delta / _calme_duree)
-	var k := 1.0 - exp(-delta * lerpf(9.0, 70.0, _calme * _calme * _calme))
-	if neuf or _calme >= 1.0:
-		for i in n:
-			_tours[i] = s.get_bone_pose_rotation(i)
-			_places[i] = s.get_bone_pose_position(i)
-		return
-	for i in n:
-		_tours[i] = _tours[i].slerp(s.get_bone_pose_rotation(i), k)
-		_places[i] = _places[i].lerp(s.get_bone_pose_position(i), k)
-		s.set_bone_pose_rotation(i, _tours[i])
-		s.set_bone_pose_position(i, _places[i])
 
 
 ## Fermeture des paupières : 1 fermé, 0 au repos, négatif quand il écarquille les yeux.
@@ -86,7 +55,6 @@ func _process_modification_with_delta(delta: float) -> void:
 	if s == null:
 		return
 	_t += delta
-	_adoucit(s, delta)
 	var it := _os_id("tete")
 	var gt := s.get_bone_global_pose(it)
 	var tour := gt.basis * s.get_bone_global_rest(it).basis.inverse()

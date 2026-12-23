@@ -10,3 +10,4 @@ cp ../modeles/wisti.glb out/sans_poils.glb
 [ -n "$SANS_DUVET" ] || python3 6_poils.py
 python3 texture_meches.py; python3 6b_chair.py
 python3 7_fourrure.py
+python3 8_poses.py      # les postures, pour le mouvement en direct (scripts/poses.gd)

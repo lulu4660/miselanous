@@ -11,6 +11,7 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
+	salon.chat.automatique = false  # immobile, pour comparer deux versions
 	await _images(2)
 	var essais := {}
 	for i in 7:

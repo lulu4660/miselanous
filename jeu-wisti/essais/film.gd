@@ -19,7 +19,7 @@ func _ready() -> void:
 	s._menu.visible = false
 	var chat: Chat = s.chat
 	chat.automatique = false
-	chat.position = Vector3.ZERO
+	chat.place(Vector3.ZERO, 0.0)
 	var ouverture: float = s.camera.fov
 	var total := 0.0
 	for plan in args.slice(4):
@@ -27,7 +27,12 @@ func _ready() -> void:
 	var n := 0
 	var image := 0
 	for plan in args.slice(4):
-		chat.va(plan.get_slice(":", 0), 0.0 if n == 0 else 0.6)
+		var nom: String = plan.get_slice(":", 0)
+		if nom == "marche":
+			chat.allure.suit(PackedVector3Array([chat.position + Vector3(0, 0, 9.0)]), Chat.MARCHE)
+		else:
+			chat.allure.stoppe()
+		chat.va(nom, 0.0 if n == 0 else 0.6)
 		for i in int(float(plan.get_slice(":", 1)) * 60.0):
 			# un aller-retour devant lui : son visage reste presque toujours visible
 			var angle := 0.30 - 1.25 * cos(TAU * float(n) / (total * 60.0))
@@ -35,9 +40,8 @@ func _ready() -> void:
 			# devant le fauteuil, la caméra s'approche en ouvrant son angle : Wisti garde sa taille
 			var recul := 1.75 - 0.72 * exp(-pow((angle - 1.6) / 0.55, 2.0))
 			s.camera.fov = 2.0 * rad_to_deg(atan(tan(deg_to_rad(ouverture * 0.5)) * 1.75 / recul))
+			vise += chat.position
 			var place := vise + Vector3(sin(angle), 0.21, cos(angle)) * recul
-			chat.position = Vector3.ZERO
-			chat.rotation.y = 0.0
 			chat.vivant.cible = Vector3(0.5, 0.35, 2.0)
 			if portrait:
 				var u := float(n) / (total * 60.0)

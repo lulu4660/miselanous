@@ -1,9 +1,15 @@
 class_name Menu
 extends CanvasLayer
-## Petit menu : son, vibrations, crédits.
+## Petit menu : son, vibrations, comment jouer, crédits.
 
 signal change
 
+const AIDE := (
+	"Glisse le doigt sur lui : tu le caresses.\n"
+	+ "Touche le sol, le fauteuil ou le buffet : il y va.\n"
+	+ "Glisse à côté de lui : tu tournes autour.\n"
+	+ "Écarte deux doigts : tu t'approches."
+)
 const CREDITS := (
 	"Wisti est joué par lui-même.\n\n"
 	+ "Modèle 3D de départ : « 3d modelling my cat: Fripouille » de guillaume.bolis (Sketchfab), "
@@ -47,15 +53,13 @@ func _ready() -> void:
 	)
 	v.add_child(_b_son)
 	v.add_child(_b_vib)
-	var l := Label.new()
-	l.text = CREDITS
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 34)
-	l.add_theme_color_override("font_color", Color(0.30, 0.21, 0.16))
-	v.add_child(l)
+	v.add_child(_fait_texte(AIDE, 40))
+	v.add_child(_fait_texte(CREDITS, 28))
 	var f := _fait_bouton("Retour", 44)
 	f.pressed.connect(func() -> void: _panneau.visible = false)
 	v.add_child(f)
+	# la hauteur du texte n'est connue qu'une fois affiché : le panneau s'y ajuste
+	_panneau.minimum_size_changed.connect(_panneau.reset_size, CONNECT_DEFERRED)
 	get_viewport().size_changed.connect(_place)
 	applique()
 	_place()
@@ -79,6 +83,15 @@ func _place() -> void:
 	_bouton.position = Vector2(vue.x - _bouton.size.x - 40.0, haut)
 	_panneau.reset_size()
 	_panneau.position = Vector2((vue.x - 860.0) * 0.5, haut + 150.0)
+
+
+static func _fait_texte(texte: String, taille: int) -> Label:
+	var l := Label.new()
+	l.text = texte
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_color_override("font_color", Color(0.30, 0.21, 0.16))
+	return l
 
 
 static func _fond(c: Color, rayon: int, marge: int) -> StyleBoxFlat:

@@ -99,13 +99,13 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
-	EMISSION = ciel_poil(t, n, VIEW, f_ton, INV_VIEW_MATRIX) * mix(0.25, 1.9, f_ton * f_ton) * 0.108 * ambiance * brillance * f_prof * v_occ;
-	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, f_ton) * mix(0.35, 1.0, f_prof) * v_occ * ambiance * 0.80;
+	EMISSION = ciel_poil(t, n, VIEW, f_ton, INV_VIEW_MATRIX) * mix(0.25, 1.9, f_ton * f_ton) * 0.108 * ambiance * clair * brillance * f_prof * v_occ;
+	vec3 velu = duvet(n, VIEW, INV_VIEW_MATRIX) * mix(0.55, 1.45, f_ton) * mix(0.35, 1.0, f_prof) * v_occ * ambiance * clair * 0.80;
 	// sur la tête, la mèche prend la couleur de la vraie photo à cet endroit
 	float k = v_ph.a * (1.0 - v_c.g);
 	vec3 vrai = v_ph.rgb * mix(0.72, 1.32, f_ton) * mix(0.60, 1.05, f_prof);
 	ALBEDO = mix(ALBEDO, vrai * 0.90 + teinte * 0.10, k);
-	EMISSION = mix(EMISSION, vrai * 0.66 + EMISSION * 0.12, k);
+	EMISSION = mix(EMISSION, vrai * 0.66 * mix(1.0, clair, 0.6) + EMISSION * 0.12, k);
 	EMISSION += velu * (1.0 - 0.80 * k);
 }
 

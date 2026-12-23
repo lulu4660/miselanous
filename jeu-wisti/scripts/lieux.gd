@@ -1,0 +1,204 @@
+class_name Lieux
+extends RefCounted
+## Le salon vu par Wisti : par où passer, où monter, et ce qu'il y a d'intéressant à chaque endroit.
+## Mesuré sur decor/decor.glb.
+
+enum { SOL, FAUTEUIL, BUFFET }
+
+const PAS := 0.05  ## taille d'une case de la carte
+const COIN := Vector2(-2.4, -2.0)
+const CASES := Vector2i(96, 92)
+const LARGEUR := 0.13  ## la moitié de Wisti, plus un peu d'air
+## Meubles posés au sol : rectangles (x, z, largeur, profondeur) et ronds (x, z, rayon).
+const CARRES: Array[Rect2] = [
+	Rect2(0.45, -1.95, 1.95, 0.47),  # buffet
+	Rect2(-2.30, -0.74, 0.48, 0.58),  # petite table
+	Rect2(-0.60, -1.90, 0.47, 0.33),  # coussin
+]
+const RONDS: Array[Vector3] = [
+	Vector3(1.62, -0.11, 0.42),  # fauteuil
+	Vector3(0.46, -1.42, 0.22),  # petite plante
+	Vector3(-1.84, -1.38, 0.27),  # grande plante
+]
+## Le fauteuil : centre, direction de l'avant, et hauteur de l'assise tous les 8 cm
+## (du dossier vers l'avant, puis de gauche à droite).
+const SIEGE := Vector2(1.617, -0.117)
+const SIEGE_AVANT := Vector2(-0.843, 0.538)
+const ASSISE := [
+	[0.54, 0.47, 0.42, 0.40, 0.40, 0.43, 0.50],
+	[0.56, 0.49, 0.43, 0.41, 0.41, 0.43, 0.49],
+	[0.59, 0.51, 0.46, 0.43, 0.43, 0.46, 0.52],
+	[0.60, 0.54, 0.50, 0.46, 0.46, 0.47, 0.54],
+	[0.61, 0.55, 0.52, 0.48, 0.47, 0.49, 0.55],
+	[0.60, 0.56, 0.53, 0.49, 0.48, 0.49, 0.55],
+	[0.56, 0.52, 0.50, 0.48, 0.47, 0.47, 0.50],
+]
+const PLATEAU := 0.557  ## dessus du buffet
+
+## Les endroits qu'il aime. ou : milieu du corps ; cap : vers où il regarde ;
+## vue : d'où la caméra le voit bien (tour, hauteur).
+const ENDROITS := {
+	"fenetre": {ou = Vector3(-0.98, 0, -1.36), cap = 3.0, etage = SOL, vue = Vector2(0.55, 0.20)},
+	"soleil": {ou = Vector3(-0.12, 0, 0.10), cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24)},
+	"plante": {ou = Vector3(0.17, 0, -1.02), cap = 2.53, etage = SOL, vue = Vector2(-0.35, 0.18)},
+	"feuillage":
+	{ou = Vector3(-1.40, 0, -1.05), cap = -2.21, etage = SOL, vue = Vector2(0.5, 0.18)},
+	"tapis": {ou = Vector3(0.45, 0, 0.38), cap = -0.9, etage = SOL, vue = Vector2(-0.1, 0.20)},
+	"fauteuil":
+	{ou = Vector3(1.440, 0.45, -0.004), cap = -1.003, etage = FAUTEUIL, vue = Vector2(-0.72, 0.36)},
+	"buffet":
+	{ou = Vector3(1.74, 0.557, -1.69), cap = -0.42, etage = BUFFET, vue = Vector2(-0.62, 0.10)},
+}
+## Pour monter : d'où il saute, où il retombe. Pour descendre : pareil dans l'autre sens.
+const SAUTS := {
+	FAUTEUIL:
+	{
+		monte = [Vector3(0.875, 0, 0.357), Vector3(1.440, 0.45, -0.004)],
+		descend = [Vector3(1.40, 0.46, 0.022), Vector3(0.76, 0, 0.43)],
+	},
+	BUFFET:
+	{
+		monte = [Vector3(1.05, 0, -1.20), Vector3(1.60, 0.557, -1.665)],
+		descend = [Vector3(1.55, 0.557, -1.62), Vector3(1.06, 0, -1.12)],
+	},
+}
+
+var _carte := AStarGrid2D.new()
+
+
+func _init() -> void:
+	_carte.region = Rect2i(Vector2i.ZERO, CASES)
+	_carte.cell_size = Vector2(PAS, PAS)
+	_carte.offset = COIN + Vector2(PAS, PAS) * 0.5
+	_carte.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_carte.update()
+	for y in CASES.y:
+		for x in CASES.x:
+			var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
+			var d := _air(p)
+			if d < LARGEUR:
+				_carte.set_point_solid(Vector2i(x, y))
+			else:
+				# il longe volontiers les murs, mais ne frôle pas les meubles
+				_carte.set_point_weight_scale(
+					Vector2i(x, y), 1.0 + 1.5 * (1.0 - smoothstep(0.13, 0.30, d))
+				)
+
+
+## Distance au premier obstacle.
+static func _air(p: Vector2) -> float:
+	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
+	for r in CARRES:
+		var q := p.clamp(r.position, r.end)
+		d = minf(d, p.distance_to(q))
+	for o in RONDS:
+		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
+	return d
+
+
+static func libre(p: Vector3) -> bool:
+	return _air(Vector2(p.x, p.z)) >= LARGEUR
+
+
+func _case(p: Vector2) -> Vector2i:
+	var c := Vector2i(((p - COIN) / PAS).floor()).clamp(Vector2i.ZERO, CASES - Vector2i.ONE)
+	if not _carte.is_point_solid(c):
+		return c
+	# la case libre la plus proche
+	for r in range(1, 14):
+		var mieux := Vector2i(-1, -1)
+		var pres := INF
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var q := c + Vector2i(x, y)
+				if _carte.is_in_boundsv(q) and not _carte.is_point_solid(q):
+					var l := (_carte.get_point_position(q) - p).length()
+					if l < pres:
+						pres = l
+						mieux = q
+		if mieux.x >= 0:
+			return mieux
+	return c
+
+
+## Le point libre le plus proche.
+func accessible(p: Vector3) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	if _air(q) >= LARGEUR:
+		return Vector3(p.x, 0, p.z)
+	var c := _carte.get_point_position(_case(q))
+	return Vector3(c.x, 0, c.y)
+
+
+## Le chemin le plus court qui contourne les meubles, en lignes droites.
+func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
+	var a := Vector2(de.x, de.z)
+	var b := Vector2(vers.x, vers.z)
+	var pts := PackedVector2Array()
+	if not _voit(a, b):
+		pts = _carte.get_point_path(_case(a), _case(b))
+	var net := PackedVector3Array()
+	var ici := a
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i and not _voit(ici, pts[j]):
+			j -= 1
+		if _voit(ici, b) and not net.is_empty():
+			break
+		ici = pts[j]
+		net.append(Vector3(ici.x, 0, ici.y))
+		i = j + 1
+	net.append(Vector3(b.x, 0, b.y))
+	return net
+
+
+func _voit(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.04)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		# les deux bouts peuvent être tout près d'un meuble : il y va, ou il en vient
+		var bord := minf(p.distance_to(a), p.distance_to(b))
+		if _air(p) < LARGEUR * (0.35 if bord < 0.25 else 1.0):
+			return false
+	return true
+
+
+## Hauteur de ce qu'il a sous les pattes.
+static func hauteur(etage: int, p: Vector3) -> float:
+	if etage == BUFFET:
+		return PLATEAU
+	if etage == FAUTEUIL:
+		var q := Vector2(p.x, p.z) - SIEGE
+		var u := clampf((q.dot(SIEGE_AVANT) + 0.0) / 0.08, 0.0, 5.999)
+		var w := clampf(q.dot(Vector2(-SIEGE_AVANT.y, SIEGE_AVANT.x)) / 0.08 + 3.0, 0.0, 5.999)
+		var i := int(u)
+		var j := int(w)
+		return lerpf(
+			lerpf(ASSISE[i][j], ASSISE[i][j + 1], w - j),
+			lerpf(ASSISE[i + 1][j], ASSISE[i + 1][j + 1], w - j),
+			u - i
+		)
+	return 0.0
+
+
+## Ce que le doigt montre : {etage, point}, ou {} si c'est un mur.
+static func touche(origine: Vector3, dir: Vector3) -> Dictionary:
+	var mieux := {}
+	var pres := INF
+	var buffet := AABB(Vector3(0.45, 0.0, -1.95), Vector3(1.95, PLATEAU, 0.47))
+	var p: Variant = buffet.intersects_ray(origine, dir)
+	if p != null:
+		pres = origine.distance_to(p)
+		mieux = {etage = BUFFET, point = p}
+	var d := Geometry3D.segment_intersects_sphere(
+		origine, origine + dir * 8.0, Vector3(1.65, 0.50, -0.10), 0.46
+	)
+	if not d.is_empty() and origine.distance_to(d[0]) < pres:
+		pres = origine.distance_to(d[0])
+		mieux = {etage = FAUTEUIL, point = d[0]}
+	if dir.y < -0.01:
+		var s := origine - dir * (origine.y / dir.y)
+		if absf(s.x) < 2.4 and s.z > -2.0 and s.z < 2.6 and origine.distance_to(s) < pres:
+			mieux = {etage = SOL, point = s}
+	return mieux

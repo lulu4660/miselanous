@@ -2,21 +2,24 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : première version, pour valider la ressemblance et les caresses.
+État : version 0.9.0, il vit et se déplace seul dans le salon.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
-- **Jouer** : bouton « Plumeau », puis bouger le doigt.
+- **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
+- **Jouer** : bouton « Plumeau », puis bouger le doigt : il guette, rampe et bondit.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `vivant.gd` regard, paupières, oreilles, `salon.gd` caméra et gestes, `piece.gd` décor et lumière, `menu.gd` |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `vivant.gd` regard, paupières, oreilles, `salon.gd` caméra et gestes, `piece.gd` décor et lumière, `menu.gd` |
 | `shaders/` | pelage (peau, photo et duvet), poils fins du contour, moustaches, yeux, tapis, sol, décor |
 | `decor/` | le salon : modèles, matières et lumière calculée d'avance |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `chair.py` la chair de chaque pose, `7_fourrure.py` la fourrure |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `chair.py` la chair de chaque pose, `7_fourrure.py` la fourrure, `8_poses.py` les postures pour le jeu |
 | `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
 | `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante, ou plan serré du visage avec `PORTRAIT=1` |
+| `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
+| `essais/journee.tscn` | filme le vrai jeu avec sa vraie caméra, selon un petit scénario |
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
 | `atelier/piece/` | refait le salon : `./piece.sh` (Cycles, quelques minutes) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
@@ -26,12 +29,21 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `essais/` | test automatique, captures et film ; non inclus dans l'APK |
 
 ```bash
-godot --headless --import
+godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
 godot --headless --fixed-fps 30 --resolution 1080x1920 res://essais/test_jeu.tscn   # doit finir par « ECHECS 0 »
 godot --headless --export-debug apk wisti.apk
 ```
 
 Les photos du vrai Wisti, et les textures qui en sont tirées, ne sont pas dans le dépôt (il est public).
+
+## Comment il bouge
+
+Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque patte, puis `corps.gd` plie les os pour l'atteindre.
+
+- Une patte posée ne bouge plus tant qu'elle ne se lève pas.
+- Le pas, le trot et le galop s'enchaînent selon la vitesse, avec des rythmes et des longueurs de pas mesurés sur de vrais chats.
+- Le dos et les pattes suivent les planches de Muybridge (*Animal Locomotion*, 1887, domaine public).
+- Pour sauter, il se ramasse, pousse sur ses pattes arrière, puis suit la trajectoire d'un corps qui vole.
 
 ## Crédits
 
