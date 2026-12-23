@@ -95,7 +95,7 @@ void fragment() {
 }
 
 void light() {
-	vec3 lum = clarte(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR) * ATTENUATION;
+	vec3 lum = clarte(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, NORMAL, VIEW_MATRIX) * ATTENUATION;
 	float nl = dot(NORMAL, LIGHT);
 	float enrobe = clamp((nl + 0.08) / 1.08, 0.0, 1.0);
 	float tl = dot(f_sens, LIGHT);

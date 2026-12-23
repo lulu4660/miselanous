@@ -8,7 +8,11 @@ uniform vec3 lueur = vec3(1.02, 0.76, 0.68); // la clarté du soir sur la vraie 
 // Le soir, c'est le bord éclairé qui dessine un chat noir : bleu du côté de la porte, ambre du côté de la lampe.
 uniform float poil_nuit = 4.6;
 uniform float poil_lampe = 26.0;
-vec3 clarte(bool nuit, vec3 couleur) { return couleur * (nuit ? poil_nuit : poil_lampe); }
+// Le dessus des pattes et du dos reçoit les deux d'aplomb : un poil noir y reste noir, il ne grise pas.
+vec3 clarte(bool nuit, vec3 couleur, vec3 n, mat4 vue) {
+	float dessus = dot(n, normalize(vue[1].xyz));
+	return couleur * (nuit ? poil_nuit : poil_lampe) * mix(1.0, 0.34, smoothstep(0.10, 0.85, dessus));
+}
 uniform float clair = 1.0; // sur le fauteuil ou le buffet, la pièce est plus sombre qu'au milieu du tapis
 
 float eclat_poil(vec3 t, vec3 n, vec3 v, vec3 l, float decale, float force) {
