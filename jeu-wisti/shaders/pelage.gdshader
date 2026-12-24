@@ -66,7 +66,7 @@ void fragment() {
 	vec3 peau = vec3(0.0130, 0.0112, 0.0118);
 	peau = mix(peau, vec3(0.0185, 0.0165, 0.0162) * (0.8 + 0.4 * k.b), smoothstep(0.25, 0.75, v_genre.x)); // sa truffe est noire
 	peau = mix(peau, vec3(0.088, 0.066, 0.061), smoothstep(0.25, 0.75, v_genre.w)); // ses coussinets, gris-brun
-	peau = mix(peau, vec3(0.0225, 0.0180, 0.0176) * (0.45 + 1.1 * k.b), oreille); // brun-gris sombre
+	peau = mix(peau, vec3(0.0225, 0.0180, 0.0176) * (0.45 + 1.1 * k.b) * mix(0.55, 0.95, smoothstep(0.45, 1.0, v_nue)), oreille); // brun-gris sombre, plus encore vers les bords
 	peau = mix(peau, mix(vec3(0.010, 0.008, 0.009), vec3(0.030, 0.0135, 0.0145), smoothstep(0.02, 0.25, gueule)), bouche);
 	f_peau = peau;
 	float o = v_creux * (FRONT_FACING ? 1.0 : 0.6);

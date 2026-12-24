@@ -20,7 +20,7 @@ vec3 clarte(vec3 n) {
 	return max(vec3(dot(v_sr.xyz, n) + v_sr.w, dot(v_sv.xyz, n) + v_sv.w, dot(v_sb.xyz, n) + v_sb.w), vec3(0.03)) * REBONDS * aide;
 }
 
-const vec3 SOMBRE = vec3(0.0066, 0.0058, 0.0086); // noir, à peine bleuté
+const vec3 SOMBRE = vec3(0.0066, 0.0058, 0.0074); // noir, à peine bleuté
 const vec3 BRUN = vec3(0.0215, 0.0172, 0.0164); // son brun, dès qu'il y a du jour
 uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.gd)
 
@@ -62,7 +62,8 @@ float sous_la_tete(vec3 monde) {
 	vec3 d = tete_monde.xyz - monde;
 	float l = length(d) + 0.0001;
 	float q = tete_monde.w / l;
-	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * 0.70;
+	float dehors = smoothstep(0.066, 0.084, l); // l'ombre tombe sur le cou, pas sur la mâchoire elle-même
+	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * mix(0.25, 0.75, dehors);
 }
 
 // Son cou, juste sous les joues et derrière elles : noir comme elles, pour que la tête s'y fonde sans ligne nette.

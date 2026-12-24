@@ -77,6 +77,13 @@ void fragment() {
 	for (int i = 0; i < 3; i++) {
 		q = s.xy + t.xy * (s.z - relief(length(q))) / -bas;
 	}
+	// vu de côté, la cornée ramène l'iris vers nous : on le voit entier, en ellipse, la pupille au milieu
+	float biais = length(v.xy);
+	float cote_vu = smoothstep(0.26, 0.58, biais);
+	vec2 sens = v.xy / max(biais, 0.001);
+	float le_long = dot(s.xy, sens);
+	float u = (le_long * v.z + (0.62 - s.z) * biais) / max(v.z, 0.50) * 0.97;
+	q = mix(q, (sens * u + (s.xy - sens * le_long) * 1.10) * LOUPE, cote_vu);
 	vec2 p = q / LOUPE;
 	float r = length(p);
 	// la pupille est un trou : on voit la tranche de l'iris du côté opposé, puis le noir
@@ -85,7 +92,7 @@ void fragment() {
 	float trou = smoothstep(1.0 + net * 5.0, 1.0 - net * 2.0, e);
 	vec2 q2 = s.xy + t.xy * (s.z - relief(length(q)) + 0.055) / -bas;
 	float e2 = dans_pupille(q2 / LOUPE, -0.004);
-	float tranche = trou * smoothstep(1.0 - net * 2.0, 1.0 + net * 4.0, e2);
+	float tranche = (1.0 - cote_vu) * trou * smoothstep(1.0 - net * 2.0, 1.0 + net * 4.0, e2);
 	vec3 c = couleur_iris(p);
 	// relief : les creux du dessin de l'iris prennent la lumière
 	float h = 0.012;
@@ -137,6 +144,10 @@ void fragment() {
 	EMISSION = mix(EMISSION, vec3(0.74, 0.87, 1.0) * (0.34 + jour * 0.62), carreau * ouvert * mix(0.50, 0.68, trou));
 	// filet de larme sur la paupière du bas
 	EMISSION += jour * 0.35 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
+	// tout à fait fermé, plus une seule fente claire au coin de l'œil
+	float clos = smoothstep(0.80, 0.96, ferme);
+	ALBEDO *= 1.0 - clos;
+	EMISSION = mix(EMISSION, vec3(0.0035, 0.0030, 0.0032), clos);
 }
 
 void light() {
