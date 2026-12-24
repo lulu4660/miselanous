@@ -6,8 +6,8 @@ varying vec3 v_monde;
 varying vec3 v_n;
 varying float v_genre;
 uniform bool corde = false; // la laisse : un tube tout droit, courbé ici le long de ces points
-uniform vec3 fil[26];
-const float BOUTS = 23.0;
+uniform vec3 fil[50];
+const float BOUTS = 47.0;
 const float RAYON = 0.0036;
 vec3 le_long(float u) {
 	float k = clamp(u, 0.0, 0.9999) * BOUTS;
@@ -19,11 +19,11 @@ vec3 le_long(float u) {
 void vertex() {
 	if (corde) {
 		vec3 ici = le_long(VERTEX.x);
-		vec3 sens = normalize(le_long(VERTEX.x + 0.006) - le_long(VERTEX.x - 0.006) + vec3(1e-6, 0.0, 0.0));
+		vec3 sens = normalize(le_long(VERTEX.x + 0.003) - le_long(VERTEX.x - 0.003) + vec3(1e-6, 0.0, 0.0));
 		vec3 cote = normalize(cross(sens, abs(sens.y) < 0.97 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
 		NORMAL = cote * VERTEX.y + cross(sens, cote) * VERTEX.z;
 		VERTEX = ici + NORMAL * RAYON;
-	}
+	} else if (UV2.x < 0.5) VERTEX += NORMAL * 0.0030; // le cuir reste au-dessus du poil quand il bouge
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_monde = monde;
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;

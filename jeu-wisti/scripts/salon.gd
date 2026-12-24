@@ -77,6 +77,7 @@ func _ready() -> void:
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
+	chat.vivant.modification_processed.connect(_colle_a_lui)
 	ui = Interface.new(self, partie)
 	add_child(ui)
 	camera = Camera3D.new()
@@ -524,7 +525,12 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	var recul := _recul + _large
 	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
-	piece.eclaire(chat)
+
+
+## Ses os sont à leur place pour cette image : les ombres s'y posent, sans retard sur ses pattes.
+func _colle_a_lui() -> void:
+	if piece.visible:
+		piece.eclaire(chat)
 
 
 ## Un ressort bien amorti : ni à-coup au départ, ni dépassement à l'arrivée.

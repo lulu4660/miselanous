@@ -54,7 +54,7 @@ float ombre_douce(vec3 p) {
 
 // La fenêtre est grande : vue du sol, son corps et ses pattes en cachent un morceau. On lance un cône vers elle.
 // (pattes : le pied puis le haut des quatre pattes)
-float ombre_fenetre(vec3 p, vec3 pattes[8]) {
+float ombre_fenetre(vec3 p, vec3 pattes[13]) {
 	vec3 vers = vec3(-0.88, 1.00, -2.0) - p;
 	float loin = length(vers);
 	vers /= loin;
@@ -76,13 +76,33 @@ float ombre_fenetre(vec3 p, vec3 pattes[8]) {
 		float k = max(dot(v, vers), 0.0);
 		float flou = k * large + 0.006;
 		o *= 1.0 - 0.70 * smoothstep(0.018 + flou, 0.0, length(v - vers * k)) * min(0.024 / flou, 1.0);
-		// et tout contre la patte, la lumière n'entre plus
-		t = clamp(-dot(a, j) / max(dot(j, j), 1e-5), 0.0, 1.0);
-		v = a + j * t;
-		o *= 1.0 - 0.75 * exp(-dot(v, v) / 0.0016);
 	}
+	return o;
+}
+
+// De p au bout de corde a-b le plus proche.
+float jusqu_a(vec3 p, vec3 a, vec3 b) {
+	vec3 v = a - p;
+	vec3 j = b - a;
+	return length(v + j * clamp(-dot(v, j) / max(dot(j, j), 1e-5), 0.0, 1.0));
+}
+
+// Là où il touche le sol, la lumière n'entre plus : le noir part du bord de la patte, et s'adoucit en deux centimètres.
+float contact(vec3 p, vec3 pattes[13]) {
+	float o = 1.0;
+	for (int i = 0; i < 4; i++) {
+		vec3 pli = i < 2 ? pattes[i + 11] : pattes[i + 4]; // devant, la patte plie au poignet
+		float l = jusqu_a(p, pattes[i], pli);
+		if (i < 2) l = min(l, jusqu_a(p, pli, pattes[i + 4]));
+		o *= 1.0 - 0.90 * exp(-max(l - 0.0290, 0.0) / 0.0210);
+	}
+	float queue = min(jusqu_a(p, pattes[8], pattes[9]), jusqu_a(p, pattes[9], pattes[10]));
+	o *= 1.0 - 0.80 * exp(-max(queue - 0.0270, 0.0) / 0.0170);
+	for (int i = 0; i < 3; i++) o *= 1.0 - 0.75 * exp(-max(length(boules[i].xyz - p) - boules[i].w * 1.12, 0.0) / 0.0230);
 	return o;
 }
 
 // L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
 vec3 ombre_peinte(float o) { return mix(vec3(0.30, 0.24, 0.40), vec3(1.0), o); }
+// Au contact, c'est presque noir.
+vec3 creux(float c) { return mix(vec3(0.13, 0.09, 0.13), vec3(1.0), c); }

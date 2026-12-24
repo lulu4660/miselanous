@@ -17,6 +17,7 @@ func _ready() -> void:
 	s.chat.affection = 56.0
 	s.ui._mots._ferme(true)
 	var n := 0
+	var loupe := []
 	for a in args.slice(1):
 		var q := a.split(":")
 		print("-- ", a, " ", Time.get_ticks_msec())
@@ -76,8 +77,15 @@ func _ready() -> void:
 				e.pressed = true
 				s.promenade.geste(e)
 				continue
+			"pose":  # laquelle : elle est prise tout de suite
+				s.chat.automatique = false
+				s.chat.va(q[1])
+				continue
 			"image":
 				pass
+			"loupe":  # de quel côté (0 : de face), hauteur (radians), distance, hauteur visée
+				loupe = Array(q.slice(1)).map(func(v: String) -> float: return float(v))
+				continue
 			"leve":
 				var e := InputEventScreenTouch.new()
 				s.promenade.geste(e)
@@ -143,8 +151,17 @@ func _ready() -> void:
 		if q[-1] == "-":
 			continue
 		s.ui.vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		if loupe:
+			var oeil := Camera3D.new()
+			oeil.fov = 30.0
+			s.camera.get_parent().add_child(oeil)
+			oeil.current = true
+			for k in 5:
+				_au_plus_pres(oeil, s.chat, loupe)
+				await RenderingServer.frame_post_draw
 		for k in 5 if n == 0 else 3:
-			await RenderingServer.frame_post_draw
+			if not loupe:
+				await RenderingServer.frame_post_draw
 		s.ui.vue.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		var de_pres := OS.has_environment("VUE")
 		var ou: Viewport = s.ui.vue if de_pres else get_viewport()
@@ -153,3 +170,10 @@ func _ready() -> void:
 		im.save_png("%s/%02d_%s.png" % [args[0], n, a.replace(":", "_")])
 		n += 1
 	get_tree().quit()
+
+
+func _au_plus_pres(oeil: Camera3D, chat: Chat, l: Array) -> void:
+	var but := chat.global_position + Vector3(0, l[3], 0)
+	var cap: float = chat.rotation.y + l[0]
+	var vers := Vector3(sin(cap) * cos(l[1]), sin(l[1]), cos(cap) * cos(l[1]))
+	oeil.look_at_from_position(but + vers * l[2], but)

@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.18.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.18.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
@@ -18,7 +18,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | Dossier | Contenu |
 |---|---|
 | `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
-| `scripts/balade/` | la balade : `promenade.gd` la conduite au doigt et la caméra, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd`, `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
+| `scripts/balade/` | la balade : `promenade.gd` la conduite au doigt et la caméra, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
 | `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ui.gd` les briques communes, une page par fichier |
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
 | `decor/` | le salon, et le quartier dans `decor/quartier/` : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
@@ -29,12 +29,13 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
 | `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante, ou plan serré du visage avec `PORTRAIT=1` |
 | `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
+| `essais/traverse.tscn` | la laisse entre-t-elle dans son corps ? relevés lus par `atelier/quartier/traverse.py` (et `tremble.py` : bouge-t-elle sans à-coups ?) |
 | `essais/ecrans.tscn`, `essais/vues.tscn` | images de chaque écran ; une posture sous plusieurs angles, sur fond uni |
 | `essais/journee.tscn` | filme le vrai jeu avec sa vraie caméra, selon un petit scénario |
 | `essais/profil.tscn` | Wisti sur un tapis roulant, de profil ou de face, pour comparer ses pattes à celles d'un vrai chat |
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
 | `atelier/piece/` | refait le salon : `./piece.sh` (une demi-heure). `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout |
-| `atelier/quartier/` | refait le quartier : `./quartier.sh`. `plan.py` tient le plan (allées, maisons, arbres, endroits), `batit.py` construit, `cuit.py` lance les rayons, `carte.py` peint la carte, `harnais.py` taille le harnais sur lui |
+| `atelier/quartier/` | refait le quartier : `./quartier.sh`. `plan.py` tient le plan (allées, maisons, arbres, endroits), `batit.py` construit, `cuit.py` lance les rayons, `carte.py` peint la carte, `harnais.py` taille le harnais sur lui, `enveloppe.py` mesure les formes de son corps pour la laisse |
 | `atelier/icone.py` | peint l'icône |
 | `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `sons.py` les bruits des boutons et la boîte à musique |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |

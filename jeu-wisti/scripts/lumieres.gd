@@ -18,7 +18,9 @@ func _ready() -> void:
 	_soleil.light_color = Color(1.0, 0.74, 0.42).linear_to_srgb()
 	_soleil.light_energy = 9.0 / PI
 	_soleil.shadow_enabled = true
-	_soleil.shadow_blur = 1.4
+	_soleil.shadow_bias = 0.03  # l'ombre part de la patte, pas à côté
+	_soleil.shadow_normal_bias = 1.0
+	_soleil.shadow_blur = 1.0
 	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_soleil.directional_shadow_max_distance = 4.5
 	add_child(_soleil)

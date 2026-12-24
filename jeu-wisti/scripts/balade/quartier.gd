@@ -73,7 +73,9 @@ func _ready() -> void:
 	soleil.light_color = Color(1.0, 0.74, 0.42).linear_to_srgb()
 	soleil.light_energy = 9.0 / PI
 	soleil.shadow_enabled = true
-	soleil.shadow_blur = 1.2
+	soleil.shadow_bias = 0.03  # l'ombre part de la patte, pas à côté
+	soleil.shadow_normal_bias = 1.0
+	soleil.shadow_blur = 0.8
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	soleil.directional_shadow_max_distance = 5.0
 	add_child(soleil)

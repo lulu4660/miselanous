@@ -27,6 +27,7 @@ var interet := Vector3.INF  ## ce qui se passe à côté de lui : la caméra le 
 
 var _harnais: Harnais
 var _laisse: Laisse
+var _dt := 0.0
 var _sons: Array[AudioStreamPlayer] = []
 var _i := 0  ## où il en est de son chemin
 var _t := 0.0
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_harnais.porte(true)
 	_laisse = Laisse.new()
 	add_child(_laisse)
+	chat.vivant.modification_processed.connect(_colle_a_lui)
 	Rencontres.au_passage(rencontres.liste, trajet, quartier)
 	add_child(rencontres)
 	camera.fov = CHAMP
@@ -216,9 +218,17 @@ func _process(delta: float) -> void:
 	if mode != FIN:
 		rencontres.vit(delta)
 	_filme(delta)
-	quartier.eclaire(chat)
-	_laisse.vit(delta, _harnais.anneau(), _poignet(), chat.boules())
+	_dt += delta
 	_entend(delta)
+
+
+## Ses os sont à leur place pour cette image : l'ombre et la laisse s'y posent, sans retard.
+func _colle_a_lui() -> void:
+	if not is_inside_tree() or _laisse == null:
+		return
+	quartier.eclaire(chat)
+	_laisse.vit(_dt, _harnais.anneau(), _poignet(), chat)
+	_dt = 0.0
 
 
 func _ici() -> Vector2:
@@ -426,11 +436,11 @@ func _poignet() -> Vector3:
 		var o := camera.project_ray_origin(_doigt)
 		var d := camera.project_ray_normal(_doigt)
 		var loin := o.distance_to(_harnais.anneau())
-		var vers := o + d * clampf(loin * 0.72, 0.8, 2.1)
-		vers.y = maxf(vers.y, 0.25)
-		return vers
+		# sur la ligne de ton doigt, à hauteur de main
+		var t := (0.52 - o.y) / minf(d.y, -0.02)
+		return o + d * clampf(t, 0.6, clampf(loin * 0.85, 0.7, 2.1))
 	var b := camera.global_basis
-	return camera.global_position - b.y * 0.52 + b.x * 0.16 - b.z * 0.55
+	return camera.global_position - b.y * 0.23 + b.x * 0.14 - b.z * 0.24
 
 
 func geste(e: InputEvent) -> void:

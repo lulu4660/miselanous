@@ -2,6 +2,8 @@ class_name Toucher
 extends RefCounted
 ## Le corps de Wisti en formes simples, pour savoir où le doigt se pose.
 
+const PATTE := Vector3(0, -0.006, 0.020)  ## du bout de l'os au milieu du coussinet
+
 
 ## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
 static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
@@ -70,12 +72,22 @@ static func boules(chat: Chat) -> PackedVector4Array:
 	return b
 
 
-## Le bas de ses quatre pattes, du pied au coude ou au jarret :
+## Le bas de ses quatre pattes, du pied au coude ou au jarret, sa queue, ses poignets :
 ## pour leur reflet et leur ombre de contact.
 static func pattes(chat: Chat) -> PackedVector3Array:
 	var b := PackedVector3Array()
 	for o in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
-		b.append(chat._os(o))
-	for o in ["avantbras.L", "avantbras.R", "meta.L", "meta.R"]:
+		b.append(chat._pres(o, PATTE))
+	for o in [
+		"avantbras.L",
+		"avantbras.R",
+		"meta.L",
+		"meta.R",
+		"queue3",
+		"queue5",
+		"queue7",
+		"main.L",
+		"main.R"
+	]:
 		b.append(chat._os(o))
 	return b
