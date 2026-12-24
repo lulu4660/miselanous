@@ -28,8 +28,7 @@ func _ready() -> void:
 	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	s.regle_qualite(int(_regle("QUALITE", 1)))
-	s._bouton.visible = false
-	s._menu.visible = false
+	PleinEcran.montre(s)
 	var chat: Chat = s.chat
 	var al := chat.allure
 	chat.automatique = false

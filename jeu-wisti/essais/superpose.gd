@@ -13,8 +13,7 @@ func _ready() -> void:
 	var cameras: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var chat: Chat = s.chat
 	chat.automatique = false
-	s._bouton.visible = false
-	s._menu.visible = false
+	PleinEcran.montre(s)
 	for n in s.get_children():
 		if n is VisualInstance3D and not n is Light3D:
 			n.visible = false

@@ -216,6 +216,35 @@ func _plie(a: int, but: Vector3, pole: Vector3, ligne: Vector3, patte: int) -> v
 	_pose(a + 1, _charniere((d * l - pli).normalized(), h) * _pli_repos[a + 1])
 
 
+## L'épaule, le coude et le poignet. Au sol, c'est le poignet qui porte : il ne se casse jamais vers
+## l'arrière, la main prolonge l'avant-bras ou s'aplatit devant lui. La plante, elle, ne bouge pas.
+func _bras_pose(k: int, c: int, v: PackedVector3Array, roule: Basis) -> Vector3:
+	var g := COTE * k
+	var voulue := v[g + MAIN].normalized()
+	var coude := roule * v[g + COUDE]
+	var ligne := roule * v[LIGNE + 3 * k]
+	var main := voulue
+	var pese := (1.0 - libres[k]) * (1.0 - souplesse[k]) * smoothstep(-0.25, 0.1, voulue.z)
+	_plie(c + 1, v[g + PAUME] - main * _long[c + 3], coude, ligne, k)
+	if pese <= 0.0:
+		return main
+	var a_plat := maxf(rad_to_deg(asin(clampf(-voulue.y, -1.0, 1.0))) - 1.0, 0.0)
+	var releve := 0.0
+	for n in 5:
+		var bras := (tour[c + 2] * _bras[c + 3]).normalized()
+		var profil := voulue - _axe * voulue.dot(_axe)
+		var casse := rad_to_deg(atan2(bras.cross(profil).dot(_axe), bras.dot(profil))) + 2.0
+		if casse < 8.0:  # il commence à céder un peu avant : pas d'à-coup
+			casse = maxf(casse + 8.0, 0.0) ** 2 / 32.0
+		var but := minf(casse * pese, a_plat)
+		if absf(but - releve) < 0.05:
+			break
+		releve = but
+		main = voulue.rotated(_axe, -deg_to_rad(releve))
+		_plie(c + 1, v[g + PAUME] - main * _long[c + 3], coude, ligne, k)
+	return main
+
+
 ## f, v : la posture ; paumes et pieds déjà ramenés dans le repère du corps.
 func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 	var roule := penche(f[RT])
@@ -258,15 +287,8 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var s := 1.0 - 2.0 * k
 		_pose(c, r * penche(s * f[OMO + 1 + 2 * k]) * leve(f[OMO + 2 * k]))
 		lieu[c] += r * glisse[k]
-		var main := v[g + MAIN].normalized()
-		_plie(
-			c + 1,
-			v[g + PAUME] - main * _long[c + 3],
-			roule * v[g + COUDE],
-			roule * v[LIGNE + 3 * k],
-			k
-		)
-		_bout(k, c, main, v)
+		var main := _bras_pose(k, c, v, roule)
+		_bout(k, c, main, porte(v[g + MAIN].normalized(), main, v[g + MAINP]), v)
 		_plie(c + 5, v[g + JARRET], roule * v[g + GENOU], roule * v[LIGNE + 3 * k + 1], 2 + k)
 		var pied := v[g + PIED] - lieu[c + 6] - tour[c + 6] * _bras[c + 7]
 		_vise(c + 7, pied, porte(v[LIGNE + 3 * k + 2], pied, v[g + METAP]))
@@ -299,9 +321,8 @@ static func _torsion(bras: Basis, main: Basis, axe: Vector3) -> float:
 
 
 ## La main et les doigts, au bout de l'avant-bras qui vient d'être placé.
-func _bout(k: int, c: int, main: Vector3, v: PackedVector3Array) -> void:
+func _bout(k: int, c: int, main: Vector3, dessus: Vector3, v: PackedVector3Array) -> void:
 	var g := COTE * k
-	var dessus := v[g + MAINP]
 	var doigt := v[g + DOIGT].normalized()
 	var dessus_doigt := v[g + DOIGTP]
 	var bras := (tour[c + 2] * _bras[c + 3]).normalized()

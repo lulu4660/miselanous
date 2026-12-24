@@ -53,7 +53,7 @@ def ferme(p):      # sous la mâchoire, la lumière de la pièce n'entre presque
     r=np.zeros(len(p))
     if GORGE is None or "o" not in GORGE: return r
     from scipy.spatial import cKDTree
-    d,i=cKDTree(GORGE["q"]).query(p,k=6); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0012))**2); return (g*(1-GORGE["o"][i])).sum(1)/g.sum(1)*np.exp(-(d[:,0]/.008)**2)
+    d,i=cKDTree(GORGE["q"]).query(p,k=6); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0012))**2); return (g*(1-GORGE["o"][i])).sum(1)/g.sum(1)*np.exp(-(d[:,0]/.008)**2)*lisse(p[:,1],.268,.305)*lisse(p[:,2],.205,.250)      # la tête seulement : ni le poitrail, ni le coude
 def cou(p):      # son cou est plein et fourré : la gorge et la nuque prolongent les joues (photo de trois quarts)
     x,y,z=p.T; d=np.c_[x,(y-.335)*.8]; l=np.maximum(np.linalg.norm(d,axis=1),1e-6)[:,None]; d=d/l; long_=lisse(z,.165,.235)*(1-lisse(z,.268,.312)); nuque=.0070*long_*(1-lisse(y,.395,.435)*lisse(z,.262,.285)); gorge=.0085*lisse(z,.225,.275)*(1-lisse(z,.318,.345))*(1-lisse(y,.300,.342)); m=np.maximum(nuque,gorge)*(y>.20); return np.c_[d[:,0]*m,d[:,1]*m,np.zeros(len(p))]
 def forme(p):      # ce qui change dans sa tête, en mètres : la même fonction pour la peau, le poil et les yeux

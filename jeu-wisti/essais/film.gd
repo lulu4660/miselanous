@@ -17,8 +17,7 @@ func _ready() -> void:
 	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	s.regle_qualite(int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 3)
-	s._bouton.visible = false
-	s._menu.visible = false
+	PleinEcran.montre(s)
 	var chat: Chat = s.chat
 	chat.automatique = false
 	chat.place(Vector3.ZERO, 0.0)

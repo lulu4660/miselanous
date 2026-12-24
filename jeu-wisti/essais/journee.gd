@@ -18,17 +18,16 @@ func _ready() -> void:
 	s.chat._attendu = false  # sans la scène des retrouvailles
 	s.chat.place(Vector3.ZERO, 0.35)
 	s.regle_qualite(int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 3)
-	s._bouton.visible = OS.has_environment("BOUTONS")
-	s._menu.visible = false
+	PleinEcran.montre(s)
 	var chat: Chat = s.chat
 	var programme := args.slice(4)
 	for n in (int(args[3]) + 1) * pas:
 		while not programme.is_empty() and n >= float(programme[0].get_slice(":", 0)) * 60.0:
 			_fais(s, chat, programme[0].get_slice(":", 1).split("/"))
 			programme.remove_at(0)
-		if s.plumeau_actif:  # un doigt imaginaire promène le plumeau
+		if s.objets.sorti == "plumeau":  # un doigt imaginaire promène le plumeau
 			var t := n / 60.0 - _t_plumeau
-			s._but_plumeau = Vector3(
+			s.objets._but = Vector3(
 				0.75 * sin(t * 0.8), 0.22 + 0.10 * sin(t * 2.1), 0.45 + 0.35 * cos(t * 0.55)
 			)
 		if n % pas != 0 or n / pas < int(args[2]):
@@ -70,11 +69,8 @@ func _fais(s: Node3D, chat: Chat, a: PackedStringArray) -> void:
 			chat.place(chat.position, float(a[1]))
 		"plumeau":
 			_t_plumeau = Engine.get_process_frames() / 60.0
-			s.sort_plumeau(true)
+			s.sort_objet("plumeau")
 		"range":
-			s.sort_plumeau(false)
-		"menu":
-			s._menu.visible = true
-			s._menu._panneau.visible = true
+			s.range_objet()
 		"zoom":
 			s._recul_voulu = float(a[1])

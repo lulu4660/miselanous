@@ -1,7 +1,6 @@
 extends Node3D
 ## La pièce de Wisti : décor, lumière, caméra et gestes du joueur.
 
-const CHEMIN := "user://wisti.cfg"
 const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
 ## Du téléphone modeste au plus puissant :
 ## largeur de l'image 3D, anticrénelage.
@@ -23,28 +22,33 @@ const CACHES: Array[Vector4] = [
 	Vector4(-2.05, 0.35, -0.45, 0.32),
 ]
 
+## D'où l'on regarde : toute la pièce à la maison, plus près avec lui, et son visage.
+const LOIN := 2.75
+const AVEC := 1.72
+const VISAGE := 0.62
+const PIECE := 70  ## ce que peut contenir la poche d'un chat
+
 var chat: Chat
 var piece: Piece
 var camera: Camera3D
-var plumeau: Node3D
-var plumeau_actif := false
+var partie := Partie.new()
+var ui: Interface
+var objets: Objets
+var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
 var _lacet := 0.0
 var _tangage := 0.16
 var _lacet_voulu := 0.0
 var _tangage_voulu := 0.16
 var _elan := Vector2.ZERO  ## la vue continue un peu sur sa lancée quand le doigt se lève
-var _recul := 1.75
+var _recul := LOIN
 var _bond := 0.0  ## 1 pendant un saut
-var _recul_voulu := 1.75
+var _recul_voulu := LOIN
 var _vise := Vector3(0, 0.24, 0)
 var _doigts := {}
 var _mode := ""
 var _ecran := Vector2.ZERO
 var _dernier_point := Vector3.INF
-var _but_plumeau := Vector3(0.15, 0.30, 0.35)
-var _pos_plumeau := Vector3(0.15, 0.30, 0.35)
-var _vit_plumeau := Vector3.ZERO
 var _t_vibre := 0.0
 var _t_images := 0.0
 var _images := 0
@@ -53,8 +57,6 @@ var _essais := 0
 var _plafond := 6
 var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
-var _bouton: Button
-var _menu: Menu
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _bouge := 0.0  ## de combien il a glissé
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
@@ -69,48 +71,53 @@ var _parti := 0.0  ## quand tu es sorti du jeu
 
 func _ready() -> void:
 	_regle_cadence()
+	var connu := partie.charge()
 	piece = Piece.new()
 	add_child(piece)
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
+	ui = Interface.new(self, partie)
+	add_child(ui)
 	camera = Camera3D.new()
 	camera.fov = 30.0
 	camera.near = 0.05
 	camera.far = 14.0
-	add_child(camera)
+	ui.vue.add_child(camera)
 	chat.camera = camera
 	chat.content.connect(_sur_content)
-	_fait_plumeau()
+	objets = Objets.new(chat, partie, camera)
+	add_child(objets)
 	_fait_etincelles()
 	_fait_marque()
-	_interface()
-	_menu = Menu.new()
-	add_child(_menu)
-	if _charge():
+	applique()
+	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
+	chat.affection = partie.affection
+	if partie.dehors():
+		_dehors(true)
+	elif _absence(partie.vu):
 		chat.retrouve(true)
-	_menu.change.connect(_sauve)
 	regle_qualite(_finesse)
 	_place_camera(1.0)
+	_bonjour(connu)
 
 
 func _notification(quoi: int) -> void:
-	if (
-		quoi
-		in [
-			NOTIFICATION_APPLICATION_PAUSED,
-			NOTIFICATION_WM_CLOSE_REQUEST,
-			NOTIFICATION_WM_GO_BACK_REQUEST,
-		]
-	):
+	if quoi == NOTIFICATION_WM_GO_BACK_REQUEST:  # la touche « retour » du téléphone
+		if not ui.recule():
+			sauve()
+			get_tree().quit()
+	elif quoi in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_parti = Time.get_unix_time_from_system()
-		_sauve()
+		sauve()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		_essais = 0
 		_t_images = 0.0
 		_images = 0
-		if _parti > 0.0 and _absence(_parti) and chat:
-			chat.retrouve()
+		if _parti > 0.0 and chat:
+			partie.passe(clampf(Time.get_unix_time_from_system() - _parti, 0.0, 7e5), 0.12)
+			if _absence(_parti) and not partie.dehors():
+				chat.retrouve()
 		_parti = 0.0
 
 
@@ -119,84 +126,118 @@ static func _absence(depuis: float) -> bool:
 	return absf(Time.get_unix_time_from_system() - depuis) > ABSENCE
 
 
-## Vrai si tu lui as manqué.
-func _charge() -> bool:
-	var f := ConfigFile.new()
-	var vu := 0.0
-	if f.load(CHEMIN) == OK:
-		vu = float(f.get_value("wisti", "vu", 0.0))
-		chat.affection = clampf(float(f.get_value("wisti", "affection", 0.0)), 0.0, 100.0)
-		_menu.son = bool(f.get_value("reglages", "son", true))
-		_menu.vibrations = bool(f.get_value("reglages", "vibrations", true))
-		_menu.applique()
-		_finesse = clampi(int(f.get_value("reglages", "nettete", 4)), 0, ETAGES.size() - 1)
-	return _absence(vu)
-
-
-func _sauve() -> void:
+func sauve() -> void:
 	if chat == null:
 		return
-	var f := ConfigFile.new()
-	f.set_value("wisti", "affection", chat.affection)
-	f.set_value("wisti", "vu", Time.get_unix_time_from_system())
-	f.set_value("reglages", "son", _menu.son)
-	f.set_value("reglages", "vibrations", _menu.vibrations)
-	f.set_value("reglages", "nettete", _finesse)
-	f.save(CHEMIN)
+	partie.affection = chat.affection
+	partie.nettete = _finesse
+	partie.sauve()
+
+
+## Le son et les vibrations, comme tu les as réglés.
+func applique() -> void:
+	AudioServer.set_bus_mute(0, not partie.son)
+	if chat:
+		sauve()
+
+
+## Le premier mot du jour.
+func _bonjour(connu: bool) -> void:
+	if partie.nouveau_jour():
+		partie.pieces += 30
+		ui.message("Un nouveau jour avec Wisti !\nTu trouves 30 pièces sous le coussin.")
+	elif not connu:
+		ui.message("Voici Wisti.\nTouche le grand rond doré pour aller le caresser.")
+
+
+# ---------------------------------------------------------------- les affaires
+
+
+## On sort un objet : on va le lui montrer.
+func sort_objet(nom: String) -> void:
+	objets.sort(nom)
+	ui.outils.montre_objet(nom)
+	if not ui.avec:
+		ui.avec_wisti()
+
+
+func range_objet() -> void:
+	objets.range_tout()
+	ui.outils.montre_objet("")
+
+
+## Tu viens le voir : il lève la tête, et vient à ta rencontre.
+func appelle_toi() -> void:
+	gros_plan(false)
+	if chat._attendu or chat.allure.saut > 0.0 or objets.sorti != "":
+		return
+	var tout_pres := chat.position.distance_to(Vector3(0, 0, 0.3)) < 0.45
+	if chat.etage == Lieux.SOL and (tout_pres or chat.etat == "rond"):
+		return
+	chat.va_vers("toi", 0.95)
+
+
+func gros_plan(oui: bool) -> void:
+	pres_de_lui = oui
+	_recul_voulu = VISAGE if oui else (AVEC if ui.avec else LOIN)
+	_t_vue = 9.0
+
+
+# ---------------------------------------------------------------- la balade
+
+
+func part_en_balade() -> void:
+	range_objet()
+	var ici := Time.get_unix_time_from_system()
+	var trouve := ""
+	if randf() < 0.75:
+		trouve = Catalogue.TRESORS.keys().pick_random()
+	partie.balade = {
+		depart = ici,
+		retour = ici + randf_range(150.0, 270.0),
+		tresor = trouve,
+		pieces = randi_range(8, PIECE) if trouve == "" else randi_range(0, 12)
+	}
+	_dehors(true)
+	sauve()
+
+
+func _dehors(oui: bool) -> void:
+	chat.visible = not oui
+	chat.process_mode = Node.PROCESS_MODE_DISABLED if oui else Node.PROCESS_MODE_INHERIT
+	if oui:
+		chat.oublie()
+		chat._son.stop()
+	elif chat._son.stream:
+		chat._son.play()
+
+
+## Il rentre par la porte du jardin, tout content de te retrouver.
+func revient_de_balade(trop_tot := false) -> void:
+	var b := partie.balade
+	partie.balade = {}
+	partie.balades += 1
+	_dehors(false)
+	chat.energie = 0.35
+	chat.retrouve(true)
+	if ui.page() is PageBalade:
+		ui.maison()
+	var mots := "Wisti est rentré !"
+	if trop_tot:
+		mots += "\nIl n'a pas eu le temps de fouiner."
+	else:
+		if b.get("tresor", "") != "":
+			partie.tresors[b.tresor] = int(partie.tresors.get(b.tresor, 0)) + 1
+			mots += "\nIl t'a rapporté un trésor : %s." % Catalogue.TRESORS[b.tresor].nom.to_lower()
+		if int(b.get("pieces", 0)) > 0:
+			partie.pieces += int(b.pieces)
+			mots += "\nEt %d pièces trouvées en chemin." % int(b.pieces)
+		Bruits.joue("gagne")
+	ui.message(mots)
+	sauve()
 
 
 # ---------------------------------------------------------------- décor
-
-
-func _fait_plumeau() -> void:
-	plumeau = Node3D.new()
-	add_child(plumeau)
-	plumeau.visible = false
-	var couleurs := [Color(0.90, 0.32, 0.20), Color(0.95, 0.66, 0.18), Color(0.22, 0.52, 0.60)]
-	for i in 9:
-		var p := QuadMesh.new()
-		p.size = Vector2(0.026, 0.13)
-		p.center_offset = Vector3(0, -0.065, 0)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = couleurs[i % 3]
-		m.albedo_texture = _plume()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.8
-		m.emission_enabled = true
-		m.emission = couleurs[i % 3] * 0.45
-		var mi := MeshInstance3D.new()
-		mi.mesh = p
-		mi.material_override = m
-		mi.rotation = Vector3(randf_range(-0.6, 0.6), i * TAU / 9.0, randf_range(0.15, 0.6))
-		plumeau.add_child(mi)
-	var fil := CylinderMesh.new()
-	fil.top_radius = 0.0012
-	fil.bottom_radius = 0.0012
-	fil.height = 1.4
-	var f := MeshInstance3D.new()
-	f.mesh = fil
-	f.position.y = 0.70
-	var ficelle := StandardMaterial3D.new()
-	ficelle.albedo_color = Color(0.9, 0.86, 0.78)
-	f.material_override = ficelle
-	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plumeau.add_child(f)
-
-
-func _plume() -> ImageTexture:
-	var im := Image.create(32, 128, true, Image.FORMAT_RGBA8)
-	for y in 128:
-		for x in 32:
-			var v := y / 127.0
-			var u := absf(x / 31.0 * 2.0 - 1.0)
-			var large := pow(sin(PI * pow(v, 0.75)), 0.7) * 0.95
-			var barbe := 0.10 * sin((v * 60.0 + u * 7.0) * 2.0)
-			var ok := u < large + barbe or u < 0.07
-			var g := 0.7 + 0.3 * sin((v * 70.0 + u * 9.0) * 2.0)
-			im.set_pixel(x, y, Color(g, g, g, 1.0 if ok else 0.0))
-	im.generate_mipmaps()
-	return ImageTexture.create_from_image(im)
 
 
 ## Le rond qui s'ouvre au sol là où tu l'appelles.
@@ -255,71 +296,35 @@ func _fait_etincelles() -> void:
 	add_child(_etincelles)
 
 
-func _interface() -> void:
-	var c := CanvasLayer.new()
-	add_child(c)
-	var voile := ColorRect.new()
-	voile.material = ShaderMaterial.new()
-	voile.material.shader = load("res://shaders/voile.gdshader")
-	voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.add_child(voile)
-	_bouton = Menu.fait_bouton("Plumeau", 66)
-	_bouton.toggle_mode = true
-	_bouton.icon = load("res://textures/plumeau.png")
-	for etat in ["pressed", "hover_pressed"]:
-		_bouton.add_theme_stylebox_override(etat, Menu.papier("papier_corail", 60, 40))
-	for etat in ["font_pressed_color", "font_hover_pressed_color"]:
-		_bouton.add_theme_color_override(etat, Color(1, 0.97, 0.90))
-	_bouton.toggled.connect(sort_plumeau)
-	c.add_child(_bouton)
-	_bouton.set_anchors_and_offsets_preset(
-		Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE
-	)
-	_bouton.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_bouton.offset_top -= 80
-	_bouton.offset_bottom -= 80
-
-
-func sort_plumeau(actif: bool) -> void:
-	plumeau_actif = actif
-	plumeau.visible = actif
-	_bouton.set_pressed_no_signal(actif)
-	_but_plumeau = Vector3(0.12, 0.34, 0.40)
-	_pos_plumeau = Vector3(0.12, 0.9, 0.40)
-	if not actif:
-		chat.plumeau = Vector3.INF
-
-
 # ---------------------------------------------------------------- gestes
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
+		var p := ui.vers_piece(e.position)
 		if e.pressed:
-			_doigts[e.index] = e.position
+			if not ui.dans_piece(e.position):
+				return
+			_doigts[e.index] = p
 			if _doigts.size() == 1:
-				_debut(e.position)
+				_debut(p)
 			else:
+				objets.lache()
 				_mode = "zoom"
 		else:
 			_doigts.erase(e.index)
 			if _doigts.is_empty():
-				# un petit coup de doigt par terre ou sur un meuble : on l'appelle
-				if _mode == "tourne" and _appui < 0.35 and _bouge < 24.0:
-					_appelle(e.position)
-				_mode = ""
-				_dernier_point = Vector3.INF
-	elif e is InputEventScreenDrag:
+				_leve(p)
+	elif e is InputEventScreenDrag and _doigts.has(e.index):
 		if _mode == "zoom" and _doigts.size() >= 2:
 			var k: Array = _doigts.keys()
 			var avant: float = _doigts[k[0]].distance_to(_doigts[k[1]])
-			_doigts[e.index] = e.position
+			_doigts[e.index] = ui.vers_piece(e.position)
 			var apres: float = _doigts[k[0]].distance_to(_doigts[k[1]])
-			_recul_voulu = clampf(_recul_voulu * avant / maxf(apres, 1.0), 0.75, 2.4)
+			_zoome(avant / maxf(apres, 1.0))
 			return
-		_doigts[e.index] = e.position
-		_ecran = e.position
+		_doigts[e.index] = ui.vers_piece(e.position)
+		_ecran = ui.vers_piece(e.position)
 		_bouge += e.relative.length()
 		if _mode == "tourne":
 			_t_vue = 0.0
@@ -328,9 +333,26 @@ func _unhandled_input(e: InputEvent) -> void:
 			_elan = _elan.lerp(geste * 60.0, 0.35)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_recul_voulu = maxf(0.75, _recul_voulu * 0.93)
+			_zoome(0.93)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_recul_voulu = minf(2.4, _recul_voulu * 1.07)
+			_zoome(1.07)
+
+
+func _zoome(k: float) -> void:
+	_recul_voulu = clampf(_recul_voulu * k, VISAGE, 2.9)
+
+
+## Le doigt se lève. Un petit coup : on vient le voir, ou, avec lui, on l'appelle.
+func _leve(p: Vector2) -> void:
+	if _mode == "tourne" and _appui < 0.35 and _bouge < 24.0:
+		if ui.avec:
+			_appelle(p)
+		else:
+			ui.avec_wisti()
+	elif _mode == "objet":
+		objets.lache()
+	_mode = ""
+	_dernier_point = Vector3.INF
 
 
 func _tourne_vue(geste: Vector2) -> void:
@@ -344,8 +366,10 @@ func _debut(p: Vector2) -> void:
 	_bouge = 0.0
 	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
-	if plumeau_actif:
-		_mode = "plumeau"
+	if not ui.avec:
+		_mode = "tourne"
+	elif objets.prend(camera.project_ray_origin(p), camera.project_ray_normal(p)):
+		_mode = "objet"
 	elif chat.touche(camera.project_ray_origin(p), camera.project_ray_normal(p)):
 		_mode = "caresse"
 	else:
@@ -376,7 +400,7 @@ func _process(delta: float) -> void:
 	_appui += delta
 	_t_vue += delta
 	_geste(delta)
-	_bouge_plumeau(delta)
+	_vit(delta)
 	if _mode != "tourne":
 		_tourne_vue(_elan * delta)
 	_elan *= exp(-delta * 4.5)
@@ -387,7 +411,18 @@ func _process(delta: float) -> void:
 	_adapte(delta)
 
 
+## Le temps passe : la faim, la soif, et l'heure de rentrer.
+func _vit(delta: float) -> void:
+	partie.passe(delta)
+	if partie.dehors() and Time.get_unix_time_from_system() >= float(partie.balade.retour):
+		revient_de_balade()
+	elif chat.etat in ["toilette", "soin"]:
+		partie.poil = minf(partie.poil + delta * 0.0012, 1.0)
+	partie.affection = chat.affection
+
+
 func _geste(delta: float) -> void:
+	_montre_la_main()
 	if _mode != "caresse":
 		chat.relache(delta)
 	if _mode == "caresse":
@@ -401,34 +436,26 @@ func _geste(delta: float) -> void:
 		var m: Vector3 = Vector3.ZERO if _dernier_point == Vector3.INF else t.point - _dernier_point
 		_dernier_point = t.point
 		chat.caresse(t.zone, t.point, m, delta)
+		partie.temps_cajole += delta
+		if objets.sorti == "brosse" and m.length() > 0.0004:
+			partie.poil = minf(partie.poil + delta * 0.028, 1.0)
 		_t_vibre -= delta
 		if chat.plaisir > 0.18 and _t_vibre < 0.0:
 			_t_vibre = 0.12
-			if _menu.vibrations:
+			if partie.vibrations:
 				Input.vibrate_handheld(26, 0.10 + 0.22 * chat.plaisir)
-	elif _mode == "plumeau":
-		var plan := Plane(
-			camera.global_basis.z, chat.global_position + camera.global_basis.z * 0.30
-		)
-		var p: Variant = plan.intersects_ray(
-			camera.project_ray_origin(_ecran), camera.project_ray_normal(_ecran)
-		)
-		if p != null:
-			_but_plumeau = p + Vector3(0, 0.05, 0)
-			_but_plumeau = _but_plumeau.clamp(Vector3(-1.5, 0.15, -1.1), Vector3(0.95, 0.85, 1.1))
+	elif _mode == "objet":
+		objets.suit(camera.project_ray_origin(_ecran), camera.project_ray_normal(_ecran))
 
 
-func _bouge_plumeau(delta: float) -> void:
-	if not plumeau_actif:
-		return
-	var d := minf(delta, 0.033)
-	_vit_plumeau += ((_but_plumeau - _pos_plumeau) * 70.0 - _vit_plumeau * 9.0) * d
-	_pos_plumeau += _vit_plumeau * d
-	plumeau.position = _pos_plumeau
-	plumeau.rotation = Vector3(
-		_vit_plumeau.z * 0.35, plumeau.rotation.y + d * 0.8, -_vit_plumeau.x * 0.35
-	)
-	chat.plumeau = _pos_plumeau - Vector3(0, 0.07, 0)
+## Ce qui suit le doigt : la main qui caresse, la brosse, ou la main qui tient la balle.
+func _montre_la_main() -> void:
+	var nom := ""
+	if _mode == "caresse":
+		nom = "objet_brosse" if objets.sorti == "brosse" else "main"
+	elif _mode == "objet" and objets.sorti == "balle":
+		nom = "poing"
+	ui.outils.montre_main(nom, _ecran)
 
 
 ## La caméra suit Wisti comme quelqu'un qui le filme : elle part et s'arrête en douceur,
@@ -444,11 +471,15 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	but.y = chat.position.y + haut
 	# elle regarde un peu devant lui quand il avance
 	but += avant * chat.allure.vitesse * 0.36
-	if chat.etat in ["gratte", "etire", "renifle"]:
+	if chat.etat in ["gratte", "etire", "renifle", "mange"]:
 		but.y -= 0.05
 	var saute := chat.allure.saut > 0.0
 	if saute:  # et elle anticipe l'endroit où il va retomber
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
+	if objets.sorti in Objets.JOUETS and objets.sorti != "plumeau":  # le jouet roule devant lui
+		but.y -= 0.07
+	# de loin, on voit un peu plus la pièce et un peu moins le parquet
+	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage
 	var pres := 1.0 - smoothstep(0.85, 1.6, _recul)
 	but = but.lerp(tete, pres * 0.85)
@@ -464,7 +495,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
 		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
 	veut *= 1.0 - pres * float(chat.etat not in Allure.DEBOUTS)
-	veut = clampf(maxf(veut, 0.35 if plumeau_actif else 0.0), 0.0, 1.7)
+	veut = clampf(maxf(veut, 0.42 if objets.sorti in Objets.JOUETS else 0.0), 0.0, 1.7)
 	# elle prend du recul sans tarder, et revient sans se presser
 	if k < 1.0:
 		var t := 0.22 if veut > _large else 0.95
@@ -496,7 +527,7 @@ func _glisse(de: Vector3, vers: Vector3, temps: float, delta: float, large := fa
 
 ## Le recul qu'il faut pour que ces deux points tiennent dans la largeur de l'écran.
 func _pour_tout_voir(a: Vector3, b: Vector3) -> float:
-	var taille := get_viewport().get_visible_rect().size
+	var taille := ui.cadre.size
 	var demi := tan(deg_to_rad(camera.fov) * 0.5) * minf(taille.x / taille.y, 1.0) * 0.90
 	var vers := _dir(_lacet + _detour)
 	var cote := Vector3(cos(_lacet + _detour), 0, -sin(_lacet + _detour))
@@ -598,7 +629,7 @@ func regle_qualite(niveau: int) -> void:
 	_finesse = clampi(niveau, 0, ETAGES.size() - 1)
 	var e := ETAGES[_finesse]
 	piece.qualite(_finesse)
-	var vue := get_viewport()
+	var vue := ui.vue
 	vue.msaa_3d = Viewport.MSAA_4X if e.y == 4 else Viewport.MSAA_2X
 	# les écrans très fins n'ont pas besoin de tous leurs points pour la 3D
-	vue.scaling_3d_scale = clampf(float(e.x) / maxf(1.0, get_window().size.x), 0.4, 1.0)
+	vue.scaling_3d_scale = clampf(float(e.x) / maxf(1.0, vue.size.x), 0.4, 1.0)

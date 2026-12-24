@@ -4,6 +4,8 @@ extends RefCounted
 ## Le coin de la petite table, contre lequel il frotte sa joue, et ses manières de se lever,
 ## de s'asseoir et de se laver viennent de ses propres vidéos.
 
+const AU_BOL := 0.31  ## du milieu de son corps au bol, quand il mange
+
 
 static func pose(nom: String, fondu: float, dure: float) -> Dictionary:
 	return {fais = "pose", nom = nom, fondu = fondu, dure = dure}
@@ -150,4 +152,28 @@ static func se_leve(chat: Chat) -> Array[Dictionary]:
 		suite.append(pose("debout", 0.8, 0.5))
 	else:
 		suite.append(pose("debout", 1.1, 0.5))
+	return suite
+
+
+## Son repas : il arrive la queue haute, renifle, mange, puis se lèche les babines.
+## Il se place derrière le bol, le museau juste au-dessus.
+static func mange(ou: Vector3, cap: float, quoi: String, dure: float) -> Array[Dictionary]:
+	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL
+	var vite := 1.15 if quoi == "friandise" else 0.8
+	var suite: Array[Dictionary] = [
+		{fais = "va", vers = place, allure = vite, cap = cap, queue = 1.0, bol = true},
+	]
+	if dure <= 0.0:  # il n'a pas faim : il sent, et s'en va
+		var sent := pose("renifle", 0.6, 1.8)
+		sent.bol = true
+		suite.append(sent)
+		suite.append(pose("debout", 0.6, 0.4))
+		return suite
+	var repas := pose("mange", 0.7, dure + 6.0)
+	repas.bol = true
+	repas.repas = true
+	suite.append(repas)
+	var apres := pose("assis", 1.2, randf_range(4, 7))
+	apres.geste = {quoi = "babines", dure = 0.75, sens = 1.0}
+	suite.append(apres)
 	return suite

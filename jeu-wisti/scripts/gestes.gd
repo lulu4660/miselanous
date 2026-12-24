@@ -15,6 +15,7 @@ var oreille := 0.0  ## l'oreille droite, couchée par la patte
 var queue_derriere := false  ## assis, la queue droite derrière lui plutôt qu'autour des pattes
 var prevu := {}  ## un geste voulu, dès qu'il est installé : {quoi, dure, sens}
 var ebroue := 0.0  ## les deux oreilles claquent quand il secoue la tête
+var boit := false  ## au bol : il lape, sinon il croque
 
 var _t := 0.0
 var _nom := ""  ## le geste en cours
@@ -99,7 +100,7 @@ func installe(nom: String, f: PackedFloat32Array, v: PackedVector3Array) -> void
 ## Après le mélange des postures : ce que le geste ajoute.
 func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
 	_t += dt
-	if nom not in ["toilette", "soin"]:
+	if nom not in ["toilette", "soin", "mange"]:
 		gueule = move_toward(gueule, 0.0, dt * 6.0)
 		langue = move_toward(langue, 0.0, dt * 6.0)
 		yeux = move_toward(yeux, 0.0, dt * 3.0)
@@ -336,6 +337,32 @@ func toilette(t: float, f: PackedFloat32Array, v: PackedVector3Array, dt: float)
 
 
 ## Assis, une patte arrière tendue devant lui : il lèche l'intérieur de sa cuisse et son ventre.
+## Au bol. Il croque : la mâchoire travaille, la tête donne de petits coups, et il se redresse à
+## peine pour mâcher. Il boit : trois coups de langue et demi par seconde, le bout replié dessous.
+func mange(t: float, f: PackedFloat32Array, dt: float) -> void:
+	var vite := 1.0 - exp(-dt * 40.0)
+	if boit:
+		var p := fposmod(t * 3.5, 1.0)
+		langue = lerpf(langue, 0.85 * sin(PI * smoothstep(0.0, 0.75, p)), vite)
+		gueule = lerpf(gueule, 0.24 + 0.14 * sin(PI * p), vite)
+		courbe = -1.4
+		f[Corps.TETE] += 1.4 * sin(TAU * p)
+	else:
+		# il prend une bouchée, puis mâche en relevant un peu la tête, penchée d'un côté
+		var b := fposmod(t / 2.3, 1.0)
+		var haut := smoothstep(0.26, 0.42, b) * (1.0 - smoothstep(0.84, 1.0, b))
+		var mache := absf(sin(TAU * 1.45 * t))
+		gueule = lerpf(gueule, lerpf(0.42, 0.26, haut) * mache, vite)
+		langue = lerpf(langue, 0.35 * (1.0 - haut) * (1.0 - mache), vite)
+		courbe = 0.4
+		var cote := 1.0 if fposmod(t / 4.6, 1.0) < 0.5 else -1.0
+		f[Corps.COU] += 6.0 * haut
+		f[Corps.TETE] += 7.0 * haut + 3.0 * (1.0 - haut) * sin(TAU * 2.9 * t)
+		f[Corps.TETE + 2] += cote * 9.0 * haut
+		f[Corps.TETE + 1] += cote * 4.0 * haut
+	yeux = move_toward(yeux, 0.42, dt)
+
+
 func soin(t: float, f: PackedFloat32Array, dt: float) -> void:
 	if _soin.is_empty():
 		_soin = {de = t, dure = 1.0, reste = randi_range(4, 7), force = 0.0, ou = Vector2.ZERO}

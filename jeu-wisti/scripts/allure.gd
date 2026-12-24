@@ -245,7 +245,7 @@ const PAIRES := [
 	[Corps.LIGNE + 4, Corps.COTE + Corps.GENOU],
 	[Corps.LIGNE + 5, Corps.COTE + Corps.METAP],
 ]
-const DEBOUTS := ["marche", "debout", "campe", "renifle", "tapi", "gratte", "etire", "vol"]
+const DEBOUTS := ["marche", "debout", "campe", "renifle", "mange", "tapi", "gratte", "etire", "vol"]
 const DOIGTS := 0.018  ## de la paume au bout des doigts (m)
 const ORTEILS := 0.022
 const APPUIS := [Corps.PAUME, Corps.COTE + Corps.PAUME, Corps.PIED, Corps.COTE + Corps.PIED]
@@ -315,6 +315,7 @@ var _hausse := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var _en_marche := false
 var _marche := 0.0  ## part des mouvements de marche dans le corps
 var _courbe := 0.0
+var _bosse := 0.0
 var _tasse := 0.0  ## il se baisse un peu quand une patte est tendue à fond
 var _chemin := PackedVector3Array()
 var _depuis := Vector3.ZERO  ## le début de la ligne qu'il suit
@@ -832,6 +833,8 @@ func _vise(t: float) -> void:
 			gestes.toilette(t, _but_f, _but_v, _dt)
 		"soin":
 			gestes.soin(t, _but_f, _dt)
+		"mange":
+			gestes.mange(t, _but_f, _dt)
 		"patte":
 			var w := sin(TAU * 2.0 * clampf((t - 0.24) / 0.93, 0.0, 1.0))
 			_but_v[Corps.PAUME] += Vector3(-0.036 * w, -0.032 * w, 0.010 * absf(w))
@@ -1320,6 +1323,13 @@ func _corps_en_marche(delta: float) -> void:
 	var c := rotation * 0.38 / maxf(vitesse, 0.20)
 	_courbe = lerpf(_courbe, clampf(c, -0.95, 0.95) if _en_marche else 0.0, 1.0 - exp(-delta * 7.0))
 	v[Corps.BP].y -= _tasse + 0.050 * affut * _marche
+	# couché sur un coussin bombé, son poitrail monte avec ses pattes
+	var bosse := 0.0
+	if nom not in DEBOUTS and nom != "assis":
+		bosse = clampf(_au_sol(Vector3(0, 0, 0.26)).y - place.y, 0.0, 0.05)
+	_bosse = lerpf(_bosse, bosse, 1.0 - exp(-delta * 5.0))
+	v[Corps.BP].y += _bosse * 0.35
+	f[Corps.B] += _bosse * 120.0
 	f[Corps.CHAIR + 6] = maxf(f[Corps.CHAIR + 6], affut * _marche)
 	f[Corps.COU] -= 14.0 * affut * _marche
 	f[Corps.COU + 1] -= 6.0 * affut * _marche

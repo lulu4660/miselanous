@@ -338,7 +338,7 @@ func _decide(delta: float) -> void:
 				return
 	elif _attendu and allure.saut <= 0.0:
 		_accueille()
-	elif _caresse > 0.3 and allure.saut <= 0.0 and etage == Lieux.SOL:
+	elif _caresse > 0.3 and allure.saut <= 0.0 and etage == Lieux.SOL and etat != "mange":
 		_cajole()
 		return
 	if _etape.is_empty():
@@ -357,7 +357,7 @@ func _cajole() -> void:
 	oublie()
 	allure.stoppe()
 	_duree = 2.5
-	if etat in ["marche", "renifle", "gratte", "tapi"]:
+	if etat in ["marche", "renifle", "gratte", "tapi", "mange"]:
 		if allure.vitesse < 0.05:
 			va("campe", 0.7)
 	elif etat in ["debout", "campe"] and _temps_cajole > 3.0:
@@ -472,6 +472,30 @@ func appelle(ou: int, point: Vector3) -> void:
 		_plan.append(Envies.pose("assis", 1.3, randf_range(7, 11)))
 	else:
 		_plan.append_array(Envies.vers(self, "fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
+
+
+## On lui a servi quelque chose. dure : ce qu'il lui faut pour finir ; 0 s'il n'a pas faim.
+func va_manger(ou: Vector3, cap: float, quoi: String, dure: float) -> void:
+	if _joue() or _attendu:
+		return
+	oublie()
+	if etage != Lieux.SOL:
+		_descend()
+	allure.gestes.boit = quoi == "eau"
+	_plan.append_array(Envies.mange(ou, cap, quoi, dure))
+
+
+func va_au_bol() -> bool:
+	return _etape.has("bol") or _plan.any(func(e: Dictionary) -> bool: return e.has("bol"))
+
+
+func mange() -> bool:
+	return etat == "mange" and _etape.has("repas") and allure.progres >= 1.0
+
+
+func a_fini() -> void:
+	if _etape.has("repas"):
+		_etape.dure = 0.0
 
 
 ## Tu reviens après un moment : il ne t'a pas vu depuis longtemps, et il est tout content.
@@ -666,7 +690,7 @@ func _chasse(delta: float) -> void:
 		if allure.progres >= 1.0:
 			va("couche" if etat in ["ventre", "rond"] else "debout", 0.8)
 		return
-	if etat in ["etire", "gratte", "renifle", "toilette"]:
+	if etat in ["etire", "gratte", "renifle", "toilette", "mange"]:
 		va("debout", 0.5)
 		return
 	if etat == "patte":
@@ -805,7 +829,7 @@ func _visage(delta: float) -> void:
 			att = 1.0 if allure.en_halte() else 0.7
 	elif (
 		allure.gestes.se_frotte()
-		or etat in ["soin", "toilette", "ventre", "etire", "rond", "renifle", "gratte"]
+		or etat in ["soin", "toilette", "ventre", "etire", "rond", "renifle", "gratte", "mange"]
 	):
 		att = 0.0
 	elif etat == "patte":
@@ -828,7 +852,7 @@ func _visage(delta: float) -> void:
 		ferme = 0.96
 	elif etat == "pain":
 		ferme = maxf(ferme, 0.50 + 0.25 * sin(_t * 0.3))
-	elif etat in ["etire", "gratte"]:
+	elif etat in ["etire", "gratte", "mange"]:
 		ferme = 0.4
 	elif etat == "couche" and _caresse < 0.1:
 		ferme = 0.18 + 0.12 * sin(_t * 0.4)

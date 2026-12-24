@@ -13,6 +13,8 @@ func _ready() -> void:
 	salon.chat._attendu = false  # sans la scène des retrouvailles
 	salon.chat.place(Vector3.ZERO, 0.35)
 	chat = salon.chat
+	salon.ui._mots.passe()
+	salon.ui.avec_wisti()
 	salon.regle_qualite(5)
 	salon._plafond = 6
 
@@ -35,7 +37,8 @@ func _process(d: float) -> void:
 	if t < 1.6:
 		pass
 	elif t < 7.0:
-		var p: Vector2 = salon.camera.unproject_position(chat._os("tete") + Vector3(0, 0.055, 0.03))
+		var tete := chat._os("tete") + Vector3(0, 0.055, 0.03)
+		var p: Vector2 = salon.ui.depuis_piece(salon.camera.unproject_position(tete))
 		p += Vector2(sin(t * 7.0) * 60.0, 0)
 		_envoie(p, 1 if salon._mode == "" else 0)
 		salon._recul_voulu = 1.05
@@ -44,10 +47,10 @@ func _process(d: float) -> void:
 			_envoie(Vector2.ZERO, -1)
 		salon._recul_voulu = 1.75
 	else:
-		if not salon.plumeau_actif:
-			salon.sort_plumeau(true)
+		if salon.objets.sorti != "plumeau":
+			salon.sort_objet("plumeau")
 			chat._repos_patte = 1.0
-		var c := get_viewport().get_visible_rect().size * Vector2(0.5, 0.52)
+		var c: Vector2 = salon.ui.cadre.position + salon.ui.cadre.size * 0.5
 		_envoie(
 			c + Vector2(sin(t * 2.6) * 210.0, cos(t * 3.7) * 70.0), 1 if salon._mode == "" else 0
 		)

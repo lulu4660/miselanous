@@ -35,8 +35,7 @@ func _ready() -> void:
 		if OS.has_environment("FOCALE"):
 			s.camera.fov = float(OS.get_environment("FOCALE"))
 		s.piece.eclaire(s.chat)
-		s._bouton.visible = false
-		s._menu.visible = false
+		PleinEcran.montre(s)
 		chat.vivant.cible = s.camera.global_position
 		chat._cligne = 3.0
 		chat._t_regard = 99.0

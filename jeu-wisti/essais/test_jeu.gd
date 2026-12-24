@@ -17,14 +17,38 @@ func _ready() -> void:
 	await _attend(1.0)
 	_verifie("%d postures" % Poses.TOUTES.size(), Poses.TOUTES.size() >= 14)
 	_formes("au démarrage")
-	await _caresses()
-	await _camera()
-	await _appel()
-	await _jeu()
-	await _vie_libre()
-	_formes("après une vie de chat")
-	await _retrouvailles()
-	_sauvegarde()
+	# des parties indépendantes, pour les lancer en même temps : « -- caresses » par exemple
+	var quoi := OS.get_cmdline_user_args()
+	if quoi.is_empty():
+		quoi = ["pages", "caresses", "appel", "jeu", "pattes", "vie"]
+	for q in quoi:
+		salon.ui._mots.passe()
+		match q:
+			"pages":
+				await _boutons()
+				await _pages()
+				await _balade()
+			"caresses":
+				await _va_le_voir()
+				await _caresses()
+				await _camera()
+				_sauvegarde()
+			"appel":
+				await _va_le_voir()
+				await _appel()
+			"jeu":
+				await _va_le_voir()
+				await _jeu()
+				await _balle()
+				await _repas()
+			"pattes":
+				await _va_le_voir()
+				await _poignets()
+			"vie":
+				await _va_le_voir()
+				await _vie_libre()
+				_formes("après une vie de chat")
+				await _retrouvailles()
 	print("ECHECS ", echecs)
 	get_tree().quit(echecs)
 
@@ -67,7 +91,12 @@ func _glisse(p: Vector2, rel: Vector2, doigt := 0) -> void:
 
 
 func _ecran(os: String, haut := 0.0) -> Vector2:
-	return salon.camera.unproject_position(chat._os(os) + Vector3(0, haut, 0))
+	return _point(chat._os(os) + Vector3(0, haut, 0))
+
+
+## Où se trouve un point de la pièce sur l'écran du téléphone.
+func _point(p: Vector3) -> Vector2:
+	return salon.ui.depuis_piece(salon.camera.unproject_position(p))
 
 
 func _frotte(os: String, haut: float, duree: float) -> void:
@@ -102,11 +131,12 @@ func _caresses() -> void:
 
 
 func _camera() -> void:
+	var coin: Vector2 = salon.ui.cadre.position
 	var l: float = salon._lacet
-	_appuie(Vector2(60, 60), true)
+	_appuie(coin + Vector2(300, 60), true)
 	for i in 10:
-		_glisse(Vector2(60 + i * 10, 60), Vector2(10, 0))
-	_appuie(Vector2(160, 60), false)
+		_glisse(coin + Vector2(300 + i * 10, 60), Vector2(10, 0))
+	_appuie(coin + Vector2(400, 60), false)
 	# la vue rejoint le doigt en glissant, puis finit de s'arrêter toute seule
 	await _attend(0.4)
 	_verifie("on tourne autour de lui", absf(salon._lacet - l) > 0.1)
@@ -115,19 +145,21 @@ func _camera() -> void:
 	await _attend(0.5)
 	_verifie("la vue s'arrête", absf(salon._lacet - pose) < 0.002)
 	var r: float = salon._recul_voulu
-	_appuie(Vector2(400, 300), true, 0)
-	_appuie(Vector2(600, 300), true, 1)
-	_glisse(Vector2(800, 300), Vector2(200, 0), 1)
-	_appuie(Vector2(400, 300), false, 0)
-	_appuie(Vector2(800, 300), false, 1)
+	_appuie(coin + Vector2(400, 90), true, 0)
+	_appuie(coin + Vector2(600, 90), true, 1)
+	_glisse(coin + Vector2(800, 90), Vector2(200, 0), 1)
+	_appuie(coin + Vector2(400, 90), false, 0)
+	_appuie(coin + Vector2(800, 90), false, 1)
 	_verifie("on zoome à deux doigts", salon._recul_voulu < r)
 
 
 ## On touche le sol, puis un meuble : il y va, en contournant ce qui le gêne.
 func _touche_du_doigt(but: Vector3) -> void:
 	for i in 30 * 12:  # la caméra le suit : on attend que le but soit à l'écran
-		var p: Vector2 = salon.camera.unproject_position(but)
-		var dans: bool = get_viewport().get_visible_rect().grow(-40.0).has_point(p)
+		var p := _point(but)
+		var dans: bool = Rect2(salon.ui.cadre.position, salon.ui.cadre.size).grow(-40.0).has_point(
+			p
+		)
 		if dans and not salon.camera.is_position_behind(but):
 			_appuie(p, true)
 			await _attend(0.1)
@@ -155,8 +187,10 @@ func _retrouvailles() -> void:
 	var assis := func() -> bool: return chat.etat == "assis"
 	_verifie("puis il s'assoit", await _attend_que(assis, 20.0))
 	_verifie("sa crête retombe", await _attend_que(func() -> bool: return chat.joie == 0.0, 12.0))
-	salon._sauve()
-	_verifie("pas de fête s'il vient de nous voir", not salon._charge())
+	salon.sauve()
+	var p := Partie.new()
+	p.charge()
+	_verifie("pas de fête s'il vient de nous voir", not salon._absence(p.vu))
 
 
 func _appel() -> void:
@@ -181,9 +215,9 @@ func _appel() -> void:
 
 
 func _jeu() -> void:
-	salon.sort_plumeau(true)
+	salon.sort_objet("plumeau")
 	var vus := {}
-	var c := Vector2(540, 1050)
+	var c := _milieu()
 	_appuie(c, true)
 	for i in 30 * 40:
 		_glisse(c + Vector2(sin(i * 0.05) * 260.0, cos(i * 0.08) * 90.0), Vector2.ZERO)
@@ -194,7 +228,7 @@ func _jeu() -> void:
 	_verifie("il guette et bondit", vus.has("tapi") and vus.has("saut"))
 	_verifie("il attrape le plumeau", vus.has("patte"))
 	_verifie("ses pupilles s'arrondissent", chat._pupille > 0.7)
-	salon.sort_plumeau(false)
+	salon.range_objet()
 	_verifie("plumeau rangé", chat.plumeau == Vector3.INF)
 
 
@@ -223,12 +257,287 @@ func _vie_libre() -> void:
 
 
 func _sauvegarde() -> void:
-	salon._menu._b_son.pressed.emit()
+	salon.partie.son = false
+	salon.applique()
 	_verifie("on peut couper le son", AudioServer.is_bus_mute(0))
-	salon._menu.son = true
-	salon._menu.applique()
-	salon._sauve()
-	var a := chat.affection
-	chat.affection = 0.0
-	salon._charge()
-	_verifie("il se souvient de toi", is_equal_approx(a, chat.affection) and a > 0.0)
+	salon.partie.son = true
+	salon.applique()
+	salon.partie.pieces = 77
+	salon.sauve()
+	var p := Partie.new()
+	p.charge()
+	var pareil := is_equal_approx(p.affection, chat.affection) and p.affection > 0.0
+	_verifie("il se souvient de toi", pareil and p.pieces == 77 and p.son)
+
+
+# ---------------------------------------------------------------- l'interface
+
+
+func _milieu() -> Vector2:
+	return salon.ui.cadre.position + salon.ui.cadre.size * 0.5
+
+
+func _clique(p: Vector2) -> void:
+	for bas: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = p
+		e.global_position = p
+		e.pressed = bas
+		get_viewport().push_input(e, true)
+		await _attend(0.07)
+
+
+## On touche le grand rond doré : tout glisse, et on est avec lui.
+func _va_le_voir() -> void:
+	await _touche("rond_caresser")
+	await _attend(0.8)
+	var haut: bool = salon.ui.cadre.position.y > 600.0
+	_verifie("le rond doré mène à lui", salon.ui.avec and haut)
+
+
+## Tous les boutons qu'on voit et qu'on peut toucher.
+func _touches() -> Array[Touche]:
+	var l: Array[Touche] = []
+	for t: Touche in salon.ui.find_children("*", "Touche", true, false):
+		if t.is_visible_in_tree() and not t.is_queued_for_deletion():
+			l.append(t)
+	return l
+
+
+func _nom(t: Touche) -> String:
+	var noms := PackedStringArray()
+	for l: Label in t.find_children("*", "Label", true, false):
+		noms.append(l.text)
+	for c in [t] + t.find_children("*", "TextureRect", true, false):
+		var i: Texture2D = c.texture_normal if c is TextureButton else c.texture
+		if i:
+			noms.append(i.resource_path.get_file().get_basename())
+	return " ".join(noms)
+
+
+## Touche le bouton qui porte ce mot ou ce dessin.
+func _touche(mot: String) -> bool:
+	for t in _touches():
+		if mot in _nom(t):
+			await _clique(t.get_global_rect().get_center())
+			await _attend(0.4)
+			return true
+	_verifie("bouton « %s »" % mot, false)
+	return false
+
+
+## Chaque bouton de chaque page répond quand on le touche en son milieu.
+func _boutons() -> void:
+	var ui: Interface = salon.ui
+	var pages := {
+		"maison": ui.maison,
+		"avec lui": ui.avec_wisti,
+		"affaires": ui.ouvre_affaires,
+		"soins": func() -> void: ui.va(PageListe.new.bind(ui, "soins")),
+		"trésors": func() -> void: ui.va(PageListe.new.bind(ui, "tresors")),
+		"livres": func() -> void: ui.va(PageListe.new.bind(ui, "livres")),
+		"épicerie": func() -> void: ui.va(PageListe.new.bind(ui, "", "epicerie")),
+		"fiche": ui.ouvre_fiche,
+		"sortir": ui.ouvre_sortir,
+		"magasin": func() -> void: ui.va(PageMagasin.new.bind(ui)),
+		"infos": func() -> void: ui.va(PageInfos.new.bind(ui)),
+		"balade": func() -> void: ui.va(PageBalade.new.bind(ui)),
+	}
+	var tout := 0
+	var muets := PackedStringArray()
+	for nom: String in pages:
+		var k := 0
+		while true:
+			ui.maison()
+			salon.range_objet()
+			salon.partie.balade = {}
+			salon._dehors(false)
+			salon.partie.tresors = {plume = 1, ruban = 1, marron = 1, caillou = 1, feuille = 2}
+			while ui._mots.ouvert():
+				ui._mots.passe()
+			await _attend(0.65)
+			pages[nom].call()
+			await _attend(0.65)
+			while ui._mots.ouvert():
+				ui._mots.passe()
+			var l := _touches()
+			if k >= l.size():
+				break
+			var t := l[k]
+			var qui := _nom(t)
+			var vu := [false]
+			t.pressed.connect(func() -> void: vu[0] = true)
+			await _clique(t.get_global_rect().get_center())
+			tout += 1
+			if not vu[0]:
+				muets.append("%s : %s" % [nom, qui])
+			k += 1
+	ui.maison()
+	salon.partie.tresors = {}
+	while ui._mots.ouvert():
+		ui._mots.passe()
+	print("      ", tout, " boutons touchés", "" if muets.is_empty() else " ; muets : %s" % muets)
+	_verifie("tous les boutons répondent", muets.is_empty() and tout > 60)
+
+
+func _pages() -> void:
+	var p: Partie = salon.partie
+	salon.partie.pieces = 120
+	salon.partie.affaires = Partie.new().affaires.duplicate()
+	await _attend(0.7)
+	await _touche("Sortir")
+	await _touche("rond_magasin")
+	await _touche("objet_jouets")
+	await _touche("Souris")
+	await _touche("Oui")
+	_verifie("on achète la souris", p.a("souris") == 1 and p.pieces == 30)
+	salon.ui._mots.passe()
+	await _touche("Souris")
+	_verifie("pas deux fois la même", p.pieces == 30 and p.a("souris") == 1)
+	salon.ui._mots.passe()
+	await _touche("retour")
+	await _touche("objet_chansons")
+	await _touche("Boîte")
+	_verifie("on n'achète pas sans sous", p.a("musique") == 0 and salon.ui._mots.ouvert())
+	salon.ui.maison()
+	salon.ui._mots.passe()
+	await _attend(0.5)
+	await _touche("Affaires")
+	await _touche("Horloge")
+	await _touche("chiffres")
+	_verifie("on change d'horloge", not p.ronde)
+	salon.ui._mots.passe()
+	for k in 3:
+		salon.ui.recule()
+	await _attend(0.7)
+	_verifie("la touche retour ramène à la maison", not salon.ui.recule())
+	await _touche("Affaires")
+	await _touche("Jouets")
+	await _touche("Balle")
+	await _attend(0.8)
+	_verifie("on sort la balle", salon.objets.sorti == "balle" and salon.ui.avec)
+	await _touche("ranger")
+	_verifie("on la range", salon.objets.sorti == "" and chat.plumeau == Vector3.INF)
+	salon.ui.maison()
+	await _attend(0.7)
+
+
+func _balade() -> void:
+	var p: Partie = salon.partie
+	await _touche("Sortir")
+	await _touche("rond_balade")
+	await _touche("Oui")
+	_verifie("il part se balader", p.dehors() and not chat.visible)
+	salon.sauve()
+	var q := Partie.new()
+	q.charge()
+	_verifie("sa balade continue si on ferme le jeu", q.dehors())
+	p.balade.retour = Time.get_unix_time_from_system() - 1.0
+	p.balade.tresor = "plume"
+	await _attend(0.5)
+	var la: bool = not p.dehors() and chat.visible and salon.ui._mots.ouvert()
+	_verifie("il rentre avec un trésor", la and int(p.tresors.get("plume", 0)) == 1)
+	salon.ui._mots.passe()
+
+
+## Au sol, le poignet ne se casse jamais vers l'arrière, et le coude plie toujours du même côté.
+func _poignets() -> void:
+	var co: Corps = chat.allure.corps
+	var pese := 0
+	var casse := 0
+	var envers := 0
+	var pire := {}
+	for t in 30 * 200:
+		if t % 1200 == 300:
+			salon.partie.ventre = 0.1
+			salon.partie.soif = 0.1
+			salon.sort_objet(["eau", "croquettes", "balle"][int(t / 1200.0) % 3])
+		if t % 1200 == 1000:  # et il s'étire
+			chat.oublie()
+			chat._plan.append(Envies.pose("etire", 0.4, 4.0))
+		await get_tree().process_frame
+		if chat.etat in ["pain", "rond", "ventre"]:  # les pattes sont repliées sous lui
+			continue
+		for k in 2:
+			# une patte en l'air, elle, se plie comme elle veut
+			if co.libres[k] > 0.01 or chat.allure._etat[k] == Allure.LEVEE:
+				continue
+			var c := 16 + 10 * k
+			var haut := co.lieu[c + 2] - co.lieu[c + 1]
+			var bras := (co.lieu[c + 3] - co.lieu[c + 2]).normalized()
+			var main := (co.lieu[c + 4] - co.lieu[c + 3]).normalized()
+			var h := haut.cross(bras).normalized()
+			var angle := rad_to_deg(asin(clampf(-bras.cross(main).dot(h), -1, 1)))
+			pese += 1
+			casse += int(angle > 8.0)
+			envers += int(h.dot(Vector3.LEFT) < 0.0)
+			pire[chat.etat] = maxf(pire.get(chat.etat, -99.0), snappedf(angle, 0.1))
+	print("      poignets : %d sur %d, au pire " % [casse, pese], pire)
+	_verifie("ses poignets ne se cassent pas vers l'arrière", pese > 3000 and casse < pese * 0.01)
+	_verifie("ses coudes plient dans le bon sens", envers == 0)
+	for e: String in ["mange", "etire"]:
+		_verifie("même en posture « %s »" % e, pire.get(e, 99.0) < 5.0)
+
+
+## On lance la balle : elle roule, reste dans la pièce, et il court après.
+func _balle() -> void:
+	salon.sort_objet("balle")
+	await _attend(2.0)
+	var o: Objets = salon.objets
+	var prise := false
+	var bouge := 0.0
+	var court := false
+	var dehors := false
+	for n in 5:
+		_appuie(_point(o._pos), true)
+		prise = prise or o.tient()
+		var c := _point(o._pos)
+		for i in 8:
+			c += Vector2(18, -26) * (1.0 if n % 2 == 0 else -0.6)
+			_glisse(c, Vector2(18, -26))
+			await get_tree().process_frame
+		_appuie(c, false)
+		var de := o._pos
+		for i in 30 * 6:
+			await get_tree().process_frame
+			bouge = maxf(bouge, o._pos.distance_to(de))
+			court = court or chat.etat in ["marche", "tapi", "saut"]
+			var p := Vector2(o._pos.x, o._pos.z)
+			dehors = dehors or not o._pos.is_finite() or Lieux.air(p) < 0.0 or o._pos.y < 0.0
+	_verifie("on attrape la balle", prise)
+	_verifie("elle part", bouge > 0.25)
+	_verifie("elle reste dans la pièce", not dehors)
+	_verifie("il lui court après", court)
+	salon.range_objet()
+
+
+## On pose un bol : il vient, mange, et son ventre se remplit.
+func _repas() -> void:
+	var p: Partie = salon.partie
+	for nom: String in ["croquettes", "eau"]:
+		p.ventre = 0.2
+		p.soif = 0.2
+		var reste := p.a("croquettes")
+		salon.sort_objet(nom)
+		var pres := 99.0
+		var fini := false
+		for i in 30 * 70:
+			await get_tree().process_frame
+			if chat.mange():
+				var m: Vector3 = chat.visage() - Objets.POSTE
+				pres = minf(pres, Vector2(m.x, m.z).length())
+			if salon.objets.niveau <= 0.0 or (nom == "eau" and p.soif >= 0.99):
+				fini = true
+				break
+		print(
+			(
+				"      %s : visage à %.2f m du bol, ventre %.2f, soif %.2f"
+				% [nom, pres, p.ventre, p.soif]
+			)
+		)
+		_verifie("il finit son bol (%s)" % nom, fini and pres < 0.12)
+		if nom == "croquettes":
+			_verifie("il en reste une de moins", p.a("croquettes") == reste - 1 and p.ventre > 0.5)
+		salon.range_objet()
+		await _attend(1.0)
