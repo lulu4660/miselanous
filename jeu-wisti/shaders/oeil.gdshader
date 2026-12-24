@@ -12,6 +12,28 @@ uniform vec3 dessus = vec3(0.0, 1.0, 0.0); // haut de l'œil, monde
 uniform vec2 angle = vec2(0.0); // rotation de l'œil dans son orbite
 uniform sampler2D iris_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent; // vrais iris : gauche | droit
 uniform float photo = 0.0;
+uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // la pièce entière, lancée dans Blender (decor/salon.hdr)
+
+// Ce que l'on voit de la pièce depuis p en regardant vers d. Dehors, le ciel est bien plus clair que les murs.
+vec3 vu_de_la_piece(vec3 p, vec3 d) {
+	vec3 c = textureLod(piece_autour, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 1.5).rgb * 1.5;
+	vec3 a = p + d * ((-2.0 - p.z) / min(d.z, -0.001));
+	vec3 b = p + d * ((-2.4 - p.x) / min(d.x, -0.001));
+	vec2 q = vec2((a.x + 1.64) / 1.52, (a.y - 0.06) / 2.06); // la porte : quatre carreaux sur quatre
+	vec2 w = vec2((b.z - 0.27) / 1.46, (b.y - 0.78) / 1.34); // la fenêtre : deux sur trois
+	vec2 cq = abs(fract(q * 4.0) - 0.5);
+	vec2 cw = abs(fract(w * vec2(2.0, 3.0)) - 0.5);
+	// au bord de la cornée, l'image se tasse : les croisillons s'y fondent au lieu de scintiller
+	vec2 fq = fwidth(q) * 4.0;
+	vec2 fw = fwidth(w) * vec2(2.0, 3.0);
+	float flou_q = max(fq.x, fq.y);
+	float flou_w = max(fw.x, fw.y);
+	vec2 bq = smoothstep(vec2(0.5) + fq * 0.2 + 0.005, vec2(0.5) - fq * 0.2 - 0.005, abs(q - 0.5));
+	vec2 bw = smoothstep(vec2(0.5) + fw * 0.3 + 0.005, vec2(0.5) - fw * 0.3 - 0.005, abs(w - 0.5));
+	float porte = step(d.z, -0.001) * bq.x * bq.y * mix(smoothstep(0.47 + flou_q, 0.41 - flou_q, max(cq.x, cq.y)), 0.75, smoothstep(0.15, 0.5, flou_q)) * smoothstep(3.0, 0.8, flou_q);
+	float fenetre = step(d.x, -0.001) * bw.x * bw.y * mix(smoothstep(0.48 + flou_w, 0.43 - flou_w, max(cw.x, cw.y)), 0.8, smoothstep(0.15, 0.5, flou_w)) * smoothstep(3.0, 0.8, flou_w);
+	return mix(c, CIEL * 4.0, max(porte, fenetre));
+}
 
 // longueurs en rayons de l'œil
 const float FOND = 0.40; // hauteur du plan de l'iris : la cornée culmine à 1.0
@@ -43,11 +65,11 @@ vec3 couleur_iris(vec2 p) {
 	vec3 c = mix(vec3(0.42, 0.43, 0.13), vec3(0.60, 0.49, 0.150), smoothstep(0.18, 0.50, t));
 	c = mix(c, vec3(0.47, 0.36, 0.090), smoothstep(0.62, 0.98, t));
 	vec3 vrai = texture(iris_photo, vec2(clamp(0.5 - p.x * 0.5, 0.005, 0.995) * 0.5 + 0.5 * tache, 0.5 - p.y * 0.5)).rgb;
-	c = mix(c, vrai * vec3(0.93, 0.97, 0.98), 0.75 * photo);
+	c = mix(c, vrai, photo);
 	float o = smoothstep(0.15, 0.08, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (k.g - 0.5) * 0.09);
-	c = mix(c, vec3(0.40, 0.19, 0.045), o * tache * 0.70);
+	c = mix(c, vec3(0.40, 0.19, 0.045), o * tache * 0.70 * (1.0 - 0.55 * photo));
 	float fibre = textureLod(coup, vec2(r * 0.07, a * 5.0), 0.0).b - 0.5; // de fins rayons, comme sur ses photos
-	return c * (0.92 + 0.16 * k.b + 0.62 * fibre * smoothstep(0.15, 0.45, r));
+	return c * mix(0.92 + 0.16 * k.b + 0.62 * fibre * smoothstep(0.15, 0.45, r), 1.0 + 0.22 * fibre * smoothstep(0.15, 0.45, r), photo);
 }
 
 void vertex() {
@@ -103,18 +125,19 @@ void fragment() {
 	float creux = 0.42 * smoothstep(0.18, 0.40, r) * (1.0 - smoothstep(0.55, 0.85, r));
 	v_nl = normalize(vec3(-pente + normalize(p + 1e-4) * creux * 0.6, 1.0));
 	c *= mix(0.55, 1.0, smoothstep(1.0, 1.35, e)); // bord de la pupille plus sombre
-	c *= mix(0.66, 1.18, smoothstep(0.50, -0.55, p.y)); // sombre sous la paupière, lumineux en bas
+	c *= mix(0.62, 1.04, smoothstep(0.55, -0.10, p.y)); // sombre sous la paupière
 	c *= mix(vec3(1.0), vec3(0.34, 0.30, 0.22), smoothstep(BORD - 0.09, BORD + 0.03, r)); // l'iris s'assombrit à peine au bord
 	c = mix(c, vec3(0.012, 0.009, 0.007), smoothstep(BORD + 0.03, BORD + 0.12, r));
-	vec3 fond = vec3(0.0030, 0.0030, 0.0065);
+	vec3 fond = vec3(0.0006, 0.0085, 0.0145); // bleu nuit : le ciel s'y reflète
 	c = mix(c, fond, trou);
 	c = mix(c, vec3(0.040, 0.022, 0.010), tranche * 0.85);
 	// place du point dans l'ouverture des paupières (même forme que le modèle)
 	float cote = 1.0 - 2.0 * tache;
 	float az = (atan(s.x, max(s.z, 0.01)) + angle.x) * cote;
 	float el = asin(clamp(s.y, -1.0, 1.0)) + angle.y;
-	float x = az * 0.9613 + el * 0.2756 + 0.02;
-	float y = -az * 0.2756 + el * 0.9613;
+	float pente_oeil = 0.279 - 0.32 * ferme; // la fente se redresse en se fermant, comme dans vivant.gd
+	float x = az * cos(pente_oeil) + el * sin(pente_oeil) + 0.02;
+	float y = -az * sin(pente_oeil) + el * cos(pente_oeil);
 	float tt = x / 0.9948;
 	float arche = pow(max(1.0 - pow(abs(tt), 2.4), 0.0), 0.5263);
 	float part = ferme > 0.0 ? 0.56 : 0.72; // même partage entre les deux paupières que dans vivant.gd
@@ -133,15 +156,18 @@ void fragment() {
 	SPECULAR = 0.0;
 	vec3 devant = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	vec3 jour = clarte(normalize(devant + vec3(0.0, 0.4, 0.0)));
-	EMISSION = c * (0.15 + jour * 0.80) * v_ombre;
-	// la fenêtre se reflète en haut de l'œil : une tache de ciel, douce, coupé par la paupière. Il glisse sur la cornée, pas avec l'iris.
-	vec3 rv = reflect(-VIEW, v_nc);
-	vec3 vers = normalize(vec3(-0.40, 0.60, 0.80));
-	vec3 cx = normalize(cross(vec3(0.0, 1.0, 0.0), vers));
-	vec2 w = vec2(dot(rv, cx), dot(rv, cross(vers, cx))) + 0.03 * (textureLod(coup, s.xy * 0.4, 1.0).rg - 0.5);
-	float carreau = smoothstep(1.0, 0.40, length(w / vec2(0.40, 0.47))) * step(0.0, dot(rv, vers));
-	float ouvert = smoothstep(0.02, 0.10, bord_haut) * smoothstep(0.0, 0.05, bord_bas) * (1.0 - coin);
-	EMISSION = mix(EMISSION, vec3(0.74, 0.87, 1.0) * (0.34 + jour * 0.62), carreau * ouvert * mix(0.50, 0.68, trou));
+	float lj = dot(jour, vec3(0.3, 0.5, 0.2));
+	vec3 vu = c * mix(vec3(lj), jour, 0.18) * v_ombre;
+	vu = max(mix(vec3(dot(vu, vec3(0.3, 0.5, 0.2))), vu, 1.16), vec3(0.0)) * vec3(0.98, 1.05, 0.84); // l'écran délave les clairs : on force l'or
+	// La cornée est un miroir : on suit le rayon réfléchi jusqu'à la porte vitrée ou à la fenêtre, à leur vraie place, sinon jusqu'aux murs.
+	mat3 vers_monde = mat3(INV_VIEW_MATRIX);
+	vec3 rv = vers_monde * reflect(-VIEW, v_nc);
+	vec3 vu_dans = vu_de_la_piece((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, rv);
+	float k = 1.0 - clamp(dot(v_nc, VIEW), 0.0, 1.0);
+	float fresnel = 0.030 + 0.97 * k * k * k * k * k;
+	fresnel *= smoothstep(-0.05, 0.40, dot(rv, axe)); // plus bas ou plus de côté, il ne verrait que son propre poil
+	float ouvert = smoothstep(0.0, 0.07, bord_haut) * smoothstep(0.0, 0.05, bord_bas) * (1.0 - coin);
+	EMISSION = avant_ecran(vu_dans * fresnel * ouvert * v_ombre + vu);
 	// filet de larme sur la paupière du bas
 	EMISSION += jour * 0.35 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
 	// tout à fait fermé, plus une seule fente claire au coin de l'œil

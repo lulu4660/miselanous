@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.15.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi.
+État : version 0.16.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
@@ -28,6 +28,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `atelier/piece/` | refait le salon : `./piece.sh` (une demi-heure). `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout |
 | `atelier/interface.py` | peint les boutons et l'icône |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |
+| `atelier/photos/robe/` | sa tête, son cou, sa nuque et le sens de ses poils, réglés sur ses deux photos de référence : `./robe.sh` donne les étapes. La robe ne contient aucune lumière peinte : tous les reflets viennent du salon |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
 | `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
@@ -46,6 +47,7 @@ Les photos du vrai Wisti, et les textures qui en sont tirées, ne sont pas dans 
 - Le soleil, le ciel et tous leurs rebonds de couleur entre les murs, le sol et les meubles sont calculés d'avance, par rayons, dans Blender (Cycles).
 - Wisti reçoit cette lumière là où il se trouve grâce à 2 736 sondes réparties dans la pièce (`decor/sondes_*.res`).
 - Pendant le jeu, d'autres rayons simples sont calculés en direct dans les shaders : le soleil à travers les vitres et les feuilles qui bougent, l'ombre douce de son corps et de ses pattes devant la fenêtre, les reflets du parquet vers la pièce et vers lui.
+- Les reflets de son poil ne sont peints nulle part : chaque poil renvoie les vraies fenêtres, le soleil et la pièce (`decor/murs.hdr`) selon son sens et sa pente ; ils glissent quand il bouge.
 - Son ombre au soleil vient d'une carte d'ombre classique. Les circuits de ray tracing du téléphone ne sont pas utilisés.
 
 ## Comment il bouge
@@ -57,6 +59,7 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 - Le corps est porté par les pattes : hanches et épaules montent, penchent et tournent selon celles qui sont au sol.
 - La queue et le ventre suivent avec un temps de retard, et aucun pas n'est tout à fait pareil au précédent.
 - Le dos et les pattes suivent les planches de Muybridge (*Animal Locomotion*, 1887, domaine public).
+- Quand il relève la tête, une forme de peau (« nuque ») tend sa nuque en courbe jusqu'aux épaules.
 - Assis ou debout, chaque patte avant est une colonne droite de l'épaule au pied ; il ne s'assoit jamais deux fois tout à fait pareil.
 - Pour sa toilette, il lèche sa patte plusieurs fois, puis la passe derrière l'oreille et sur la joue.
 - De temps en temps il bâille, s'ébroue, hume l'air, penche la tête ou lâche un tout petit miaulement.

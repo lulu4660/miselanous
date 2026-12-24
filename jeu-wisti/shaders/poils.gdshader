@@ -1,5 +1,5 @@
 shader_type spatial;
-// Les mèches du contour : des touches de pinceau pointues qui dépassent là où le corps tourne.
+// Les mèches du contour : elles dépassent là où le corps tourne, sous la même vraie lumière que le reste (chat_peint.gdshaderinc).
 // TANGENT = sens du poil, NORMAL = peau, UV = (case + travers, avancée), UV2 = place sur la peau,
 // COLOR = (hasard de la mèche, V, largeur / 3 mm, creux du corps), V < 0.5 : blancheur ; V > 0.5 : flanc soulevé par le souffle.
 // UV.x = case + 8 × (de combien la mèche se dresse, sur 15) ; + 128 : un poil de la crête, caché tant qu'elle est couchée (COLOR.a = longueur / 3 cm).
@@ -12,19 +12,17 @@ uniform float finesse = 1.0; // largeur des mèches
 uniform float souffle = 0.0;
 uniform float crete = 0.0; // 1 : tout ému, le poil du dos et de la queue se dresse
 uniform vec3 ballant = vec3(0.0);
-uniform sampler2D peau_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent;
+uniform sampler2D peau_photo : filter_linear_mipmap, repeat_disable, hint_default_transparent;
 uniform float photo = 0.0;
 
 varying vec3 v_sens;
 varying vec3 v_cote;
 varying vec3 v_n;
-varying vec2 v_c; // hasard, blancheur
+varying vec4 v_c; // hasard, blancheur, finesse à l'écran, creux du corps
 varying vec3 v_uv; // travers, avancée, un poil seul
-varying float v_fin;
-varying float v_occ;
-varying float v_col;
-varying float v_noir; // la crête reste noire à contre-jour : ses poils sont serrés
 varying vec4 v_ph;
+varying vec4 v_vitres; // w : la crête reste noire à contre-jour, ses poils sont serrés
+varying vec3 f_piece;
 varying vec3 f_n;
 varying float f_valeur;
 
@@ -41,8 +39,7 @@ void vertex() {
 	dresse *= smoothstep(0.0, 1.0, clamp(crete * 1.5 - 0.5 * COLOR.r, 0.0, 1.0)) * mix(0.75, 1.0, COLOR.r);
 	float long = mix(0.0145, COLOR.a * 0.030, epi);
 	VERTEX += (NORMAL * (0.92 - 0.12 * a) - TANGENT * mix(0.42, 0.24, a) * mix(0.6, 0.35 + 1.1 * fract(COLOR.r * 7.0), epi)) * long * a * dresse;
-	v_col = col(monde);
-	v_noir = v_col * mix(1.0, mix(0.35, mix(0.08, 0.26, a), epi), dresse);
+	float noir = mix(1.0, mix(0.35, mix(0.08, 0.26, a), epi), dresse);
 	// la main couche le poil et l'entraîne
 	VERTEX += (sens_caresse * 0.0050 - NORMAL * 0.0028) * appui * a;
 	VERTEX += (NORMAL * souffle + ballant) * max(COLOR.g - 0.55, 0.0) / 0.45;
@@ -54,31 +51,33 @@ void vertex() {
 	float px = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float l = COLOR.b * 0.003 * (1.0 + 1.6 * dresse * (1.0 - epi)) * mix(finesse, 1.5 - 1.1 * a, seul);
 	float blanc = step(0.01, COLOR.g) * step(COLOR.g, 0.5); // le duvet clair de l'oreille : des traits fins
-	l *= mix(1.0, 0.55, blanc);
-	float mini = px * mix(1.6, 1.2, max(seul, blanc));
-	v_fin = clamp(l / mini, 0.0, 1.0);
-	v_fin *= mix(1.0, smoothstep(0.20, 0.55, v_fin), seul); // de loin, un poil seul s'efface au lieu de scintiller
-	float u = fract(UV.x);
+	l *= mix(1.0, 0.40, blanc);
 	v_ph = textureLod(peau_photo, UV2, 1.0) * vec4(1.0, 1.0, 1.0, photo);
+	// chaque mèche est faite de poils fins (voir fragment)
+	float mini = px * mix(1.6, 1.2, max(seul, blanc));
+	v_c.z = clamp(l / mini, 0.0, 1.0);
+	v_c.z *= mix(1.0, smoothstep(0.20, 0.55, v_c.z), seul); // de loin, un poil seul s'efface au lieu de scintiller
+	float u = fract(UV.x);
 	// de face, on laisse voir la peinture du dessous ; la mèche ne sort que là où le corps tourne
 	float face = dot(normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	float sort = (1.0 - smoothstep(0.10, 0.45, face)) * smoothstep(-0.75, -0.45, face);
 	sort = COLOR.g > 0.01 && COLOR.g < 0.5 ? 1.0 : sort; // les poils clairs de l'oreille et du menton restent
 	sort *= COLOR.g > 0.01 ? 1.0 : 1.0 - seul; // un poil isolé ferait une rayure dans le dessin
 	sort = mix(sort, max(sort, 1.0 - smoothstep(0.50, 0.80, face)) * smoothstep(0.05, 0.45, dresse), epi);
-	v_fin *= sort;
+	v_c.z *= sort * (1.0 - blanc * v_ph.a); // le duvet des oreilles est déjà sur ses photos
 	VERTEX += c * (u - 0.5) * max(l, mini) * step(0.02, sort);
-	v_sens = (MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz;
+	v_sens = (MODEL_MATRIX * vec4(couche(NORMAL, TANGENT, (v_ph.g - 0.5) * PI * v_ph.a, mix(COUCHE + (COLOR.r - 0.5) * 0.6, (v_ph.r - 0.5) * PI, v_ph.a)), 0.0)).xyz;
 	v_cote = (MODEL_MATRIX * vec4(c, 0.0)).xyz;
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	v_c = vec2(COLOR.r, COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0);
+	v_c.xy = vec2(COLOR.r, COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0);
 	v_uv = vec3(u, a, seul);
-	v_occ = mix(0.50, 1.0, smoothstep(0.20, 0.90, max(COLOR.a, epi))) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde) * pres_du_sol(monde, MODEL_MATRIX[3].y);
-	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde);
+	v_c.w = mix(0.30, 1.0, smoothstep(0.20, 0.90, max(COLOR.a, epi))) * mix(0.10, 1.0, smoothstep(0.02, 0.40, max(COLOR.a, epi))) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde) * pres_du_sol(monde, MODEL_MATRIX[3].y);
+	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde) * ombre_du_corps(monde, VERS_SOLEIL);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);
 	v_sb = textureLod(sondes_b, sonde, 0.0);
+	v_vitres = vec4(reflet_vitres(monde, normalize(v_sens), normalize(v_n), normalize(CAMERA_POSITION_WORLD - monde), 0.0, 0.24), noir);
 }
 
 void fragment() {
@@ -89,26 +88,36 @@ void fragment() {
 	float bout = 1.0 - 0.34 * dents * smoothstep(0.35, 1.0, a);
 	float forme = min((1.0 - x) * 1.0 - 0.62 * a * a, bout - a);
 	float net = max(fwidth(forme), 0.02);
-	ALPHA = mix(clamp(forme / net + 0.5, 0.0, 1.0), 1.0 - smoothstep(0.35, 1.0, a) * 0.8, v_uv.z) * smoothstep(0.0, 0.10, a) * v_fin;
+	// de vrais poils : huit fils par mèche, chacun sa longueur et sa courbe
+	float fil = (v_uv.x + 0.35 * a * (v_c.r - 0.5)) * 8.0;
+	float hasard = fract(sin(floor(fil) * 12.9898 + v_c.r * 78.233) * 43758.5453);
+	float reste = 1.0 - a / (0.30 + 0.62 * hasard);
+	float poil = (0.62 * sqrt(max(reste, 0.0)) - abs(fract(fil) - 0.5) * 2.0) / max(2.0 * fwidth(fil), 0.05);
+	float vrai = (1.0 - v_uv.z) * step(v_c.g, 0.01);
+	ALPHA = mix(mix(clamp(forme / net + 0.5, 0.0, 1.0), clamp(poil + 0.5, 0.0, 1.0) * step(0.0, reste), vrai), 1.0 - smoothstep(0.35, 1.0, a) * 0.8, v_uv.z) * smoothstep(0.0, 0.10, a) * v_c.z;
 	ALPHA_SCISSOR_THRESHOLD = 0.10;
 	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 	vec3 n = normalize(v_n);
 	if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.2);
 	n = normalize(n + normalize(v_cote) * ((v_uv.x - 0.5) * 0.45 + (v_c.r - 0.5) * 0.5));
 	f_n = n;
-	f_valeur = clamp(v_c.r * 0.9 + 0.12 * a, 0.0, 1.0);
-	vec3 c = poil_dans_la_piece(n, v, f_valeur, vec4(v_ph.rgb, v_ph.a * (1.0 - v_c.g)));
-	c = mix(c, clarte(n) * mix(vec3(0.016, 0.0125, 0.012), vec3(0.052, 0.046, 0.044), a) * (0.7 + 0.6 * v_c.r), min(v_c.g * 2.0, 1.0));
+	f_valeur = clamp(mix(v_c.r, hasard, vrai) * 0.8 + 0.25 * a, 0.0, 1.0);
+	float o = mix(0.30, 1.0, v_c.w) * v_vitres.w;
+	vec3 vitres = v_vitres.rgb;
+	f_piece = poil_dans_la_piece(n, v, normalize(v_sens), f_valeur, TEINTE, 0.0, vitres);
+	// les poils clairs de l'oreille et du menton : gris, un peu translucides
+	f_piece = mix(f_piece, clarte(n) * mix(vec3(0.016, 0.0125, 0.012), vec3(0.026, 0.024, 0.023), a) * (0.7 + 0.6 * v_c.r), min(v_c.g * 2.0, 1.0)) * o;
 	ALBEDO = vec3(1.0);
-	EMISSION = c * ombre_peinte(v_occ) * mix(0.80, 1.08, a) * v_col;
+	EMISSION = avant_ecran(f_piece);
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
-		vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, v_ph.rgb, v_ph.a * (1.0 - v_c.g));
-		c += vec3(0.050, 0.041, 0.036) * v_c.g;
-		DIFFUSE_LIGHT += c * OR * 2.86 * ATTENUATION * v_feuille * v_noir * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_occ));
+		vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, TEINTE, 0.0, 0.24);
+		c += SOLEIL_DIRECT * 0.004 * v_c.g;
+		c *= ATTENUATION * v_feuille * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w));
+		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0));
 	}
 }

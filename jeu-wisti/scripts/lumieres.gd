@@ -40,7 +40,7 @@ func _ambiance() -> void:
 	e.glow_enabled = true
 	e.glow_intensity = 0.55
 	e.glow_strength = 1.05
-	e.glow_bloom = 0.03
+	e.glow_bloom = 0.008
 	e.glow_hdr_threshold = 1.05
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	e.adjustment_enabled = true
@@ -58,7 +58,8 @@ static func au_soleil(p: Vector3) -> float:
 
 
 ## L'air doré s'ouvre autour de Wisti.
-func suit(ou: Vector3) -> void:
+func suit(ou: Vector3, tete: Vector3) -> void:
+	_air.set_shader_parameter("tete", tete)
 	_air.set_shader_parameter("chat", ou + Vector3(0, 0.12, 0))
 
 

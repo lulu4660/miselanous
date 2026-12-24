@@ -1,4 +1,4 @@
-// Wisti à la gouache. Il est noir : une ombre indigo, des reflets posés en touches, et un liseré d'or quand le soleil le prend à revers.
+// Wisti est noir : on ne voit de lui que la lumière que son poil renvoie. Elle est calculée ici, rien n'est peint d'avance.
 #include "res://shaders/lumiere_piece.gdshaderinc"
 
 // La lumière qui arrive de partout, rebonds compris, là où il se trouve (sondes lancées dans Blender, 19 x 18 x 8 points).
@@ -20,40 +20,115 @@ vec3 clarte(vec3 n) {
 	return max(vec3(dot(v_sr.xyz, n) + v_sr.w, dot(v_sv.xyz, n) + v_sv.w, dot(v_sb.xyz, n) + v_sb.w), vec3(0.03)) * REBONDS * aide;
 }
 
-const vec3 SOMBRE = vec3(0.0066, 0.0058, 0.0074); // noir, à peine bleuté
-const vec3 BRUN = vec3(0.0215, 0.0172, 0.0164); // son brun, dès qu'il y a du jour
 uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.gd)
 
-// Une touche n'est posée que là où il y a assez de lumière pour elle : plus il y en a, plus elles se rejoignent.
-float touche(float lumiere, float seuil) { return smoothstep(seuil - 0.28, seuil + 0.28, lumiere); }
-
-// k : hasards de la touche (travers, long, valeur) ; n, v : monde ; robe : sa vraie couleur, si la photo la donne.
-vec3 poil_dans_la_piece(vec3 n, vec3 v, float valeur, vec4 robe) {
-	vec3 e = clarte(n);
-	float nv = clamp(dot(n, v), 0.0, 1.0);
-	float l = dot(e, vec3(0.3, 0.5, 0.2));
-	vec3 base = mix(SOMBRE, BRUN, clamp(l * 0.9 + (valeur - 0.5) * 0.9, 0.0, 1.0));
-	float lue = dot(robe.rgb, vec3(0.3, 0.5, 0.2)); // ses vrais reflets, un peu appuyés : front et chanfrein lustrés, orbites très noires
-	base = mix(base, robe.rgb * vec3(2.05, 1.92, 1.96) * clamp(lue / 0.0125, 0.30, 2.2) * (0.86 + 0.28 * valeur), robe.a);
-	// le poil couché brille : il renvoie la pièce, surtout là où le corps tourne
-	vec3 r = clarte(normalize(reflect(-v, n) + n * 0.35));
-	float fuite = pow(1.0 - nv, 2.2);
-	float dose = clamp(dot(r, vec3(0.3, 0.5, 0.2)) * (0.34 + 0.95 * fuite), 0.0, 1.0);
-	vec3 lustre = r * mix(vec3(0.0200, 0.0180, 0.0205), vec3(0.062, 0.054, 0.060), fuite) * touche(dose, 1.0 - valeur);
-	return (e * base * 1.05 + lustre) * mix(1.0, 0.42, smoothstep(0.05, -0.75, n.y)); // le dessous du menton et du ventre reste noir
+// La courbe de l'écran (AgX, réglages de lumieres.gd) avale les gris sombres et force les couleurs : on la prend à l'envers,
+// pour que chaque nuance de la photo ressorte telle quelle. Mesuré sur une rampe de gris, à 5 % près.
+vec3 avant_ecran(vec3 c) {
+	float l = dot(c, vec3(0.3, 0.5, 0.2));
+	c = max(mix(vec3(l), c, 0.78), vec3(0.0));
+	vec3 t = log(max(c, vec3(0.0003)));
+	return exp(((0.00522 * t + 0.09789) * t + 1.24701) * t + 0.03228);
 }
 
-// Le soleil sur lui. nl : face au soleil ; rend la lumière à ajouter.
-vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float valeur, vec3 robe, float part) {
-	float nl = dot(n, l);
-	float pris = smoothstep(0.0, 0.16, nl + (valeur - 0.5) * 0.22);
-	vec3 c = mix(vec3(0.024, 0.0158, 0.0135), robe * 1.25, part) * (0.55 + 0.90 * valeur) * pris * (0.45 + 0.55 * clamp(nl, 0.0, 1.0));
-	float th = dot(t, normalize(l + v));
-	c += vec3(0.046, 0.032, 0.026) * pow(max(0.0, 1.0 - th * th), 22.0) * pris * touche(valeur, 0.55) * (1.0 - 0.5 * part);
-	// à contre-jour, le bord de son corps s'allume
-	float bord = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * smoothstep(0.35, -0.75, dot(v, l)) * mix(0.60, 0.40, part);
-	c += vec3(0.72, 0.58, 0.46) * bord * smoothstep(-0.30, 0.15, nl) * (0.55 + 0.9 * valeur);
-	return c;
+// ---- La vraie lumière sur un poil ----
+// Rien n'est peint : la robe ne donne que la forme du poil (sa pente, son sens, dessus ou dessous ses voisins). Un poil noir est un fil lisse :
+// il n'éclaire presque pas par lui-même, il renvoie la lumière qui l'atteint dans un cône autour de son axe (modèle de Marschner,
+// premier reflet). Tout ce qui brille vient donc d'une source de la pièce, et glisse sur lui dès qu'il bouge ou que l'on tourne autour.
+const vec3 NOIR = vec3(0.0034, 0.0031, 0.0029); // ce que le poil diffuse lui-même
+const float GAIN_PIECE = 0.70; // les poils voisins se font de l'ombre
+const vec3 CIEL = vec3(6.6, 7.0, 7.4); // le ciel vu par les vitres
+const vec3 SOLEIL_DIRECT = vec3(8.985) * OR; // ce que le soleil envoie, face à lui
+
+// Part de la lumière venue de l que des poils de sens t, plantés dans une peau de normale n, renvoient vers v.
+// ecart : les écailles du poil décalent le reflet vers la racine ; b : largeur du reflet (poils plus ou moins bien rangés).
+float reflet_poil(vec3 t, vec3 n, vec3 v, vec3 l, float ecart, float b) {
+	float tv = dot(t, v);
+	float tl = dot(t, l);
+	float s = (tl + tv - ecart) / b;
+	float cone = (0.86 * exp(-0.5 * s * s) + 0.14 * exp(-0.055 * s * s)) / (b * 2.9); // quelques poils partent toujours de travers : le reflet s'éteint en douceur
+	vec3 vp = v - t * tv;
+	vec3 lp = l - t * tl;
+	float tour = sqrt(max(0.5 + 0.5 * dot(vp, lp) / sqrt(max(dot(vp, vp) * dot(lp, lp), 1e-5)), 0.0)) * 0.25;
+	float k = 1.0 - sqrt(clamp(0.5 + 0.5 * dot(l, v), 0.0, 1.0));
+	float k2 = k * k;
+	float fresnel = 0.046 + 0.954 * k2 * k2 * k; // à contre-jour, il renvoie presque tout : le liseré
+	return (0.06 + tour) * cone * fresnel * smoothstep(-0.22, 0.60, dot(n, l));
+}
+// Son propre corps lui cache parfois la fenêtre : tête, cou, poitrine, ventre, bassin (centre monde, rayon).
+uniform vec4 corps[5];
+float ombre_du_corps(vec3 p, vec3 l) {
+	float jour = 1.0;
+	for (int i = 0; i < 5; i++) {
+		vec3 d = corps[i].xyz - p;
+		float r = corps[i].w;
+		float b = dot(d, l);
+		float h = sqrt(max(dot(d, d) - b * b, 0.0));
+		jour *= 1.0 - smoothstep(r * 1.15, r * 0.55, h) * smoothstep(0.0, r * 0.7, b);
+	}
+	return jour;
+}
+// La porte vitrée et la fenêtre de gauche, à leur vraie place et à leur vraie taille : dix morceaux de ciel.
+vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b) {
+	float somme = 0.0;
+	float porte = ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p));
+	float fenetre = ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p));
+	for (int i = 0; i < 6; i++) {
+		vec3 d = vec3(i < 3 ? -1.26 : -0.50, 0.45 + 0.65 * float(i % 3), -2.0) - p;
+		float l2 = dot(d, d);
+		float l = sqrt(l2);
+		somme += porte * reflet_poil(t, n, v, d / l, ecart, b) * 0.455 * max(-d.z, 0.0) / (l * l2);
+	}
+	for (int i = 0; i < 4; i++) {
+		vec3 d = vec3(-2.4, i < 2 ? 1.11 : 1.79, i % 2 == 0 ? 0.63 : 1.37) - p;
+		float l2 = dot(d, d);
+		float l = sqrt(l2);
+		somme += fenetre * reflet_poil(t, n, v, d / l, ecart, b) * 0.49 * max(-d.x, 0.0) / (l * l2);
+	}
+	return CIEL * somme;
+}
+// Les murs, le plafond, le tapis au soleil, la lampe : la pièce entière vue par ce poil (decor/murs.hdr, lancée dans Blender, sans ses vitres).
+// Un poil renvoie un cône : on suit trois de ses rayons.
+uniform sampler2D murs : filter_linear_mipmap, repeat_enable;
+vec3 mur(vec3 d) {
+	return textureLod(murs, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 3.6).rgb;
+}
+vec3 reflet_piece(vec3 t, vec3 n, vec3 v, float ecart) {
+	float tl = clamp(ecart - dot(t, v), -0.97, 0.97);
+	float r = sqrt(1.0 - tl * tl);
+	vec3 a = normalize(v - t * dot(t, v) + n * 0.02);
+	vec3 b = cross(t, a);
+	vec3 somme = vec3(0.0);
+	for (int i = 0; i < 3; i++) {
+		float phi = float(i - 1) * 1.35;
+		vec3 l = t * tl + (a * cos(phi) + b * sin(phi)) * r;
+		float k = 1.0 - sqrt(clamp(0.5 + 0.5 * dot(l, v), 0.0, 1.0));
+		float k2 = k * k;
+		somme += mur(l) * (0.046 + 0.954 * k2 * k2 * k) * (0.26 + 0.25 * cos(phi * 0.5)) * smoothstep(-0.30, 0.75, dot(n, l)) * mix(0.34, 1.0, smoothstep(-0.85, 0.10, l.y)); // vers le bas, son propre corps lui cache le tapis
+	}
+	// dans un coin, la pièce entière est plus sombre qu'en son milieu
+	float ici = v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2;
+	float aide = 1.0 + 1.5 * (1.0 - smoothstep(0.05, 0.42, ici));
+	somme *= REBONDS;
+	somme = mix(vec3(dot(somme, vec3(0.3, 0.5, 0.2))), somme, 0.30); // l'œil s'habitue à la couleur d'une pièce : un chat noir y reste noir
+	return somme * aide * clamp(ici / 0.40, 0.15, 2.0) * GAIN_PIECE * mix(0.45, 1.0, r * r); // un poil vu par la pointe laisse voir le fond sombre de la robe
+}
+// h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
+vec3 poil_dans_la_piece(vec3 n, vec3 v, vec3 t, float h, vec3 teinte, float ecart, vec3 vitres) {
+	float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
+	return (NOIR * teinte * clarte(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus;
+}
+vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float h, vec3 teinte, float ecart, float b) {
+	float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes
+	return SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus;
+}
+const vec3 TEINTE = vec3(1.0, 1.0, 0.99); // noir
+// Un poil n'est pas collé à la peau. pente : il se couche (moins) ou se redresse (plus) ; tour : il part de côté (radians).
+// Sur sa tête, chaque mèche a la sienne, relevée sur ses photos (atelier/photos/8_robe.py) : c'est elle qui accroche la lumière, ou non.
+const float COUCHE = -0.314;
+vec3 couche(vec3 n, vec3 t, float tour, float pente) {
+	vec3 u = t * cos(tour) + cross(n, t) * sin(tour);
+	return u * cos(pente) + n * sin(pente);
 }
 
 // Sa tête fait de l'ombre à son cou et à son poitrail (centre monde, w = rayon).
@@ -64,13 +139,6 @@ float sous_la_tete(vec3 monde) {
 	float q = tete_monde.w / l;
 	float dehors = smoothstep(0.066, 0.084, l); // l'ombre tombe sur le cou, pas sur la mâchoire elle-même
 	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * mix(0.25, 0.75, dehors);
-}
-
-// Son cou, juste sous les joues et derrière elles : noir comme elles, pour que la tête s'y fonde sans ligne nette.
-float col(vec3 monde) {
-	vec3 d = tete_monde.xyz - monde;
-	float l = length(d) + 0.0001;
-	return 1.0 - 0.62 * smoothstep(-0.25, 0.45, d.y / l) * smoothstep(0.062, 0.088, l) * (1.0 - smoothstep(0.095, 0.175, l));
 }
 
 // Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).

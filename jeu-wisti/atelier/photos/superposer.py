@@ -10,7 +10,7 @@ def cameras():
         c=R[v]; m=Ro.from_rotvec(c[:3]).as_matrix(); f,d=np.exp(c[5]),np.exp(c[6]); p=C0-m.T@np.array([0,d,0]); k=.05/(f*d)
         w=p-np.array([0,-3.703,3.794]); w/=np.linalg.norm(w); reg=[float(np.arctan2(w[0],-w[1])),float(np.arcsin(w[2]))]
         reg={"A":[-.12,-.05],"B":[.06,-.05],"C":[reg[0]*.4,.05],"D":[reg[0]*.4,.05],"P":[-.45,.05],"T":[-.45,.05]}.get(v,reg)     # là où il ne regarde pas l'appareil
-        o[v]=dict(position=[p[0]/10,(p[2]+.152)/10,-p[1]/10],x=g(m[0]),y=g(m[2]),z=[-t for t in g(m[1])],taille=1000*k,decale=[-c[3]*100*k,c[4]*100*k],regard=[max(-.27,min(.27,reg[0])),max(-.12,min(.24,reg[1]))],excitation={"C":.9,"D":.8,"E":.25}.get(v,0.))
+        o[v]=dict(position=[p[0]/10,(p[2]+.152)/10,-p[1]/10],x=g(m[0]),y=g(m[2]),z=[-t for t in g(m[1])],taille=1000*k,decale=[-c[3]*100*k,c[4]*100*k],oreilles={"T":[.25,.35,1.]}.get(v,[0.,0.,0.]),regard=[max(-.27,min(.27,reg[0])),max(-.12,min(.24,reg[1]))],excitation={"C":.9,"D":.8,"E":.25,"T":.42}.get(v,0.))
     json.dump(o,open(S+"cameras.json","w"),indent=1)
 def planche(noms,n=700):
     from PIL import Image,ImageOps; from scipy import ndimage as N

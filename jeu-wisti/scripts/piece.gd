@@ -25,7 +25,7 @@ func _ready() -> void:
 
 ## Des boules (centre monde, rayon) assombrissent le sol autour de Wisti, et le parquet le reflète.
 func eclaire(chat: Chat) -> void:
-	_lumieres.suit(chat.global_position)
+	_lumieres.suit(chat.global_position, chat.visage())
 	var boules := chat.boules()
 	for m in _au_sol:
 		m.set_shader_parameter("boules", boules)

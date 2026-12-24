@@ -5,7 +5,7 @@ shader_type spatial;
 // Sur ses photos : des fils gris argent, sombres à la racine, clairs seulement là où la lumière les prend.
 render_mode cull_disabled, shadows_disabled, alpha_to_coverage, ambient_light_disabled, specular_disabled;
 #include "res://shaders/chat_peint.gdshaderinc"
-uniform vec3 couleur = vec3(0.064, 0.061, 0.060);
+uniform vec3 couleur = vec3(0.080, 0.081, 0.083);
 varying float v_plein;
 varying float v_clair;
 varying float v_bord; // part du ruban occupée par le fondu des bords
@@ -14,7 +14,7 @@ void vertex() {
 	vec3 oeil = (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * mat3(MODEL_MATRIX); // le chat n'est jamais agrandi : pas besoin d'inverser
 	vec3 vers = oeil - VERTEX;
 	float px = 2.0 * length(vers) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float demi = max(UV2.x * 0.00090, 0.00004);
+	float demi = max(UV2.x * 0.00040, 0.00004);
 	float large = max(demi, px * 0.5) + px * 0.5; // un pixel de fondu de chaque côté
 	v_bord = px / large;
 	v_plein = clamp(demi * 2.0 / px, 0.0, 1.0);
@@ -31,13 +31,14 @@ void vertex() {
 }
 void fragment() {
 	float d = 1.0 - abs(UV.x * 2.0 - 1.0);
-	ALPHA = clamp(d / max(v_bord, 0.001), 0.0, 1.0) * mix(0.26, 1.0, v_plein) * (1.0 - smoothstep(0.70, 1.0, UV.y));
+	ALPHA = clamp(d / max(v_bord, 0.001), 0.0, 1.0) * mix(0.26, 1.0, v_plein) * (1.0 - smoothstep(0.70, 1.0, UV.y)) * smoothstep(0.03, 0.26, UV.y);
 	ALPHA_SCISSOR_THRESHOLD = 0.10;
-	vec3 c = couleur * mix(0.12, 1.0, smoothstep(0.0, 0.30, UV.y)) * mix(0.35, 1.0, v_clair); // sombre à la racine, dans le poil
+	vec3 c = couleur * mix(0.45, 1.0, smoothstep(0.05, 0.42, UV.y)) * mix(0.22, 1.0, v_clair); // sombre à la racine, dans le poil
 	ALBEDO = c;
-	EMISSION = c * clarte(vec3(0.0, 0.6, 0.4));
+	vec3 e = clarte(vec3(0.0, 0.6, 0.4));
+	EMISSION = c * 0.92 * mix(vec3(dot(e, vec3(0.3, 0.5, 0.2))), e, 0.12); // gris argent, pas dorées
 }
 void light() {
 	float tl = dot(v_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.9 * ATTENUATION * v_feuille * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.7 * ATTENUATION * v_feuille * mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.5, 0.2))), LIGHT_COLOR, 0.35) / PI;
 }

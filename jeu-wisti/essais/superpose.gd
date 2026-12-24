@@ -34,6 +34,9 @@ func _ready() -> void:
 			chat.vivant.attention = 0.0
 			chat.vivant._regard = Vector2.ZERO
 			chat.vivant._vitesse = Vector2.ZERO
+			chat.vivant.ecoute_forcee = true
+			chat.vivant.ecoute = PackedFloat32Array([c.oreilles[0], c.oreilles[1]])  # il écoute
+			chat.vivant.dressees = c.oreilles[2]
 			chat.vivant.regard_force = Vector2(c.regard[0], c.regard[1])
 			# échauffement en très basse définition, seule la dernière image est nette
 			if i == (39 if nom == args[2] else 44):
@@ -47,6 +50,7 @@ func _ready() -> void:
 				(tete * repos).orthonormalized() * Transform3D(b, _v(c.position))
 			)
 			s.camera.set_frustum(c.taille, Vector2(c.decale[0], c.decale[1]), 0.05, 12.0)
+			s.piece.eclaire(chat)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(args[1] + "/jeu_" + nom + ".png")

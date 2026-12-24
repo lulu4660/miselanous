@@ -19,6 +19,7 @@ const FORMES := [
 	"mi_assis"
 ]
 const OUVERTE := 11  ## la forme d'après : la mâchoire qui descend
+const NUQUE := 12  ## et la dernière : tête levée, la peau de la nuque file jusqu'aux épaules
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
@@ -87,6 +88,7 @@ var _son: AudioStreamPlayer
 var _voix: AudioStreamPlayer
 var _bouche: Gueule
 var _ouverte := -1.0  ## la forme de la mâchoire, déjà donnée à la peau
+var _levee := -1.0  ## la forme de la nuque, de même
 var _t_voix := 14.0  ## avant son prochain miaulement
 var _dernier_cri := ""
 var _attendu := false  ## tu viens de revenir : il va venir te voir
@@ -127,6 +129,7 @@ func _habille() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % nom)
 		_photo(m, "peau_photo", _prive("visage.png"))
+		m.set_shader_parameter("murs", load("res://decor/murs.hdr"))
 		_robe.append(m)
 	_robe[0].set_shader_parameter("coups", load("res://textures/coups_poil.png"))
 	var iris: Texture2D = _prive("iris.png")
@@ -146,6 +149,7 @@ func _habille() -> void:
 			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
 			mi.material_override = o
 			_photo(o, "iris_photo", iris)
+			o.set_shader_parameter("piece_autour", load("res://decor/salon.hdr"))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_oeil.append(o)
 		else:
@@ -255,6 +259,12 @@ func _chair() -> void:
 			_poids[i] = but
 			for m in _souples:
 				m.set_blend_shape_value(i, but)
+	var cou := (_tour("dos4").inverse() * _tour("cou2")).z
+	var leve := snappedf(smoothstep(0.37, 0.77, cou.y), 0.004)
+	if leve != _levee:
+		_levee = leve
+		for m in _souples:
+			m.set_blend_shape_value(NUQUE, leve)
 	var g := snappedf(allure.gestes.gueule, 0.01)
 	if g != _ouverte:
 		_ouverte = g
@@ -859,6 +869,17 @@ func _visage(delta: float) -> void:
 	var croupe := squelette.global_transform.basis * Vector3(0, -0.018, -0.006)
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	var soleil := Lumieres.au_soleil(crane)
+	# ce qui, de lui-même, peut lui cacher une fenêtre
+	var corps := PackedVector4Array([Vector4(crane.x, crane.y, crane.z, 0.045)])
+	var boules := [
+		["cou1", "cou2", 0.045],
+		["dos4", "dos4", 0.062],
+		["dos2", "dos3", 0.07],
+		["dos1", "bassin", 0.07]
+	]
+	for c: Array in boules:
+		var p := _os(c[0]).lerp(_os(c[1]), 0.5)
+		corps.append(Vector4(p.x, p.y, p.z, c[2]))
 	_robe[1].set_shader_parameter("crete", joie)
 	for m in _robe:
 		m.set_shader_parameter("soleil_tete", soleil)
@@ -866,11 +887,19 @@ func _visage(delta: float) -> void:
 		m.set_shader_parameter("ballant", allure.ballant())
 		m.set_shader_parameter("queue_monde", pli)
 		m.set_shader_parameter("tete_monde", tete)
+		m.set_shader_parameter("corps", corps)
 		m.set_shader_parameter("creux_haut", cuisses)
 		m.set_shader_parameter("creux_bas", talons)
 
 
 # ---------------------------------------------------------------- caresses
+
+
+## De combien un os a tourné depuis le repos.
+func _tour(nom: String) -> Basis:
+	var i := squelette.find_bone(nom)
+	var repos := squelette.get_bone_global_rest(i).basis
+	return squelette.get_bone_global_pose(i).basis * repos.inverse()
 
 
 func _os(nom: String) -> Vector3:

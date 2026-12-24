@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## Mouvements ajoutés par-dessus les animations : regard, paupières, oreilles, queue.
 
 ## Réglage du regard droit, mesuré sur ses photos : l'iris étant au fond de l'œil, il paraît décalé.
-const REGARD_DROIT := Vector2(-0.080, 0.03)
+const REGARD_DROIT := Vector2(-0.050, 0.21)
 const COUS := [["cou1", 0.30], ["cou2", 0.32], ["tete", 0.38]]
 
 var cible := Vector3(0, 0.3, 2)  ## point regardé, en coordonnées monde
@@ -11,9 +11,14 @@ var attention := 1.0  ## 0 = ne suit pas la cible
 var paupieres := 0.06  ## 0 ouvert, 1 fermé
 var clin := 0.0
 var oreilles_arriere := 0.0
+## au repos les deux oreilles sont pareilles ; chacune se tourne seule vers les bruits
+var ecoute := PackedFloat32Array([0.0, 0.0])
+var dressees := 0.0  ## oreilles dressées, bien ouvertes vers l'avant : il est attentif
+var ecoute_forcee := false  ## essais : les oreilles gardent la direction donnée
 var agitation := 0.0
 var ronron := 0.0
 var regard_force := Vector2.INF  ## essais : impose la direction des yeux
+var tete_monde := Basis()  ## x : sa gauche, y : le haut du crâne, z : devant lui
 var axes := [Vector3.BACK, Vector3.BACK]  ## direction de chaque pupille, monde (gauche, droite)
 var dessus := [Vector3.UP, Vector3.UP]  ## haut de chaque œil, monde
 var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
@@ -29,6 +34,7 @@ var _yeux := Vector2.ZERO
 var _saccade := Vector2.ZERO
 var _t := 0.0
 var _t_saccade := 0.0
+var _vers_bruit := PackedFloat32Array([0.0, 0.0])
 var _tic := [0.0, 0.0]
 var _lache := 0.0
 var _onde := 0.0  ## où en est le balancement de la queue
@@ -96,6 +102,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var gb := (
 		gt.basis.orthonormalized() * s.get_bone_global_rest(it).basis.orthonormalized().inverse()
 	)
+	tete_monde = (s.global_transform.basis * gb).orthonormalized()
 	for c in ["L", "R"]:
 		var k := 0 if c == "L" else 1
 		# quand il regarde vers le bas, la pupille reste au milieu de l'œil au lieu de filer vers le nez
@@ -131,16 +138,24 @@ func _process_modification_with_delta(delta: float) -> void:
 		_tic[k] = maxf(0.0, _tic[k] - delta * 5.0)
 		if randf() < delta * 0.16:
 			_tic[k] = 1.0
-		var tic := sin(_tic[k] * PI) * 0.30
-		var pivote := signe * (oreilles_arriere * 0.55 + tic + 0.04 * sin(_t * 0.7 + k))
+		if not ecoute_forcee:
+			if randf() < delta * (0.14 if _vers_bruit[k] == 0.0 else 0.55):
+				_vers_bruit[k] = randf_range(0.10, 0.42) if _vers_bruit[k] == 0.0 else 0.0
+			ecoute[k] = lerpf(ecoute[k], _vers_bruit[k], 1.0 - exp(-delta * 9.0))
+			var guette := clampf(maxf(ecoute[0], ecoute[1]) / 0.35, 0.0, 1.0) * (1.0 - couchee)
+			dressees = lerpf(dressees, guette, 1.0 - exp(-delta * 4.0))
+		var tic: float = sin(_tic[k] * PI) * 0.30
+		var pivote: float = (
+			signe * (oreilles_arriere * 0.55 + ecoute[k] + tic + 0.04 * sin(_t * 0.7 + k))
+		)
 		var plie := couchee * float(k)
 		pivote += signe * 0.55 * plie + 0.55 * claque
 		_tourne(
 			"oreille." + ("L" if k == 0 else "R"),
 			(
 				Basis(gb.y, pivote)
-				* Basis(gb.x, -oreilles_arriere * 0.28 + 0.35 * plie)
-				* Basis(gb.z, -signe * (0.75 * plie + 0.30 * absf(claque)))
+				* Basis(gb.x, -oreilles_arriere * 0.28 + 0.35 * plie - 0.20 * dressees)
+				* Basis(gb.z, signe * (0.12 * dressees - 0.75 * plie - 0.30 * absf(claque)))
 			)
 		)
 	# queue : elle ondule, et traîne derrière quand le corps tourne

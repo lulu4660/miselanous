@@ -3,11 +3,12 @@
 #  - une seule nappe de mèches (le contour), les autres ne servent plus ;
 #  - la crête : le long du dos, des touffes qui ne se dressent que lorsqu'il nous retrouve ;
 #  - textures/coups_poil.png : un coup de pinceau par touffe, couché dans le sens du poil ;
-#  - prive/visage.png : sa vraie robe, relevée sur ses photos, repeinte à la gouache.
-# python3 atelier/9_dessin.py [glb] [coups] [visage]
+#  - la mâchoire, le cou et la nuque, justes dans toutes les postures (photos/robe/) ;
+# Sa robe (prive/visage.png) ne contient aucune lumière peinte, seulement le sens et la pente de ses poils : photos/robe/robe.sh pelage.
+# python3 atelier/9_dessin.py [glb] [coups]
 import json,math,os,struct,sys,numpy as np,cv2; W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W+"piece"); from pinceau import *
 from numba import njit
-SRC=W+"out/realiste.glb"; R=W+"../"; quoi=sys.argv[1:] or ["glb","coups","visage"]
+SRC=W+"out/realiste.glb"; R=W+"../"; quoi=sys.argv[1:] or ["glb","coups"]
 T={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; NB={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}
 b=open(SRC,"rb").read(); n=struct.unpack("<I",b[12:16])[0]; J=json.loads(b[20:20+n]); BIN=b[28+n:]
 def lit(i,cle=None):
@@ -20,6 +21,41 @@ OEIL=np.array([.024,.3946,.3703]); AVANCE=np.array([.0009,.0005,.0032])      # r
 def yeux(p):      # les yeux, leurs paupières et ce qui les entoure viennent en avant : son visage est plat et large, pas en coin
     c=np.where(p[:,0]<0,-1.,1.); q=np.c_[p[:,0]*c,p[:,1:]]; e=q-OEIL; w=(1-lisse(np.linalg.norm(e*[.80,1,1],axis=1),.0190,.0400))*lisse(q[:,0],.0015,.0108)*(p[:,2]>.29); d=AVANCE*w[:,None]
     creux=np.exp(-((q[:,0]-.0185)/.0090)**2-((q[:,1]-.4175)/.0075)**2)*lisse(np.linalg.norm(e,axis=1),.0168,.0205)*(p[:,2]>.33); d=d+np.array([.0002,.0004,.0022])*creux[:,None]; d[:,0]*=c; return d      # le creux au-dessus de la paupière
+VOL=np.load(W+"photos/relief.npz") if os.path.exists(W+"photos/relief.npz") else None
+def volume(p):      # arête du nez, coussinets des moustaches, pommettes, front : le relief relevé sur une reconstruction 3D de son visage (photos/relief.npz)
+    r=np.zeros_like(p,float)
+    if VOL is None: return r
+    from scipy.spatial import cKDTree
+    k=np.where((p[:,2]>.27)&(p[:,1]>.30)&(p[:,1]<.47))[0]; d,i=cKDTree(VOL["p"]).query(p[k],k=8); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0007))**2); r[k]=(g[...,None]*VOL["v"][i]).sum(1)/g.sum(1)[:,None]*np.exp(-(d[:,0]/.012)**2)[:,None]; return r
+TRAIT=np.load(W+"photos/contour.npz") if os.path.exists(W+"photos/contour.npz") else None
+def contour(p):      # sa silhouette, relevée au millimètre sur ses photos de face et de trois quarts : oreilles, crâne, tempes, nuque (photos/robe/contour.py)
+    r=np.zeros_like(p,float)
+    if TRAIT is None: return r
+    from scipy.spatial import cKDTree
+    k=np.where((p[:,2]>.10)&(p[:,1]>.22))[0]; d,i=cKDTree(TRAIT["p"]).query(p[k],k=10); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0014))**2); r[k]=(g[...,None]*TRAIT["v"][i]).sum(1)/g.sum(1)[:,None]*np.exp(-(d[:,0]/.015)**2)[:,None]; return r
+GORGE=np.load(W+"photos/gorge.npz") if os.path.exists(W+"photos/gorge.npz") else None
+def gorge(p):      # sous le menton, rien ne pend : mâchoire droite, puis le cou descend net, sans pli, assis, debout et couché (photos/robe/)
+    r=np.zeros_like(p,float)
+    if GORGE is None: return r
+    from scipy.spatial import cKDTree
+    k=np.where((p[:,2]>.14)&(p[:,1]>.16)&(p[:,1]<.42))[0]; d,i=cKDTree(GORGE["p"]).query(p[k],k=10); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0014))**2); r[k]=(g[...,None]*GORGE["v"][i]).sum(1)/g.sum(1)[:,None]*np.exp(-(d[:,0]/.012)**2)[:,None]; return r
+NUQUE=np.load(W+"photos/nuque.npz") if os.path.exists(W+"photos/nuque.npz") else None
+def nuque(p):      # derrière les oreilles, la nuque est ronde et file vers le dos d'une seule courbe (photos/robe/)
+    r=np.zeros_like(p,float)
+    if NUQUE is None: return r
+    from scipy.spatial import cKDTree
+    k=np.where((p[:,2]>.10)&(p[:,1]>.16))[0]; d,i=cKDTree(NUQUE["p"]).query(p[k],k=10); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0014))**2); r[k]=(g[...,None]*NUQUE["v"][i]).sum(1)/g.sum(1)[:,None]*np.exp(-(d[:,0]/.012)**2)[:,None]; return r
+LEVEE=np.load(W+"photos/nuque_haute.npz") if os.path.exists(W+"photos/nuque_haute.npz") else None
+def levee(p):      # la douzième forme de peau : quand il relève la tête, la peau de sa nuque file en courbe jusqu'aux épaules au lieu de casser (photos/robe/)
+    from scipy.spatial import cKDTree
+    d,i=cKDTree(LEVEE["p"]).query(p,k=10); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0014))**2)*1.; g=g/g.sum(1)[:,None]*np.exp(-(d[:,0]/.012)**2)[:,None]; return [(g[...,None]*LEVEE[c][i]).sum(1) for c in "vn"]
+def ferme(p):      # sous la mâchoire, la lumière de la pièce n'entre presque pas : 0 ouvert, 1 dans le noir
+    r=np.zeros(len(p))
+    if GORGE is None or "o" not in GORGE: return r
+    from scipy.spatial import cKDTree
+    d,i=cKDTree(GORGE["q"]).query(p,k=6); g=np.exp(-.5*(d/np.maximum(d[:,:1]*1.2,.0012))**2); return (g*(1-GORGE["o"][i])).sum(1)/g.sum(1)*np.exp(-(d[:,0]/.008)**2)
+def cou(p):      # son cou est plein et fourré : la gorge et la nuque prolongent les joues (photo de trois quarts)
+    x,y,z=p.T; d=np.c_[x,(y-.335)*.8]; l=np.maximum(np.linalg.norm(d,axis=1),1e-6)[:,None]; d=d/l; long_=lisse(z,.165,.235)*(1-lisse(z,.268,.312)); nuque=.0070*long_*(1-lisse(y,.395,.435)*lisse(z,.262,.285)); gorge=.0085*lisse(z,.225,.275)*(1-lisse(z,.318,.345))*(1-lisse(y,.300,.342)); m=np.maximum(nuque,gorge)*(y>.20); return np.c_[d[:,0]*m,d[:,1]*m,np.zeros(len(p))]
 def forme(p):      # ce qui change dans sa tête, en mètres : la même fonction pour la peau, le poil et les yeux
     r=np.zeros_like(p,float); B,a,b=O["B"],O["a"],O["b"]
     for c in(1,-1):
@@ -29,29 +65,67 @@ def forme(p):      # ce qui change dans sa tête, en mètres : la même fonction
     r[:,1]+=.0060*np.exp(-(p[:,0]/.026)**2-((p[:,2]-.322)/.030)**2)*lisse(p[:,1],.410,.434)*(p[:,2]>.24)      # le dessus du crâne, trop plat entre les oreilles
     oeil=np.linalg.norm(p*[0,1,1]+abs(p)*[1,0,0]-[.024,.3946,.3703],axis=1)
     r[:,0]+=np.sign(p[:,0])*.0050*lisse(oeil,.0195,.034)*lisse(abs(p[:,0]),.030,.052)*lisse(p[:,1],.325,.358)*(1-lisse(p[:,1],.412,.440))*lisse(p[:,2],.235,.290)      # ses joues et ses tempes, plus larges
-    return r+yeux(p)
+    return r+yeux(p)+volume(p)+cou(p)+contour(p)+gorge(p)+nuque(p)
 TOURNE=np.radians([2.,1.5,5.])      # l'oreille au repos : la moyenne de ses photos de face
 def morceaux(I,n):
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
     return cc(coo_matrix((np.ones(len(I)*2),(np.r_[I[:,0],I[:,1]],np.r_[I[:,1],I[:,2]])),(n,n)),False)[1]
+RACINE=[]
+def couchees(p,q,P):      # sous le menton et sur la gorge, chaque mèche suit sa racine puis se couche contre la peau : rien ne pend
+    from scipy.spatial import cKDTree
+    I=lit(p["indices"]).reshape(-1,3).astype(np.int64); l=morceaux(I,len(P)); v=lit(p["attributes"]["TEXCOORD_0"])[:,1].astype(float); n=l.max()+1; k=v<.01; nb=np.maximum(np.bincount(l[k],minlength=n),1); moy=lambda x:np.stack([np.bincount(l[k],x[k,i],n) for i in range(3)],1)/nb[:,None]
+    r0=moy(P); g=gorge(r0); zone=lisse(np.linalg.norm(g,axis=1),.0015,.0050); w=zone[l][:,None]; q=q+(g[l]-gorge(P))*w; g2=nuque(r0); q=q+(g2[l]-nuque(P))*lisse(np.linalg.norm(g2,axis=1),.0005,.0025)[l][:,None]; r1=moy(q)
+    a=prim("Wisti")["attributes"]; S=lit(a["POSITION"]).astype(float); S=S+forme(S); T=lit(prim("Wisti")["indices"]).reshape(-1,3).astype(np.int64); u=np.unique((S*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); f=np.cross(S[T[:,1]]-S[T[:,0]],S[T[:,2]]-S[T[:,0]]); N=np.stack([np.bincount(u[T].T.ravel(),np.tile(f[:,j],3),u.max()+1) for j in range(3)],1)[u]; N/=np.maximum(np.linalg.norm(N,axis=1),1e-15)[:,None]; m=N[cKDTree(S).query(r1)[1]][l]
+    d=q-r1[l]; h=(d*m).sum(1); lon=np.linalg.norm(d,axis=1); d2=d+m*(np.minimum(h,.12*lon)-h)[:,None]; RACINE.clear(); pr=np.full(n,-1); kk=np.where(k)[0]; pr[l[kk]]=kk; RACINE.append(np.where((zone[l]>.05)&(pr[l]>=0),pr[l],np.arange(len(P)))); print("mèches couchées sur la gorge",int((zone>.5).sum())); return q+(r1[l]+d2*.80-q)*w
 def meches(p,q):      # sur la tête, les mèches ne frisent plus ; dans l'oreille, l'ancien duvet haché s'en va
     a=p["attributes"]; I=lit(p["indices"]).reshape(-1,3).astype(np.int64); l=morceaux(I,len(q)); v=lit(a["TEXCOORD_0"])[:,1].astype(float); g=lit(a["COLOR_0"])[:,1]; g=g/(np.iinfo(g.dtype).max if g.dtype.kind=="u" else 1.); n=l.max()+1; som=lambda k:np.stack([np.bincount(l[k],q[k,i],n) for i in range(3)],1)/np.maximum(np.bincount(l[k],minlength=n),1)[:,None]
-    pied,bout=som(v<.01),som(v>.99); tete=lisse(pied[:,1],.325,.350)*lisse(pied[:,2],.27,.30); droit=pied[l]+(bout-pied)[l]*v[:,None]; q=q+(droit-q)*(.80*tete[l])[:,None]; a_=abs(pied[:,0]); nez=(1-lisse(a_,.012,.024))*lisse(pied[:,2],.352,.366)*(1-lisse(pied[:,1],.408,.432)); tour=1-lisse(np.linalg.norm(np.c_[a_,pied[:,1:]]-OEIL,axis=1),.0175,.0300); ras=1-np.maximum(.78*nez,.55*tour)*(pied[:,2]>.30); q=pied[l]+(q-pied[l])*ras[l][:,None]; hache=(g>.01)&(g<.5)&(pied[l][:,1]>.43); print("duvet ôté",len(np.unique(l[hache])),"mèches"); return q.astype(np.float32),I[~hache[I[:,0]]].ravel().astype(np.uint32)
+    pied,bout=som(v<.01),som(v>.99); tete=lisse(pied[:,1],.325,.350)*lisse(pied[:,2],.27,.30); droit=pied[l]+(bout-pied)[l]*v[:,None]; q=q+(droit-q)*(.80*tete[l])[:,None]; a_=abs(pied[:,0]); nez=(1-lisse(a_,.012,.024))*lisse(pied[:,2],.352,.366)*(1-lisse(pied[:,1],.408,.432)); tour=1-lisse(np.linalg.norm(np.c_[a_,pied[:,1:]]-OEIL,axis=1),.0175,.0300); ras=1-np.maximum(.78*nez,.55*tour)*(pied[:,2]>.30); ras=ras*(1-.62*lisse(pied[:,2],.130,.215)*(1-lisse(pied[:,2],.300,.330))*lisse(pied[:,1],.22,.27))*(1-.52*lisse(pied[:,2],.270,.305)*(1-lisse(pied[:,1],.338,.356))); q=pied[l]+(q-pied[l])*ras[l][:,None]; oeil=np.linalg.norm(np.c_[a_,pied[:,1:]]-OEIL,axis=1); hache=((g>.01)&(g<.5)&(pied[l][:,1]>.43))|(oeil[l]<.0250); print("duvet ôté",len(np.unique(l[hache])),"mèches"); return q.astype(np.float32),I[~hache[I[:,0]]].ravel().astype(np.uint32)
+FAIT={}
 def nue_douce(p):      # le bord de la peau nue, dans l'oreille, se fond dans le poil ; les paupières, une fois fermées, restent sombres
-    a=p["attributes"]; C=lit(a["COLOR_0"]).copy(); JN=[J["nodes"][k]["name"] for k in J["skins"][0]["joints"]]; pp=np.zeros(len(C))
+    if "nue" in FAIT: return FAIT["nue"]
+    p=prim("Wisti"); a=p["attributes"]; C=lit(a["COLOR_0"]).copy(); JN=[J["nodes"][k]["name"] for k in J["skins"][0]["joints"]]; pp=np.zeros(len(C))
     for s in"01": w=lit(a["WEIGHTS_"+s]); w=w/(np.iinfo(w.dtype).max if w.dtype.kind=="u" else 1.); pp+=(w*np.isin(lit(a["JOINTS_"+s]),[i for i,n in enumerate(JN) if n.startswith("paup")])).sum(1)
     P=lit(a["POSITION"]); q=np.c_[abs(P[:,0]),P[:,1:]]; e=np.linalg.norm(q-OEIL,axis=1); mx=np.iinfo(C.dtype).max if C.dtype.kind=="u" else 1.; k=np.exp(-((q[:,0]-.0165)/.0120)**2-((q[:,1]-.413)/.0120)**2)*(P[:,2]>.33)*lisse(e,.0165,.0190)*(pp<.05); C[:,0]=np.maximum(C[:,0],C[:,0]+(.80*mx-C[:,0].astype(float))*.75*k).astype(C.dtype)      # l'orbite n'est plus creuse : elle n'est plus dans l'ombre
-    C[:,0]=(C[:,0]*(1-.78*lisse(pp,.35,.95))).astype(C.dtype); I=lit(p["indices"]).reshape(-1,3).astype(np.int64); u=np.unique((P*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); n=u.max()+1; x=np.bincount(u,C[:,3].astype(float),n)/np.bincount(u,minlength=n); e=np.unique(np.sort(np.concatenate([u[I[:,[0,1]]],u[I[:,[1,2]]],u[I[:,[2,0]]]]),1),axis=0); d=np.bincount(e.ravel(),minlength=n)
+    C[:,0]=np.maximum(C[:,0],(.46*mx*(1-lisse(pp,.02,.10))*(1-lisse(e,.026,.032))*(P[:,2]>.33)*lisse(P[:,1],.378,.386)).astype(C.dtype)); C[:,0]=(C[:,0].astype(float)*(1-creuse(P)*(1-lisse(pp,.0,.05)))).astype(C.dtype); C[:,0]=(C[:,0]*(1-.78*lisse(pp,.35,.95))).astype(C.dtype); I=lit(p["indices"]).reshape(-1,3).astype(np.int64); u=np.unique((P*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); n=u.max()+1; x=np.bincount(u,C[:,3].astype(float),n)/np.bincount(u,minlength=n); e=np.unique(np.sort(np.concatenate([u[I[:,[0,1]]],u[I[:,[1,2]]],u[I[:,[2,0]]]]),1),axis=0); d=np.bincount(e.ravel(),minlength=n)
     y=x.copy()
     for _ in range(26): y=.5*y+.5*(np.bincount(e[:,0],y[e[:,1]],n)+np.bincount(e[:,1],y[e[:,0]],n))/np.maximum(d,1)
-    k=P[:,1]>.425; C[k,3]=np.clip(y[u][k],0,np.iinfo(C.dtype).max if C.dtype.kind=="u" else 1).astype(C.dtype); return C
+    C[:,0]=(C[:,0]*narines(P,I)).astype(C.dtype); k=P[:,1]>.425; C[:,1]=(ferme(P.astype(float))*mx).astype(C.dtype); C[k,3]=np.clip(y[u][k],0,np.iinfo(C.dtype).max if C.dtype.kind=="u" else 1).astype(C.dtype); FAIT["nue"]=C; return C
+def creuse(P):      # l'ombre au fond des creux de son visage : de combien la peau voisine dépasse, à 3 mm puis à 7 mm à la ronde
+    from scipy.spatial import cKDTree
+    Q=P+forme(P); k=np.where((P[:,2]>.29)&(P[:,1]>.315)&(P[:,1]<.45))[0]; r=np.unique((Q[k]/.0009).round().astype(int),axis=0,return_inverse=True)[1].ravel(); X=np.stack([np.bincount(r,Q[k,i]) for i in range(3)],1)/np.bincount(r)[:,None]; I=lit(prim("Wisti")["indices"]).reshape(-1,3); u=np.unique((P*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); n=np.cross(Q[I[:,1]]-Q[I[:,0]],Q[I[:,2]]-Q[I[:,0]]); S=np.zeros((u.max()+1,3)); [np.add.at(S,u[I[:,a]],n) for a in range(3)]; n=S[u][k]; n/=np.maximum(np.linalg.norm(n,axis=1),1e-12)[:,None]; t=cKDTree(X); c=0
+    for s,poids in((.0030,.9),(.0070,.8)): d,i=t.query(Q[k],k=min(400,len(X)),distance_upper_bound=2.6*s); g=np.exp(-.5*(d/s)**2)*np.isfinite(d); m=(g[...,None]*X[np.minimum(i,len(X)-1)]).sum(1)/g.sum(1)[:,None]; c=c+poids*((m-Q[k])*n).sum(1)/s
+    o=np.zeros(len(P)); o[k]=np.clip(c*1.2,0,.30)*lisse(P[k,2],.30,.34); print("creux du visage",np.quantile(o[k],[.5,.9,.99]).round(2)); return o
+@njit(cache=False)
+def rayons(P,N,V,D,court,loin):      # part du ciel que voit chaque point : on lance des rayons, on compte ceux qui ne touchent pas la peau
+    r=np.zeros(len(P))
+    for i in range(len(P)):
+        s=0.; t=0.
+        for d in D:
+            c=d[0]*N[i,0]+d[1]*N[i,1]+d[2]*N[i,2]
+            if c<=.05: continue
+            t+=c; libre=1.
+            for v in V:
+                a=v[0]; u=v[1]-a; w=v[2]-a; p=np.cross(d,w); e=(u*p).sum()
+                if abs(e)<1e-14: continue
+                o=P[i]+N[i]*court-a; x=(o*p).sum()/e
+                if x<0 or x>1: continue
+                q=np.cross(o,u); y=(d*q).sum()/e
+                if y<0 or x+y>1: continue
+                k=(w*q).sum()/e
+                if k>0 and k<loin: libre=0.; break
+            s+=c*libre
+        r[i]=s/max(t,1e-9)
+    return r
+def narines(P,I):      # la lumière n'entre pas dans ses narines : lancé par rayons sur la vraie forme de sa truffe
+    Q=(P+forme(P)).astype(float); z=(abs(P[:,0])<.0135)&(P[:,2]>.398)&(P[:,1]>.352)&(P[:,1]<.376); k=np.where(z)[0]; t=I[z[I].any(1)]; n=np.cross(Q[t[:,1]]-Q[t[:,0]],Q[t[:,2]]-Q[t[:,0]]); u=np.unique((P*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); m=np.stack([np.bincount(u[t].T.ravel(),np.tile(n[:,i],3),u.max()+1) for i in range(3)],1)[u[k]]; m/=np.maximum(np.linalg.norm(m,axis=1),1e-15)[:,None]
+    g=np.arange(40)+.5; f=np.arccos(1-2*g/40); a=np.pi*(1+5**.5)*g; D=np.c_[np.cos(a)*np.sin(f),np.sin(a)*np.sin(f),np.cos(f)]; un,ou=np.unique(u[k],return_index=True); r=np.zeros(u.max()+1); r[un]=rayons(Q[k][ou],m[ou],Q[t],D,.0002,.012); o=np.ones(len(P)); o[k]=np.clip(r[u[k]]*1.25,0,1)**1.6; print("narines",len(ou),"points, ciel vu",np.quantile(o[k],[.05,.25,.5]).round(2)); return o
 def bout_rond(q,I):      # la pointe de l'oreille n'a pas d'angle (l'entaille, plus bas, ne bouge pas)
     u=np.unique((q*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); n=u.max()+1; X=np.stack([np.bincount(u,q[:,i],n) for i in range(3)],1)/np.bincount(u,minlength=n)[:,None]; e=np.unique(np.sort(np.concatenate([u[I[:,[0,1]]],u[I[:,[1,2]]],u[I[:,[2,0]]]]),1),axis=0); d=np.maximum(np.bincount(e.ravel(),minlength=n),1)
     m=lisse((X*[1,1,1]*np.c_[np.sign(X[:,0]),np.ones((n,2))]-O["B"])@O["a"]/O["H"],.80,.92)*(X[:,1]>.46)
     for _ in range(5): X=X+(np.stack([np.bincount(e[:,0],X[e[:,1],i],n)+np.bincount(e[:,1],X[e[:,0],i],n) for i in range(3)],1)/d[:,None]-X)*(.6*m)[:,None]
     BOUT[:]=[q,X[u]-q]; return X[u].astype(np.float32)
 BOUT=[]
-def duvet(par=52,seg=9):      # les longs poils clairs qui partent du bord intérieur de l'oreille et la traversent
+def duvet(par=5,seg=9):      # les longs poils clairs qui partent du bord intérieur de l'oreille et la traversent
     from scipy.spatial import cKDTree
     rng=np.random.default_rng(12); a=prim("Wisti")["attributes"]; P=lit(a["POSITION"]).astype(float); P=P+forme(P); N=lit(a["NORMAL"]).astype(float); nue=lit(a["COLOR_0"])[:,3]; nue=nue/(np.iinfo(nue.dtype).max if nue.dtype.kind=="u" else 1.); g2=lit(a["TEXCOORD_1"])[:,0]; B,ax,tr=O["B"],O["a"],O["b"]; JN=[J["nodes"][k]["name"] for k in J["skins"][0]["joints"]]; o={k:[] for k in("POSITION","NORMAL","TEXCOORD_0","TEXCOORD_1","JOINTS_0","WEIGHTS_0","I")}; n=0
     for c in(1,-1):
@@ -64,15 +138,31 @@ def duvet(par=52,seg=9):      # les longs poils clairs qui partent du bord inté
             o["POSITION"].append(lg); o["NORMAL"].append(di); o["TEXCOORD_0"].append(np.c_[np.tile([0.,1.],seg),np.repeat(u,2)]); o["TEXCOORD_1"].append(np.c_[np.repeat(.085*(1-u)**.6*(.7+.6*rng.random()),2),np.full(2*seg,.17+.33*rng.random()**1.5)]); w=np.zeros((2*seg,4)); w[:,0]=1; o["WEIGHTS_0"].append(w); w=np.zeros((2*seg,4)); w[:,0]=JN.index("oreille."+"RL"[c>0]); o["JOINTS_0"].append(w); b0=n+np.arange(seg-1)*2; o["I"].append(np.stack([b0,b0+1,b0+2,b0+1,b0+3,b0+2],1).ravel()); n+=2*seg
     print("duvet des oreilles",2*par,"poils"); return {k:np.concatenate(v) for k,v in o.items()}
 def plante(P,p):      # chaque moustache suit la peau où elle est plantée
-    l=morceaux(lit(p["indices"]).reshape(-1,3).astype(np.int64),len(P)); n=l.max()+1; v=lit(p["attributes"]["TEXCOORD_0"])[:,1]; k=v<.01; pied=np.stack([np.bincount(l[k],P[k,i],n) for i in range(3)],1)/np.maximum(np.bincount(l[k],minlength=n),1)[:,None]; return yeux(pied)[l]
+    l=morceaux(lit(p["indices"]).reshape(-1,3).astype(np.int64),len(P)); n=l.max()+1; v=lit(p["attributes"]["TEXCOORD_0"])[:,1]; k=v<.01; pied=np.stack([np.bincount(l[k],P[k,i],n) for i in range(3)],1)/np.maximum(np.bincount(l[k],minlength=n),1)[:,None]; return (yeux(pied)+volume(pied))[l]+tombe(P,v,pied[l])
+def tombe(P,v,pied):      # les moustaches du museau ploient sous leur poids, comme sur ses photos
+    lg=np.linalg.norm(P-pied,axis=1)/np.maximum(v,.05); m=(pied[:,2]>.385)*(pied[:,1]<.375); return np.c_[0*v,-.14*m*lg*v**2.2,0*v]
+def renfort():      # ses moustaches sont plus fournies : entre deux grandes, une plus fine
+    a=prim("Moustaches"); at=a["attributes"]; P=lit(at["POSITION"]).astype(float); I=lit(a["indices"]).reshape(-1,3).astype(np.int64); l=morceaux(I,len(P)); v=lit(at["TEXCOORD_0"])[:,1]; rng=np.random.default_rng(5); o={k:[] for k in("POSITION","NORMAL","TEXCOORD_0","TEXCOORD_1","JOINTS_0","WEIGHTS_0","I")}; n=0
+    for i in range(l.max()+1):
+        k=np.where(l==i)[0]; pied=P[k][v[k]<.01].mean(0)
+        if not(pied[2]>.385 and pied[1]<.367): continue
+        if i%2: continue
+        for tour in(0,):
+            c=np.sign(pied[0]); t,e=rng.uniform(-.16,.16),rng.uniform(-.13,.13); Rz=np.array([[np.cos(t),-np.sin(t),0],[np.sin(t),np.cos(t),0],[0,0,1]]); Ry=np.array([[np.cos(e),0,np.sin(e)],[0,1,0],[-np.sin(e),0,np.cos(e)]]); T_=Rz@Ry; dec=np.array([c*rng.uniform(.0005,.0015),rng.uniform(-.0028,.0028),rng.uniform(-.0050,-.0010)]); s=rng.uniform(.45,.85); q=(P[k]-pied)@T_.T*s+pied+dec; q=q+(yeux(pied[None])+volume(pied[None]))[0]+tombe(q,v[k],np.repeat((pied+dec)[None],len(k),0))
+            o["POSITION"].append(q); o["NORMAL"].append(lit(at["NORMAL"])[k]@T_.T); o["TEXCOORD_0"].append(lit(at["TEXCOORD_0"])[k]); u=lit(at["TEXCOORD_1"])[k].astype(float)*[rng.uniform(.45,.65),rng.uniform(.4,.8)]; o["TEXCOORD_1"].append(u); o["WEIGHTS_0"].append(lit(at["WEIGHTS_0"])[k]); o["JOINTS_0"].append(lit(at["JOINTS_0"])[k]); r=np.full(len(P),-1); r[k]=np.arange(len(k)); f=I[l[I[:,0]]==i]; o["I"].append(r[f].ravel()+n); n+=len(k)
+    print("moustaches fines",len(o["I"])); return {k:np.concatenate(v) for k,v in o.items()}
 def orientation(P0,P1,N,I):      # la lumière doit voir la nouvelle forme ; sur le visage, elle glisse d'une rondeur à l'autre sans arête
     u=np.unique((P0*1e5).round().astype(np.int64),axis=0,return_inverse=True)[1].ravel(); n=u.max()+1; t=u[I]; som=lambda k,v:np.stack([np.bincount(k,v[:,i],n) for i in range(3)],1); un=lambda v:v/np.maximum(np.linalg.norm(v,axis=1),1e-12)[:,None]
     def geo(P): c=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); return un(sum(som(t[:,k],c) for k in range(3)))
     M=un(un(N)+(geo(P1)-geo(P0))[u]); X=som(u,P1.astype(float))/np.bincount(u,minlength=n)[:,None]; v=un(som(u,M)); e=np.unique(np.sort(np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]),1),axis=0); a=abs(X[:,0]); q=np.c_[a,X[:,1:]]
     doux=lisse(X[:,2],.285,.325)*lisse(X[:,1],.335,.355)*(1-lisse(X[:,1],.428,.445))*lisse(np.linalg.norm(q-OEIL-AVANCE,axis=1),.0172,.0195)*(1-(1-lisse(np.linalg.norm((X-[0,.360,.4125])*[1,1,.6],axis=1),.0100,.0180)))      # ni les paupières, ni la truffe
-    L=np.linalg.norm(X[e[:,0]]-X[e[:,1]],axis=1); p=1/np.maximum(L,2e-4); d=np.maximum(np.bincount(e[:,0],p,n)+np.bincount(e[:,1],p,n),1e-9); w=v.copy(); tours=int(np.clip((.0050/np.median(L[doux[e[:,0]]>.5]))**2,8,400))
+    L=np.linalg.norm(X[e[:,0]]-X[e[:,1]],axis=1); p=1/np.maximum(L,2e-4); d=np.maximum(np.bincount(e[:,0],p,n)+np.bincount(e[:,1],p,n),1e-9); w=v.copy(); tours=int(np.clip((.0014/np.median(L[doux[e[:,0]]>.5]))**2,2,400))
     for _ in range(tours): m=(som(e[:,0],w[e[:,1]]*p[:,None])+som(e[:,1],w[e[:,0]]*p[:,None]))/d[:,None]; w=un(w+(m-w)*(.6*doux)[:,None])
-    print("visage adouci",tours,"tours, jusqu'à",np.degrees(np.arccos(np.clip((v*w).sum(1),-1,1))).max().round(1),"°"); return un(M+(w-v)[u]*doux[u][:,None]).astype(np.float32)
+    print("visage adouci",tours,"tours, jusqu'à",np.degrees(np.arccos(np.clip((v*w).sum(1),-1,1))).max().round(1),"°"); r=un(M+(w-v)[u]*doux[u][:,None])
+    from scipy.spatial import cKDTree      # au bord de l'orbite, la peau plonge : son poil, lui, continue celui de la joue
+    d=np.linalg.norm(np.c_[abs(P1[:,0]),P1[:,1:]]-OEIL-AVANCE,axis=1); hors=(d>.0205)&(d<.0260)&(P1[:,2]>.33); bord=(d<.0205)&(P1[:,2]>.33)&(paupieres()<.5); b=np.where(bord)[0]; h=np.where(hors)[0]; q=OEIL+AVANCE; c=np.c_[np.sign(P1[b,0])*q[0],np.full(len(b),q[1]),np.full(len(b),q[2])]; x=P1[b]-c; x=c+x*(.0230/np.maximum(np.linalg.norm(x,axis=1),1e-6))[:,None]; D,j=cKDTree(P1[h]).query(x,k=12); g=np.exp(-(D/.003)**2)+1e-6; m=un((g[...,None]*r[h][j]).sum(1)); f=(1-lisse(d[b],.0185,.0205))[:,None]; r[b]=un(r[b]*(1-f)+m*f); print("bord des yeux",len(b),"points"); return r.astype(np.float32)
+def paupieres():
+    a=prim("Wisti")["attributes"]; w,j=os_de(a); return (frac(w)*np.isin(j,[i for i,n in enumerate(NOMS_OS) if n.startswith("paup")])).sum(1)
 def hausse(p,w,j):      # la crête, sur la photo où il nous retrouve : de l'épaule aux reins, juste au milieu du dos ; et toute sa queue
     queue=(w*np.isin(j,[i for i,n in enumerate(NOMS_OS) if n.startswith("queue")])).sum(1); z=p[:,2]; long_=np.interp(z,[-.34,-.24,-.12,.06,.12,.175],[.35,.55,1,1,.6,0]); d=np.exp(-(p[:,0]/.013)**2)*lisse(p[:,1]-np.interp(z,[-.32,-.24,-.16,-.08,0,.08,.16],[.270,.328,.365,.394,.389,.375,.374]),-.018,-.006)*long_
     bout=(w*np.isin(j,[i for i,n in enumerate(NOMS_OS) if n in("queue6","queue7")])).sum(1); return np.maximum(d*(1-queue),queue*(.40+.25*bout))
@@ -121,30 +211,39 @@ if "glb" in quoi:
         v={"buffer":0,"byteOffset":taille,"byteLength":len(oc)}
         if cible: v["target"]=cible
         oc=oc+b"\0"*(-len(oc)%4); blocs.append(oc); taille+=len(oc); vues.append(v); return len(vues)-1
-    garde=[k for k,m in enumerate(j["meshes"]) if m["name"] not in ote]; plus=duvet(); epi=crete()
+    garde=[k for k,m in enumerate(j["meshes"]) if m["name"] not in ote]; plus,fines=duvet(),renfort(); decal=len(plus["POSITION"]); plus={k:np.concatenate([plus[k].reshape(-1) if k=="I" else plus[k],fines[k]+decal if k=="I" else fines[k]]) for k in plus}; epi=crete()
     def suit(n,P): v=proche.query(P)[1]; m=n+(N_-lit(a_["NORMAL"]))[v]*(P[:,1]>.33)[:,None]; return (m/np.maximum(np.linalg.norm(m,axis=1),1e-9)[:,None]).astype(np.float32)      # le poil tourne avec la peau
     def forme_crete(i,k,n0):      # la crête suit la peau dans chacune de ses formes
         q,v=epars(i); a,b=epars(prim("Wisti")["targets"][k[0]][k[1]]); d=np.zeros((J["accessors"][prim("Wisti")["attributes"]["POSITION"]]["count"],3),np.float32); d[a]=b; e=d[epi["peau"]]; b=dict(J["accessors"][i]); b["count"]=n0+len(e); q=np.concatenate([q,n0+np.arange(len(e))]).astype(np.uint32); v=np.concatenate([v,e]).astype(np.float32)
         if "min" in b: z=np.vstack([v,np.zeros((1,3),np.float32)]); b["min"],b["max"]=[float(x) for x in z.min(0)],[float(x) for x in z.max(0)]
         b["sparse"]={"count":len(q),"indices":{"bufferView":ajoute(q.tobytes()),"componentType":5125},"values":{"bufferView":ajoute(v.tobytes())}}; acc.append(b); return len(acc)-1
+    def forme_neuve(v,n):      # une forme de plus, écrite comme les autres : seulement les points qui bougent
+        k=np.where(np.linalg.norm(v,axis=1)>5e-5)[0].astype(np.uint32); r={}
+        for a,x in(("POSITION",v),("NORMAL",n),("TANGENT",n*0)): x=x[k].astype(np.float32); z=np.vstack([x,np.zeros((1,3),np.float32)]); acc.append({"componentType":5126,"count":len(v),"type":"VEC3","min":[float(t) for t in z.min(0)],"max":[float(t) for t in z.max(0)],"sparse":{"count":len(k),"indices":{"bufferView":ajoute(k.tobytes()),"componentType":5125},"values":{"bufferView":ajoute(x.tobytes())}}}); r[a]=len(acc)-1
+        print("nuque levée",len(k),"points"); return r
     from scipy.spatial import cKDTree
     a_=prim("Wisti")["attributes"]; P_=lit(a_["POSITION"]); I_=lit(prim("Wisti")["indices"]).reshape(-1,3).astype(np.int64); N_=orientation(P_,bout_rond(P_+forme(P_),I_),lit(a_["NORMAL"]),I_); BOUT.clear(); proche=cKDTree(P_)
     for k in garde:
-        p=j["meshes"][k]["primitives"][0]; nom=j["meshes"][k]["name"]; P=lit(p["attributes"]["POSITION"]); q=(P+(forme(P) if nom!="Moustaches" else plante(P,p))).astype(np.float32); print(nom,"bougé de",(np.linalg.norm(q-P,axis=1).max()*1000).round(2),"mm")
+        p=j["meshes"][k]["primitives"][0]; p0=prim(j["meshes"][k]["name"]); nom=j["meshes"][k]["name"]; P=lit(p["attributes"]["POSITION"]); q=(P+(forme(P) if nom!="Moustaches" else plante(P,p))).astype(np.float32); print(nom,"bougé de",(np.linalg.norm(q-P,axis=1).max()*1000).round(2),"mm")
         ind=None
         if nom=="Poils1":      # le poil suit la peau, jusqu'au bout des oreilles
             from scipy.spatial import cKDTree
-            k=P[:,1]>.455; q=q.astype(float); q[k]+=BOUT[1][cKDTree(BOUT[0]).query(q[k])[1]]; q,ind=meches(p,q); a=p["attributes"]; w,o=os_de(a); UX=lit(a["TEXCOORD_0"]).copy(); l=morceaux(lit(p["indices"]).reshape(-1,3).astype(np.int64),len(P)); n=l.max()+1; pied=UX[:,1]<.01; h=np.bincount(l[pied],hausse(P[pied].astype(float),frac(w)[pied],o[pied]),n)/np.maximum(np.bincount(l[pied],minlength=n),1); UX[:,0]+=8*np.round(np.clip(h,0,1)*15)[l]; print("poils qui se dressent",int((h>.03).sum())); ind=np.concatenate([ind,epi["I"]+len(P)]).astype(np.uint32)
+            k=P[:,1]>.455; q=q.astype(float); q[k]+=BOUT[1][cKDTree(BOUT[0]).query(q[k])[1]]; q=couchees(p,q,P.astype(float)); q,ind=meches(p,q); a=p["attributes"]; w,o=os_de(a); UX=lit(a["TEXCOORD_0"]).copy(); l=morceaux(lit(p["indices"]).reshape(-1,3).astype(np.int64),len(P)); n=l.max()+1; pied=UX[:,1]<.01; h=np.bincount(l[pied],hausse(P[pied].astype(float),frac(w)[pied],o[pied]),n)/np.maximum(np.bincount(l[pied],minlength=n),1); UX[:,0]+=8*np.round(np.clip(h,0,1)*15)[l]; print("poils qui se dressent",int((h>.03).sum())); ind=np.concatenate([ind,epi["I"]+len(P)]).astype(np.uint32); CX=lit(a["COLOR_0"]).copy(); CX[:,3]=(CX[:,3]*(1-ferme(P.astype(float)))).astype(CX.dtype)
         if nom=="Wisti": genre=lit(p["attributes"]["TEXCOORD_1"]).copy(); genre[(P[:,1]>.425)&(nue_douce(p)[:,3]>0),0]=.7      # tout ce qui se fond dans l'intérieur de l'oreille en prend la couleur
         if nom=="Wisti": q=bout_rond(q,lit(p["indices"]).reshape(-1,3).astype(np.int64))
         if nom=="Moustaches": ind=np.concatenate([lit(p["indices"]),plus["I"]+len(P)]).astype(np.uint32)
         for a,i in list(p["attributes"].items()):
             d=q if a=="POSITION" else N_ if (nom,a)==("Wisti","NORMAL") else genre if (nom,a)==("Wisti","TEXCOORD_1") else nue_douce(p) if (nom,a)==("Wisti","COLOR_0") else None
             if nom=="Moustaches": d=np.concatenate([q if d is not None else lit(i),plus[a].astype(T[J["accessors"][i]["componentType"]])])
-            if nom=="Poils1": d=np.concatenate([q.astype(np.float32) if a=="POSITION" else UX if a=="TEXCOORD_0" else suit(lit(i),P) if a=="NORMAL" else lit(i),comme(epi[a],i)])
+            if nom=="Poils1": d=np.concatenate([q.astype(np.float32) if a=="POSITION" else UX if a=="TEXCOORD_0" else CX if a=="COLOR_0" else suit(lit(i),P) if a=="NORMAL" else lit(i)[RACINE[0]] if a[:6] in("WEIGHT","JOINTS") else lit(i),comme(epi[a],i)])
             p["attributes"][a]=pose(i,d)
         p["indices"]=pose(p["indices"],ind); p["targets"]=[{a:forme_crete(i,(m,a),len(P)) if nom=="Poils1" else pose(i) for a,i in t.items()} for m,t in enumerate(p.get("targets",[]))] or None
         if p["targets"] is None: p.pop("targets")
+        elif LEVEE is not None:
+            P=P.astype(float)
+            if nom=="Poils1": l=morceaux(lit(p0["indices"]).reshape(-1,3).astype(np.int64),len(P)); r=np.full(l.max()+1,-1); kk=np.where(lit(p0["attributes"]["TEXCOORD_0"])[:,1]<.01)[0]; r[l[kk]]=kk; r=np.where(r[l]>=0,r[l],np.arange(len(P))); v,n=[np.concatenate([x[r],y[epi["peau"]]]) for x,y in zip(levee(P),levee(P_.astype(float)))]      # chaque mèche suit sa racine
+            else: v,n=levee(P)
+            p["targets"].append(forme_neuve(v,n)); m=j["meshes"][garde[[j["meshes"][t]["name"] for t in garde].index(nom)]]; m["extras"]["targetNames"].append("nuque"); m["weights"].append(0)
     for s in j.get("skins",[]):      # l'œil et ses paupières tournent toujours autour de son centre, qui a avancé
         B=lit(s["inverseBindMatrices"]).reshape(-1,4,4).transpose(0,2,1).copy(); noms=[j["nodes"][k]["name"] for k in s["joints"]]; tete=B[noms.index("tete")][:3,:3].copy()
         for i,nom in enumerate(noms):
@@ -166,7 +265,7 @@ if "glb" in quoi:
         s["joints"]=[nn[c] for c in s["joints"]]
         if "skeleton" in s: s["skeleton"]=nn[s["skeleton"]]
     assert not j.get("images"); [[q.update(input=pose(q["input"]),output=pose(q["output"])) for q in x["samplers"]] for x in j.get("animations",[])]; [c["target"].update(node=nn[c["target"]["node"]]) for x in j.get("animations",[]) for c in x["channels"]]; j.update(nodes=N,meshes=[j["meshes"][k] for k in garde],accessors=acc,bufferViews=vues,buffers=[{"byteLength":taille}]); t=json.dumps(j,separators=(",",":")).encode(); t+=b" "*(-len(t)%4); d=b"".join(blocs); open(R+"modeles/wisti.glb","wb").write(struct.pack("<III",0x46546C67,2,28+len(t)+len(d))+struct.pack("<II",len(t),0x4E4F534A)+t+struct.pack("<II",len(d),0x004E4942)+d); print("wisti.glb",os.path.getsize(R+"modeles/wisti.glb")//2**20,"Mo")
-if "coups" in quoi or "visage" in quoi:
+if "coups" in quoi:
     p=p0=prim("Wisti")["attributes"]; P,U,G=lit(p["POSITION"]).astype(float),lit(p["TEXCOORD_0"]).astype(float),lit(p["TANGENT"])[:,:3].astype(float); I=lit(prim("Wisti")["indices"]).reshape(-1,3).astype(np.int64); N=4096
     # numéro de morceau : triangles qui se touchent dans l'image
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
@@ -215,35 +314,3 @@ if "coups" in quoi:
     for demi,long_,pas in((4.6,26,1.9),(3.2,20,1.55),(2.3,15,1.35)):      # millimètres
         g=pas*np.median(de[nu>=0]); yy,xx=np.mgrid[0:H:g,0:H:g]; o=np.stack([yy.ravel(),xx.ravel()],1)+rng.uniform(0,g,(yy.size,2)); o=o[(o<H).all(1)]; o=o[nu[o[:,0].astype(int),o[:,1].astype(int)]>=0]; o=o[rng.permutation(len(o))]; o=np.repeat(o,2,0)+rng.normal(0,g,(2*len(o),2)); o=np.clip(o,0,H-1); pose_coups(toile,nu,an,de,te,o,B,rng.random((len(o),8)),demi,long_); print("coups",demi,len(o))
     toile=bouche(toile,nu>=0); cv2.imwrite(R+"textures/coups_poil.png",(np.clip(toile[...,[2,1,0,3]],0,1)*255+.5).astype(np.uint8)); print("coups_poil.png",os.path.getsize(R+"textures/coups_poil.png")//1024,"Ko")
-def equilibre(c,al):      # l'éclairage de la photo ne doit pas rester dans sa robe : là où un côté est dans l'ombre, on reprend l'autre, puis les grandes taches s'égalisent
-    from scipy.spatial import cKDTree
-    H=c.shape[0]; NN=lit(p0["NORMAL"]).astype(float); k=np.where((P[:,1]>.30)&(P[:,2]>.27))[0]; Q,M=P[k],NN[k]; ar=cKDTree(Q); nue_=lit(p0["COLOR_0"])[k,3]>0; flou=lambda x,r:cv2.GaussianBlur(x,(0,0),r); x=np.clip((U[k]*H).astype(int),0,H-1); w=al[x[:,1],x[:,0]]*~nue_
-    vois=ar.query(Q,k=160,distance_upper_bound=.016); j=np.minimum(vois[1],len(k)-1); g=np.exp(-(vois[0]/.0060)**2)*np.isfinite(vois[0])*np.clip((M[:,None]*M[j]).sum(2),0,1); T=(g*w[j]).sum(1); sur=lisse(T,.5,3.)
-    def grand(c): l=(flou((np.clip(c,0,1)**2.2@np.array([.3,.5,.2],np.float32))*al,4)/np.maximum(flou(al,4),1e-3))[x[:,1],x[:,0]]; return np.exp((g*w[j]*np.log(np.maximum(l[j],2e-4))).sum(1)/np.maximum(T,1e-6))
-    l_=np.clip(c,0,1)**2.2@np.array([.3,.5,.2],np.float32); f_=flou(l_*al,16)/np.maximum(flou(al,16),1e-3); c=c*(np.minimum(1,2.1*f_/np.maximum(l_,1e-5))**(1/2.2))[...,None].astype(np.float32)      # un poil isolé ou une poussière qui brille sur la photo ferait un trait
-    L=grand(c); m=ar.query(Q*[-1,1,1])[1]; prend=lisse(np.log(L[m]/L),.05,.55)*sur[m]*(~nue_); prend=(g*prend[j]).sum(1)/g.sum(1); prend=np.maximum(prend,(1-sur)*sur[m])
-    # point par point, sa place exacte de l'autre côté du visage : le triangle voisin qui contient son reflet
-    ici=np.isin(I,k).all(1); cartes=[np.full((H,H),-9.,np.float32) for _ in range(4)]
-    for q,z in zip((*Q.T,prend),cartes): G_=np.zeros(len(P)); G_[k]=q; etale(U*H-.5,I[ici],G_,z)
-    y_,x_=np.where((cartes[3]>.02)&(cartes[0]>-8)); X=np.stack([-cartes[0][y_,x_],cartes[1][y_,x_],cartes[2][y_,x_]],1).astype(float); A=np.where(ici)[0]; v=A[cKDTree(P[I[A]].mean(1)).query(X,k=8,workers=-1)[1]]; a,b,d=P[I[v,0]],P[I[v,1]],P[I[v,2]]; e_,f_=b-a,d-a; h=X[:,None]-a; s=lambda x,y:(x*y).sum(-1); D=np.maximum(s(e_,e_)*s(f_,f_)-s(e_,f_)**2,1e-18); w1=(s(h,e_)*s(f_,f_)-s(h,f_)*s(e_,f_))/D; w2=(s(h,f_)*s(e_,e_)-s(h,e_)*s(e_,f_))/D
-    t=np.minimum(np.minimum(w1,w2),1-w1-w2).argmax(1); n_=np.arange(len(X)); W_=np.clip(np.stack([1-w1-w2,w1,w2],-1)[n_,t],0,1); W_/=W_.sum(1)[:,None]; UV=((U[I[v[n_,t]]]*W_[:,:,None]).sum(1)*H-.5).astype(np.float32); pris=np.concatenate([cv2.remap(np.dstack([c,al]),UV[o:o+30000,:1],UV[o:o+30000,1:],cv2.INTER_LINEAR)[:,0] for o in range(0,len(UV),30000)])
-    u=cartes[3][y_,x_]*(pris[:,3]>.5); c=c.copy(); c[y_,x_]+=(pris[:,:3]-c[y_,x_])*u[:,None]; print("repris d'en face",len(X),"points",u.mean().round(2))
-    L=grand(c); sym=np.sqrt(L*L[m]); moy=np.exp(np.quantile(np.log(L[sur>.9]),.62)); but=moy*(sym/moy)**.55; gain=np.where(sur*sur[m]>0,np.clip(but/L,.5,2.0),1.); print("robe équilibrée : gains",np.quantile(gain[sur>.9],[.02,.25,.5,.75,.98]).round(2)); G_=np.ones(len(P)); G_[k]=gain*(1+(.12+.75*lisse(np.abs(Q[:,0]),.018,.034))*lisse(.378-Q[:,1],0,.030)*(sur>0)); z=np.ones((H,H),np.float32); etale(U*H-.5,I[np.isin(I,k).all(1)],G_,z)      # la mâchoire n'est pas plus noire que le cou
-    # au coin interne des sourcils, la photo a pris un poil clair isolé : deux traits une fois recopié en face
-    X_,Y_,Z_=np.abs(cartes[0]),cartes[1],cartes[2]; coin=flou((((X_>.0045)&(X_<.0150)&(Y_>.396)&(Y_<.420)&(Z_>.33))*1).astype(np.float32),5); l_=np.clip(c,0,1)**2.2@np.array([.3,.5,.2],np.float32)
-    ouv=flou(cv2.morphologyEx(l_,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17))),6); z=z*(1-coin*(1-np.minimum(1,1.7*ouv/np.maximum(l_,1e-5)))); return np.clip(c*(z**(1/2.2))[...,None],0,1).astype(np.float32)
-@njit(cache=True)
-def etale(U,I,g,carte):
-    H=carte.shape[0]
-    for k in range(len(I)):
-        a,b,c=I[k]; d=(U[b,0]-U[a,0])*(U[c,1]-U[a,1])-(U[c,0]-U[a,0])*(U[b,1]-U[a,1])
-        if abs(d)<1e-9: continue
-        e=-2./max(1.,np.sqrt(abs(d)))
-        for j in range(max(0,int(min(U[a,1],U[b,1],U[c,1]))-2),min(H,int(max(U[a,1],U[b,1],U[c,1]))+3)):
-            for i in range(max(0,int(min(U[a,0],U[b,0],U[c,0]))-2),min(H,int(max(U[a,0],U[b,0],U[c,0]))+3)):
-                w1=((i-U[a,0])*(U[c,1]-U[a,1])-(U[c,0]-U[a,0])*(j-U[a,1]))/d; w2=((U[b,0]-U[a,0])*(j-U[a,1])-(i-U[a,0])*(U[b,1]-U[a,1]))/d; w0=1-w1-w2
-                if w0>=e and w1>=e and w2>=e: carte[j,i]=min(max(w0*g[a]+w1*g[b]+w2*g[c],min(g[a],g[b],g[c])),max(g[a],g[b],g[c]))
-if "visage" in quoi and os.path.exists(R+"prive/source/peau.png"):
-    a=cv2.imread(R+"prive/source/peau.png",-1).astype(np.float32)/255; al=a[...,3]; c=equilibre(a[...,2::-1],al); n2=np.where(al>.02,num,-1).astype(np.int32); f=2.2; q=np.clip(c*f,0,1)      # il est très sombre : on peint en clair, puis on redescend
-    p=peint(q,n2,[(17,4.2,1,0,.05,.03,.05),(9,4.6,.9,.02,.05,.03,.06),(5,5,.88,.05,.05,.02,.06),(2.8,5,.85,.10,.04,.02,.05)],np.where(dens>0,ang,0).astype(np.float32),graine=5,vague=0,dit=True)/f
-    p=p*.55+c*.45; p=bouche(np.clip(p,0,1),n2>=0); cv2.imwrite(R+"prive/visage.png",(np.dstack([p[...,::-1],cv2.GaussianBlur(al,(0,0),6)*(al>0)])*255+.5).astype(np.uint8)); print("visage.png",os.path.getsize(R+"prive/visage.png")//1024,"Ko")
