@@ -10,6 +10,7 @@
 - Miaulements et roucoulements (`sons/miaou1` à `4`, `sons/rrr1` à `4`) : MBPL, Freesound, licence CC0, raccourcis pour le jeu.
   Sons 668816, 668817, 668814, 668815 (miaulements) et 668820, 668824, 668821, 668823 (roucoulements).
 - Interface (dessins, fonds, horloge, icônes), sons des boutons et mélodie de la boîte à musique : créés pour ce jeu.
+- Quartier de la balade (maisons, arbres, fleurs, fontaine, harnais, carte), chants d'oiseaux, vent et fontaine : créés pour ce jeu.
 - Peintures, jardin, tableau, icône, ronronnement, code : créés pour ce jeu.
 
 La mention du modèle est obligatoire : elle figure aussi dans le jeu (Sortir, Infos, Merci à…). Ne pas la retirer.

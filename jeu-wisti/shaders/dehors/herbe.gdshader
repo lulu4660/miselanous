@@ -1,0 +1,46 @@
+shader_type spatial;
+// L'herbe et les fleurs : elles ondulent au vent, et s'écartent quand Wisti passe.
+// COLOR = lumière de l'endroit (jour, soleil), INSTANCE_CUSTOM = (case de l'image, hasard, taille, en hauteur).
+render_mode unshaded, cull_disabled, alpha_to_coverage, shadows_disabled;
+#include "res://shaders/dehors/dehors.gdshaderinc"
+uniform sampler2D image : source_color, filter_linear_mipmap, repeat_disable;
+uniform float portee = 9.0;
+varying vec3 v_jour;
+varying vec3 v_soleil;
+varying vec4 v_c; // hauteur dans la plante, brin (1) ou fleur (0), loin, variation du pré
+void vertex() {
+	vec3 pied = MODEL_MATRIX[3].xyz;
+	float h = VERTEX.y;
+	float k = INSTANCE_CUSTOM.x;
+	float d = distance(pied, CAMERA_POSITION_WORLD);
+	float petit = step(INSTANCE_CUSTOM.z, 0.58);
+	float reste = mix(1.0, 1.0 - smoothstep(portee * 0.6, portee, d + INSTANCE_CUSTOM.y * 1.5), petit) * smoothstep(0.12, 0.30, d);
+	VERTEX *= reste;
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
+	float souple = h * h * INSTANCE_CUSTOM.z;
+	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.22) * souple;
+	// son corps couche l'herbe
+	for (int i = 1; i < 5; i++) {
+		vec2 e = p.xz - boules[i].xz;
+		float l = length(e) + 0.001;
+		float force = step(0.01, boules[i].w) * smoothstep(boules[i].w * 2.0, boules[i].w * 0.5, l) * smoothstep(0.0, 0.10, p.y - pied.y) * step(pied.y, 0.15);
+		p.xz += e / l * force * 0.05;
+		p.y -= force * (p.y - pied.y) * 0.45;
+	}
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
+	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.5);
+	vec3 v = normalize(p - CAMERA_POSITION_WORLD);
+	float contre = pow(clamp(dot(v, VERS_SOLEIL), 0.0, 1.0), 2.0);
+	v_jour = jour(COLOR.rgb) * 1.05;
+	v_soleil = OR_CLAIR * 2.9 * PLEIN * COLOR.a * COLOR.a * (0.40 + 0.38 * contre);
+	v_c = vec4(h, step(k, 2.5) + step(6.5, k) * step(k, 7.5), d, textureLod(coup, pied.xz * 0.075, 1.0).b);
+}
+void fragment() {
+	vec4 t = texture(image, UV);
+	vec3 c = t.rgb * mix(1.0, mix(0.85, 1.12, v_c.w), v_c.y);
+	c *= mix(0.52, 1.0, smoothstep(0.0, 0.30, v_c.x));
+	ALBEDO = dans_l_air(c * (v_jour + v_soleil), v_c.z);
+	ALPHA = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.2;
+}

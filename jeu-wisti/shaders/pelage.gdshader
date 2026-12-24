@@ -39,7 +39,7 @@ void vertex() {
 	v_etat.y = mix(v_etat.y, 0.95, v_etat.z * step(0.9, UV2.x));
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = (MODEL_MATRIX * vec4(sens, 0.0)).xyz;
-	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde) * ombre_du_corps(monde, VERS_SOLEIL);
+	v_feuille = soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);

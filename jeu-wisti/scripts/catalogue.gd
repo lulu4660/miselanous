@@ -134,7 +134,7 @@ const LIVRES := {
 	},
 }
 
-## Ce qu'il rapporte de ses balades, et ce qu'en donne la brocante.
+## Ce qu'il trouve en balade, et ce qu'en donne la brocante.
 const TRESORS := {
 	feuille =
 	{nom = "Feuille rousse", prix = 8, dit = "Elle craque sous la patte. Il l'a portée ici."},

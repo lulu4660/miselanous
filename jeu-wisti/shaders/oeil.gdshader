@@ -17,6 +17,7 @@ uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // la piè
 // Ce que l'on voit de la pièce depuis p en regardant vers d. Dehors, le ciel est bien plus clair que les murs.
 vec3 vu_de_la_piece(vec3 p, vec3 d) {
 	vec3 c = textureLod(piece_autour, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 1.5).rgb * 1.5;
+	if (dehors > 0.5) return c;
 	vec3 a = p + d * ((-2.0 - p.z) / min(d.z, -0.001));
 	vec3 b = p + d * ((-2.4 - p.x) / min(d.x, -0.001));
 	vec2 q = vec2((a.x + 1.64) / 1.52, (a.y - 0.06) / 2.06); // la porte : quatre carreaux sur quatre
@@ -74,7 +75,7 @@ vec3 couleur_iris(vec2 p) {
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde);
+	v_feuille = soleil_ici(monde, TIME);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);

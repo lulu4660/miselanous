@@ -27,7 +27,6 @@ func _ready() -> void:
 			"pages":
 				await _boutons()
 				await _pages()
-				await _balade()
 			"caresses":
 				await _va_le_voir()
 				await _caresses()
@@ -300,7 +299,7 @@ func _va_le_voir() -> void:
 func _touches() -> Array[Touche]:
 	var l: Array[Touche] = []
 	for t: Touche in salon.ui.find_children("*", "Touche", true, false):
-		if t.is_visible_in_tree() and not t.is_queued_for_deletion():
+		if t.is_visible_in_tree() and not t.is_queued_for_deletion() and not t.disabled:
 			l.append(t)
 	return l
 
@@ -342,7 +341,7 @@ func _boutons() -> void:
 		"sortir": ui.ouvre_sortir,
 		"magasin": func() -> void: ui.va(PageMagasin.new.bind(ui)),
 		"infos": func() -> void: ui.va(PageInfos.new.bind(ui)),
-		"balade": func() -> void: ui.va(PageBalade.new.bind(ui)),
+		"balade": func() -> void: ui.va(PageCarte.new.bind(ui)),
 	}
 	var tout := 0
 	var muets := PackedStringArray()
@@ -351,8 +350,6 @@ func _boutons() -> void:
 		while true:
 			ui.maison()
 			salon.range_objet()
-			salon.partie.balade = {}
-			salon._dehors(false)
 			salon.partie.tresors = {plume = 1, ruban = 1, marron = 1, caillou = 1, feuille = 2}
 			while ui._mots.ouvert():
 				ui._mots.passe()
@@ -421,24 +418,6 @@ func _pages() -> void:
 	_verifie("on la range", salon.objets.sorti == "" and chat.plumeau == Vector3.INF)
 	salon.ui.maison()
 	await _attend(0.7)
-
-
-func _balade() -> void:
-	var p: Partie = salon.partie
-	await _touche("Sortir")
-	await _touche("rond_balade")
-	await _touche("Oui")
-	_verifie("il part se balader", p.dehors() and not chat.visible)
-	salon.sauve()
-	var q := Partie.new()
-	q.charge()
-	_verifie("sa balade continue si on ferme le jeu", q.dehors())
-	p.balade.retour = Time.get_unix_time_from_system() - 1.0
-	p.balade.tresor = "plume"
-	await _attend(0.5)
-	var la: bool = not p.dehors() and chat.visible and salon.ui._mots.ouvert()
-	_verifie("il rentre avec un trésor", la and int(p.tresors.get("plume", 0)) == 1)
-	salon.ui._mots.passe()
 
 
 ## Au sol, le poignet ne se casse jamais vers l'arrière, et le coude plie toujours du même côté.

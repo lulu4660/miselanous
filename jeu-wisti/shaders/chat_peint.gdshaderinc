@@ -10,6 +10,7 @@ varying vec4 v_sv;
 varying vec4 v_sb;
 varying float v_feuille;
 vec3 place_sonde(vec3 p) {
+	if (dehors > 0.5) return (vec3((p.x + 20.0) / 0.8, (p.z + 16.0) / 0.8, 1.56 * log((max(p.y, 0.0) + 0.10) / 0.14)) + 0.5) / vec3(51.0, 41.0, 4.0);
 	vec3 i = vec3((p.x + 2.25) * 4.0, (p.z + 1.85) * 4.04762, 3.8 * log((max(p.y, 0.0) + 0.25) / 0.27));
 	return (i + 0.5) / vec3(19.0, 18.0, 8.0);
 }
@@ -70,6 +71,12 @@ float ombre_du_corps(vec3 p, vec3 l) {
 }
 // La porte vitrée et la fenêtre de gauche, à leur vraie place et à leur vraie taille : dix morceaux de ciel.
 vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b) {
+	if (dehors > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
+		float ouvert = smoothstep(0.04, 0.42, v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2);
+		vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, vec3(-0.396, 0.660, -0.638), ecart, b * 1.5) * ombre_du_corps(p, vec3(-0.396, 0.660, -0.638));
+		vec3 bleu = vec3(1.25, 1.5, 1.8) * (reflet_poil(t, n, v, vec3(0.640, 0.704, -0.307), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(-0.707, 0.606, 0.364), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(0.305, 0.711, 0.634), ecart, b * 1.7));
+		return (clair + bleu) * ouvert;
+	}
 	float somme = 0.0;
 	float porte = ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p));
 	float fenetre = ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p));
@@ -113,14 +120,16 @@ vec3 reflet_piece(vec3 t, vec3 n, vec3 v, float ecart) {
 	somme = mix(vec3(dot(somme, vec3(0.3, 0.5, 0.2))), somme, 0.30); // l'œil s'habitue à la couleur d'une pièce : un chat noir y reste noir
 	return somme * aide * clamp(ici / 0.40, 0.15, 2.0) * GAIN_PIECE * mix(0.45, 1.0, r * r); // un poil vu par la pointe laisse voir le fond sombre de la robe
 }
+// Dehors, l'œil se règle sur le grand jour : un chat noir y reste noir.
+float grand_jour(float k) { return mix(1.0, k, dehors); }
 // h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
 vec3 poil_dans_la_piece(vec3 n, vec3 v, vec3 t, float h, vec3 teinte, float ecart, vec3 vitres) {
 	float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
-	return (NOIR * teinte * clarte(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus;
+	return (NOIR * teinte * clarte(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50);
 }
 vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float h, vec3 teinte, float ecart, float b) {
 	float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes
-	return SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus;
+	return SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.72);
 }
 const vec3 TEINTE = vec3(1.0, 1.0, 0.99); // noir
 // Un poil n'est pas collé à la peau. pente : il se couche (moins) ou se redresse (plus) ; tour : il part de côté (radians).
@@ -137,8 +146,8 @@ float sous_la_tete(vec3 monde) {
 	vec3 d = tete_monde.xyz - monde;
 	float l = length(d) + 0.0001;
 	float q = tete_monde.w / l;
-	float dehors = smoothstep(0.066, 0.084, l); // l'ombre tombe sur le cou, pas sur la mâchoire elle-même
-	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * mix(0.25, 0.75, dehors);
+	float loin = smoothstep(0.066, 0.084, l); // l'ombre tombe sur le cou, pas sur la mâchoire elle-même
+	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * mix(0.25, 0.75, loin);
 }
 
 // Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).

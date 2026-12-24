@@ -15,10 +15,12 @@ var cadre: TextureRect
 var avec := false  ## vrai quand on est avec Wisti
 var marge := 0.0  ## ce que l'encoche et les coins du téléphone mangent
 var outils: Outils
+var rideau: Rideau
 
 var _k := 0.0  ## 0 : à la maison, 1 : avec Wisti
 var _taille := Vector2.ZERO
-var _haut: PanneauHaut
+var _haut: Page
+var _bulle: Bulle
 var _bas: Control
 var _page: Page
 var _pile: Array[Callable] = []
@@ -66,8 +68,12 @@ func _ready() -> void:
 	_bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bas.clip_contents = true
 	add_child(_bas)
+	_bulle = Bulle.new()
+	add_child(_bulle)
 	_mots = Message.new()
 	add_child(_mots)
+	rideau = Rideau.new()
+	add_child(rideau)
 	racine.size_changed.connect(_place)
 	_place()
 
@@ -104,19 +110,39 @@ func _place() -> void:
 	vue.size = Vector2i((cadre.size * fin).round())
 	vue.size_2d_override = Vector2i(cadre.size)
 	_bas.size = taille_panneau()
-	if _haut:
-		_haut.queue_free()
-	_haut = PanneauHaut.new(self)
-	_haut.add_child(Coins.new(_haut.size))
-	add_child(_haut)
-	move_child(_haut, _bas.get_index())
+	_pose_le_haut()
 	_mots.pose(_taille, marge)
+	rideau.size = _taille
 	outils.size = cadre.size
 	outils.pose()
 	_pile.resize(mini(_pile.size(), 1))
 	if _pile.is_empty():
 		_pile.append(PageMaison.new.bind(self))
 	_montre(0)
+	_range()
+
+
+## La date et l'heure, ou, dehors, la carte où l'on se suit.
+func _pose_le_haut() -> void:
+	if _haut:
+		_haut.queue_free()
+	_haut = PanneauBalade.new(self) if salon.promenade else PanneauHaut.new(self)
+	_haut.add_child(Coins.new(_haut.size))
+	add_child(_haut)
+	move_child(_haut, _bas.get_index())
+
+
+## Dehors, on est toujours avec lui ; au retour, on retrouve la maison. Le rideau cache le tour.
+func en_balade(oui: bool) -> void:
+	outils.ferme()
+	_bulle.ferme()
+	_mots.passe()
+	avec = oui
+	_k = 1.0 if oui else 0.0
+	_pile.resize(1)
+	_montre(0)
+	_pose_le_haut()
+	outils.pose()
 	_range()
 
 
@@ -137,6 +163,7 @@ func _range() -> void:
 	_haut.position = Vector2(0, (k - 1.0) * pas)
 	cadre.position = Vector2(0, k * pas)
 	outils.position = cadre.position
+	_bulle.position = cadre.position + Vector2((cadre.size.x - Bulle.TAILLE.x) * 0.5, 22)
 	_bas.position = Vector2(0, k * pas + cadre.size.y + ECART)
 	_haut.visible = _k > 0.0
 	_bas.visible = _k < 1.0
@@ -172,8 +199,12 @@ func retour() -> void:
 
 ## La touche « retour » du téléphone : un pas en arrière. Faux s'il n'y a plus rien derrière.
 func recule() -> bool:
-	if _mots.ouvert():
+	if rideau.ferme:
+		pass
+	elif _mots.ouvert():
 		_mots.passe()
+	elif salon.promenade:
+		rentrer()
 	elif avec:
 		maison()
 	elif _pile.size() > 1:
@@ -191,10 +222,14 @@ func maison() -> void:
 	salon.gros_plan(false)
 
 
+## Écourter la balade.
+func rentrer() -> void:
+	demande(
+		"On rentre à la maison ?\nWisti prendra le chemin le plus court.", salon.promenade.rentre
+	)
+
+
 func avec_wisti() -> void:
-	if partie.dehors():
-		message("Wisti est encore en balade. Il revient bientôt !")
-		return
 	if avec:
 		return
 	avec = true
@@ -261,6 +296,11 @@ func message(mots: String, suite := Callable()) -> void:
 	_mots.dit(mots, suite)
 
 
+## Un petit mot en passant : il s'en va tout seul.
+func bulle(mots: String, image := "") -> void:
+	_bulle.dit(mots, image)
+
+
 func demande(mots: String, oui: Callable) -> void:
 	_mots.dit(mots, oui, true)
 
@@ -282,8 +322,6 @@ func suit_la_vue(c: Control) -> void:
 ## Ce qu'on lit sur sa carte : le dessin, et un mot.
 func humeur() -> Array[String]:
 	var c: Chat = salon.chat
-	if partie.dehors():
-		return ["dehors", "En balade"]
 	if c.etat == "rond":
 		return ["dort", "Il dort"]
 	if c.plaisir > 0.35:
@@ -299,12 +337,15 @@ func humeur() -> Array[String]:
 
 ## L'ampoule : ce qui lui ferait plaisir.
 func conseil() -> void:
-	message(Conseils.donne(partie, salon.chat, avec))
+	if salon.promenade:
+		message(Conseils.dehors())
+	else:
+		message(Conseils.donne(partie, salon.chat, avec))
 
 
 ## Vrai si l'ampoule doit s'allumer.
 func veut_quelque_chose() -> bool:
-	return not partie.dehors() and minf(minf(partie.ventre, partie.soif), partie.poil) < 0.30
+	return minf(minf(partie.ventre, partie.soif), partie.poil) < 0.30
 
 
 ## Les coins arrondis des panneaux : quatre petits morceaux de nuit.

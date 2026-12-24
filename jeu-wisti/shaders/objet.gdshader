@@ -11,7 +11,7 @@ void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_monde = monde;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde);
+	v_feuille = soleil_ici(monde, TIME);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);

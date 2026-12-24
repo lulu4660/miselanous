@@ -28,6 +28,17 @@ float par_les_vitres(vec3 p) {
 	return max(porte.x * porte.y, fenetre.x * fenetre.y);
 }
 
+// Dehors (scripts/balade/quartier.gd), le soleil passe entre les maisons et les branches : l'image du sol sait où (atelier/quartier).
+global uniform float dehors; // 0 dans le salon, 1 en promenade
+global uniform sampler2D sol_dehors : filter_linear_mipmap, repeat_disable;
+// Part du soleil qui arrive en ce point. On suit le rayon jusqu'au sol, on regarde s'il y est éclairé.
+float soleil_ici(vec3 p, float t) {
+	if (dehors < 0.5) return entre_les_feuilles(p, t) * par_les_vitres(p);
+	vec2 q = p.xz - VERS_SOLEIL.xz * (max(p.y, 0.0) / VERS_SOLEIL.y);
+	float a = textureLod(sol_dehors, (q + vec2(20.0, 16.0)) / vec2(40.0, 32.0) + vec2(sin(t * 0.9 + q.x), cos(t * 0.75 + q.y)) * 0.00016, 0.6).a;
+	return min(a * a * 2.155, 1.1);
+}
+
 // Le corps de Wisti bouche la lumière autour de lui : quelques boules suffisent (xyz monde, w = rayon).
 uniform vec4 boules[5];
 float ombre_douce(vec3 p) {

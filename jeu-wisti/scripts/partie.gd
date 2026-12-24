@@ -22,7 +22,7 @@ var son := true
 var vibrations := true
 var nettete := 4
 var ronde := true  ## l'horloge à aiguilles
-var balade := {}  ## {depart, retour, tresor, pieces} quand il est dehors
+var nettete_dehors := 4
 var jours := 1
 var dernier_jour := ""
 var balades := 0
@@ -42,10 +42,10 @@ func charge() -> bool:
 	pieces = clampi(int(f.get_value("affaires", "pieces", pieces)), 0, PLEIN)
 	affaires = _dico(f, "affaires", "liste", affaires)
 	tresors = _dico(f, "affaires", "tresors", tresors)
-	balade = _dico(f, "affaires", "balade", balade)
 	son = bool(f.get_value("reglages", "son", son))
 	vibrations = bool(f.get_value("reglages", "vibrations", vibrations))
 	nettete = int(f.get_value("reglages", "nettete", nettete))
+	nettete_dehors = int(f.get_value("reglages", "nettete_dehors", nettete))
 	ronde = bool(f.get_value("reglages", "ronde", ronde))
 	jours = maxi(int(f.get_value("moments", "jours", jours)), 1)
 	dernier_jour = str(f.get_value("moments", "dernier_jour", dernier_jour))
@@ -68,10 +68,10 @@ func sauve() -> void:
 	f.set_value("affaires", "pieces", pieces)
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
-	f.set_value("affaires", "balade", balade)
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "vibrations", vibrations)
 	f.set_value("reglages", "nettete", nettete)
+	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
@@ -110,8 +110,9 @@ func nouveau_jour() -> bool:
 	return true
 
 
-func dehors() -> bool:
-	return balade.has("retour")
+## Ce qu'il peut marcher : un peu plus loin à chaque sortie (m).
+func souffle() -> float:
+	return minf(62.0 + 6.0 * balades, 120.0)
 
 
 func a(quoi: String) -> int:

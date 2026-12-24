@@ -29,8 +29,11 @@ func pose() -> void:
 	_avec.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_avec.size = size
 	add_child(_avec)
-	_icone("retour", "maison", 14.0, ui.maison).bruit = "ouvre"
-	_icone("affaires", "affaires", 200.0, ui.ouvre_affaires)
+	if ui.salon.promenade:
+		_icone("maisonnette", "rentrer", 14.0, ui.rentrer)
+	else:
+		_icone("retour", "maison", 14.0, ui.maison).bruit = "ouvre"
+		_icone("affaires", "affaires", 200.0, ui.ouvre_affaires)
 	_ampoule = Ui.touche(_avec, "ampoule", Rect2(size.x - 172, 18, 150, 150), ui.conseil)
 	_heure = Ui.etiquette(
 		self, "", Rect2(size.x - 210, size.y - 84, 186, 60), HORIZONTAL_ALIGNMENT_RIGHT
@@ -64,7 +67,8 @@ func ferme() -> void:
 func rafraichit() -> void:
 	var h := Time.get_time_dict_from_system()
 	_heure.text = "%02d:%02d" % [h.hour, h.minute]
-	var nom := "ampoule" if ui.veut_quelque_chose() else "ampoule_eteinte"
+	var allume: bool = ui.salon.promenade != null or ui.veut_quelque_chose()
+	var nom := "ampoule" if allume else "ampoule_eteinte"
 	(_ampoule.get_child(0) as TextureRect).texture = Ui.image_de(nom)
 
 

@@ -1,6 +1,6 @@
 class_name PageSortir
 extends Page
-## Où va-t-on ? Au magasin, ou Wisti sort faire son tour.
+## Où va-t-on ? Au magasin, ou en balade avec Wisti.
 
 
 func _init(i: Interface) -> void:
@@ -28,14 +28,4 @@ func _au_magasin() -> void:
 
 
 func _en_balade() -> void:
-	if partie.dehors():
-		ui.va(PageBalade.new.bind(ui))
-	else:
-		ui.demande(
-			"Ouvrir la porte à Wisti ?\nIl ira faire son tour, et reviendra tout seul.", _part
-		)
-
-
-func _part() -> void:
-	ui.salon.part_en_balade()
-	ui.va(PageBalade.new.bind(ui))
+	ui.va(PageCarte.new.bind(ui))

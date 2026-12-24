@@ -6,9 +6,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
 	DirAccess.remove_absolute("user://wisti.cfg")
-	RenderingServer.render_loop_enabled = false
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
+	# entre deux images, tout se dessine sauf la pièce, bien trop lente ici
+	s.ui.vue.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	s.regle_qualite(int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 4)
 	s.chat._attendu = false
 	s.chat.place(Vector3(0, 0, 0.1), 0.25)
@@ -18,6 +19,7 @@ func _ready() -> void:
 	var n := 0
 	for a in args.slice(1):
 		var q := a.split(":")
+		print("-- ", a, " ", Time.get_ticks_msec())
 		match q[0]:
 			"avec":
 				s.ui.avec_wisti()
@@ -43,10 +45,64 @@ func _ready() -> void:
 			"moments":
 				s.ui._page._moments()
 			"balade":
-				s.part_en_balade()
-				s.ui.va(PageBalade.new.bind(s.ui))
+				s.ui.va(PageCarte.new.bind(s.ui))
+			"trace":  # de croisement en croisement
+				for c in q.slice(1):
+					if c == "-":
+						continue
+					var but := PlanQuartier.CROISEMENTS[int(c)]
+					var t: Trajet = s.ui._page._trajet
+					for p in t._allees.get_point_path(t.points[-1], int(c)):
+						t.vers(p)
+					t.vers(but)
+				s.ui._page._montre()
+			"part":
+				s.ui._page._en_route()
+				while s.ui.rideau.ferme:
+					s._essais = 0
+					await get_tree().process_frame
+			"va":  # il est déjà là : x, z, cap
+				s.chat.oublie()
+				s.promenade._change(Promenade.SUIT)
+				s.chat.automatique = false
+				s.chat.va("debout")
+				s.chat.place(Vector3(float(q[1]), 0, float(q[2])), float(q[3]))
+				s.promenade._filme(0.0)
+				continue
+			"doigt":  # le doigt posé là, en part de l'image
+				var d: Vector2 = Vector2(float(q[1]), float(q[2])) * s.ui.cadre.size
+				var e := InputEventScreenTouch.new()
+				e.position = s.ui.depuis_piece(d)
+				e.pressed = true
+				s.promenade.geste(e)
+				continue
+			"image":
+				pass
+			"leve":
+				var e := InputEventScreenTouch.new()
+				s.promenade.geste(e)
+				continue
+			"arrive":  # sorte : on l'y amène, et ça commence
+				var r := {
+					quoi = q[1], ou = Vector2.ZERO, vu = true, fait = false, contient = "plume"
+				}
+				for l: Array in PlanQuartier.LIEUX + [["tresor", PlanQuartier.TRESORS[0]]]:
+					if l[0] == q[1]:
+						r.ou = l[1]
+				var p: Promenade = s.promenade
+				p.rencontres.installe(r)
+				p.rencontres.liste = [r] as Array[Dictionary]
+				s.chat.oublie()
+				s.chat.va("debout")
+				var de: Vector3 = p.sur_terre(Vector3(r.ou.x, 0, r.ou.y) + Vector3(-0.9, 0, 0.9))
+				s.chat.place(de, 2.3)
+				p._filme(0.0)
+				p.rencontres._commence(r)
+				continue
 			"rentre":
 				s.revient_de_balade()
+				while s.ui.rideau.ferme:
+					await get_tree().process_frame
 			"conseil":
 				s.ui.conseil()
 			"choisit":
@@ -86,13 +142,14 @@ func _ready() -> void:
 			await get_tree().process_frame
 		if q[-1] == "-":
 			continue
-		RenderingServer.render_loop_enabled = true
+		s.ui.vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		for k in 5 if n == 0 else 3:
 			await RenderingServer.frame_post_draw
-		RenderingServer.render_loop_enabled = false
+		s.ui.vue.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		var de_pres := OS.has_environment("VUE")
 		var ou: Viewport = s.ui.vue if de_pres else get_viewport()
 		var im := ou.get_texture().get_image()
+		print("image ", a, " ", Time.get_ticks_msec())
 		im.save_png("%s/%02d_%s.png" % [args[0], n, a.replace(":", "_")])
 		n += 1
 	get_tree().quit()

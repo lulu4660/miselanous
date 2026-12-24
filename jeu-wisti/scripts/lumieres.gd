@@ -5,6 +5,8 @@ extends Node3D
 
 const SOLEIL := Vector3(0.52, -0.60, 1.0)  ## comme dans Blender et dans les shaders
 
+static var dehors := Callable()  ## en promenade, c'est le quartier qui sait
+
 var _soleil: DirectionalLight3D
 var _rayons: Node3D
 var _air: ShaderMaterial
@@ -52,6 +54,8 @@ func _ambiance() -> void:
 
 ## Ce point est-il dans le rayon de soleil ? 0 à l'ombre, 1 en plein dedans.
 static func au_soleil(p: Vector3) -> float:
+	if dehors.is_valid():
+		return dehors.call(p)
 	var vitre := p - SOLEIL * ((p.z + 2.0) / SOLEIL.z)
 	var x := smoothstep(-1.66, -1.52, vitre.x) * smoothstep(-0.10, -0.24, vitre.x)
 	return x * smoothstep(2.20, 2.08, vitre.y) * smoothstep(-0.02, 0.10, vitre.y)

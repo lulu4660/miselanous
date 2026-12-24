@@ -20,7 +20,7 @@ void vertex() {
 	v_plein = clamp(demi * 2.0 / px, 0.0, 1.0);
 	v_clair = UV2.y;
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_feuille = entre_les_feuilles(monde, TIME) * par_les_vitres(monde);
+	v_feuille = soleil_ici(monde, TIME);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);

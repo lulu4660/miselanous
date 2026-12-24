@@ -26,7 +26,6 @@ const CACHES: Array[Vector4] = [
 const LOIN := 2.75
 const AVEC := 1.72
 const VISAGE := 0.62
-const PIECE := 70  ## ce que peut contenir la poche d'un chat
 
 var chat: Chat
 var piece: Piece
@@ -34,6 +33,7 @@ var camera: Camera3D
 var partie := Partie.new()
 var ui: Interface
 var objets: Objets
+var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
 var _lacet := 0.0
@@ -93,9 +93,7 @@ func _ready() -> void:
 	applique()
 	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
 	chat.affection = partie.affection
-	if partie.dehors():
-		_dehors(true)
-	elif _absence(partie.vu):
+	if _absence(partie.vu):
 		chat.retrouve(true)
 	regle_qualite(_finesse)
 	_place_camera(1.0)
@@ -109,6 +107,7 @@ func _notification(quoi: int) -> void:
 			get_tree().quit()
 	elif quoi in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_parti = Time.get_unix_time_from_system()
+		_oublie_les_doigts()
 		sauve()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		_essais = 0
@@ -116,7 +115,7 @@ func _notification(quoi: int) -> void:
 		_images = 0
 		if _parti > 0.0 and chat:
 			partie.passe(clampf(Time.get_unix_time_from_system() - _parti, 0.0, 7e5), 0.12)
-			if _absence(_parti) and not partie.dehors():
+			if _absence(_parti) and promenade == null:
 				chat.retrouve()
 		_parti = 0.0
 
@@ -130,7 +129,10 @@ func sauve() -> void:
 	if chat == null:
 		return
 	partie.affection = chat.affection
-	partie.nettete = _finesse
+	if promenade:
+		partie.nettete_dehors = _finesse
+	else:
+		partie.nettete = _finesse
 	partie.sauve()
 
 
@@ -186,55 +188,67 @@ func gros_plan(oui: bool) -> void:
 # ---------------------------------------------------------------- la balade
 
 
-func part_en_balade() -> void:
+## On sort tous les deux : le rideau se ferme sur la pièce, et se rouvre dans le quartier.
+func part_en_balade(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	range_objet()
-	var ici := Time.get_unix_time_from_system()
-	var trouve := ""
-	if randf() < 0.75:
-		trouve = Catalogue.TRESORS.keys().pick_random()
-	partie.balade = {
-		depart = ici,
-		retour = ici + randf_range(150.0, 270.0),
-		tresor = trouve,
-		pieces = randi_range(8, PIECE) if trouve == "" else randi_range(0, 12)
-	}
-	_dehors(true)
+	ui.rideau.change("On y va, Wisti ?", Quartier.pret, _sort.bind(chemin, prevues))
+
+
+func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
+	partie.nettete = _finesse
 	sauve()
+	_oublie_les_doigts()
+	gros_plan(false)
+	piece.visible = false
+	piece.process_mode = Node.PROCESS_MODE_DISABLED
+	promenade = Promenade.new(self, chemin, prevues)
+	add_child(promenade)
+	Quartier.oublie()
+	_change_de_finesse(partie.nettete_dehors)
+	ui.en_balade(true)
 
 
-func _dehors(oui: bool) -> void:
-	chat.visible = not oui
-	chat.process_mode = Node.PROCESS_MODE_DISABLED if oui else Node.PROCESS_MODE_INHERIT
-	if oui:
-		chat.oublie()
-		chat._son.stop()
-	elif chat._son.stream:
-		chat._son.play()
+## La porte est là : on rentre, et on regarde ce qu'il a trouvé.
+func revient_de_balade() -> void:
+	ui.rideau.change("Nous revoilà !", Callable(), _rentre)
 
 
-## Il rentre par la porte du jardin, tout content de te retrouver.
-func revient_de_balade(trop_tot := false) -> void:
-	var b := partie.balade
-	partie.balade = {}
+func _rentre() -> void:
+	var p := promenade
+	promenade = null
+	remove_child(p)
+	p.queue_free()
+	partie.nettete_dehors = _finesse
 	partie.balades += 1
-	_dehors(false)
+	_oublie_les_doigts()
+	piece.visible = true
+	piece.process_mode = Node.PROCESS_MODE_INHERIT
+	chat.va("debout")
+	chat.place(Vector3(-0.10, 0, -0.10), 0.45)
 	chat.energie = 0.35
-	chat.retrouve(true)
-	if ui.page() is PageBalade:
-		ui.maison()
-	var mots := "Wisti est rentré !"
-	if trop_tot:
-		mots += "\nIl n'a pas eu le temps de fouiner."
-	else:
-		if b.get("tresor", "") != "":
-			partie.tresors[b.tresor] = int(partie.tresors.get(b.tresor, 0)) + 1
-			mots += "\nIl t'a rapporté un trésor : %s." % Catalogue.TRESORS[b.tresor].nom.to_lower()
-		if int(b.get("pieces", 0)) > 0:
-			partie.pieces += int(b.pieces)
-			mots += "\nEt %d pièces trouvées en chemin." % int(b.pieces)
-		Bruits.joue("gagne")
-	ui.message(mots)
+	_change_de_finesse(partie.nettete)
+	_place_camera(1.0)
+	ui.en_balade(false)
+	ui.va(PageCarnet.new.bind(ui, p.bilan, p.trace))
+	Bruits.joue("gagne")
 	sauve()
+
+
+func _oublie_les_doigts() -> void:
+	_doigts.clear()
+	_mode = ""
+	_elan = Vector2.ZERO
+	if promenade:
+		promenade.oublie_les_doigts()
+
+
+## Dehors et dedans n'en demandent pas autant au téléphone : chacun garde son réglage.
+func _change_de_finesse(niveau: int) -> void:
+	_plafond = ETAGES.size() - 1
+	_essais = 0
+	_t_images = 0.0
+	_images = 0
+	regle_qualite(niveau)
 
 
 # ---------------------------------------------------------------- décor
@@ -300,6 +314,9 @@ func _fait_etincelles() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if promenade:
+		promenade.geste(e)
+		return
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
 		if e.pressed:
@@ -397,10 +414,13 @@ func _appelle(p: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	_vit(delta)
+	_adapte(delta)
+	if promenade:
+		return
 	_appui += delta
 	_t_vue += delta
 	_geste(delta)
-	_vit(delta)
 	if _mode != "tourne":
 		_tourne_vue(_elan * delta)
 	_elan *= exp(-delta * 4.5)
@@ -408,15 +428,12 @@ func _process(delta: float) -> void:
 	_lacet = lerpf(_lacet, _lacet_voulu, suit)
 	_tangage = lerpf(_tangage, _tangage_voulu, suit)
 	_place_camera(1.0 - exp(-delta * 3.0), delta)
-	_adapte(delta)
 
 
-## Le temps passe : la faim, la soif, et l'heure de rentrer.
+## Le temps passe : la faim, la soif, et le poil qu'il soigne.
 func _vit(delta: float) -> void:
 	partie.passe(delta)
-	if partie.dehors() and Time.get_unix_time_from_system() >= float(partie.balade.retour):
-		revient_de_balade()
-	elif chat.etat in ["toilette", "soin"]:
+	if chat.etat in ["toilette", "soin"]:
 		partie.poil = minf(partie.poil + delta * 0.0012, 1.0)
 	partie.affection = chat.affection
 
@@ -629,6 +646,8 @@ func regle_qualite(niveau: int) -> void:
 	_finesse = clampi(niveau, 0, ETAGES.size() - 1)
 	var e := ETAGES[_finesse]
 	piece.qualite(_finesse)
+	if promenade:
+		promenade.quartier.qualite(_finesse)
 	var vue := ui.vue
 	vue.msaa_3d = Viewport.MSAA_4X if e.y == 4 else Viewport.MSAA_2X
 	# les écrans très fins n'ont pas besoin de tous leurs points pour la 3D

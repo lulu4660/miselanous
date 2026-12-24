@@ -38,7 +38,7 @@ func _remplit() -> void:
 	if _noms.is_empty():
 		var vide := "Rien ici pour l'instant."
 		if _rayon == "tresors":
-			vide = "Pas encore de trésor.\nQuand Wisti va se balader, il en rapporte parfois un."
+			vide = "Pas encore de trésor.\nEmmène Wisti en balade : il a le nez pour les trouver."
 		elif _rayon == "musique":
 			vide = "Pas encore de musique.\nIl y a une jolie boîte au magasin."
 		elif _rayon == "douceurs":
@@ -132,8 +132,6 @@ func _choisit(nom: String) -> void:
 		partie.ronde = nom == "horloge"
 		ui.message("%s est accrochée." % Catalogue.TOUT[nom].nom)
 		_remplit()
-	elif partie.dehors():
-		ui.message("Wisti est en balade : on garde ça pour son retour.")
 	else:
 		ui.salon.sort_objet(nom)
 

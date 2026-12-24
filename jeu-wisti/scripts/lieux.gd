@@ -74,6 +74,8 @@ const SAUTS := {
 	},
 }
 
+static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
+
 var _carte := AStarGrid2D.new()
 
 
@@ -98,6 +100,8 @@ func _init() -> void:
 
 ## Distance au premier obstacle.
 static func air(p: Vector2) -> float:
+	if dehors.is_valid():
+		return dehors.call(p)
 	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
 	for r in CARRES:
 		var q := p.clamp(r.position, r.end)

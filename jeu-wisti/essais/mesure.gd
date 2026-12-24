@@ -2,6 +2,7 @@ extends Node
 ## Coût de chaque réglage :
 ## godot --path . --rendering-method mobile --resolution 216x468 res://essais/mesure.tscn
 ## Rendu logiciel ici : seuls les rapports entre lignes comptent.
+## Avec « -- dehors » : la même mesure pendant la balade.
 
 const IMAGES := 2
 var salon: Node3D
@@ -14,6 +15,8 @@ func _ready() -> void:
 	salon.chat._attendu = false  # sans la scène des retrouvailles
 	salon.chat.place(Vector3.ZERO, 0.35)
 	salon.chat.automatique = false  # immobile, pour comparer deux versions
+	if "dehors" in OS.get_cmdline_user_args():
+		await _dehors()
 	await _images(2)
 	var essais := {}
 	for i in 7:
@@ -31,6 +34,21 @@ func _ready() -> void:
 		await _images(IMAGES)
 		printerr("%-22s %6.1f ms" % [nom, (Time.get_ticks_usec() - t) / 1000.0 / IMAGES])
 	get_tree().quit()
+
+
+## Il est mené devant la grande pelouse : c'est la vue la plus chargée.
+func _dehors() -> void:
+	var t := Trajet.new()
+	for k: int in [1, 4, 6]:
+		t.vers(PlanQuartier.CROISEMENTS[k])
+	salon.part_en_balade(t.complet(), Rencontres.tire())
+	while salon.promenade == null or salon.ui.rideau.ferme:
+		await get_tree().process_frame
+	salon.promenade.rencontres.liste.clear()
+	salon.chat.oublie()
+	salon.chat.automatique = false
+	salon.chat.place(Vector3(-6.2, 0, 8.5), -1.2)
+	salon.promenade._filme(0.0)
 
 
 func _images(n: int) -> void:

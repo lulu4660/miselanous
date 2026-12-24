@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.17.0"
+config/version="0.18.0"
 run/main_scene="res://salon.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.13, 0.1, 0.085, 1)
@@ -55,4 +55,12 @@ sondes_v={
 sondes_b={
 "type": "sampler3D",
 "value": "res://decor/sondes_b.res"
+}
+sol_dehors={
+"type": "sampler2D",
+"value": "res://decor/coup.png"
+}
+dehors={
+"type": "float",
+"value": 0.0
 }

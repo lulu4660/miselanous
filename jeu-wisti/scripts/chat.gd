@@ -43,6 +43,7 @@ var affection := 0.0
 var camera: Camera3D
 var plumeau := Vector3.INF  ## position du jouet, INF si rangé
 var automatique := true
+var guide: Callable = _choisit  ## qui décide quand il n'a plus de plan : lui, ou la balade
 var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
 var energie := 0.8
@@ -343,7 +344,7 @@ func _decide(delta: float) -> void:
 		return
 	if _etape.is_empty():
 		if _plan.is_empty():
-			_choisit()
+			guide.call()
 		_etape = _plan.pop_front()
 		_t_etape = 0.0
 		_commence()
