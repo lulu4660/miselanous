@@ -3,15 +3,15 @@ extends Node3D
 
 const CHEMIN := "user://wisti.cfg"
 ## Du téléphone modeste au plus puissant :
-## couches de duvet, paquets de mèches, largeur de l'image 3D, anticrénelage, fond flou.
-const ETAGES := [
-	[0, 1, 600, 2, false],
-	[0, 1, 720, 2, false],
-	[0, 2, 900, 2, false],
-	[0, 3, 1080, 2, true],
-	[0, 3, 1080, 4, true],
-	[0, 3, 1300, 4, true],
-	[0, 3, 1600, 4, true],
+## largeur de l'image 3D, anticrénelage.
+const ETAGES: Array[Vector2i] = [
+	Vector2i(600, 2),
+	Vector2i(720, 2),
+	Vector2i(900, 2),
+	Vector2i(1080, 2),
+	Vector2i(1080, 4),
+	Vector2i(1300, 4),
+	Vector2i(1600, 4),
 ]
 
 ## Ce qui peut cacher Wisti (centre, rayon) : fauteuil, petite plante, grande plante, petite table.
@@ -54,7 +54,6 @@ var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
 var _bouton: Button
 var _menu: Menu
-var _flou: CameraAttributesPractical
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _bouge := 0.0  ## de combien il a glissé
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
@@ -77,10 +76,6 @@ func _ready() -> void:
 	camera.fov = 30.0
 	camera.near = 0.05
 	camera.far = 14.0
-	_flou = CameraAttributesPractical.new()
-	_flou.dof_blur_far_enabled = true
-	_flou.dof_blur_amount = 0.07
-	camera.attributes = _flou
 	add_child(camera)
 	chat.camera = camera
 	chat.content.connect(_sur_content)
@@ -252,36 +247,21 @@ func _interface() -> void:
 	voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.add_child(voile)
-	_bouton = Button.new()
-	_bouton.text = "Plumeau"
+	_bouton = Menu.fait_bouton("Plumeau", 66)
 	_bouton.toggle_mode = true
-	_bouton.focus_mode = Control.FOCUS_NONE
-	_bouton.add_theme_font_size_override("font_size", 44)
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.99, 0.95, 0.88, 0.94)
-	s.set_corner_radius_all(64)
-	s.content_margin_left = 60
-	s.content_margin_right = 60
-	s.content_margin_top = 30
-	s.content_margin_bottom = 32
-	var a := s.duplicate()
-	a.bg_color = Color(0.90, 0.40, 0.24)
-	for etat in ["normal", "hover"]:
-		_bouton.add_theme_stylebox_override(etat, s)
+	_bouton.icon = load("res://textures/plumeau.png")
 	for etat in ["pressed", "hover_pressed"]:
-		_bouton.add_theme_stylebox_override(etat, a)
-	for etat in ["font_color", "font_hover_color"]:
-		_bouton.add_theme_color_override(etat, Color(0.24, 0.16, 0.12))
+		_bouton.add_theme_stylebox_override(etat, Menu.papier("papier_corail", 60, 40))
 	for etat in ["font_pressed_color", "font_hover_pressed_color"]:
-		_bouton.add_theme_color_override(etat, Color(1, 0.97, 0.92))
+		_bouton.add_theme_color_override(etat, Color(1, 0.97, 0.90))
 	_bouton.toggled.connect(sort_plumeau)
 	c.add_child(_bouton)
 	_bouton.set_anchors_and_offsets_preset(
 		Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE
 	)
 	_bouton.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_bouton.offset_top -= 110
-	_bouton.offset_bottom -= 110
+	_bouton.offset_top -= 80
+	_bouton.offset_bottom -= 80
 
 
 func sort_plumeau(actif: bool) -> void:
@@ -479,7 +459,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	var recul := _recul + _large
 	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
-	met_au_point(k)
+	piece.eclaire(chat)
 
 
 ## Un ressort bien amorti : ni à-coup au départ, ni dépassement à l'arrivée.
@@ -553,14 +533,6 @@ func _voit(oeil: Vector3) -> bool:
 	return true
 
 
-## Netteté sur Wisti, fond flou, et ombre douce sous lui.
-func met_au_point(k := 1.0) -> void:
-	var d := camera.global_position.distance_to(chat.visage())
-	_flou.dof_blur_far_distance = d + 0.28
-	_flou.dof_blur_far_transition = 0.5 + d * 0.9
-	piece.eclaire(chat, minf(1.0, k * 3.0))
-
-
 func _sur_content(p: Vector3) -> void:
 	if not _etincelles.emitting:
 		_etincelles.position = p + camera.global_basis.z * 0.05
@@ -607,11 +579,9 @@ func _adapte(delta: float) -> void:
 ## De 0 (téléphone modeste) à 6 (tout) : voir ETAGES.
 func regle_qualite(niveau: int) -> void:
 	_finesse = clampi(niveau, 0, ETAGES.size() - 1)
-	var e: Array = ETAGES[_finesse]
-	chat.pelage(e[0], e[1])
+	var e := ETAGES[_finesse]
 	piece.qualite(_finesse)
-	_flou.dof_blur_far_enabled = e[4]
 	var vue := get_viewport()
-	vue.msaa_3d = Viewport.MSAA_4X if e[3] == 4 else Viewport.MSAA_2X
+	vue.msaa_3d = Viewport.MSAA_4X if e.y == 4 else Viewport.MSAA_2X
 	# les écrans très fins n'ont pas besoin de tous leurs points pour la 3D
-	vue.scaling_3d_scale = clampf(float(e[2]) / maxf(1.0, get_window().size.x), 0.4, 1.0)
+	vue.scaling_3d_scale = clampf(float(e.x) / maxf(1.0, get_window().size.x), 0.4, 1.0)

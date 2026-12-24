@@ -1,0 +1,15 @@
+shader_type spatial;
+// Comme les murs, mais l'ombre de Wisti peut tomber dessus.
+render_mode cull_back, ambient_light_disabled, specular_disabled;
+#include "res://shaders/decor.gdshaderinc"
+varying vec3 v_soleil;
+void vertex() { v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec4 l;
+	vec3 c = couleur_peinte(UV, l);
+	float dessus = smoothstep(0.3, 0.8, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	ALBEDO = c;
+	v_soleil = soleil(l.a) * entre_les_feuilles(v_monde, TIME);
+	EMISSION = c * decode(l.rgb) * ombre_peinte(mix(1.0, ombre_douce(v_monde), dessus));
+}
+void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += v_soleil * ATTENUATION; }

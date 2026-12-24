@@ -10,9 +10,6 @@ func _ready() -> void:
 	s.set_process(false)
 	var niveau := OS.get_environment("QUALITE")
 	s.regle_qualite(int(niveau) if niveau != "" else 6)
-	if OS.has_environment("PELAGE"):
-		var q := OS.get_environment("PELAGE").split(":")
-		s.chat.pelage(int(q[0]), int(q[1]))
 	var plans := OS.get_cmdline_user_args()
 	var chat: Chat = s.chat
 	chat.automatique = false
@@ -35,7 +32,7 @@ func _ready() -> void:
 		s.camera.look_at_from_position(vise + dir * float(a[5]), vise)
 		if OS.has_environment("FOCALE"):
 			s.camera.fov = float(OS.get_environment("FOCALE"))
-		s.met_au_point()
+		s.piece.eclaire(s.chat)
 		s._bouton.visible = false
 		s._menu.visible = false
 		chat.vivant.cible = s.camera.global_position

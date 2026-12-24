@@ -28,8 +28,6 @@ func _ready() -> void:
 	s.regle_qualite(int(_regle("QUALITE", 1)))
 	s._bouton.visible = false
 	s._menu.visible = false
-	s._flou.dof_blur_far_enabled = false
-	s._flou.dof_blur_near_enabled = false
 	var chat: Chat = s.chat
 	var al := chat.allure
 	chat.automatique = false

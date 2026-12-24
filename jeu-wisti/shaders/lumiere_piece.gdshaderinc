@@ -1,5 +1,32 @@
-// Lumière calculée une fois pour toutes dans Blender (atelier/piece), gardée en racine de (valeur / 8).
-vec3 decode(vec3 c) { return c * c * 8.0; }
+// Lumière lancée par rayons dans Blender (atelier/piece), tous rebonds compris, gardée en racine de (valeur / 4).
+// Les rebonds, un peu plus forts et plus bleus que nature : à la gouache, une ombre est une couleur, jamais du noir.
+const vec3 REBONDS = vec3(1.42, 1.56, 1.86);
+vec3 decode(vec3 c) { return c * c * 4.0 * REBONDS; }
+
+// Le soleil de fin d'après-midi. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
+const vec3 VERS_SOLEIL = vec3(-0.40723, 0.46988, -0.78314);
+const vec3 OR = vec3(1.0, 0.74, 0.42);
+vec3 soleil(float a) { return OR * a * a * 2.9; }
+
+global uniform sampler2D feuillage : filter_linear_mipmap, repeat_enable;
+global uniform sampler2D coup : filter_linear_mipmap_anisotropic, repeat_enable;
+
+// On remonte le rayon jusqu'à la vitre : la branche du dehors le coupe-t-elle ?
+float entre_les_feuilles(vec3 p, float t) {
+	vec3 q = p + VERS_SOLEIL * ((-2.0 - p.z) / VERS_SOLEIL.z);
+	float vent = sin(t * 0.7 + q.x * 1.3) + 0.5 * sin(t * 1.9 + q.y * 3.0);
+	vec2 uv = vec2(q.x + 2.0, 2.25 - q.y) / 2.4 + vec2(vent * 0.0042, sin(t * 1.1 + q.x * 5.0) * 0.0025);
+	return textureLod(feuillage, vec2(uv.x, clamp(uv.y, 0.002, 0.998)), 0.0).r;
+}
+
+// Le rayon passe-t-il par la porte ou par la fenêtre de gauche ? (0 : il tape dans un mur)
+float par_les_vitres(vec3 p) {
+	vec3 a = p + VERS_SOLEIL * ((-2.0 - p.z) / VERS_SOLEIL.z);
+	vec3 b = p + VERS_SOLEIL * ((-2.4 - p.x) / VERS_SOLEIL.x);
+	vec2 porte = smoothstep(vec2(0.76, 1.10), vec2(0.70, 1.03), abs(a.xy - vec2(-0.88, 1.09)));
+	vec2 fenetre = smoothstep(vec2(0.79, 0.74), vec2(0.73, 0.67), abs(b.zy - vec2(1.0, 1.45)));
+	return max(porte.x * porte.y, fenetre.x * fenetre.y);
+}
 
 // Le corps de Wisti bouche la lumière autour de lui : quelques boules suffisent (xyz monde, w = rayon).
 uniform vec4 boules[5];
@@ -11,18 +38,40 @@ float ombre_douce(vec3 p) {
 		float r = boules[i].w;
 		o *= 1.0 - clamp(d.y / l, 0.0, 1.0) * clamp(r * r / (l * l), 0.0, 1.0) * 0.85;
 	}
+	return o * o * mix(o, 1.0, 0.4);
+}
+
+// La fenêtre est grande : vue du sol, son corps et ses pattes en cachent un morceau. On lance un cône vers elle.
+// (pattes : le pied puis le haut des quatre pattes)
+float ombre_fenetre(vec3 p, vec3 pattes[8]) {
+	vec3 vers = vec3(-0.88, 1.00, -2.0) - p;
+	float loin = length(vers);
+	vers /= loin;
+	float large = 0.62 / loin;
+	float o = 1.0;
+	for (int i = 0; i < 5; i++) {
+		vec3 v = boules[i].xyz - p;
+		float k = max(dot(v, vers), 0.0);
+		float r = boules[i].w;
+		float flou = k * large + 0.004;
+		o *= 1.0 - 0.80 * smoothstep(r + flou, max(r - flou, 0.0), length(v - vers * k)) * min(r * r / (flou * flou), 1.0);
+	}
+	for (int i = 0; i < 4; i++) {
+		vec3 a = pattes[i] - p;
+		vec3 j = pattes[i + 4] - pattes[i];
+		float br = dot(j, vers);
+		float t = clamp((dot(a, vers) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-5), 0.0, 1.0);
+		vec3 v = a + j * t;
+		float k = max(dot(v, vers), 0.0);
+		float flou = k * large + 0.006;
+		o *= 1.0 - 0.70 * smoothstep(0.018 + flou, 0.0, length(v - vers * k)) * min(0.024 / flou, 1.0);
+		// et tout contre la patte, la lumière n'entre plus
+		t = clamp(-dot(a, j) / max(dot(j, j), 1e-5), 0.0, 1.0);
+		v = a + j * t;
+		o *= 1.0 - 0.75 * exp(-dot(v, v) / 0.0016);
+	}
 	return o;
 }
 
-// La lampe derrière le fauteuil : sa lumière au sol est cuite elle aussi (transparence de l'image),
-// le jeu ne fait qu'en retirer l'ombre de Wisti.
-uniform vec3 axe_lampe = vec3(0.0, -1.0, 0.0); // vers où elle regarde, monde
-const vec3 CHAUD = vec3(1.0, 0.52, 0.20);
-const float COS_CONE = 0.8988; // 26 degrés, comme dans lumieres.gd
-uniform float force_lampe = 3.2;
-uniform float force_reste = 0.62;
-vec3 lampe_au_sol(float a) { return CHAUD * a * a * 8.0 * force_lampe; }
-float ombre_lampe(vec3 l, mat4 vue, float reste) {
-	float bord = (1.0 + dot(l, normalize(mat3(vue) * axe_lampe))) / (1.0 - COS_CONE);
-	return (1.0 - reste) * (1.0 - smoothstep(0.76, 0.90, bord));
-}
+// L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
+vec3 ombre_peinte(float o) { return mix(vec3(0.30, 0.24, 0.40), vec3(1.0), o); }

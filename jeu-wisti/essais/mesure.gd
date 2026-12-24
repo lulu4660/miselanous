@@ -16,9 +16,7 @@ func _ready() -> void:
 	var essais := {}
 	for i in 7:
 		essais["étage %d" % i] = func() -> void: salon.regle_qualite(i)
-	essais["comme la 0.3.0"] = func() -> void:
-		salon.regle_qualite(5)
-		salon.chat.pelage(6, 2)
+	essais["comme la 0.3.0"] = func() -> void: salon.regle_qualite(5)
 	essais["étage 3 sans ombre"] = func() -> void:
 		salon.regle_qualite(3)
 		salon.chat._maille.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

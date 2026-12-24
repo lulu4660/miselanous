@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reconstruit modeles/wisti.glb à partir du chat de base (Blender 5.2 requis). SANS_DUVET=1 : ne redessine pas pelage.png.
+# Reconstruit modeles/wisti.glb à partir du chat de base (Blender 5.2 requis).
 set -e
 cd "$(dirname "$0")"; mkdir -p out
 for e in 1_sculpture 2_squelette 3_animations 4_export; do
@@ -7,7 +7,8 @@ for e in 1_sculpture 2_squelette 3_animations 4_export; do
 done
 python3 5_sens_du_poil.py
 cp ../modeles/wisti.glb out/sans_poils.glb
-[ -n "$SANS_DUVET" ] || python3 6_poils.py
-python3 texture_meches.py; python3 6b_chair.py
+python3 6b_chair.py
 python3 7_fourrure.py
 python3 8_poses.py      # les postures, pour le mouvement en direct (scripts/poses.gd)
+cp ../modeles/wisti.glb out/realiste.glb
+python3 9_dessin.py glb coups      # le même chat, dessiné : grands yeux, coups de pinceau

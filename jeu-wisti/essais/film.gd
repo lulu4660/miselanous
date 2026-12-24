@@ -54,7 +54,7 @@ func _ready() -> void:
 				chat.plaisir = smoothstep(0.70, 0.80, u)
 			s.camera.look_at_from_position(place, vise)
 			if portrait:
-				s.met_au_point()
+				s.piece.eclaire(s.chat)
 			n += 1
 			if n % pas != 0:
 				await get_tree().process_frame

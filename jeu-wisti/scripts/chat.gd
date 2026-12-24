@@ -4,7 +4,6 @@ extends Node3D
 
 signal content(position: Vector3)
 
-const COUCHES_MAX := 4
 ## Chair de chaque posture (atelier/6b_chair.py) : le ventre s'étale, la cuisse se plie.
 const FORMES := [
 	"assis",
@@ -47,10 +46,8 @@ var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
 var energie := 0.8
 
-var _pelage: Array[ShaderMaterial] = []
+var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
 var _oeil: Array[ShaderMaterial] = []
-var _jarre: ShaderMaterial
-var _meches: Array[MeshInstance3D] = []
 var _maille: MeshInstance3D
 var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
 var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -61,7 +58,6 @@ var _roule_duree := 1.0
 var _fondu := 0.5
 var _respire := 0.0
 var _pupille := 0.4
-var _clair := 1.0  ## lumière de l'endroit où il est, 1 = milieu du tapis
 var _plan: Array[Dictionary] = [{fais = "reste", dure = 5.0}]  ## ce qu'il a décidé, étape par étape
 var _etape := {}
 var _t_etape := 0.0
@@ -123,33 +119,21 @@ func _ready() -> void:
 
 
 func _habille() -> void:
-	var sh: Shader = load("res://shaders/pelage.gdshader")
-	var dessin: Texture2D = load("res://textures/pelage.png")
-	var salle: Texture2D = load("res://decor/salle.png")
-	for i in COUCHES_MAX + 1:
+	for nom: String in ["pelage", "poils"]:
 		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("poils", dessin)
-		m.set_shader_parameter("salle", salle)
-		_pelage.append(m)
-	_jarre = ShaderMaterial.new()
-	_jarre.shader = load("res://shaders/poils.gdshader")
-	_jarre.set_shader_parameter("meches", load("res://textures/meches.png"))
-	_jarre.set_shader_parameter("salle", salle)
-	var peau: Texture2D = _prive("peau.png")
+		m.shader = load("res://shaders/%s.gdshader" % nom)
+		_photo(m, "peau_photo", _prive("visage.png"))
+		_robe.append(m)
+	_robe[0].set_shader_parameter("coups", load("res://textures/coups_poil.png"))
 	var iris: Texture2D = _prive("iris.png")
-	for m in _pelage:
-		_photo(m, "peau_photo", peau)
 	for mi: MeshInstance3D in squelette.find_children("*", "MeshInstance3D", true, false):
 		mi.extra_cull_margin = 0.3
 		if mi.name.begins_with("Wisti"):
 			_maille = mi
 			_souples.append(mi)
-			mi.material_override = _pelage[0]
+			mi.material_override = _robe[0]
 		elif mi.name.begins_with("Poils"):
-			mi.material_override = _jarre
-			_photo(_jarre, "peau_photo", peau)
-			_meches.append(mi)
+			mi.material_override = _robe[1]
 			_souples.append(mi)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mi.name.begins_with("Oeil"):
@@ -177,21 +161,6 @@ func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
 	if image:
 		m.set_shader_parameter(nom, image)
 		m.set_shader_parameter("photo", 1.0)
-
-
-## n couches de duvet sur la peau, et de 1 à 3 paquets de mèches.
-func pelage(n: int, paquets: int) -> void:
-	for i in _meches.size():
-		_meches[i].visible = i < paquets
-		for k in FORMES.size():
-			_meches[i].set_blend_shape_value(k, _poids[k])
-		_meches[i].set_blend_shape_value(OUVERTE, maxf(_ouverte, 0.0))
-	# moins de mèches : on les élargit pour couvrir pareil
-	_jarre.set_shader_parameter("finesse", [1.6, 1.2, 1.0][paquets - 1])
-	for i in _pelage.size():
-		var m := _pelage[i]
-		m.set_shader_parameter("couche", 0.0 if i == 0 else float(i) / maxi(1, n))
-		m.next_pass = _pelage[i + 1] if i < n else null
 
 
 ## Change de posture ; fondu négatif : tout de suite.
@@ -244,9 +213,8 @@ func _process(delta: float) -> void:
 	_parle(delta)
 	_visage(delta)
 	var force := _caresse
-	for m in _pelage:
+	for m in _robe:
 		m.set_shader_parameter("main_caresse", Vector4(_main.x, _main.y, _main.z, force))
-	_jarre.set_shader_parameter("main_caresse", Vector4(_main.x, _main.y, _main.z, force))
 	if _son.stream:
 		_son.volume_db = lerpf(
 			_son.volume_db, linear_to_db(clampf(plaisir * 1.1, 0.001, 0.9)), 1.0 - exp(-delta * 2.0)
@@ -277,14 +245,13 @@ func _chair() -> void:
 		if _poids[i] != but:
 			_poids[i] = but
 			for m in _souples:
-				if m.visible:
-					m.set_blend_shape_value(i, but)
+				m.set_blend_shape_value(i, but)
 	var g := snappedf(allure.gestes.gueule, 0.01)
 	if g != _ouverte:
 		_ouverte = g
 		for m in _souples:
 			m.set_blend_shape_value(OUVERTE, g)
-		_pelage[0].set_shader_parameter("gueule", g)
+		_robe[0].set_shader_parameter("gueule", g)
 	_bouche.regle(g, allure.gestes.langue, allure.gestes.courbe)
 
 
@@ -743,21 +710,8 @@ func _s_aplatit() -> void:
 # ---------------------------------------------------------------- expression
 
 
-## La lumière là où il est : vive sur le tapis, plus douce au fond de la pièce et sur les meubles.
-func _lumiere() -> float:
-	if etage != Lieux.SOL:
-		return 0.50 if etage == Lieux.FAUTEUIL else 0.62
-	var fond := smoothstep(0.1, -0.9, position.z) * smoothstep(-0.7, 0.4, position.x)
-	return 1.0 - 0.32 * fond
-
-
 func _visage(delta: float) -> void:
 	vivant.traine = allure.rotation
-	var clair := lerpf(_clair, _lumiere(), 1.0 - exp(-delta * 4.0))
-	if absf(clair - _clair) > 0.0005:
-		_clair = clair
-		for m: ShaderMaterial in _pelage + ([_jarre] as Array[ShaderMaterial]):
-			m.set_shader_parameter("clair", clair)
 	_t_regard -= delta
 	if _t_regard < 0.0:
 		_t_regard = randf_range(2.0, 5.5)
@@ -841,7 +795,7 @@ func _visage(delta: float) -> void:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = smoothstep(0.0, 1.0, maxf(0.0, 1.0 - absf(_cligne - 0.12) / 0.12))
 	# pupilles : larges dans la pénombre, toutes rondes quand il joue
-	var pu := 0.44 + 0.56 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	var pu := 0.62 + 0.38 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
 		var k := int(o.get_shader_parameter("tache"))
@@ -864,7 +818,9 @@ func _visage(delta: float) -> void:
 	# le pli sous la queue : juste derrière et sous son premier anneau
 	var croupe := squelette.global_transform.basis * Vector3(0, -0.018, -0.006)
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
-	for m: ShaderMaterial in _pelage + ([_jarre] as Array[ShaderMaterial]):
+	var soleil := Lumieres.au_soleil(crane)
+	for m in _robe:
+		m.set_shader_parameter("soleil_tete", soleil)
 		m.set_shader_parameter("souffle", souffle)
 		m.set_shader_parameter("ballant", allure.ballant())
 		m.set_shader_parameter("queue_monde", pli)
@@ -914,9 +870,8 @@ func caresse(zone: String, point: Vector3, mouvement: Vector3, delta: float) -> 
 	var vitesse := mouvement.length() / maxf(delta, 0.001)
 	_caresse = move_toward(_caresse, 1.0, delta * 5.0)
 	if mouvement.length() > 0.0004:
-		for m in _pelage:
-			m.set_shader_parameter("sens_caresse", mouvement.normalized() * 0.8)
-		_jarre.set_shader_parameter("sens_caresse", mouvement.normalized())
+		for m in _robe:
+			m.set_shader_parameter("sens_caresse", mouvement.normalized() * 0.9)
 	var aime: float = {
 		tete = 1.0,
 		menton = 1.25,

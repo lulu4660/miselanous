@@ -14,7 +14,9 @@ const CREDITS := (
 	"Wisti est joué par lui-même.\n\n"
 	+ "Modèle 3D de départ : « 3d modelling my cat: Fripouille » de guillaume.bolis (Sketchfab), "
 	+ "licence CC BY 4.0, remodelé et animé pour ce jeu.\n\n"
-	+ "Meubles, plantes et matières du salon : Poly Haven (CC0).\n\n"
+	+ "Meubles et plantes du salon : Poly Haven (CC0), repeints pour ce jeu.\n\n"
+	+ "Écritures : Patrick Hand (Patrick Wagesreiter), "
+	+ "Caveat Brush (Google), licence OFL.\n\n"
 	+ "Fait avec Godot Engine (licence MIT)."
 )
 
@@ -28,19 +30,27 @@ var _b_vib: Button
 
 
 func _ready() -> void:
-	_bouton = _fait_bouton("Menu", 34)
+	_bouton = fait_bouton("", 40)
+	_bouton.icon = load("res://textures/menu.png")
+	_bouton.custom_minimum_size = Vector2(168, 168)
+	for etat in ["normal", "hover", "pressed"]:
+		var rond := papier("papier_rond_appuye" if etat == "pressed" else "papier_rond", 42, 40)
+		rond.set_texture_margin_all(0.0)
+		_bouton.add_theme_stylebox_override(etat, rond)
+	_bouton.expand_icon = true
+	_bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_bouton)
 	_bouton.pressed.connect(func() -> void: _panneau.visible = not _panneau.visible)
 	_panneau = PanelContainer.new()
-	_panneau.add_theme_stylebox_override("panel", _fond(Color(0.99, 0.95, 0.88, 0.97), 44, 52))
+	_panneau.add_theme_stylebox_override("panel", papier("papier", 74, 70))
 	_panneau.custom_minimum_size = Vector2(860, 0)
 	_panneau.visible = false
 	add_child(_panneau)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 28)
+	v.add_theme_constant_override("separation", 26)
 	_panneau.add_child(v)
-	_b_son = _fait_bouton("", 44)
-	_b_vib = _fait_bouton("", 44)
+	_b_son = fait_bouton("", 54)
+	_b_vib = fait_bouton("", 54)
 	_b_son.pressed.connect(
 		func() -> void:
 			son = not son
@@ -53,9 +63,9 @@ func _ready() -> void:
 	)
 	v.add_child(_b_son)
 	v.add_child(_b_vib)
-	v.add_child(_fait_texte(AIDE, 40))
-	v.add_child(_fait_texte(CREDITS, 28))
-	var f := _fait_bouton("Retour", 44)
+	v.add_child(_fait_texte(AIDE, 46))
+	v.add_child(_fait_texte(CREDITS, 32))
+	var f := fait_bouton("Retour", 54)
 	f.pressed.connect(func() -> void: _panneau.visible = false)
 	v.add_child(f)
 	# la hauteur du texte n'est connue qu'une fois affiché : le panneau s'y ajuste
@@ -89,28 +99,34 @@ static func _fait_texte(texte: String, taille: int) -> Label:
 	var l := Label.new()
 	l.text = texte
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", load("res://polices/PatrickHand.woff"))
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", Color(0.30, 0.21, 0.16))
 	return l
 
 
-static func _fond(c: Color, rayon: int, marge: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_corner_radius_all(rayon)
-	s.set_content_margin_all(marge)
+## Un morceau de papier découpé (atelier/interface.py) : ses coins ne s'étirent pas.
+static func papier(nom: String, marge_x: float, marge_y: float) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://textures/%s.png" % nom)
+	s.set_texture_margin_all(96.0)
+	s.content_margin_left = marge_x
+	s.content_margin_right = marge_x
+	s.content_margin_top = marge_y
+	s.content_margin_bottom = marge_y + 6.0
 	return s
 
 
-static func _fait_bouton(texte: String, taille: int) -> Button:
+static func fait_bouton(texte: String, taille: int) -> Button:
 	var b := Button.new()
 	b.text = texte
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(170, 130)
+	b.custom_minimum_size = Vector2(200, 196)
+	b.add_theme_font_override("font", load("res://polices/CaveatBrush.woff"))
 	b.add_theme_font_size_override("font_size", taille)
 	for etat in ["normal", "hover"]:
-		b.add_theme_stylebox_override(etat, _fond(Color(0.95, 0.88, 0.78, 0.94), 56, 30))
-	b.add_theme_stylebox_override("pressed", _fond(Color(0.88, 0.76, 0.62), 56, 30))
+		b.add_theme_stylebox_override(etat, papier("papier", 60, 40))
+	b.add_theme_stylebox_override("pressed", papier("papier_appuye", 60, 40))
 	for etat in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(etat, Color(0.24, 0.16, 0.12))
 	return b

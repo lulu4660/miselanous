@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.13.0, il vit et se déplace seul dans le salon, le soir.
+État : version 0.14.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
@@ -11,10 +11,11 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` la lampe, la nuit bleue, la brume et les ombres, `menu.gd` |
-| `shaders/` | pelage (peau, photo et duvet), poils fins du contour, moustaches, yeux, langue, tapis et ses brins de laine, poussière, parquet ciré et ses reflets, halos des lampes, rayons de la porte, coins assombris, décor |
-| `decor/` | le salon : modèles, matières et lumière calculée d'avance |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` la fourrure, `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `menu.gd` |
+| `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
+| `decor/` | le salon : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
+| `polices/` | deux écritures à la main, licence OFL |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` les mèches, `9_dessin.py` le chat dessiné (grands yeux, coups de pinceau, robe repeinte), `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
 | `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
 | `atelier/src/decoupe.npz`, `atelier/src/mi_assis.npz` | la découpe de la peau, figée pour que le pelage tombe toujours au même endroit ; les os à mi-chemin entre debout et assis |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
@@ -23,7 +24,8 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `essais/journee.tscn` | filme le vrai jeu avec sa vraie caméra, selon un petit scénario |
 | `essais/profil.tscn` | Wisti sur un tapis roulant, de profil ou de face, pour comparer ses pattes à celles d'un vrai chat |
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
-| `atelier/piece/` | refait le salon : `./piece.sh` (Cycles, quelques minutes) |
+| `atelier/piece/` | refait le salon : `./piece.sh` (une demi-heure). `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout |
+| `atelier/interface.py` | peint les boutons et l'icône |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
@@ -37,6 +39,13 @@ godot --headless --export-debug apk wisti.apk
 ```
 
 Les photos du vrai Wisti, et les textures qui en sont tirées, ne sont pas dans le dépôt (il est public).
+
+## D'où vient la lumière
+
+- Le soleil, le ciel et tous leurs rebonds de couleur entre les murs, le sol et les meubles sont calculés d'avance, par rayons, dans Blender (Cycles).
+- Wisti reçoit cette lumière là où il se trouve grâce à 2 736 sondes réparties dans la pièce (`decor/sondes_*.res`).
+- Pendant le jeu, d'autres rayons simples sont calculés en direct dans les shaders : le soleil à travers les vitres et les feuilles qui bougent, l'ombre douce de son corps et de ses pattes devant la fenêtre, les reflets du parquet vers la pièce et vers lui.
+- Son ombre au soleil vient d'une carte d'ombre classique. Les circuits de ray tracing du téléphone ne sont pas utilisés.
 
 ## Comment il bouge
 
@@ -57,6 +66,8 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 
 ## Crédits
 
-Meubles, plantes, matières et ciel du salon : [Poly Haven](https://polyhaven.com), licence CC0.
+Écritures : Patrick Hand et Caveat Brush, licence OFL (textes dans `polices/`).
+
+Meubles et plantes du salon : [Poly Haven](https://polyhaven.com), licence CC0.
 
 Miaulements et roucoulements : MBPL sur [Freesound](https://freesound.org), licence CC0. Détail dans `CREDITS.md`.

@@ -1,18 +1,13 @@
 class_name Piece
 extends Node3D
-## Le salon, le soir : lumière calculée dans Blender (atelier/piece).
-## Ce qui bouge avec Wisti est dans lumieres.gd.
+## Le salon peint à la gouache, en fin d'après-midi. La lumière (soleil, ciel, tous les rebonds) est
+## lancée par rayons dans Blender (atelier/piece) ; ce qui bouge avec Wisti est dans lumieres.gd.
 
-## Selon la finesse : couches du fond du tapis, part des touffes de laine, grains de poussière.
-const COUCHES_TAPIS: Array[int] = [3, 4, 4, 4, 4, 5, 6]
-const TOUFFES: Array[float] = [0.0, 0.0, 0.55, 0.8, 1.0, 1.0, 1.0]
-const POUSSIERE: Array[int] = [0, 0, 25, 40, 60, 60, 60]
-const BRINS: Texture2D = preload("res://textures/brins.png")
-const PAS_TOUFFE := 0.0125  ## une touffe tous les 12,5 mm
+const POUSSIERE: Array[int] = [0, 20, 40, 60, 90, 90, 90]  ## selon la finesse
+const TAPIS := Vector2(1.8, 1.52)
 
 var _au_sol: Array[ShaderMaterial] = []
-var _poils_tapis: Array[ShaderMaterial] = []
-var _touffes: MultiMeshInstance3D
+var _pattes: Array[ShaderMaterial] = []
 var _poussiere: CPUParticles3D
 var _lumieres: Lumieres
 
@@ -22,21 +17,21 @@ func _ready() -> void:
 	add_child(_lumieres)
 	_decor()
 	_sol()
-	_tapis()
-	_fait_touffes()
+	_franges()
 	_fait_poussiere()
 	_jardin()
-	qualite(COUCHES_TAPIS.size() - 1)
+	qualite(POUSSIERE.size() - 1)
 
 
-## La lampe suit Wisti, et des boules (centre monde, rayon) assombrissent le sol autour de lui.
-func eclaire(chat: Chat, k: float) -> void:
-	_lumieres.suit(chat.global_position, chat.etage, k)
+## Des boules (centre monde, rayon) assombrissent le sol autour de Wisti, et le parquet le reflète.
+func eclaire(chat: Chat) -> void:
+	_lumieres.suit(chat.global_position)
 	var boules := chat.boules()
 	for m in _au_sol:
 		m.set_shader_parameter("boules", boules)
-		m.set_shader_parameter("axe_lampe", _lumieres.axe())
-	_au_sol[0].set_shader_parameter("pattes", Toucher.pattes(chat))
+	var pattes := Toucher.pattes(chat)
+	for m in _pattes:
+		m.set_shader_parameter("pattes", pattes)
 
 
 func _matiere(ombreur: String, textures: Dictionary) -> ShaderMaterial:
@@ -54,16 +49,26 @@ func _pieces(chemin: String) -> Array[Node]:
 
 
 func _decor() -> void:
+	var murs := _matiere("decor", {"image": "murs.png", "lumiere": "murs_lumiere.png"})
+	murs.set_shader_parameter("metres", Vector2(4.8, 7.8))
+	murs.set_shader_parameter("derive", 0.35)
+	murs.set_shader_parameter("eclat", Vector3(1.50, 1.62, 1.78))
+	var meubles := _matiere("meubles", {"image": "meubles.png", "lumiere": "meubles_lumiere.png"})
+	meubles.set_shader_parameter("derive", 0.28)
+	_au_sol.append(meubles)
+	var rideaux := _matiere("vives", {})
+	rideaux.set_shader_parameter("rideau", true)
 	var m := {
-		"Murs": _matiere("decor", {"image": "platre.jpg"}),
-		"Meubles": _matiere("decor", {"image": "meubles.png"}),
-		"Feuilles": _matiere("feuilles", {"image": "meubles.png"}),
+		"Murs": murs,
+		"Meubles": meubles,
+		"Feuilles": _matiere("vives", {"image": "feuilles.png"}),
+		"Rideaux": rideaux,
 	}
-	m["Murs"].set_shader_parameter("echelle", 0.5)
-	for mi: MeshInstance3D in _pieces("res://decor/decor.glb"):
-		mi.material_override = m[String(mi.name)]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# version légère, invisible : elle découpe le soleil
+	for f: String in ["murs", "meubles", "vives"]:
+		for mi: MeshInstance3D in _pieces("res://decor/%s.glb" % f):
+			mi.material_override = m[String(mi.name)]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# version légère, invisible : elle découpe le soleil sur Wisti
 	for mi: MeshInstance3D in _pieces("res://decor/ombres.glb"):
 		var noir := StandardMaterial3D.new()
 		noir.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -71,13 +76,15 @@ func _decor() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
-func _plan(taille: Vector2, pos: Vector3, m: Material, mailles := Vector2i.ZERO) -> MeshInstance3D:
+func _plan(taille: Vector2, pos: Vector3, m: Material) -> void:
 	var plan := PlaneMesh.new()
 	plan.size = taille
-	plan.subdivide_width = mailles.x
-	plan.subdivide_depth = mailles.y
+	_ajoute(plan, pos, m)
+
+
+func _ajoute(maille: Mesh, pos: Vector3, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = plan
+	mi.mesh = maille
 	mi.position = pos
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -86,90 +93,58 @@ func _plan(taille: Vector2, pos: Vector3, m: Material, mailles := Vector2i.ZERO)
 
 
 func _sol() -> void:
-	var m := _matiere(
-		"sol",
-		{
-			"couleur": "parquet.jpg",
-			"relief": "parquet_relief.jpg",
-			"brillant": "parquet_brillant.jpg",
-			"lumiere": "sol_lumiere.png",
-			"reflet": "reflet.png",
-		}
-	)
-	_au_sol.append(m)
-	_plan(Vector2(4.8, 4.6), Vector3(0, 0, 0.3), m)
+	var sol := {"couleur": "parquet.jpg", "lumiere": "sol_lumiere.png", "reflet": "reflet.png"}
+	var tapis := {"couleur": "tapis.png", "lumiere": "tapis_lumiere.png"}
+	_pattes = [_matiere("sol", sol), _matiere("tapis", tapis)]
+	_au_sol.append_array(_pattes)
+	_plan(Vector2(4.8, 4.6), Vector3(0, 0, 0.3), _pattes[0])
+	_plan(TAPIS, Vector3(0, 0.003, -0.02), _pattes[1])
 
 
-func _tapis() -> void:
-	for i in COUCHES_TAPIS[-1]:
-		var m := _matiere("tapis", {"lumiere": "tapis_lumiere.png"})
-		m.set_shader_parameter("brins", BRINS)
-		_au_sol.append(m)
-		_poils_tapis.append(m)
-	_plan(Vector2(1.8, 1.52), Vector3(0, 0.002, -0.02), _poils_tapis[0], Vector2i(40, 34))
-
-
-## Des milliers de touffes de laine, mélangées : en montrer moins éclaircit partout pareil.
-func _fait_touffes() -> void:
-	var carte := ArrayMesh.new()
-	var t := []
-	t.resize(Mesh.ARRAY_MAX)
+## Les franges du tapis, à gauche et à droite : de petits brins noués, chacun un peu de travers.
+func _franges() -> void:
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = 5
 	var p := PackedVector3Array()
 	var uv := PackedVector2Array()
-	for j in 3:
-		for cote: float in [-0.5, 0.5]:
-			p.append(Vector3(cote * 0.02, j * 0.013, 0))
-			uv.append(Vector2(cote, j / 2.0))
+	var c := PackedColorArray()
+	var i := PackedInt32Array()
+	for cote: float in [-1.0, 1.0]:
+		for k in 118:
+			var z := (k + 0.5) / 118.0 * TAPIS.y - TAPIS.y / 2.0
+			var long := hasard.randf_range(0.034, 0.046)
+			var fuite := hasard.randf_range(-0.010, 0.010)
+			var teinte := Color(hasard.randf(), 0, 0)
+			var base := p.size()
+			for j in 4:
+				var t := j / 3.0
+				var l := 0.0042 * (1.0 - 0.45 * t)
+				var x := cote * (TAPIS.x / 2.0 - 0.002 + long * t)
+				for s: float in [-l, l]:
+					p.append(Vector3(x, 0.0032 - 0.0014 * t, z + fuite * t * t + s))
+					uv.append(Vector2(0, t))
+					c.append(teinte)
+			for j in 3:
+				var b := base + j * 2
+				i.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
+	var t := []
+	t.resize(Mesh.ARRAY_MAX)
 	t[Mesh.ARRAY_VERTEX] = p
-	t[Mesh.ARRAY_NORMAL] = PackedVector3Array(
-		[Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
-	)
 	t[Mesh.ARRAY_TEX_UV] = uv
-	t[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4])
-	carte.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-	var hasard := RandomNumberGenerator.new()
-	hasard.seed = 8
-	var places: Array[Vector2] = []
-	for i in int(1.72 / PAS_TOUFFE):
-		for j in int(1.44 / PAS_TOUFFE):
-			var ou := Vector2(i + hasard.randf() * 0.9, j + hasard.randf() * 0.9) * PAS_TOUFFE
-			places.append(ou - Vector2(0.86, 0.72))
-	for i in range(places.size() - 1, 0, -1):
-		var k := hasard.randi_range(0, i)
-		var garde := places[i]
-		places[i] = places[k]
-		places[k] = garde
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = carte
-	mm.instance_count = places.size()
-	mm.custom_aabb = AABB(Vector3(-0.9, 0, -0.8), Vector3(1.8, 0.05, 1.6))
-	for i in places.size():
-		mm.set_instance_transform(
-			i, Transform3D(Basis.IDENTITY, Vector3(places[i].x, 0.002, places[i].y - 0.02))
-		)
-		mm.set_instance_custom_data(
-			i, Color(hasard.randf(), hasard.randf(), hasard.randf(), hasard.randf())
-		)
-	var m := _matiere("touffes", {"lumiere": "tapis_lumiere.png"})
-	m.set_shader_parameter("brins", BRINS)
-	m.set_shader_parameter("laine", load("res://textures/laine.png"))
+	t[Mesh.ARRAY_COLOR] = c
+	t[Mesh.ARRAY_INDEX] = i
+	var brins := ArrayMesh.new()
+	brins.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	var m := _matiere("franges", {"lumiere": "sol_lumiere.png"})
 	_au_sol.append(m)
-	_touffes = MultiMeshInstance3D.new()
-	_touffes.multimesh = mm
-	_touffes.material_override = m
-	_touffes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_touffes)
+	_ajoute(brins, Vector3(0, 0, -0.02), m)
 
 
-## Les grains de poussière qui flottent dans le rayon de la porte.
+## Les grains de poussière dorés qui flottent dans le soleil.
 func _fait_poussiere() -> void:
 	var q := QuadMesh.new()
-	q.size = Vector2(0.0042, 0.0042)
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/poussiere.gdshader")
-	q.material = m
+	q.size = Vector2(0.0056, 0.0056)
+	q.material = _matiere("poussiere", {})
 	_poussiere = CPUParticles3D.new()
 	_poussiere.mesh = q
 	_poussiere.lifetime = 14.0
@@ -188,22 +163,8 @@ func _fait_poussiere() -> void:
 	add_child(_poussiere)
 
 
-## Moins de couches de tapis quand le téléphone peine.
 func qualite(niveau: int) -> void:
 	_lumieres.qualite(niveau)
-	var n: int = COUCHES_TAPIS[clampi(niveau, 0, COUCHES_TAPIS.size() - 1)]
-	# avec peu de couches, la plus haute reste assez fournie : trop rare, elle ferait des points blancs
-	var haut := minf(1.0, 0.35 + 0.12 * (n - 1))
-	for i in n:
-		_poils_tapis[i].set_shader_parameter("couche", haut * i / (n - 1.0))
-		_poils_tapis[i].next_pass = _poils_tapis[i + 1] if i < n - 1 else null
-	var part := TOUFFES[clampi(niveau, 0, TOUFFES.size() - 1)]
-	_touffes.visible = part > 0.0
-	_touffes.multimesh.visible_instance_count = int(part * _touffes.multimesh.instance_count)
-	# moins de touffes : elles sont plus larges, le tapis reste fourni
-	_au_sol[-1].set_shader_parameter("large", 0.021 / sqrt(maxf(part, 0.4)))
-	for m in _poils_tapis:  # sous les touffes, le fond reste bas et sombre
-		m.set_shader_parameter("dessous", 1.0 if part > 0.0 else 0.0)
 	var grains := POUSSIERE[clampi(niveau, 0, POUSSIERE.size() - 1)]
 	_poussiere.visible = grains > 0
 	if grains > 0 and _poussiere.amount != grains:
@@ -212,14 +173,16 @@ func qualite(niveau: int) -> void:
 
 func _jardin() -> void:
 	for i in 2:
-		var m := _matiere("jardin", {"image": "jardin.png"})
+		var m := _matiere("jardin", {"image": "jardin.jpg"})
 		m.set_shader_parameter("moitie", float(i))
 		var q := QuadMesh.new()
 		q.size = Vector2(6.4, 4.2)
-		var mi := MeshInstance3D.new()
-		mi.mesh = q
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = Vector3(-1.2, 1.5, -4.6) if i == 0 else Vector3(-4.6, 1.5, 1.8)
-		mi.rotation.y = 0.0 if i == 0 else PI / 2.0
-		add_child(mi)
+		var ou := Vector3(-1.2, 1.5, -4.6) if i == 0 else Vector3(-4.6, 1.5, 1.8)
+		_ajoute(q, ou, m).rotation.y = 0.0 if i == 0 else PI / 2.0
+	# en bas : la terrasse et l'herbe, jusqu'au pied du tableau
+	for i in 2:
+		var sol := _matiere("terrasse", {"image": "terrasse.jpg"})
+		sol.set_shader_parameter("zone", Vector2(1.0, 0.0) if i == 0 else Vector2(0.45, 0.0))
+		var plan := PlaneMesh.new()
+		plan.size = Vector2(6.6, 2.7) if i == 0 else Vector2(2.3, 6.6)
+		_ajoute(plan, Vector3(-1.3, -0.06, -3.36) if i == 0 else Vector3(-3.6, -0.06, 1.28), sol)

@@ -1,6 +1,6 @@
-# projette les photos de Wisti sur la tête du modèle -> peau.png (RVB sRGB, A = confiance). Le résultat va dans prive/, que Git ignore.
+# projette les photos de Wisti sur la tête du modèle -> prive/source/peau.png (RVB sRGB, A = confiance). Le résultat va dans prive/, que Git ignore.
 import json,os,struct,sys,numpy as np; from PIL import Image,ImageOps; from scipy import ndimage as N; from scipy.spatial.transform import Rotation as Ro
-M=os.path.dirname(os.path.abspath(__file__))+"/"; U=os.environ["WISTI_PHOTOS"].rstrip("/")+"/"; G=M+"../../modeles/wisti.glb"; os.makedirs(M+"../../prive",exist_ok=True); TX=4096
+M=os.path.dirname(os.path.abspath(__file__))+"/"; U=os.environ["WISTI_PHOTOS"].rstrip("/")+"/"; G=M+"../out/realiste.glb"; os.makedirs(M+"../../prive/source",exist_ok=True); open(M+"../../prive/source/.gdignore","w").close(); TX=4096
 b=open(G,"rb").read(); n=struct.unpack("<I",b[12:16])[0]; J=json.loads(b[20:20+n]); D=b[28+n:]
 T_={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; N_={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}
 def acc(i): a=J["accessors"][i]; v=J["bufferViews"][a["bufferView"]]; k=N_[a["type"]]; return np.frombuffer(D,T_[a["componentType"]],a["count"]*k,v.get("byteOffset",0)+a.get("byteOffset",0)).reshape(-1,k)
@@ -62,4 +62,4 @@ col*=lisere[:,None]; al=np.clip(s**(1/4)/.08,0,1); al*=1-np.clip((3.42-P[:,2])/.
 im=np.zeros((TX,TX,4)); im[ok,:3]=srgb(np.clip(col,0,1)); im[ok,3]=al
 # déborde un peu autour des îlots pour éviter les coutures
 idx=N.distance_transform_edt(~(ok&(im[...,3]>0)),return_distances=True,return_indices=True); dd,ii=idx; im2=im[ii[0],ii[1]]; im2[...,3]=np.where(ok,im[...,3],np.where(dd<12,im2[...,3],0)); im2[dd>60,:3]=0
-im2[...,:3]*=(im2[...,3:]>0); Image.fromarray((im2*255+.5).astype(np.uint8)).save(M+"../../prive/peau.png"); print("couvert",(al>.5).mean().round(3),"niveau",np.percentile(srgb(col[al>.5]).mean(1)*255,[5,50,95]).round())
+im2[...,:3]*=(im2[...,3:]>0); Image.fromarray((im2*255+.5).astype(np.uint8)).save(M+"../../prive/source/peau.png"); print("couvert",(al>.5).mean().round(3),"niveau",np.percentile(srgb(col[al>.5]).mean(1)*255,[5,50,95]).round())
