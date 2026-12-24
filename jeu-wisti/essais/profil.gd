@@ -24,6 +24,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
+	s.chat._attendu = false  # sans la scène des retrouvailles
+	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	s.regle_qualite(int(_regle("QUALITE", 1)))
 	s._bouton.visible = false

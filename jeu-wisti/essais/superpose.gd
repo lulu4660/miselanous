@@ -6,6 +6,8 @@ extends Node
 func _ready() -> void:
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
+	s.chat._attendu = false  # sans la scène des retrouvailles
+	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	var args := OS.get_cmdline_user_args()
 	var cameras: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))

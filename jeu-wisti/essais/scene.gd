@@ -10,6 +10,8 @@ func _ready() -> void:
 	seed(11)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
+	salon.chat._attendu = false  # sans la scène des retrouvailles
+	salon.chat.place(Vector3.ZERO, 0.35)
 	chat = salon.chat
 	salon.regle_qualite(5)
 	salon._plafond = 6

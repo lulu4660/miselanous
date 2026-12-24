@@ -1,9 +1,11 @@
 shader_type spatial;
-// Moustaches : un ruban toujours tourné vers nous, aux bords lissés. Plus fin qu'un pixel, il s'assombrit au lieu de se casser
-// en pointillés. Il est dessiné avec les objets pleins : sinon, le flou du fond l'efface. NORMAL = sens du poil, UV = (bord, avancée), UV2 = (demi-largeur en mm, blancheur).
+// Moustaches, sourcils et poils clairs des oreilles : un ruban toujours tourné vers nous, aux bords lissés. Plus fin qu'un pixel, il s'efface
+// au lieu de se casser en pointillés. Il est dessiné avec les objets pleins : sinon, le flou du fond l'efface.
+// NORMAL = sens du poil, UV = (bord, avancée), UV2 = (demi-largeur en mm, blancheur).
+// Sur ses photos : des fils gris argent, sombres à la racine, clairs seulement là où la lumière les prend.
 render_mode cull_disabled, shadows_disabled, alpha_to_coverage, ambient_light_disabled, specular_disabled;
 #include "res://shaders/chat_peint.gdshaderinc"
-uniform vec3 couleur = vec3(0.88, 0.85, 0.80);
+uniform vec3 couleur = vec3(0.064, 0.061, 0.060);
 varying float v_plein;
 varying float v_clair;
 varying float v_bord; // part du ruban occupée par le fondu des bords
@@ -12,8 +14,7 @@ void vertex() {
 	vec3 oeil = (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * mat3(MODEL_MATRIX); // le chat n'est jamais agrandi : pas besoin d'inverser
 	vec3 vers = oeil - VERTEX;
 	float px = 2.0 * length(vers) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float sourcil = smoothstep(0.004, 0.016, VERTEX.y - 0.3946); // au-dessus des yeux, des poils bien plus fins
-	float demi = max(UV2.x * 0.0017, 0.00006) * mix(1.0, 0.50, sourcil);
+	float demi = max(UV2.x * 0.00090, 0.00004);
 	float large = max(demi, px * 0.5) + px * 0.5; // un pixel de fondu de chaque côté
 	v_bord = px / large;
 	v_plein = clamp(demi * 2.0 / px, 0.0, 1.0);
@@ -30,13 +31,13 @@ void vertex() {
 }
 void fragment() {
 	float d = 1.0 - abs(UV.x * 2.0 - 1.0);
-	ALPHA = clamp(d / max(v_bord, 0.001), 0.0, 1.0) * mix(0.14, 1.0, v_plein * v_clair) * (1.0 - smoothstep(0.88, 1.0, UV.y));
+	ALPHA = clamp(d / max(v_bord, 0.001), 0.0, 1.0) * mix(0.26, 1.0, v_plein) * (1.0 - smoothstep(0.70, 1.0, UV.y));
 	ALPHA_SCISSOR_THRESHOLD = 0.10;
-	vec3 c = couleur * mix(0.35, 1.0, smoothstep(0.0, 0.18, UV.y)) * mix(0.55, 1.0, v_clair); // plus sombre à la racine, dans le poil
+	vec3 c = couleur * mix(0.12, 1.0, smoothstep(0.0, 0.30, UV.y)) * mix(0.35, 1.0, v_clair); // sombre à la racine, dans le poil
 	ALBEDO = c;
-	EMISSION = c * (0.12 + clarte(vec3(0.0, 0.6, 0.4)));
+	EMISSION = c * clarte(vec3(0.0, 0.6, 0.4));
 }
 void light() {
 	float tl = dot(v_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.7 * ATTENUATION * v_feuille * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.9 * ATTENUATION * v_feuille * LIGHT_COLOR / PI;
 }

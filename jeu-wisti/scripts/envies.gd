@@ -55,6 +55,46 @@ static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
 	return suite
 
 
+## Il te retrouve, comme dans sa vidéo : il roucoule, vient à ta rencontre la queue dressée, passe
+## devant toi le dos rond et le poil hérissé, repasse dans l'autre sens, puis s'assoit et se lave.
+static func retrouvailles(chat: Chat) -> Array[Dictionary]:
+	# la caméra le suivra : de là-bas, tu seras du même côté que maintenant
+	var toi := chat.camera.global_basis.z if chat.camera else Vector3(0, 0, 1)
+	var face := atan2(toi.x, toi.z)
+	var devant := chat.lieux.accessible(Vector3(0, 0, 0.30) + Vector3(toi.x, 0, toi.z) * 0.10)
+	var sens := 1.0 if Chat._cap(chat.position, devant) > face else -1.0
+	var travers := Vector3(cos(face), 0, -sin(face)) * sens
+	var retour := chat.lieux.accessible(devant - travers * 0.30)
+	var arrive := campe(randf_range(3.0, 4.0))
+	arrive.merge({emoi = 1.0, voix = "claire"})
+	var repasse := campe(randf_range(2.6, 3.4))
+	repasse.merge({emoi = 1.0, voix = "douce"})
+	return [
+		{fais = "reste", dure = 0.9, voix = "douce"},
+		{
+			fais = "va",
+			vers = devant,
+			allure = 0.95,
+			cap = face + 1.15 * sens,
+			queue = 1.0,
+			emoi = 0.6
+		},
+		arrive,
+		{
+			fais = "va",
+			vers = retour,
+			allure = 0.5,
+			cap = face - 1.1 * sens,
+			queue = 1.0,
+			emoi = 0.8
+		},
+		repasse,
+		pose("assis", 1.3, randf_range(1.6, 2.6)),
+		pose("soin", 1.25, randf_range(7, 11)),
+		pose("assis", 1.15, randf_range(3, 5)),
+	]
+
+
 ## Tout ce qu'il fait en allant quelque part : le trajet, puis ce qui l'intéresse là-bas.
 static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 	var l: Dictionary = Lieux.ENDROITS[lieu]

@@ -13,6 +13,8 @@ func _ready() -> void:
 	seed(7)
 	RenderingServer.render_loop_enabled = false
 	add_child(s)
+	s.chat._attendu = false  # sans la scène des retrouvailles
+	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	s.regle_qualite(int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 3)
 	s._bouton.visible = false

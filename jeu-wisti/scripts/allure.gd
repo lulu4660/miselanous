@@ -190,6 +190,25 @@ const QUEUE_HAUTE: Array[Vector3] = [
 	Vector3(0, 0.84, 0.54),
 	Vector3(0, 0.38, 0.92),
 ]
+## Quand il te retrouve : toute droite, puis le bout qui se plie vers l'avant.
+const QUEUE_CROCHET: Array[Vector3] = [
+	Vector3(0, 0.88, -0.47),
+	Vector3(0, 0.98, -0.20),
+	Vector3(0, 1.0, -0.04),
+	Vector3(0, 0.99, 0.10),
+	Vector3(0, 0.91, 0.41),
+	Vector3(0, 0.60, 0.80),
+	Vector3(0, 0.05, 1.0),
+]
+## Le gros dos, relevé sur sa vidéo : ce qui s'ajoute à sa posture (quel angle, combien de degrés).
+const GROS_DOS: Array[Vector2] = [
+	Vector2(Corps.B, -2.0),
+	Vector2(Corps.SP, 3.0),
+	Vector2(Corps.SP + 1, -3.0),
+	Vector2(Corps.SP + 2, -9.0),
+	Vector2(Corps.SP + 3, 7.0),
+	Vector2(Corps.COU, 5.0),
+]
 ## Assis, il la laisse souvent toute droite derrière lui, posée par terre, le bout qui se relève.
 const QUEUE_DERRIERE: Array[Vector3] = [
 	Vector3(0.02, -0.55, -0.83),
@@ -247,6 +266,7 @@ var v := PackedVector3Array()
 var phase := 0.0
 var effort := 0.0  ## 0 calme, 1 il court
 var affut := 0.0  ## 1 : il avance ventre à terre
+var dos_rond := 0.0  ## 1 : tout content de te retrouver, il fait le gros dos
 var queue_haute := 0.0  ## 1 : la queue dressée, le bout recourbé : il est content de te voir
 var tout_droit := false  ## la voie est libre devant lui : assis, il peut partir comme ça
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
@@ -312,6 +332,7 @@ var _queue_monde := PackedVector3Array()  ## bout de chaque anneau de la queue, 
 var _colonne := 1.0  ## 1 : pattes avant bien droites vues de face ; 0 pendant un saut
 var _souple := Souple.new()
 var _halte := 0.0  ## il s'arrête un instant en chemin (s)
+var _centre := 0.0  ## 1 : la place du corps est celle de son milieu
 var _suspend := 0.0  ## 1 : une patte avant reste en l'air pendant la halte
 var _laquelle := 0
 var _avec_patte := false
@@ -374,6 +395,7 @@ func pose_net(posture: String, ou := Vector3.ZERO, vers := 0.0) -> void:
 	_epaules = Vector4.ZERO
 	_halte = 0.0
 	_suspend = 0.0
+	_centre = 0.0
 	_tete = Vector3.ZERO
 	_port_tete = 0.0
 	_souple.remet()
@@ -771,6 +793,15 @@ func _vise(t: float) -> void:
 			haut[i] = bas[i].lerp(haut[i], smoothstep(0.0, 1.0, _queue_haute))
 		_deplie(haut, _but_v)
 	gestes.installe(nom, _but_f, _but_v)
+	if dos_rond > 0.001 and nom in ["campe", "marche", "debout"]:
+		var k := dos_rond * (1.0 if nom == "campe" else 0.4)
+		for i in GROS_DOS.size():
+			_but_f[GROS_DOS[i].x] += GROS_DOS[i].y * k
+		_but_v[Corps.BP] += Vector3(0, 0.020, 0.022) * k
+		if nom == "campe":
+			_pointe_des_pieds(k)
+			for i in 7:  # la queue droite comme un i, le bout en crochet vers l'avant
+				_but_v[Corps.QUEUE + i] = _but_v[Corps.QUEUE + i].lerp(QUEUE_CROCHET[i], 0.85 * k)
 	if _suspend > 0.0 and nom in ["marche", "debout"]:
 		var k := smoothstep(0.0, 1.0, _suspend)
 		var c := Corps.COTE * _laquelle
@@ -835,6 +866,21 @@ func _vise(t: float) -> void:
 	if gestes.queue_derriere and nom in ["assis", "toilette", "patte"]:
 		for i in 7:
 			_but_v[Corps.QUEUE + i] = QUEUE_DERRIERE[i]
+
+
+## Les pattes tendues, presque sur la pointe des pieds : le talon et le poignet montent, les doigts
+## restent à plat par terre.
+func _pointe_des_pieds(k: float) -> void:
+	for c: int in [0, Corps.COTE]:
+		var pied := _but_v[c + Corps.JARRET] - _but_v[c + Corps.PIED]
+		_but_v[c + Corps.PIED].y += 0.007 * k
+		_but_v[c + Corps.JARRET] = _but_v[c + Corps.PIED] + Corps.leve(-9.0 * k) * pied
+		_but_v[c + Corps.PAUME].y += 0.006 * k
+		_but_v[c + Corps.METAP] = Corps.leve(-9.0 * k) * _but_v[c + Corps.METAP]
+		var ligne := Corps.LIGNE + 2 + (3 if c > 0 else 0)
+		_but_v[ligne] = Corps.leve(-9.0 * k) * _but_v[ligne]
+		for i: int in [Corps.ORTEIL, Corps.ORTEILP, Corps.DOIGT, Corps.DOIGTP]:
+			_but_v[c + i] = Corps.leve(-16.0 * k) * _but_v[c + i]
 
 
 ## La queue ondule : une vague va de la base vers le bout.
@@ -1282,10 +1328,13 @@ func _corps_en_marche(delta: float) -> void:
 		f[Corps.COU] += _souple.tangue * 1.2
 		_flotte()
 	_porte_la_tete(delta)
+	var m := smoothstep(0.0, 1.0, _marche)
+	# en marche, c'est le milieu du corps qui suit le chemin ; quand il s'arrête, cela passe peu à peu
+	var milieu := m * smoothstep(0.4, 1.0, progres) if nom == "marche" else 0.0
+	_centre = move_toward(_centre, milieu, delta * 3.5)
+	f[Corps.CENTRE] = maxf(f[Corps.CENTRE], smoothstep(0.0, 1.0, _centre))
 	if _marche <= 0.0 and absf(_courbe) < 0.001:
 		return
-	var m := smoothstep(0.0, 1.0, _marche)
-	f[Corps.CENTRE] = m * smoothstep(0.4, 1.0, progres)
 	var t := trot()
 	var g := galop()
 	var p := (1.0 - g) * m * smoothstep(0.0, 0.5, vitesse + 0.1 * absf(rotation))

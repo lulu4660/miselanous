@@ -45,6 +45,7 @@ var automatique := true
 var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
 var energie := 0.8
+var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
 
 var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
 var _oeil: Array[ShaderMaterial] = []
@@ -88,6 +89,9 @@ var _bouche: Gueule
 var _ouverte := -1.0  ## la forme de la mâchoire, déjà donnée à la peau
 var _t_voix := 14.0  ## avant son prochain miaulement
 var _dernier_cri := ""
+var _attendu := false  ## tu viens de revenir : il va venir te voir
+var _emoi := 0.0
+var _t_emoi := 0.0
 
 
 func _ready() -> void:
@@ -203,6 +207,11 @@ func _process(delta: float) -> void:
 	excitation = move_toward(excitation, 0.0, delta * 0.05)
 	_repos_patte -= delta
 	_rampe = 0.0
+	# le poil se dresse vite, et ne se recouche que peu à peu
+	_t_emoi -= delta
+	var emu := _emoi if _t_emoi > 0.0 else 0.0
+	joie = move_toward(joie, emu, delta * (0.9 if emu > joie else 0.18))
+	allure.dos_rond = smoothstep(0.0, 1.0, joie)
 	if automatique:
 		_decide(delta)
 	allure.affut = move_toward(allure.affut, _rampe, delta * 2.2)
@@ -317,6 +326,8 @@ func _decide(delta: float) -> void:
 				oublie()
 				_chasse(delta)
 				return
+	elif _attendu and allure.saut <= 0.0:
+		_accueille()
 	elif _caresse > 0.3 and allure.saut <= 0.0 and etage == Lieux.SOL:
 		_cajole()
 		return
@@ -453,6 +464,30 @@ func appelle(ou: int, point: Vector3) -> void:
 		_plan.append_array(Envies.vers(self, "fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
 
 
+## Tu reviens après un moment : il ne t'a pas vu depuis longtemps, et il est tout content.
+## ouverture : le jeu s'ouvre, il regardait par la fenêtre.
+func retrouve(ouverture := false) -> void:
+	if ouverture:
+		oublie()
+		etat = "assis"
+		etage = Lieux.SOL
+		place(Vector3(-0.62, 0, -0.92), 2.75)
+	_attendu = true
+
+
+func _accueille() -> void:
+	_attendu = false
+	oublie()
+	if etage != Lieux.SOL:
+		_descend()
+	energie = maxf(energie, 0.75)
+	endroit = ""
+	_dernier = "toi"
+	_regard_libre = Vector3.INF
+	_t_regard = 6.0
+	_plan.append_array(Envies.retrouvailles(self))
+
+
 # ---------------------------------------------------------------- actions
 
 
@@ -471,6 +506,11 @@ func _commence() -> void:
 		_descend()
 		_plan.append_array(suite)
 		_etape = {fais = "reste", dure = 0.0}
+	if _etape.has("emoi"):
+		_emoi = _etape.emoi
+		_t_emoi = _etape.get("dure", 12.0) + 1.0
+	if _etape.has("voix"):
+		miaule(_etape.voix == "douce")
 	if _etape.fais == "pose":
 		va(_etape.nom, _etape.fondu)
 		if _etape.has("geste"):
@@ -795,7 +835,7 @@ func _visage(delta: float) -> void:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = smoothstep(0.0, 1.0, maxf(0.0, 1.0 - absf(_cligne - 0.12) / 0.12))
 	# pupilles : larges dans la pénombre, toutes rondes quand il joue
-	var pu := 0.62 + 0.38 * clampf(excitation, 0, 1) + 0.18 * plaisir + 0.03 * sin(_t * 1.7)
+	var pu := 0.36 + 0.58 * clampf(excitation, 0, 1) + 0.16 * plaisir + 0.03 * sin(_t * 1.7)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
 		var k := int(o.get_shader_parameter("tache"))
@@ -819,6 +859,7 @@ func _visage(delta: float) -> void:
 	var croupe := squelette.global_transform.basis * Vector3(0, -0.018, -0.006)
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	var soleil := Lumieres.au_soleil(crane)
+	_robe[1].set_shader_parameter("crete", joie)
 	for m in _robe:
 		m.set_shader_parameter("soleil_tete", soleil)
 		m.set_shader_parameter("souffle", souffle)

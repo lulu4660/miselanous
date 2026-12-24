@@ -2,11 +2,12 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.14.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi.
+État : version 0.15.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi.
 
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
 - **Jouer** : bouton « Plumeau », puis bouger le doigt : il guette, rampe et bondit.
+- **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
 
 | Dossier | Contenu |
@@ -15,7 +16,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
 | `decor/` | le salon : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
 | `polices/` | deux écritures à la main, licence OFL |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` les mèches, `9_dessin.py` le chat dessiné (grands yeux, coups de pinceau, robe repeinte), `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` les mèches, `9_dessin.py` le chat dessiné (coups de pinceau, robe repeinte, oreilles à sa forme, crête qui se dresse), `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
 | `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
 | `atelier/src/decoupe.npz`, `atelier/src/mi_assis.npz` | la découpe de la peau, figée pour que le pelage tombe toujours au même endroit ; les os à mi-chemin entre debout et assis |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
@@ -26,7 +27,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
 | `atelier/piece/` | refait le salon : `./piece.sh` (une demi-heure). `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout |
 | `atelier/interface.py` | peint les boutons et l'icône |
-| `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` |
+| `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
 | `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |

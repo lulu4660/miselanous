@@ -34,20 +34,20 @@ float dans_pupille(vec2 p, float marge) {
 	return e;
 }
 
-// jaune citron, vert au bord : ses vraies couleurs, posées en touches qui rayonnent depuis la pupille
+// Or pâle, à peine vert près de la pupille : ses vrais iris, relevés sur ses photos ; les touches rayonnent depuis la pupille.
 vec3 couleur_iris(vec2 p) {
 	float r = length(p);
 	float a = atan(p.y, p.x) / TAU;
 	vec3 k = textureLod(coup, vec2(r * 0.16, a * 2.0), 1.0).rgb;
-	float t = clamp(r / 0.80 + (k.r - 0.5) * 0.22, 0.0, 1.0);
-	vec3 c = mix(vec3(0.62, 0.50, 0.07), vec3(0.74, 0.70, 0.10), smoothstep(0.25, 0.50, t));
-	c = mix(c, vec3(0.34, 0.47, 0.09), smoothstep(0.55, 0.92, t));
+	float t = clamp(r / 0.80 + (k.r - 0.5) * 0.18, 0.0, 1.0);
+	vec3 c = mix(vec3(0.42, 0.43, 0.13), vec3(0.60, 0.49, 0.150), smoothstep(0.18, 0.50, t));
+	c = mix(c, vec3(0.47, 0.36, 0.090), smoothstep(0.62, 0.98, t));
 	vec3 vrai = texture(iris_photo, vec2(clamp(0.5 - p.x * 0.5, 0.005, 0.995) * 0.5 + 0.5 * tache, 0.5 - p.y * 0.5)).rgb;
-	float clarte_vraie = dot(vrai, vec3(0.35, 0.5, 0.15)) / 0.30;
-	c *= mix(1.0, clamp(clarte_vraie, 0.55, 1.35), 0.55 * photo);
-	float o = smoothstep(0.17, 0.09, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (k.g - 0.5) * 0.09);
-	c = mix(c, vec3(0.46, 0.20, 0.04), o * tache * 0.75);
-	return c * (0.86 + 0.28 * k.b);
+	c = mix(c, vrai * vec3(0.93, 0.97, 0.98), 0.75 * photo);
+	float o = smoothstep(0.15, 0.08, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (k.g - 0.5) * 0.09);
+	c = mix(c, vec3(0.40, 0.19, 0.045), o * tache * 0.70);
+	float fibre = textureLod(coup, vec2(r * 0.07, a * 5.0), 0.0).b - 0.5; // de fins rayons, comme sur ses photos
+	return c * (0.92 + 0.16 * k.b + 0.62 * fibre * smoothstep(0.15, 0.45, r));
 }
 
 void vertex() {
@@ -96,9 +96,9 @@ void fragment() {
 	float creux = 0.42 * smoothstep(0.18, 0.40, r) * (1.0 - smoothstep(0.55, 0.85, r));
 	v_nl = normalize(vec3(-pente + normalize(p + 1e-4) * creux * 0.6, 1.0));
 	c *= mix(0.55, 1.0, smoothstep(1.0, 1.35, e)); // bord de la pupille plus sombre
-	c *= mix(0.62, 1.30, smoothstep(0.45, -0.60, p.y)); // sombre sous la paupière, lumineux en bas
-	c *= mix(vec3(1.0), vec3(0.10, 0.10, 0.07), smoothstep(BORD - 0.13, BORD - 0.01, r)); // un cerne sombre dessine l'iris
-	c = mix(c, vec3(0.012, 0.009, 0.007), smoothstep(BORD, BORD + 0.10, r));
+	c *= mix(0.66, 1.18, smoothstep(0.50, -0.55, p.y)); // sombre sous la paupière, lumineux en bas
+	c *= mix(vec3(1.0), vec3(0.34, 0.30, 0.22), smoothstep(BORD - 0.09, BORD + 0.03, r)); // l'iris s'assombrit à peine au bord
+	c = mix(c, vec3(0.012, 0.009, 0.007), smoothstep(BORD + 0.03, BORD + 0.12, r));
 	vec3 fond = vec3(0.0030, 0.0030, 0.0065);
 	c = mix(c, fond, trou);
 	c = mix(c, vec3(0.040, 0.022, 0.010), tranche * 0.85);
@@ -126,14 +126,15 @@ void fragment() {
 	SPECULAR = 0.0;
 	vec3 devant = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	vec3 jour = clarte(normalize(devant + vec3(0.0, 0.4, 0.0)));
-	EMISSION = c * (0.26 + jour * 1.15) * v_ombre;
-	// deux éclats, comme un dessinateur les pose : la fenêtre en grand, son écho en petit. Ils glissent sur la cornée, pas avec l'iris.
+	EMISSION = c * (0.15 + jour * 0.80) * v_ombre;
+	// la fenêtre se reflète en haut de l'œil : une tache de ciel, douce, coupé par la paupière. Il glisse sur la cornée, pas avec l'iris.
 	vec3 rv = reflect(-VIEW, v_nc);
-	float grand = smoothstep(0.925, 0.940, dot(rv, normalize(vec3(-0.50, 0.62, 0.78))) + 0.004 * (textureLod(coup, s.xy * 0.4, 1.0).b - 0.5));
-	float petit = smoothstep(0.984, 0.990, dot(rv, normalize(vec3(0.52, -0.50, 0.80))));
+	vec3 vers = normalize(vec3(-0.40, 0.60, 0.80));
+	vec3 cx = normalize(cross(vec3(0.0, 1.0, 0.0), vers));
+	vec2 w = vec2(dot(rv, cx), dot(rv, cross(vers, cx))) + 0.03 * (textureLod(coup, s.xy * 0.4, 1.0).rg - 0.5);
+	float carreau = smoothstep(1.0, 0.40, length(w / vec2(0.40, 0.47))) * step(0.0, dot(rv, vers));
 	float ouvert = smoothstep(0.02, 0.10, bord_haut) * smoothstep(0.0, 0.05, bord_bas) * (1.0 - coin);
-	EMISSION = mix(EMISSION, vec3(1.05, 1.02, 0.95) * (0.55 + jour), grand * ouvert * 0.96);
-	EMISSION += vec3(0.80, 0.88, 1.0) * petit * ouvert * 0.42;
+	EMISSION = mix(EMISSION, vec3(0.74, 0.87, 1.0) * (0.34 + jour * 0.62), carreau * ouvert * mix(0.50, 0.68, trou));
 	// filet de larme sur la paupière du bas
 	EMISSION += jour * 0.35 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
 }

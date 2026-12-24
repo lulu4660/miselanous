@@ -11,6 +11,8 @@ func _ready() -> void:
 	seed(4)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
+	salon.chat._attendu = false  # sans la scène des retrouvailles
+	salon.chat.place(Vector3.ZERO, 0.35)
 	chat = salon.chat
 	await _attend(1.0)
 	_verifie("%d postures" % Poses.TOUTES.size(), Poses.TOUTES.size() >= 14)
@@ -21,6 +23,7 @@ func _ready() -> void:
 	await _jeu()
 	await _vie_libre()
 	_formes("après une vie de chat")
+	await _retrouvailles()
 	_sauvegarde()
 	print("ECHECS ", echecs)
 	get_tree().quit(echecs)
@@ -140,6 +143,20 @@ func _attend_que(ok: Callable, secondes: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return false
+
+
+## Quand on revient, il fait le gros dos, le poil dressé, puis tout se calme.
+func _retrouvailles() -> void:
+	chat.plaisir = 0.0
+	chat.retrouve(true)
+	var emu := func() -> bool: return chat.etat == "campe" and chat.joie > 0.95
+	_verifie("il nous retrouve, le dos rond", await _attend_que(emu, 15.0))
+	_verifie("sa crête se dresse", chat._robe[1].get_shader_parameter("crete") > 0.95)
+	var assis := func() -> bool: return chat.etat == "assis"
+	_verifie("puis il s'assoit", await _attend_que(assis, 20.0))
+	_verifie("sa crête retombe", await _attend_que(func() -> bool: return chat.joie == 0.0, 12.0))
+	salon._sauve()
+	_verifie("pas de fête s'il vient de nous voir", not salon._charge())
 
 
 func _appel() -> void:

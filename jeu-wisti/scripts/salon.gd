@@ -2,6 +2,7 @@ extends Node3D
 ## La pièce de Wisti : décor, lumière, caméra et gestes du joueur.
 
 const CHEMIN := "user://wisti.cfg"
+const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
 ## Du téléphone modeste au plus puissant :
 ## largeur de l'image 3D, anticrénelage.
 const ETAGES: Array[Vector2i] = [
@@ -63,6 +64,7 @@ var _vit_large := Vector3.ZERO
 var _large := 0.0  ## elle prend un peu de recul quand il se déplace
 var _endroit := ""
 var _marque: MeshInstance3D
+var _parti := 0.0  ## quand tu es sorti du jeu
 
 
 func _ready() -> void:
@@ -85,7 +87,8 @@ func _ready() -> void:
 	_interface()
 	_menu = Menu.new()
 	add_child(_menu)
-	_charge()
+	if _charge():
+		chat.retrouve(true)
 	_menu.change.connect(_sauve)
 	regle_qualite(_finesse)
 	_place_camera(1.0)
@@ -100,21 +103,34 @@ func _notification(quoi: int) -> void:
 			NOTIFICATION_WM_GO_BACK_REQUEST,
 		]
 	):
+		_parti = Time.get_unix_time_from_system()
 		_sauve()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		_essais = 0
 		_t_images = 0.0
 		_images = 0
+		if _parti > 0.0 and _absence(_parti) and chat:
+			chat.retrouve()
+		_parti = 0.0
 
 
-func _charge() -> void:
+## Tu n'es pas venu depuis un moment (ou jamais ; ou l'horloge a changé).
+static func _absence(depuis: float) -> bool:
+	return absf(Time.get_unix_time_from_system() - depuis) > ABSENCE
+
+
+## Vrai si tu lui as manqué.
+func _charge() -> bool:
 	var f := ConfigFile.new()
+	var vu := 0.0
 	if f.load(CHEMIN) == OK:
+		vu = float(f.get_value("wisti", "vu", 0.0))
 		chat.affection = clampf(float(f.get_value("wisti", "affection", 0.0)), 0.0, 100.0)
 		_menu.son = bool(f.get_value("reglages", "son", true))
 		_menu.vibrations = bool(f.get_value("reglages", "vibrations", true))
 		_menu.applique()
 		_finesse = clampi(int(f.get_value("reglages", "nettete", 4)), 0, ETAGES.size() - 1)
+	return _absence(vu)
 
 
 func _sauve() -> void:
@@ -122,6 +138,7 @@ func _sauve() -> void:
 		return
 	var f := ConfigFile.new()
 	f.set_value("wisti", "affection", chat.affection)
+	f.set_value("wisti", "vu", Time.get_unix_time_from_system())
 	f.set_value("reglages", "son", _menu.son)
 	f.set_value("reglages", "vibrations", _menu.vibrations)
 	f.set_value("reglages", "nettete", _finesse)
@@ -443,7 +460,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_vise = but
 		_vit_vise = Vector3.ZERO
 	_recul = lerpf(_recul, _recul_voulu, k)
-	var veut := maxf(_pour_tout_voir(tete + avant * 0.09, croupe - avant * 0.07) - _recul, 0.0)
+	var veut := maxf(_pour_tout_voir(tete + avant * 0.135, croupe - avant * 0.07) - _recul, 0.0)
 	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
 		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
 	veut *= 1.0 - pres * float(chat.etat not in Allure.DEBOUTS)

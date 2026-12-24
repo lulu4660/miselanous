@@ -7,6 +7,8 @@ func _ready() -> void:
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	RenderingServer.render_loop_enabled = false
 	add_child(s)
+	s.chat._attendu = false  # sans la scène des retrouvailles
+	s.chat.place(Vector3.ZERO, 0.35)
 	s.set_process(false)
 	var niveau := OS.get_environment("QUALITE")
 	s.regle_qualite(int(niveau) if niveau != "" else 6)

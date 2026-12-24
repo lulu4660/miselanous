@@ -20,8 +20,8 @@ vec3 clarte(vec3 n) {
 	return max(vec3(dot(v_sr.xyz, n) + v_sr.w, dot(v_sv.xyz, n) + v_sv.w, dot(v_sb.xyz, n) + v_sb.w), vec3(0.03)) * REBONDS * aide;
 }
 
-const vec3 SOMBRE = vec3(0.0072, 0.0060, 0.0135); // indigo presque noir
-const vec3 BRUN = vec3(0.0250, 0.0180, 0.0215); // son brun, dès qu'il y a du jour
+const vec3 SOMBRE = vec3(0.0066, 0.0058, 0.0086); // noir, à peine bleuté
+const vec3 BRUN = vec3(0.0215, 0.0172, 0.0164); // son brun, dès qu'il y a du jour
 uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.gd)
 
 // Une touche n'est posée que là où il y a assez de lumière pour elle : plus il y en a, plus elles se rejoignent.
@@ -33,13 +33,14 @@ vec3 poil_dans_la_piece(vec3 n, vec3 v, float valeur, vec4 robe) {
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float l = dot(e, vec3(0.3, 0.5, 0.2));
 	vec3 base = mix(SOMBRE, BRUN, clamp(l * 0.9 + (valeur - 0.5) * 0.9, 0.0, 1.0));
-	base = mix(base, robe.rgb * vec3(2.15, 1.88, 2.30) * (0.74 + 0.52 * valeur), robe.a);
+	float lue = dot(robe.rgb, vec3(0.3, 0.5, 0.2)); // ses vrais reflets, un peu appuyés : front et chanfrein lustrés, orbites très noires
+	base = mix(base, robe.rgb * vec3(2.05, 1.92, 1.96) * clamp(lue / 0.0125, 0.30, 2.2) * (0.86 + 0.28 * valeur), robe.a);
 	// le poil couché brille : il renvoie la pièce, surtout là où le corps tourne
 	vec3 r = clarte(normalize(reflect(-v, n) + n * 0.35));
 	float fuite = pow(1.0 - nv, 2.2);
 	float dose = clamp(dot(r, vec3(0.3, 0.5, 0.2)) * (0.34 + 0.95 * fuite), 0.0, 1.0);
-	vec3 lustre = r * mix(vec3(0.0190, 0.0155, 0.0260), vec3(0.066, 0.052, 0.074), fuite) * touche(dose, 1.0 - valeur);
-	return e * base * 1.05 + lustre;
+	vec3 lustre = r * mix(vec3(0.0200, 0.0180, 0.0205), vec3(0.062, 0.054, 0.060), fuite) * touche(dose, 1.0 - valeur);
+	return (e * base * 1.05 + lustre) * mix(1.0, 0.42, smoothstep(0.05, -0.75, n.y)); // le dessous du menton et du ventre reste noir
 }
 
 // Le soleil sur lui. nl : face au soleil ; rend la lumière à ajouter.
@@ -50,8 +51,8 @@ vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float valeur, vec3 robe, flo
 	float th = dot(t, normalize(l + v));
 	c += vec3(0.046, 0.032, 0.026) * pow(max(0.0, 1.0 - th * th), 22.0) * pris * touche(valeur, 0.55) * (1.0 - 0.5 * part);
 	// à contre-jour, le bord de son corps s'allume
-	float bord = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.2) * smoothstep(0.35, -0.75, dot(v, l)) * 1.25;
-	c += vec3(0.80, 0.60, 0.44) * bord * smoothstep(-0.30, 0.15, nl) * (0.55 + 0.9 * valeur);
+	float bord = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * smoothstep(0.35, -0.75, dot(v, l)) * mix(0.60, 0.40, part);
+	c += vec3(0.72, 0.58, 0.46) * bord * smoothstep(-0.30, 0.15, nl) * (0.55 + 0.9 * valeur);
 	return c;
 }
 
@@ -62,6 +63,13 @@ float sous_la_tete(vec3 monde) {
 	float l = length(d) + 0.0001;
 	float q = tete_monde.w / l;
 	return 1.0 - clamp(d.y / l * 1.25, 0.0, 1.0) * clamp(q * q, 0.0, 1.0) * 0.70;
+}
+
+// Son cou, juste sous les joues et derrière elles : noir comme elles, pour que la tête s'y fonde sans ligne nette.
+float col(vec3 monde) {
+	vec3 d = tete_monde.xyz - monde;
+	float l = length(d) + 0.0001;
+	return 1.0 - 0.62 * smoothstep(-0.25, 0.45, d.y / l) * smoothstep(0.062, 0.088, l) * (1.0 - smoothstep(0.095, 0.175, l));
 }
 
 // Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).

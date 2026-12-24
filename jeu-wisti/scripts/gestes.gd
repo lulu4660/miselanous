@@ -22,6 +22,7 @@ var _debut := 0.0
 var _dure := 1.0
 var _sens := 1.0
 var _prochain := 4.0
+var _lacher := -1.0  ## 1 -> 0 : il abandonne son geste en douceur, jamais d'un coup
 var _voix := 0.0  ## temps qu'il reste à miauler
 var _voix_dure := 0.5
 var _pattes: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]  ## où il repose ses pattes avant
@@ -40,13 +41,19 @@ func posture(_quelle: String) -> void:
 	_pattes = [Vector2.ZERO, Vector2.ZERO]
 	_t_patte = randf_range(1.5, 4.0)
 	_soin = {}
-	if _nom != "ebroue":
-		_nom = ""
+	_abandonne()
 	_prochain = _t + randf_range(2.5, 6.0)
+
+
+## Il passe à autre chose : le geste s'éteint en un tiers de seconde.
+func _abandonne() -> void:
+	if _nom not in ["", "ebroue"] and _lacher < 0.0:
+		_lacher = 1.0
 
 
 func fait(quoi: String, duree: float) -> void:
 	_nom = quoi
+	_lacher = -1.0
 	_debut = _t
 	_dure = duree
 	_sens = 1.0 if randf() < 0.5 else -1.0
@@ -101,9 +108,11 @@ func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array,
 	if calme:
 		_repose_une_patte(nom, dt)
 		_au_hasard(nom)
-	elif _nom != "" and _nom != "ebroue":
-		_nom = ""
-	if _nom != "":
+	else:
+		_abandonne()
+	if _lacher >= 0.0:
+		_eteint(f, v, dt)
+	elif _nom != "":
 		_joue_geste(f, v)
 	if _voix > 0.0:
 		_miaule(f, dt)
@@ -146,6 +155,22 @@ func _au_hasard(nom: String) -> void:
 				fait("penche", randf_range(1.2, 2.6))
 			elif r < 0.60:
 				fait("babines", 0.75)
+
+
+func _eteint(f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
+	_lacher -= dt / 0.35
+	if _lacher <= 0.0:
+		_nom = ""
+		_lacher = -1.0
+		return
+	var f0 := f.duplicate()
+	var v0 := v.duplicate()
+	_joue_geste(f, v)
+	var k := smoothstep(0.0, 1.0, _lacher)
+	for i in f.size():
+		f[i] = lerpf(f0[i], f[i], k)
+	for i in v.size():
+		v[i] = v0[i].lerp(v[i], k)
 
 
 func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:

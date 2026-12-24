@@ -11,6 +11,8 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
+	salon.chat._attendu = false  # sans la scène des retrouvailles
+	salon.chat.place(Vector3.ZERO, 0.35)
 	salon.chat.automatique = false  # immobile, pour comparer deux versions
 	await _images(2)
 	var essais := {}
