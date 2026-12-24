@@ -15,6 +15,7 @@ var oreille := 0.0  ## l'oreille droite, couchée par la patte
 var queue_derriere := false  ## assis, la queue droite derrière lui plutôt qu'autour des pattes
 var prevu := {}  ## un geste voulu, dès qu'il est installé : {quoi, dure, sens}
 var ebroue := 0.0  ## les deux oreilles claquent quand il secoue la tête
+var serre := 0.0  ## la gueule tient ou mordille quelque chose
 var boit := false  ## au bol : il lape, sinon il croque
 
 var _t := 0.0
@@ -117,6 +118,7 @@ func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array,
 		_joue_geste(f, v)
 	if _voix > 0.0:
 		_miaule(f, dt)
+	gueule = maxf(gueule, serre)
 	_bouge_la_queue(nom, v)
 
 

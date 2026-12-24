@@ -20,7 +20,7 @@ func _ready() -> void:
 	# des parties indépendantes, pour les lancer en même temps : « -- caresses » par exemple
 	var quoi := OS.get_cmdline_user_args()
 	if quoi.is_empty():
-		quoi = ["pages", "caresses", "appel", "jeu", "pattes", "vie"]
+		quoi = ["pages", "caresses", "appel", "jeu", "porter", "pattes", "vie"]
 	for q in quoi:
 		salon.ui._mots.passe()
 		match q:
@@ -40,6 +40,9 @@ func _ready() -> void:
 				await _jeu()
 				await _balle()
 				await _repas()
+			"porter":
+				await _va_le_voir()
+				await _porter()
 			"pattes":
 				await _va_le_voir()
 				await _poignets()
@@ -225,7 +228,16 @@ func _jeu() -> void:
 	_appuie(c, false)
 	print("      états en jouant : ", vus.keys())
 	_verifie("il guette et bondit", vus.has("tapi") and vus.has("saut"))
-	_verifie("il attrape le plumeau", vus.has("patte"))
+	print(
+		"      ",
+		chat.jeu.coups,
+		" coups de patte, ",
+		chat.jeu.prises,
+		" prises, ",
+		chat.jeu.vus.keys()
+	)
+	_verifie("il le touche de la patte et l'attrape", chat.jeu.coups + chat.jeu.prises > 2)
+	_verifie("il se dresse pour l'attraper", vus.has("dresse"))
 	_verifie("ses pupilles s'arrondissent", chat._pupille > 0.7)
 	salon.range_objet()
 	_verifie("plumeau rangé", chat.plumeau == Vector3.INF)
@@ -488,7 +500,77 @@ func _balle() -> void:
 	_verifie("elle part", bouge > 0.25)
 	_verifie("elle reste dans la pièce", not dehors)
 	_verifie("il lui court après", court)
+	print(
+		"      ",
+		chat.jeu.coups,
+		" coups de patte, ",
+		chat.jeu.prises,
+		" prises, ",
+		chat.jeu.vus.keys()
+	)
+	_verifie("il joue vraiment avec", chat.jeu.vus.size() >= 5 and chat.jeu.prises > 0)
 	salon.range_objet()
+	await _attend(1.0)
+	_verifie("rangée, il ne tient plus rien", o.dans == "" and not chat.allure.prise.tient(0))
+
+
+## Le doigt posé sur lui le soulève ; il pend, se blottit, et retombe toujours sur ses pattes.
+func _porter() -> void:
+	var p := chat.porter
+	for but: Array in [
+		[Vector2(0.5, 0.42), 3.6, Lieux.SOL],
+		[Vector2(0.90, 0.38), 2.0, Lieux.FAUTEUIL],
+		[Vector2(0.46, 0.22), 2.0, Lieux.BUFFET],
+		[Vector2(0.3, 0.9), 2.0, Lieux.SOL]
+	]:
+		print("   -- ", ["par terre", "sur le fauteuil", "sur le buffet"][but[2]])
+		await _attend_que(p.peut, 4.0)
+		await _attend(1.2)
+		var d := _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
+		_appuie(d, true)
+		await _attend(0.7)
+		_verifie("on l'attrape", p.actif)
+		var vus := {}
+		var bas := INF
+		var ecart := 0.0
+		var saccade := 0.0
+		var hier := p.ici
+		var elan := Vector3.ZERO
+		var vers: Vector2 = salon.ui.depuis_piece(but[0] * salon.ui.cadre.size)
+		var n := int(but[1] * 30.0)
+		for i in n:
+			var q := d.lerp(vers, smoothstep(0.0, 18.0, i))
+			_glisse(q, Vector2.ONE * 4.0)
+			await get_tree().process_frame
+			vus[chat.etat] = true
+			for c: String in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
+				bas = minf(bas, chat._os(c).y)
+			var v := (p.ici - hier) * 30.0
+			hier = p.ici
+			saccade = maxf(saccade, (v - elan).length())
+			elan = v
+			if i == n - 1:
+				var ici: Vector2 = salon.ui.depuis_piece(salon.camera.unproject_position(p.ici))
+				ecart = ici.distance_to(q) / salon.ui.cadre.size.x
+		print(
+			(
+				"      %s, au plus bas %.3f, à %.2f du doigt, saccade %.2f, étage %d"
+				% [vus.keys(), bas, ecart, saccade, p.etage]
+			)
+		)
+		_verifie("ses pattes ne passent pas sous le sol", bas > -0.004)
+		_verifie("au-dessus du bon endroit", p.etage == but[2])
+		if but[1] > 3.0:
+			_verifie("il se blottit", vus.has("blotti"))
+			_verifie("il suit le doigt", ecart < 0.12)
+		_appuie(vers, false)
+		_verifie("on le lâche", not p.actif and not chat.allure.porte)
+		await _attend(1.6)
+		print("      posé : ", chat.etat, " étage ", chat.etage, " à ", chat.position)
+		_verifie("il retombe sur ses pattes", chat.allure.saut <= 0.0 and chat.etage == but[2])
+		var h: float = Lieux.hauteur(chat.etage, chat.position)
+		_verifie("à la bonne hauteur", absf(chat.position.y - h) < 0.03)
+		_verifie("bien droit", chat.modele.transform.is_equal_approx(Transform3D.IDENTITY))
 
 
 ## On pose un bol : il vient, mange, et son ventre se remplit.

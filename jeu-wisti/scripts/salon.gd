@@ -59,6 +59,9 @@ var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _bouge := 0.0  ## de combien il a glissé
+var _t_porter := 0.0  ## avant de montrer comment le porter ; -1 : c'est fait
+var _depart := Vector2.ZERO  ## où il s'est posé
+var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
 var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
 var _vit_vise := Vector3.ZERO
@@ -236,6 +239,7 @@ func _rentre() -> void:
 
 
 func _oublie_les_doigts() -> void:
+	chat.porter.pose()
 	_doigts.clear()
 	_mode = ""
 	_elan = Vector2.ZERO
@@ -320,6 +324,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
+		if _mode == "porte":  # une seule main suffit à le porter
+			if not e.pressed and _doigts.has(e.index):
+				_doigts.clear()
+				_leve(p)
+			return
 		if e.pressed:
 			if not ui.dans_piece(e.position):
 				return
@@ -344,6 +353,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_doigts[e.index] = ui.vers_piece(e.position)
 		_ecran = ui.vers_piece(e.position)
 		_bouge += e.relative.length()
+		_ecart = maxf(_ecart, _depart.distance_to(_ecran))
 		if _mode == "tourne":
 			_t_vue = 0.0
 			var geste := Vector2(-e.relative.x * 0.0032, e.relative.y * 0.0022)
@@ -369,6 +379,10 @@ func _leve(p: Vector2) -> void:
 			ui.avec_wisti()
 	elif _mode == "objet":
 		objets.lache()
+	elif _mode == "porte":
+		chat.porter.pose()
+	if _mode == "porte":
+		_marque.hide()
 	_mode = ""
 	_dernier_point = Vector3.INF
 
@@ -382,6 +396,8 @@ func _debut(p: Vector2) -> void:
 	_ecran = p
 	_appui = 0.0
 	_bouge = 0.0
+	_depart = p
+	_ecart = 0.0
 	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
 	if not ui.avec:
@@ -441,8 +457,23 @@ func _vit(delta: float) -> void:
 
 func _geste(delta: float) -> void:
 	_montre_la_main()
+	_apprend_a_porter(delta)
 	if _mode != "caresse":
 		chat.relache(delta)
+	elif _appui > Porter.DELAI and _ecart < Porter.TENU and chat.porter.peut():
+		_mode = "porte"
+		chat.porter.prend()
+		partie.sait_porter = true
+		_t_vue = 0.0
+		if partie.vibrations:
+			Input.vibrate_handheld(38, 0.4)
+	if _mode == "porte":
+		var de := camera.project_ray_origin(_ecran)
+		chat.porter.suit(_ecran, de, camera.project_ray_normal(_ecran))
+		_montre_ou_il_se_pose()
+		partie.temps_cajole += delta * chat.porter.tendre
+		_vibre_s_il_ronronne(delta)
+		return
 	if _mode == "caresse":
 		var o := camera.project_ray_origin(_ecran)
 		var d := camera.project_ray_normal(_ecran)
@@ -457,13 +488,17 @@ func _geste(delta: float) -> void:
 		partie.temps_cajole += delta
 		if objets.sorti == "brosse" and m.length() > 0.0004:
 			partie.poil = minf(partie.poil + delta * 0.028, 1.0)
-		_t_vibre -= delta
-		if chat.plaisir > 0.18 and _t_vibre < 0.0:
-			_t_vibre = 0.12
-			if partie.vibrations:
-				Input.vibrate_handheld(26, 0.10 + 0.22 * chat.plaisir)
+		_vibre_s_il_ronronne(delta)
 	elif _mode == "objet":
 		objets.suit(camera.project_ray_origin(_ecran), camera.project_ray_normal(_ecran))
+
+
+func _vibre_s_il_ronronne(delta: float) -> void:
+	_t_vibre -= delta
+	if chat.plaisir > 0.18 and _t_vibre < 0.0:
+		_t_vibre = 0.12
+		if partie.vibrations:
+			Input.vibrate_handheld(26, 0.10 + 0.22 * chat.plaisir)
 
 
 ## Ce qui suit le doigt : la main qui caresse, la brosse, ou la main qui tient la balle.
@@ -476,9 +511,47 @@ func _montre_la_main() -> void:
 	ui.outils.montre_main(nom, _ecran)
 
 
+## Une fois, quand tout est calme : comment le prendre dans ses bras.
+func _apprend_a_porter(delta: float) -> void:
+	if partie.sait_porter or _t_porter < 0.0:
+		return
+	if ui.avec and _mode == "" and objets.sorti == "" and chat.porter.peut():
+		_t_porter += delta
+	if _t_porter > 14.0:
+		_t_porter = -1.0
+		ui.bulle("Garde le doigt posé sur Wisti sans bouger : tu le prends dans tes bras.", "poing")
+
+
+## Un anneau, là où il se poserait si tu ouvrais les mains.
+func _montre_ou_il_se_pose() -> void:
+	var haut := chat.porter.hauteur()
+	_marque.visible = haut > 0.08 and chat.porter.tendre < 0.5
+	_marque.position = chat.porter.dessous().ou + Vector3(0, 0.014, 0)
+	_marque.scale = Vector3.ONE * (1.25 + 0.08 * sin(chat._t * 5.0))
+	_marque.transparency = lerpf(0.9, 0.25, smoothstep(0.08, 0.25, haut))
+
+
+## On le porte : la vue recule, et ne tourne que doucement avec la main.
+func _filme_le_porter(k: float, delta: float) -> void:
+	var ici := chat.porter.ici
+	var but := Vector3(ici.x * 0.66, 0.58 + 0.20 * (ici.y - 0.7), chat.porter._fond * 0.45)
+	var pres := smoothstep(0.0, 1.0, chat.porter.tendre)
+	but = but.lerp(Vector3(ici.x, ici.y - 0.06, ici.z), pres)
+	_vise = _glisse(_vise, but, 0.55, delta)
+	_lacet_voulu = lerpf(_lacet_voulu, 0.0, k)
+	_tangage_voulu = lerpf(_tangage_voulu, 0.17, k)
+	_recul = lerpf(_recul, lerpf(2.95, 1.85, pres), k)
+	_large = _glisse(Vector3(_large, 0, 0), Vector3.ZERO, 0.8, delta, true).x
+	_detour = lerpf(_detour, 0.0, k)
+	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * (_recul + _large), _vise)
+
+
 ## La caméra suit Wisti comme quelqu'un qui le filme : elle part et s'arrête en douceur,
 ## et recule juste assez pour le garder en entier dans l'image.
 func _place_camera(k: float, delta := 0.0) -> void:
+	if chat.porter.actif:
+		_filme_le_porter(k, delta)
+		return
 	var haut := 0.255
 	if chat.etat in Chat.COUCHEES:
 		haut = 0.13

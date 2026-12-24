@@ -49,7 +49,6 @@ func _process(d: float) -> void:
 	else:
 		if salon.objets.sorti != "plumeau":
 			salon.sort_objet("plumeau")
-			chat._repos_patte = 1.0
 		var c: Vector2 = salon.ui.cadre.position + salon.ui.cadre.size * 0.5
 		_envoie(
 			c + Vector2(sin(t * 2.6) * 210.0, cos(t * 3.7) * 70.0), 1 if salon._mode == "" else 0

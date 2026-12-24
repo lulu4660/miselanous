@@ -2,23 +2,24 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.18.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.19.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
 - **Ses affaires** : jouets, soins, douceurs, trésors, musique, horloge et livres. On touche une rangée, l'objet arrive dans la pièce.
 - **Sortir** : quatre boutiques, ou la balade.
-- **La balade** : on trace le chemin sur la carte du quartier, puis on le promène soi-même, en harnais et en laisse. Il suit le chemin tout seul ; doigt posé, il va où on le mène ; un toucher l'envoie quelque part, un coup sec vers le bas le rappelle, et on peut le caresser. En route : fontaine, étang, banc, herbe-aux-chats, carton, papillons, oiseaux, feuilles, coin de soleil, et des trésors. Au retour, un carnet raconte la balade. Plus on sort, plus il va loin.
+- **La balade** : on trace le chemin sur la carte du quartier, puis on le promène soi-même, en harnais et en laisse. Il suit le chemin tout seul ; on glisse le pouce n'importe où, et il va de ce côté, d'autant plus vite qu'on s'écarte ; un toucher l'envoie quelque part, un coup sec vers le bas le rappelle, et on peut le caresser. En route : fontaine, étang, banc, herbe-aux-chats, carton, papillons, oiseaux, feuilles, coin de soleil, et des trésors. Au retour, un carnet raconte la balade. Plus on sort, plus il va loin.
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
+- **Le porter** : garder le doigt posé sur lui sans bouger, il se laisse prendre. Il pend, se balance, puis se blottit et ronronne si on ne bouge plus. Lâché, il retombe sur ses pattes : sur le tapis, le fauteuil ou le buffet.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
-- **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe et bondit. La balle se lance, la souris file où on touche.
+- **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe, bondit et s'y accroche. La balle se lance : il la fait rouler d'une patte à l'autre, la bloque, la mord, roule sur le dos avec, et parfois la rapporte. La souris file où on touche.
 - **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
-| `scripts/balade/` | la balade : `promenade.gd` la conduite au doigt et la caméra, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
+| `scripts/balade/` | la balade : `promenade.gd` où il va et la caméra, `manche.gd` le rond sous le pouce qui le guide, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
 | `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ui.gd` les briques communes, une page par fichier |
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
 | `decor/` | le salon, et le quartier dans `decor/quartier/` : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
@@ -31,6 +32,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
 | `essais/traverse.tscn` | la laisse entre-t-elle dans son corps ? relevés lus par `atelier/quartier/traverse.py` (et `tremble.py` : bouge-t-elle sans à-coups ?) |
 | `essais/ecrans.tscn`, `essais/vues.tscn` | images de chaque écran ; une posture sous plusieurs angles, sur fond uni |
+| `essais/jouets.tscn` | le regarde jouer avec la balle, la souris ou le plumeau : son récit, et des images aux moments choisis |
 | `essais/journee.tscn` | filme le vrai jeu avec sa vraie caméra, selon un petit scénario |
 | `essais/profil.tscn` | Wisti sur un tapis roulant, de profil ou de face, pour comparer ses pattes à celles d'un vrai chat |
 | `essais/lisse.tscn` | mesure les à-coups de ses mouvements (sans écran, `--fixed-fps 60`) |
@@ -48,7 +50,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
 godot --headless --fixed-fps 30 --resolution 1080x1920 res://essais/test_jeu.tscn   # doit finir par « ECHECS 0 »
-# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (caresses, appel, jeu, pattes, vie)
+# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (caresses, appel, jeu, porter, pattes, vie)
 godot --headless --fixed-fps 30 res://essais/test_balade.tscn   # la balade ; par morceaux : -- carte   (conduite, rencontres, entiere)
 godot --headless --export-debug apk wisti.apk
 ```

@@ -20,6 +20,8 @@ var affaires := {plumeau = 1, balle = 1, brosse = 1, eau = 1, croquettes = 3, fr
 var tresors := {}
 var son := true
 var vibrations := true
+var sait_guider := false  ## on lui a déjà montré comment mener Wisti dehors
+var sait_porter := false  ## et comment le prendre dans ses bras
 var nettete := 4
 var ronde := true  ## l'horloge à aiguilles
 var nettete_dehors := 4
@@ -44,6 +46,8 @@ func charge() -> bool:
 	tresors = _dico(f, "affaires", "tresors", tresors)
 	son = bool(f.get_value("reglages", "son", son))
 	vibrations = bool(f.get_value("reglages", "vibrations", vibrations))
+	sait_guider = bool(f.get_value("moments", "sait_guider", false))
+	sait_porter = bool(f.get_value("moments", "sait_porter", false))
 	nettete = int(f.get_value("reglages", "nettete", nettete))
 	nettete_dehors = int(f.get_value("reglages", "nettete_dehors", nettete))
 	ronde = bool(f.get_value("reglages", "ronde", ronde))
@@ -73,6 +77,8 @@ func sauve() -> void:
 	f.set_value("reglages", "nettete", nettete)
 	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)
+	f.set_value("moments", "sait_guider", sait_guider)
+	f.set_value("moments", "sait_porter", sait_porter)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
 	f.set_value("moments", "balades", balades)

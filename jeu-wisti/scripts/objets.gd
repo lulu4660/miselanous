@@ -5,10 +5,10 @@ extends Node3D
 signal vide(nom: String)  ## le bol est fini
 
 const JOUETS := ["plumeau", "balle", "souris"]
-const PRES := 0.46  ## d'ici, il touche l'objet de la patte
 const POSTE := Vector3(0.20, 0, 0.34)  ## où l'on pose les bols
 const CAP_REPAS := 0.95  ## il mange de trois quarts : on voit son museau
-const SOL := 0.031
+const BALLE := 0.026  ## son rayon : une balle souple, qu'il peut porter dans sa gueule
+const SOL := BALLE + 0.001
 const DEVANT := 0.62  ## plus près, un jouet sortirait de l'image
 const REPAS := {
 	croquettes = {dure = 15.0, ventre = 0.45},
@@ -22,6 +22,7 @@ var partie: Partie
 var camera: Camera3D
 var sorti := ""
 var niveau := 0.0  ## ce qu'il reste dans le bol
+var dans := ""  ## le jouet : libre, ou tenu par lui (« pattes », « gueule »)
 
 var _objet: Node3D
 var _dedans: Node3D
@@ -35,14 +36,18 @@ var _tenu := false
 var _t := 0.0
 var _t_coup := 0.0
 var _interet := 0.0  ## combien de temps ce jouet l'amuse encore
-var _saute := false
+var _t_regain := 0.0  ## quand il s'en est lassé : l'envie lui revient plus tard
+var _pattes_avant := PackedVector3Array()  ## où étaient ses pattes à l'image d'avant
 var _t_appel := 0.0
+var _colle := 0.0  ## 0 -> 1 : le jouet rejoint sa gueule en douceur
 
 
 func _init(c: Chat, p: Partie, cam: Camera3D) -> void:
 	chat = c
 	partie = p
 	camera = cam
+	c.jeu.objets = self
+	c.vivant.modification_processed.connect(_suit_sa_gueule)
 
 
 func sort(nom: String) -> void:
@@ -51,8 +56,10 @@ func sort(nom: String) -> void:
 	_objet = Node3D.new()
 	add_child(_objet)
 	_tenu = false
+	dans = ""
 	_vit = Vector3.ZERO
-	_interet = 25.0
+	_interet = 40.0
+	_pattes_avant.clear()
 	match nom:
 		"plumeau":
 			Plumeau.fait(_objet)
@@ -89,6 +96,7 @@ func range_tout() -> void:
 	if sorti == "":
 		return
 	sorti = ""
+	dans = ""
 	chat.plumeau = Vector3.INF
 	for n: Node in [_objet, _ombre, _voix]:
 		if is_instance_valid(n):
@@ -123,7 +131,9 @@ func prend(o: Vector3, d: Vector3) -> bool:
 			var s := Lieux.touche(o, d)
 			_tenu = not s.is_empty() and s.etage == Lieux.SOL and chat.touche(o, d).is_empty()
 	if _tenu:
-		_interet = 25.0
+		_interet = 40.0
+		if dans == "gueule" or (dans != "" and sorti != "plumeau"):
+			dans = ""  # tu le lui reprends
 		suit(o, d)
 	return _tenu
 
@@ -157,6 +167,84 @@ func tient() -> bool:
 	return _tenu
 
 
+# ---------------------------------------------------------------- entre ses pattes
+
+
+## Le milieu du jouet, là où il veut l'attraper.
+func milieu() -> Vector3:
+	match sorti:
+		"plumeau":
+			return _pos - Vector3(0, 0.07, 0)
+		"souris":
+			return _pos + Vector3(0, 0.020, 0)
+	return _pos
+
+
+func rayon() -> float:
+	return {balle = BALLE, souris = 0.019}.get(sorti, 0.008)
+
+
+## Posé par terre, de combien le bas du jouet dépasse son rayon : les plumes traînent.
+func dessous() -> float:
+	return 0.026 if sorti == "plumeau" else 0.001
+
+
+## Il met le milieu du jouet là.
+func va_en(p: Vector3) -> void:
+	var ecart := _pos - milieu()
+	p.y = maxf(p.y, rayon() + dessous())
+	_vit = (p + ecart - _pos) / maxf(get_process_delta_time(), 0.004)
+	_pos = p + ecart
+
+
+func saisit(comment: String) -> void:
+	dans = comment
+	_colle = 0.0
+	if sorti != "plumeau":
+		_tenu = false
+
+
+func lache_prise(elan: Vector3) -> void:
+	dans = ""
+	_t_coup = 0.25
+	_vit = elan
+	if sorti == "souris":
+		_but = chat.lieux.accessible(_pos + Vector3(elan.x, 0, elan.z) * 0.5)
+
+
+## Ses pattes passent dessus sans le bousculer : il bondit, ou il vient de le lâcher.
+func ne_le_touche_pas() -> void:
+	_t_coup = maxf(_t_coup, 0.12)
+
+
+## Un coup de patte.
+func pousse(elan: Vector3) -> void:
+	_t_coup = 0.25
+	_interet = maxf(_interet, 8.0)
+	if _tenu and sorti == "balle":
+		elan *= 0.3
+	_vit = elan if sorti != "plumeau" else _vit + elan * 1.6
+	if sorti == "souris":
+		_but = chat.lieux.accessible(_pos + Vector3(elan.x, 0, elan.z) * 0.6)
+	if sorti != "plumeau":
+		Bruits.joue("rebond", randf_range(0.95, 1.25))
+
+
+## Quand tu tires sur ce qu'il tient : la distance entre ton doigt et ses pattes.
+func ecart_au_doigt() -> float:
+	return _but.distance_to(_pos) if _tenu else 0.0
+
+
+## Sa tête est à sa place pour cette image : le jouet qu'il porte y reste collé.
+func _suit_sa_gueule() -> void:
+	if dans != "gueule" or not is_instance_valid(_objet):
+		return
+	_colle = move_toward(_colle, 1.0, get_process_delta_time() * 6.0)
+	va_en(milieu().lerp(chat.jeu.bouche_de_lui(), smoothstep(0.0, 1.0, _colle)))
+	_objet.position = _pos
+	_pose_l_ombre()
+
+
 # ---------------------------------------------------------------- la vie des objets
 
 
@@ -178,38 +266,38 @@ func _process(delta: float) -> void:
 
 
 func _bouge_plumeau(d: float) -> void:
-	_vit += ((_but - _pos) * 70.0 - _vit * 9.0) * d
-	_pos += _vit * d
+	if dans == "":
+		_vit += ((_but - _pos) * 70.0 - _vit * 9.0) * d
+		_pos += _vit * d
+		if _pos.y < 0.10:
+			_pos.y = 0.10
+			_vit.y = maxf(_vit.y, 0.0)
 	_objet.position = _pos
-	_objet.rotation = Vector3(_vit.z * 0.35, _objet.rotation.y + d * 0.8, -_vit.x * 0.35)
-	chat.plumeau = _pos - Vector3(0, 0.07, 0)
+	# la ficelle part vers ta main, tout en haut : elle se tend quand il tient les plumes
+	var haut := (_but + Vector3(0, 0.9, 0) - _pos).normalized()
+	var incline := Vector3(-_vit.x, 0, -_vit.z) * (0.10 if dans == "" else 0.0)
+	var droit := Basis(Quaternion(Vector3.UP, (haut + incline).normalized()))
+	_objet.basis = droit * Basis(Vector3.UP, _t * 0.8 if dans == "" else 0.0)
+	_amuse(d, _vit.length())
 
 
-## Il joue tant que ça l'amuse ; un jouet immobile finit par l'ennuyer.
+## Il joue tant que ça l'amuse ; un jouet immobile finit par l'ennuyer. Plus tard, l'envie revient.
 func _amuse(d: float, file: float) -> void:
-	_interet = maxf(_interet - d * (0.35 if file > 0.15 else 1.0), 0.0)
-	chat.plumeau = _pos if _interet > 0.0 else Vector3.INF
-	# un coup de patte, ou il retombe dessus : le jouet file
-	var pres := Vector2(_pos.x, _pos.z).distance_to(Vector2(chat.position.x, chat.position.z))
-	var saut := chat.allure.saut > 0.0
-	var atterrit := _saute and not saut
-	_saute = saut
-	var tape := chat.etat == "patte" and chat.allure.temps > 0.35 and chat.allure.temps < 0.6
-	if _tenu or _t_coup > 0.0 or pres > PRES or not (tape or atterrit) or _pos.y > 0.25:
-		return
-	_t_coup = 0.8
-	var loin := (_pos - chat.position) * Vector3(1, 0, 1)
-	var ou := atan2(loin.x, loin.z) + randf_range(-0.9, 0.9)
-	_vit = (
-		Vector3(sin(ou), 0, cos(ou)) * randf_range(0.7, 1.5) + Vector3(0, randf_range(0.3, 0.9), 0)
-	)
-	if sorti == "souris":
-		_but = chat.lieux.accessible(_pos + Vector3(_vit.x, 0, _vit.z) * 0.5)
-	Bruits.joue("rebond", randf_range(0.9, 1.2))
+	if not _tenu:
+		_interet = maxf(_interet - d * (0.35 if file > 0.15 else 1.0), 0.0)
+	if _interet > 0.0:
+		_t_regain = randf_range(25.0, 50.0)
+	else:
+		_t_regain -= d
+		if _t_regain < 0.0 and chat.energie > 0.35 and chat.etage == Lieux.SOL:
+			_interet = randf_range(14.0, 24.0)
+	chat.plumeau = milieu() if _interet > 0.0 or dans != "" else Vector3.INF
 
 
 func _bouge_balle(d: float) -> void:
-	if _tenu:
+	if dans != "":
+		pass
+	elif _tenu:
 		_vit += ((_but - _pos) * 160.0 - _vit * 20.0) * d
 		_pos += _vit * d
 	else:
@@ -220,23 +308,64 @@ func _bouge_balle(d: float) -> void:
 			if _vit.y < -0.5:
 				Bruits.joue("rebond", randf_range(0.95, 1.1))
 			_vit.y = -_vit.y * 0.58 if _vit.y < -0.35 else 0.0
-			_vit.x *= exp(-d * 1.1)
-			_vit.z *= exp(-d * 1.1)
+			var frein := 0.9 + 0.35 / maxf(Vector2(_vit.x, _vit.z).length(), 0.15)
+			_vit.x *= exp(-d * frein)
+			_vit.z *= exp(-d * frein)
+		_contre_lui(d)
 		_cogne()
 	_pos.y = maxf(_pos.y, SOL)
 	_objet.position = _pos
 	var v := Vector3(_vit.x, 0, _vit.z)
-	if v.length() > 0.01 and not _tenu:
-		_objet.global_rotate(Vector3.UP.cross(v).normalized(), v.length() * d / 0.030)
+	if v.length() > 0.01 and not _tenu and dans == "":
+		_objet.global_rotate(Vector3.UP.cross(v).normalized(), v.length() * d / BALLE)
+	_pose_l_ombre()
+	_amuse(d, _vit.length())
+
+
+func _pose_l_ombre() -> void:
+	if not is_instance_valid(_ombre) or sorti != "balle":
+		return
 	_ombre.position = Vector3(_pos.x, 0.010, _pos.z)
 	_ombre.scale = Vector3.ONE * (1.0 + _pos.y * 2.5)
 	(_ombre.material_override as ShaderMaterial).set_shader_parameter(
 		"force", 1.0 - smoothstep(0.03, 0.6, _pos.y) * 0.8
 	)
-	_amuse(d, _vit.length())
 
 
-## Elle rebondit contre les meubles, les murs, et contre lui.
+## Ses pattes, quand il court, la poussent vraiment ; son corps l'arrête.
+func _contre_lui(d: float) -> void:
+	var ici := PackedVector3Array()
+	for o: String in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
+		ici.append(chat._pres(o, Toucher.PATTE))
+	if _pattes_avant.size() == 4 and _t_coup <= 0.0 and chat.etage == Lieux.SOL:
+		for i in 4:
+			var n := _pos - ici[i]
+			var l := n.length()
+			if l > BALLE + 0.016 or l < 0.001:
+				continue
+			n = (n * Vector3(1, 0.3, 1)).normalized()
+			_pos += n * (BALLE + 0.016 - l)
+			var elan := ((ici[i] - _pattes_avant[i]) / d - _vit).dot(n)
+			if elan > 0.0:
+				_vit += n * minf(elan * 1.4, 2.2)
+				_interet = maxf(_interet, 8.0)
+				if elan > 0.35:
+					Bruits.joue("rebond", randf_range(1.0, 1.25))
+	_pattes_avant = ici
+	var pose := chat.allure.saut <= 0.0 and not chat.porter.actif and chat.etage == Lieux.SOL
+	if not pose or _pos.y > 0.2 or chat.etat == "ventre":
+		return
+	var avant := chat.global_basis.z
+	for c: Vector2 in [Vector2(0.0, 0.10), Vector2(0.12, 0.075), Vector2(-0.12, 0.09)]:
+		var m := chat.position + avant * c.x
+		var e := Vector2(_pos.x - m.x, _pos.z - m.z)
+		if e.length() < c.y:
+			var n := e.normalized() if e.length() > 0.001 else Vector2(avant.x, avant.z)
+			_pos += Vector3(n.x, 0, n.y) * (c.y - e.length())
+			_renvoie(n)
+
+
+## Elle rebondit contre les meubles et les murs.
 func _cogne() -> void:
 	var p := Vector2(_pos.x, _pos.z)
 	var a := Lieux.air(p)
@@ -254,10 +383,6 @@ func _cogne() -> void:
 	if p.y > DEVANT:  # elle ne sort pas du champ
 		p.y = DEVANT
 		_renvoie(Vector2(0, -1))
-	var c := p - Vector2(chat.position.x, chat.position.z)
-	if c.length() < 0.11 and _pos.y < 0.2 and chat.allure.saut <= 0.0 and chat.etage == Lieux.SOL:
-		p += c.normalized() * (0.11 - c.length())
-		_renvoie(c.normalized())
 	_pos = Vector3(p.x, _pos.y, p.y)
 
 
@@ -270,6 +395,13 @@ func _renvoie(n: Vector2) -> void:
 
 ## La souris file vers le doigt en zigzag, puis s'arrête en frémissant.
 func _bouge_souris(d: float) -> void:
+	if dans != "":
+		_objet.position = _pos
+		_amuse(d, _vit.length())
+		return
+	if _pos.y > 0.0:  # elle retombe sur ses roulettes
+		_vit.y -= 9.0 * d
+		_pos.y = maxf(_pos.y + _vit.y * d, 0.0)
 	var vers := (_but - _pos) * Vector3(1, 0, 1)
 	var loin := vers.length()
 	var file := minf(loin * 4.0, 0.95) if loin > 0.03 else 0.0
@@ -277,16 +409,14 @@ func _bouge_souris(d: float) -> void:
 		var cap := atan2(vers.x, vers.z) + sin(_t * 9.0) * 0.55 * smoothstep(0.1, 0.4, loin)
 		_objet.rotation.y = lerp_angle(_objet.rotation.y, cap, 1.0 - exp(-d * 12.0))
 		var avant := Vector3(sin(_objet.rotation.y), 0, cos(_objet.rotation.y))
-		_vit = avant * file
-		_pos += _vit * d
-		_pos = _pos if Lieux.libre(_pos) else chat.lieux.accessible(_pos)
+		_vit = avant * file + Vector3(0, _vit.y, 0)
+		_pos += avant * file * d
+		if not Lieux.libre(_pos):
+			_pos = chat.lieux.accessible(_pos) + Vector3(0, _pos.y, 0)
 	else:
-		_vit = Vector3.ZERO
-	_pos.y = 0.0
+		_vit = Vector3(0, _vit.y, 0)
 	_objet.position = _pos + Vector3(0, absf(sin(_t * 26.0)) * 0.002 * file, 0)
 	_amuse(d, file)
-	if _interet > 0.0:
-		chat.plumeau = _pos + Vector3(0, 0.03, 0)
 
 
 # ---------------------------------------------------------------- les repas

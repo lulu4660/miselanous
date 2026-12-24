@@ -145,7 +145,10 @@ static func balle(ou: Node3D) -> void:
 	var ocre := Color("eda52f")
 	pose(
 		ou,
-		boule(0.030, [[-0.52, rouge], [-0.30, ocre], [0.12, rouge], [0.42, creme], [2.0, rouge]]),
+		boule(
+			Objets.BALLE,
+			[[-0.52, rouge], [-0.30, ocre], [0.12, rouge], [0.42, creme], [2.0, rouge]]
+		),
 		matiere(Color.WHITE, 0.5)
 	)
 

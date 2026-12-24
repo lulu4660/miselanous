@@ -47,6 +47,8 @@ var guide: Callable = _choisit  ## qui décide quand il n'a plus de plan : lui, 
 var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
 var energie := 0.8
+var jeu := Jeu.new(self)  ## comment il joue
+var porter := Porter.new(self)  ## dans tes mains
 var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
 
 var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
@@ -74,17 +76,9 @@ var _temps_cajole := 0.0
 var _regard_libre := Vector3.INF
 var _t_regard := 0.0
 var _t := 0.0
-var _repos_patte := 0.0
 var _t_flane := 2.0
 var _curieux := Vector3.ZERO  ## ce qui attire son regard en chemin
 var _t_curieux := 0.0
-var _affut := 0.0  ## depuis combien de temps il guette le plumeau
-var _sous_le_nez := 0.0  ## depuis quand le plumeau est à portée de patte (négatif : parti)
-var _file := 0.0  ## vitesse du plumeau, en m/s
-var _coups := 0  ## coups de patte donnés d'affilée
-var _vise := 0.0  ## il a décidé de s'aplatir : il s'arrête, même si le plumeau bouge encore
-var _plumeau_avant := Vector3.INF
-var _rampe := 0.0  ## 1 : il s'approche ventre à terre
 var _son: AudioStreamPlayer
 var _voix: AudioStreamPlayer
 var _bouche: Gueule
@@ -210,20 +204,20 @@ func _process(delta: float) -> void:
 		plaisir = move_toward(plaisir, 0.0, delta * 0.045)
 		_temps_cajole = move_toward(_temps_cajole, 0.0, delta * 0.7)
 	excitation = move_toward(excitation, 0.0, delta * 0.05)
-	_repos_patte -= delta
-	_rampe = 0.0
 	# le poil se dresse vite, et ne se recouche que peu à peu
 	_t_emoi -= delta
 	var emu := _emoi if _t_emoi > 0.0 else 0.0
 	joie = move_toward(joie, emu, delta * (0.9 if emu > joie else 0.18))
 	allure.dos_rond = smoothstep(0.0, 1.0, joie)
-	if automatique:
+	porter.maj(delta)
+	if automatique and not porter.actif:
 		_decide(delta)
-	allure.affut = move_toward(allure.affut, _rampe, delta * 2.2)
+	allure.affut = move_toward(allure.affut, jeu.rampe, delta * 2.2)
 	allure.maj(delta)
 	_applique()
 	_chair()
 	_au_sol(delta)
+	porter.incline()
 	_parle(delta)
 	_visage(delta)
 	var force := _caresse
@@ -328,6 +322,10 @@ func _decide(delta: float) -> void:
 	energie = clampf(energie + delta * (-0.010 - 0.03 * allure.vitesse if bouge else 0.0), 0.0, 1.0)
 	if etat in ["rond", "pain"]:
 		energie = minf(1.0, energie + delta * 0.03)
+	if _joue() and allure.saut > 0.0:
+		jeu.en_vol(delta)
+	elif not _joue() and jeu.fait != "" and allure.saut <= 0.0:
+		jeu.arrete()
 	if _joue() and allure.saut <= 0.0:
 		if etage != Lieux.SOL:
 			if not occupe():
@@ -335,7 +333,7 @@ func _decide(delta: float) -> void:
 		else:
 			if _etape.get("fais", "") != "saute":
 				oublie()
-				_chasse(delta)
+				jeu.joue(delta)
 				return
 	elif _attendu and allure.saut <= 0.0:
 		_accueille()
@@ -528,6 +526,8 @@ func _accueille() -> void:
 
 func _commence() -> void:
 	var nom: String = _etape.get("nom", "")
+	if _etape.get("ebroue", false):
+		allure.gestes.fait("ebroue", 0.7)
 	if etat in ["rond", "ventre"] and nom not in ["couche", etat] and _etape.fais != "reste":
 		_plan.push_front(_etape)
 		_etape = Envies.pose("couche", 1.3, 0.2)
@@ -559,6 +559,8 @@ func _poursuit(delta: float) -> bool:
 		"reste":
 			return _t_etape > _etape.dure
 		"pose":
+			if _etape.has("la"):
+				allure.s_ajuste(_etape.la, _etape.cap, delta)
 			return allure.progres >= 1.0 and _t_etape > _etape.fondu + _etape.dure
 		"tourne", "va":
 			return _chemine(delta)
@@ -676,110 +678,18 @@ func _vers_camera(de: Vector3) -> float:
 	return _cap(de, camera.global_position) + 0.25
 
 
-# ---------------------------------------------------------------- chasse au plumeau
+## Un bond de chasse : il retombe les pattes sur sa proie. sommet : pour attraper en l'air (m).
+func bondit(vers: Vector3, cap: float, sommet := 0.0) -> void:
+	etat = "saut"
+	_etape = {fais = "saute", vers = vers, etage = Lieux.SOL, vite = true, parti = true}
+	allure.saute(vers, cap, true, sommet)
 
 
-## Il guette, tapi, puis fonce, bondit, et donne des coups de patte.
-func _chasse(delta: float) -> void:
-	excitation = maxf(excitation, 0.75)
-	allure.queue_haute = 0.0
-	if _plumeau_avant.is_finite():
-		var saut := plumeau.distance_to(_plumeau_avant) / maxf(delta, 0.001)
-		_file = lerpf(_file, saut, 1.0 - exp(-delta * 5.0))
-	_plumeau_avant = plumeau
-	if etat in COUCHEES:
-		if allure.progres >= 1.0:
-			va("couche" if etat in ["ventre", "rond"] else "debout", 0.8)
-		return
-	if etat in ["etire", "gratte", "renifle", "toilette", "mange"]:
-		va("debout", 0.5)
-		return
-	if etat == "patte":
-		if allure.temps > 1.35:
-			va("assis", 0.35)
-		return
-	var p := lieux.accessible(Vector3(plumeau.x, 0, plumeau.z))
-	var v := p - position
-	v.y = 0
-	var dist := v.length()
-	var cap := atan2(v.x, v.z)
-	var angle := absf(angle_difference(rotation.y, cap))
-	if etat == "tapi":
-		_affut += delta
-		# prêt depuis assez longtemps, ou la proie lui passe sous le nez : il bondit
-		var pret := _affut > 1.1 and dist > 0.40
-		if allure.progres >= 1.0 and dist < 0.52:
-			pret = true
-		if dist < 0.22 or dist > 1.3:
-			va("debout", 0.35)
-			_repos_patte = 0.3
-		elif pret and angle < 0.9:  # au besoin, il se tourne en l'air
-			_affut = 0.0
-			etat = "saut"
-			# il retombe les pattes sur le plumeau
-			_etape = {
-				fais = "saute",
-				vers = position + v * ((dist - 0.24) / dist),
-				etage = Lieux.SOL,
-				vite = true
-			}
-			_etape.parti = true
-			allure.saute(_etape.vers, cap, true)
-		elif angle > 1.3:
-			va("marche", 0.3)
-			_repos_patte = 0.4
-		return
-	# assis, il suit d'abord des yeux : il ne se relève pas au premier écart
-	var a_portee := dist <= 0.46 and angle <= 0.9
-	if etat == "assis":
-		a_portee = dist <= 0.60 and angle <= 1.2
-	_sous_le_nez = maxf(_sous_le_nez, 0.0) + delta if a_portee else minf(_sous_le_nez, 0.0) - delta
-	if not a_portee:
-		if etat == "assis" and (_repos_patte > 0.0 or _sous_le_nez > -0.4 or allure.temps < 1.6):
-			return
-		if etat != "marche":
-			va("marche", 0.4)
-		# assez près et bien en face : il s'aplatit et vise
-		if dist < 1.05 and dist > 0.40 and angle < 0.7 and _repos_patte < 0.0:
-			_vise = 0.7
-		_vise -= delta
-		if _vise > 0.0 and _repos_patte < 0.0:
-			_s_aplatit()
-			return
-		var but := p - v.normalized() * 0.30 if dist > 0.35 else position
-		# loin, il fonce ; à portée de bond, il rampe
-		var guette := dist > 0.55 and dist < 1.35 and _repos_patte < 0.8
-		_rampe = 1.0 if guette else 0.0
-		allure.suit(
-			lieux.chemin(position, but), 0.42 if guette else (1.9 if dist > 0.9 else 0.8), cap
-		)
-	else:
-		allure.stoppe()
-		if etat in ["marche", "debout", "campe"]:
-			# il ne s'assoit que si le plumeau se calme sous son nez
-			if allure.vitesse < 0.05 and _sous_le_nez > 0.5 and _file < 0.45:
-				va("assis", 0.6)
-				_repos_patte = 0.5
-			elif _file >= 0.45 and dist > 0.30 and _repos_patte < 0.0:
-				_s_aplatit()
-		elif etat == "assis" and allure.progres >= 1.0 and _repos_patte < 0.0:
-			# quelques coups de patte, puis il se couche en affût pour bondir
-			if _coups >= 2 and dist > 0.30 and randf() < 0.5:
-				_s_aplatit()
-				return
-			_coups += 1
-			va("patte", 0.24)
-			_repos_patte = randf_range(1.7, 3.0)
-
-
-func _s_aplatit() -> void:
-	allure.stoppe()
-	if allure.vitesse < 0.12:
-		_affut = randf_range(-0.4, 0.4)  # parfois il hésite, parfois non
-		_repos_patte = randf_range(1.8, 4.0)
-		_vise = 0.0
-		_coups = 0
-		va("tapi", 0.35)
+## Il t'échappe des mains, ou tu le lâches : il retombe sur ses pattes.
+func tombe(vers: Vector3, cap: float) -> void:
+	etat = "saut"
+	_etape = {fais = "saute", vers = vers, etage = etage, parti = true}
+	allure.tombe(vers, cap)
 
 
 # ---------------------------------------------------------------- expression
@@ -806,10 +716,13 @@ func _visage(delta: float) -> void:
 	var vise := camera.global_position if camera else Vector3(0, 0.3, 2)
 	var att := 1.0
 	if _joue():
-		vise = plumeau
+		vise = vise if jeu.te_regarde else plumeau
 	elif _caresse < 0.2 and _regard_libre != Vector3.INF:
 		vise = _regard_libre
-	if etat == "saut":
+	if porter.actif:
+		vise = camera.global_position if camera else vise
+		att = 0.85 if etat == "pendu" else 0.7
+	elif etat == "saut" and not _joue():
 		vise = allure.cible_du_saut() + Vector3(0, 0.05, 0)
 		att = 0.55
 		if not vise.is_finite():
@@ -835,6 +748,11 @@ func _visage(delta: float) -> void:
 		att = 0.0
 	elif etat == "patte":
 		att = 0.7
+	if jeu.fait in ["gueule", "pose"]:
+		att = 0.3
+	elif jeu.fait == "tient" and etat == "joue":  # le cou reste dans la ligne du dos
+		att = 0.45
+	att *= 1.0 - allure.prise.penche
 	vivant.cible = vivant.cible.lerp(vise, 1.0 - exp(-delta * (14.0 if _joue() else 5.0)))
 	vivant.attention = move_toward(vivant.attention, att, delta * 1.6)
 	vivant.agitation = lerpf(

@@ -4,6 +4,7 @@ extends Control
 ## et la main qui suit le doigt.
 
 var ui: Interface
+var manche: Manche  ## dehors, le rond sous le doigt qui guide Wisti
 var _avec: Control  ## les boutons, quand on est avec lui
 var _heure: Label  ## la petite heure, quand on est à la maison
 var _ampoule: Touche
@@ -25,6 +26,11 @@ func pose() -> void:
 	_objet = null
 	_nom = ""
 	_main_nom = ""
+	manche = Manche.new()
+	manche.size = size
+	add_child(manche)
+	if ui.salon.promenade and not ui.salon.partie.sait_guider:
+		manche.enseigne()
 	_avec = Control.new()
 	_avec.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_avec.size = size

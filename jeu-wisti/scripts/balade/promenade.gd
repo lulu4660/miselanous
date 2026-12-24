@@ -1,8 +1,7 @@
 class_name Promenade
 extends Node3D
-## La balade : Wisti dehors, en laisse, et toi qui le mènes du bout du doigt.
-## Le doigt posé, il va où tu le conduis, d'autant plus vite que c'est loin. Le doigt levé,
-## il reprend de lui-même le chemin que tu as tracé.
+## La balade : Wisti dehors, en laisse, et toi qui le mènes du bout du doigt (voir Manche).
+## Le doigt levé, il continue sur sa lancée, puis reprend de lui-même le chemin que tu as tracé.
 
 enum { SUIT, TIENT, FAIT, FIN }
 
@@ -22,6 +21,9 @@ var trajet := PackedVector2Array()
 var trace := PackedVector2Array()  ## par où il est vraiment passé
 var bilan := {temps = 0.0, metres = 0.0, rencontres = [], tresors = [], pieces = 0}
 var mode := SUIT
+var manche: Manche:
+	get:
+		return salon.ui.outils.manche
 var fini := false
 var interet := Vector3.INF  ## ce qui se passe à côté de lui : la caméra le garde dans l'image
 
@@ -42,10 +44,14 @@ var _bouge := 0.0
 var _vif := 0.0  ## vitesse du doigt vers le bas (pixels par seconde)
 var _tire := 0.0  ## depuis quand tu l'arraches à ce qu'il fait
 var _bloque := 0.0
+var _parti_de_lui := 0.0  ## posé sur lui, le doigt a glissé à côté : c'est pour le guider
 var _dernier := Vector3.INF
 var _avant := Vector3.ZERO
 var _t_vibre := 0.0
 var _cote := 0.0
+var _cap_main := 0.0  ## la direction voulue, dans le monde
+var _lance := 0.0  ## le doigt levé, il continue encore un peu
+var _lance_vite := 0.0
 # la caméra
 var _cap_vue := PI
 var _vit_cap := 0.0
@@ -117,6 +123,7 @@ func _exit_tree() -> void:
 	chat.plumeau = Vector3.INF
 	chat.oublie()
 	chat.automatique = true
+	chat.allure.vif = 1.0
 	_harnais.porte(false)
 	_harnais.queue_free()
 	Quartier.reflets(chat, false)
@@ -207,6 +214,11 @@ func _process(delta: float) -> void:
 	if trace.is_empty() or trace[-1].distance_to(_ici()) > 0.4:
 		trace.append(_ici())
 	_main_posee(delta)
+	manche.maj(_ce_qu_il_montre(), delta)
+	if manche.sait() and not partie.sait_guider:
+		partie.sait_guider = true
+		salon.sauve()
+	chat.allure.vif = 1.7 if mode == TIENT or _lance > 0.0 else 1.0
 	match mode:
 		SUIT:
 			_suit(delta)
@@ -276,6 +288,9 @@ func _debout() -> bool:
 
 ## Il suit le trait de la carte, le nez au vent, un peu à gauche, un peu à droite.
 func _suit(delta: float) -> void:
+	if _lance > 0.0:
+		_sur_sa_lancee(delta)
+		return
 	if not _debout():
 		return
 	var ici := _ici()
@@ -338,43 +353,118 @@ func _petite_pause() -> void:
 # ---------------------------------------------------------------- la laisse dans ta main
 
 
-## Il va où est ton doigt. De près il flâne, plus loin il marche, au loin il trotte.
+## Il va du côté où tu glisses le doigt ; il s'arrête quand le doigt revient au milieu.
 func _mene(delta: float) -> void:
 	if _geste != "laisse":
 		_change(SUIT)
 		return
-	var ou := _sous_le_doigt()
-	var v := Vector2(ou.x, ou.z) - _ici()
-	var d := v.length()
-	if d < 0.34:
+	var vite := manche.vite()
+	if vite <= 0.0:
 		chat.allure.stoppe()
 		_bloque = 0.0
 		return
 	if not _debout():
 		return
-	var veut := atan2(v.x, v.y)
-	var cap := _passage(veut, minf(d, 0.85))
-	if cap == INF:  # un mur, une haie : il s'arrête et te regarde
-		chat.allure.stoppe()
-		_bloque += delta
-		if _bloque > 0.8:
-			_bloque = -2.5
-			chat._regard_libre = Vector3.INF
-			chat._t_regard = 2.0
-			if randf() < 0.5:
-				chat.miaule(true)
+	_cap_main = _dans_le_monde(manche.pousse)
+	if _va_par_la(_cap_main, vite):
+		_bloque = minf(_bloque + delta, 0.0)
 		return
-	_bloque = minf(_bloque + delta, 0.0)
-	var vite := lerpf(0.42, 0.70, smoothstep(0.4, 1.3, d))
-	vite = lerpf(vite, 1.30, smoothstep(1.7, 3.2, d))
-	vite = lerpf(vite, 1.95, smoothstep(5.0, 8.0, d))
-	var long := clampf(d, 0.35, 1.5)
-	var p := _ici()
-	var a := p + Vector2(sin(cap), cos(cap)) * long * 0.55
-	var b := a + Vector2(sin(veut), cos(veut)) * long * 0.45
+	# un mur, une haie : il s'arrête et te regarde
+	chat.allure.stoppe()
+	_bloque += delta
+	if _bloque > 0.8:
+		_bloque = -2.5
+		chat._regard_libre = Vector3.INF
+		chat._t_regard = 2.0
+		if randf() < 0.5:
+			chat.miaule(true)
+
+
+## Le doigt vient de se lever : il continue en ralentissant, puis lève la tête un instant.
+func _sur_sa_lancee(delta: float) -> void:
+	_lance -= delta
+	if _lance > 0.0 and _debout() and _va_par_la(_cap_main, _lance_vite * minf(_lance + 0.5, 1.0)):
+		return
+	_lance = 0.0
+	chat.allure.stoppe()
+	chat.allure.halte(randf_range(0.5, 1.1), randf() < 0.5)
+	_rejoint()
+
+
+## Le point de son chemin où reprendre : le plus près, sans revenir sur ses pas.
+func _rejoint() -> void:
+	var ici := _ici()
+	var note := INF
+	var n := trajet.size()
+	var ou := _i
+	for k in range(_i, n - 1):
+		var d := ici.distance_to(trajet[k]) + 0.02 * (k - _i)
+		if d < note:
+			note = d
+			ou = k
+	_i = ou
+	_t_route = 0.0
+
+
+## Avance dans cette direction, en glissant le long de ce qui gêne. Faux s'il n'y a pas de passage.
+func _va_par_la(veut: float, vite: float) -> bool:
+	var ici := _ici()
+	var long := 0.32 + 0.38 * vite
+	var sens := _longe(ici, Vector2(sin(veut), cos(veut)), long)
+	var cap := _passage(atan2(sens.x, sens.y), minf(long, 0.8))
+	if cap == INF:
+		return false
+	var a := ici + Vector2(sin(cap), cos(cap)) * long
+	var suite := _longe(a, Vector2(sin(veut), cos(veut)), long)
+	var b := a + suite * long
 	if quartier.air(b) < 0.20:
-		b = a + Vector2(sin(cap), cos(cap)) * long * 0.35
-	chat.allure.suit(PackedVector3Array([_au_sol(a), _au_sol(b)]), vite)
+		b = a + Vector2(sin(cap), cos(cap)) * long * 0.5
+	# en frottant un mur presque de face, il avance moins vite
+	var droit := maxf(cos(angle_difference(veut, cap)), 0.0)
+	chat.allure.suit(PackedVector3Array([_au_sol(a), _au_sol(b)]), vite * lerpf(0.55, 1.0, droit))
+	return true
+
+
+## La direction voulue, moins ce qui l'enfoncerait dans un mur ou une haie.
+func _longe(de: Vector2, sens: Vector2, long: float) -> Vector2:
+	var d := sens
+	for l: float in [0.5, 1.0]:
+		var q := de + d * long * l
+		var air := quartier.air(q)
+		if air > 0.36:
+			continue
+		var n := Vector2(
+			quartier.air(q + Vector2(0.08, 0)) - quartier.air(q - Vector2(0.08, 0)),
+			quartier.air(q + Vector2(0, 0.08)) - quartier.air(q - Vector2(0, 0.08))
+		)
+		if n.length() < 0.01:
+			continue
+		n = n.normalized()
+		var dedans := minf(d.dot(n), 0.0)
+		var e := d - n * dedans * smoothstep(0.36, 0.22, air)
+		if e.length() > 0.18:
+			d = e.normalized()
+	return d
+
+
+## Ce que pousse le doigt (à droite, devant), vu de la caméra : la direction dans le monde.
+func _dans_le_monde(pousse: Vector2) -> float:
+	var b := camera.global_basis
+	return atan2(-b.z.x, -b.z.z) - atan2(pousse.x, pousse.y)
+
+
+## Le doigt posé sans glisser : la direction du point qu'il montre, vue de la caméra.
+func _ce_qu_il_montre() -> Vector2:
+	if _geste != "laisse":
+		return Vector2.ZERO
+	var ou := _sous_le_doigt()
+	var v := Vector2(ou.x, ou.z) - _ici()
+	var d := v.length()
+	if d < 0.34:
+		return Vector2.ZERO
+	var b := camera.global_basis
+	var a := angle_difference(atan2(v.x, v.y), atan2(-b.z.x, -b.z.z))
+	return Vector2(sin(a), cos(a)) * lerpf(0.35, 1.0, smoothstep(0.4, 3.0, d))
 
 
 ## La direction libre la plus proche de celle que tu veux ; INF s'il n'y en a pas.
@@ -400,11 +490,10 @@ func _passage(cap: float, long: float) -> float:
 
 ## Tu tires alors qu'il est occupé : il résiste un peu, puis il vient.
 func _insiste(delta: float) -> void:
-	var ou := _sous_le_doigt()
-	if Vector2(ou.x, ou.z).distance_to(_ici()) < 0.5:
+	if manche.pousse.length() < 0.4:
 		return
 	_tire += delta
-	if _tire < 0.75:
+	if _tire < (0.12 if rencontres.en_cours.is_empty() else 0.6):
 		return
 	if chat.position.distance_to(Rencontres.CARTON) < 0.4:  # d'abord, sortir du carton
 		if chat._plan.size() > 1:
@@ -430,17 +519,12 @@ func _sous_le_doigt() -> Vector3:
 	return Vector3(o.x, 0, o.z) + plat.normalized() * loin
 
 
-## L'autre bout de la laisse : sous ton doigt, ou, sinon, dans ta main, juste sous l'image.
+## L'autre bout de la laisse : dans ta main, juste sous l'image. Elle suit un peu ton doigt.
 func _poignet() -> Vector3:
-	if _geste == "laisse":
-		var o := camera.project_ray_origin(_doigt)
-		var d := camera.project_ray_normal(_doigt)
-		var loin := o.distance_to(_harnais.anneau())
-		# sur la ligne de ton doigt, à hauteur de main
-		var t := (0.52 - o.y) / minf(d.y, -0.02)
-		return o + d * clampf(t, 0.6, clampf(loin * 0.85, 0.7, 2.1))
 	var b := camera.global_basis
-	return camera.global_position - b.y * 0.23 + b.x * 0.14 - b.z * 0.24
+	var p := manche.pousse.limit_length(1.2)
+	var cote := 0.14 + 0.09 * p.x
+	return camera.global_position - b.y * (0.23 - 0.03 * p.y) + b.x * cote - b.z * 0.24
 
 
 func geste(e: InputEvent) -> void:
@@ -470,15 +554,22 @@ func geste(e: InputEvent) -> void:
 			return
 		_doigts[e.index] = p
 		_doigt = p
+		manche.glisse(p)
 		_bouge += e.relative.length()
 		_vif = lerpf(_vif, e.velocity.y, 0.4)
 
 
-## Plus aucun doigt ne le mène : il reprend son chemin.
+## Plus aucun doigt ne le mène : il finit son élan, puis il reprend son chemin.
 func _lache() -> void:
-	if mode == TIENT:
-		_change(SUIT)
+	manche.finit()
+	if mode != TIENT:
+		return
+	_change(SUIT)
+	_lance_vite = maxf(chat.allure.vitesse, 0.45)
+	_lance = 0.5 if chat.allure.vitesse > 0.2 else 0.0
+	if _lance <= 0.0:
 		chat.allure.stoppe()
+		_rejoint()
 
 
 ## Un appel, un autre jeu : les doigts posés ne comptent plus.
@@ -496,10 +587,14 @@ func _debut(p: Vector2) -> void:
 	_vif = 0.0
 	_tire = 0.0
 	_dernier = Vector3.INF
+	_parti_de_lui = 0.0
 	if chat.touche(camera.project_ray_origin(p), camera.project_ray_normal(p)):
 		_geste = "caresse"
+		manche.prepare(p)
 	else:
 		_geste = "laisse"
+		_lance = 0.0
+		manche.commence(p)
 		if mode == SUIT:
 			_change(TIENT)
 
@@ -508,11 +603,12 @@ func _leve(p: Vector2) -> void:
 	var g := _geste
 	_geste = ""
 	salon.ui.outils.montre_main("", p)
+	manche.finit()
 	if g != "laisse" or mode == FIN:
 		return
 	if _appui < 0.30 and _bouge < 26.0:
 		_envoie()
-	elif _appui < 0.40 and _vif > 700.0:
+	elif _appui < 0.35 and _vif > 900.0:
 		_rappelle()
 	else:
 		_lache()
@@ -543,11 +639,41 @@ func _rappelle() -> void:
 	fait([Envies.pose("debout", 0.5, 1.8)], PI * 0.8)
 
 
+## Le doigt posé sur lui part d'un coup à côté : on voulait le guider. S'il revient, on le caresse.
+func _de_lui_a_la_laisse(delta: float) -> void:
+	if _geste == "" or mode == FIN or (_geste == "laisse" and _parti_de_lui <= 0.0):
+		return
+	var o := camera.project_ray_origin(_doigt)
+	var dessus := not chat.touche(o, camera.project_ray_normal(_doigt)).is_empty()
+	if _geste == "caresse" and not dessus and _appui < 0.7 and manche.a_glisse():
+		_parti_de_lui += delta
+		if _parti_de_lui > 0.08:
+			_geste = "laisse"
+			_lance = 0.0
+			manche.reprend()
+			if rencontres.en_cours.is_empty():
+				chat.oublie()
+				chat.automatique = false
+				_vue = 0.0
+				_change(TIENT)
+	elif _geste == "laisse":
+		_parti_de_lui += delta
+		if _parti_de_lui > 0.6:
+			_parti_de_lui = 0.0
+		elif dessus:
+			_parti_de_lui = 0.0
+			manche.finit()
+			_geste = "caresse"
+	else:
+		_parti_de_lui = 0.0
+
+
 ## Ce que fait la main posée sur l'écran : elle caresse, ou elle tient la laisse.
 func _main_posee(delta: float) -> void:
+	_de_lui_a_la_laisse(delta)
 	if _geste != "caresse":
 		chat.relache(delta)
-		salon.ui.outils.montre_main("poing" if _geste == "laisse" else "", _doigt)
+		salon.ui.outils.montre_main("", _doigt)
 		return
 	salon.ui.outils.montre_main("main", _doigt)
 	var o := camera.project_ray_origin(_doigt)
@@ -608,8 +734,10 @@ func _filme(delta: float) -> void:
 	var voulu := chat.rotation.y + (_vue * (1.0 if _cote_libre() else -1.0) if occupe else 0.0)
 	var ecart := angle_difference(_cap_vue, voulu)
 	var mou := 0.55 * smoothstep(0.05, 0.5, a.vitesse) * (1.0 + 0.5 * minf(a.vitesse, 2.0))
-	if mode == TIENT:  # s'il vient vers toi, elle recule au lieu de tourner
-		mou *= smoothstep(-0.95, 0.2, cos(ecart)) * 0.9
+	if mode == TIENT or _lance > 0.0:  # tout doux ; s'il vient vers toi, elle recule sans tourner
+		var e := absf(ecart)
+		mou = 0.85 * smoothstep(0.0, 1.0, e) * (1.0 - smoothstep(1.9, 2.8, e)) / maxf(e, 0.05)
+		mou *= smoothstep(0.05, 0.6, a.vitesse)
 	elif occupe:
 		mou = 0.42 if _vue != 0.0 else 0.0
 	if delta <= 0.0:

@@ -177,10 +177,10 @@ def rond():
     d.update(avL=c(1.35,-1.05,.26),avR=c(1.25,-1.42,.18),mainL=(.20,.33,-.05),mainR=(.30,.24,-.03),doigtL=(.10,.32,-.03),doigtR=(.20,.26,-.03),mpoleL=(0,0,1),mpoleR=(0,0,1),coudeL=(-.4,-1,-.4),coudeR=(-1,-.4,-.4),omoL=(-6,0),omoR=(-2,0))
     d.update(jarL=c(1.05,.98,.34),jarR=c(.80,1.30,.17),piedL=c(1.80,.45,.20),piedR=c(1.62,.80,.15),genouL=(-.2,-1,.5),genouR=(-.2,-1,-.1),orteilL=(.36,-.25,-.05),orteilR=(.40,-.18,-.05),tpoleL=(-.3,.05,-1),tpoleR=(-.3,.05,-1))
     d["qW"]=((.40,.75,-.62),(.90,.35,-.48),(1,-.05,-.22),(.85,-.55,-.04),(.40,-.92,0),(-.05,-1,0),(-.55,-.83,.06)); return d
-# le nez au sol
-RENIFLE=cote(dict(MARCHE,bp=(0,-.02,-.14),b=-4,sp=(-4,-4,-3,-1),cou=(-46,-26),teteW=(-44,0,0),q=(-6,0,4,4,2,-4,-8)),av=(.27,-2.0,.52),omo=(3,0))
-# il mange : ramassé devant le bol, les coudes pliés, le cou tendu vers le bas
-MANGE=cote(dict(DEBOUT,bp=(0,.04,-.22),b=-4,sp=(-4,-4,-3,-1),cou=(-44,-26),teteW=(-50,0,0),q=(-30,-14,10,14,10,4,0)),av=(.30,-1.98,.52),coude=(.16,1,.0),omo=(4,1),jar=(.34,2.02,1.02),pied=(.30,1.82,.18),genou=(.18,-1,.15),orteil=(.01,-.44,-.11))
+# le nez au sol : l'avant du corps descend, le cou reste dans la ligne du dos, la tête à peine plus basse
+RENIFLE=cote(dict(MARCHE,bp=(0,-.02,-.28),b=-9,sp=(-3,-4,-4,-3),cou=(-31,-20),teteW=(-42,0,0),q=(-6,0,4,4,2,-4,-8)),av=(.27,-2.10,.52),omo=(3,0))
+# il mange, il boit : ramassé devant le bol, coudes et jarrets pliés, le cou allongé vers l'avant dans la ligne du dos, la tête à peine inclinée (relevé sur de vrais chats)
+MANGE=cote(dict(DEBOUT,bp=(0,.02,-.93),b=0,sp=(-3,-2,-3,-4),cou=(-27,-22),teteW=(-34,0,0),q=(-34,-14,14,16,8,2,0)),av=(.31,-2.40,.52),coude=(.40,1,.25),omo=(-2,3),jar=(.42,1.76,.34),pied=(.40,.89,.14),genou=(.36,-1,.40),orteil=(.03,-.44,-.05))
 # campé : arrêté, l'arrière-train ramené sous lui, le dos rond, la tête un peu basse, la queue en point d'interrogation (relevé sur sa vidéo)
 CAMPE=cote(dict(DEBOUT,bp=(0,.05,.02),b=18,sp=(-4,-13,-20,4),cou=(-6,30),teteW=(0,0,0),q=(101,10,4,6,14,28,34)),omo=(4,0)); CAMPE.update(avL=(.34,-1.90,.52),avR=(-.34,-1.72,.52),piedL=(.34,1.00,.18),piedR=(-.34,1.16,.18),jarL=(.36,1.20,1.00),jarR=(-.36,1.36,1.00))
 # il lèche sa cuisse : assis, le dos rond, une patte arrière tendue devant lui, les orteils en l'air (relevé sur sa vidéo)
@@ -189,8 +189,33 @@ def soin():
     d.update(jarL=(.72,-1.72,.44),piedL=(.84,-2.58,.52),genouL=(.45,-.3,1),orteilL=(.06,-.26,.33),tpoleL=(0,.05,-1),opoleL=(0,.8,.6),qW=((.05,.92,-.45),(0,1,-.10),(-.05,1,-.02),(-.08,1,0),(-.10,1,0),(-.10,1,.05),(-.06,1,.16))); return d
 # griffes dans le tapis : l'avant baissé, l'arrière haut, il tire une patte après l'autre
 GRATTE=mix(f_etire(.5),TAPI,.10); GRATTE=cote(GRATTE,av=(.36,-3.75,.52),main=MAIN,doigt=DOIGT); GRATTE.update(b=-13,cou=(6,10),teteW=(4,0,0))
-AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couche=1)),rond=(rond(),dict(couche=.15),(0,0,0,0)),renifle=(RENIFLE,),mange=(MANGE,dict(tapi=.3)),gratte=(GRATTE,dict(etire=.7)),campe=(CAMPE,dict(campe=1)),soin=(soin(),dict(soin=1),(1,1,0,1)))
+AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couche=1)),rond=(rond(),dict(couche=.15),(0,0,0,0)),renifle=(RENIFLE,),mange=(MANGE,dict(tapi=.9)),gratte=(GRATTE,dict(etire=.7)),campe=(CAMPE,dict(campe=1)),soin=(soin(),dict(soin=1),(1,1,0,1)))
 def pose_les_pattes():      # au sol, le poignet porte dans le bon sens dans toutes les postures debout, assises ou ramassées
     for d,c in((TAPI,"LR"),(RENIFLE,"LR"),(MANGE,"LR"),(CAMPE,"LR"),(GRATTE,"LR"),(AUTRES["soin"][0],"LR")): d.update(appuie(d,c))
     ASSIS.update(appuie(ASSIS,plus=2))
-def autres(): return dict(AUTRES,frotte1=(frotte1(),dict(frotte=1),(1,0,1,1)),frotte2=(frotte2(),dict(frotte=1),(1,0,1,1)),frotte3=(frotte3(),dict(frotte=.45,toilette=.55),(1,0,1,1)))      # nom : (posture, chair, pattes au sol)
+# ---------------- le jeu, et quand on le porte ----------------
+def _membres(P,bras,jarret,pied,bassin):
+    "place les pattes d'après le corps : bras = de l'épaule aux doigts, jarret = de la hanche au jarret, pied = du jarret aux orteils"
+    P["bp"]=tuple(V(*bassin)-RB["bassin"][1]); o=make(P)
+    for S,s in(("L",1),("R",-1)):
+        m=lambda a: V(s*a[0],a[1],a[2])
+        P["av"+S]=tuple(o.H["epaule."+S]+m(bras[S] if isinstance(bras,dict) else bras)); P["jar"+S]=tuple(o.H["cuisse."+S]+m(jarret)); P["pied"+S]=tuple(V(*P["jar"+S])+m(pied))
+    return P
+def _cou(P,c1,c2):      # pentes voulues des deux vertèbres du cou, dans la pièce
+    s=P["b"]+sum(P["sp"]); P["cou"]=(c1-19.8-s,c2-43.7-(c1-19.8)); return P
+def dresse():      # debout sur ses pattes arrière, talons au sol, les pattes avant tendues vers le jouet
+    P=_membres(_cou(dict(b=60,sp=(5,7,3,-5),teteW=(16,0,0)),78,82),(-.02,-1.62,.10),(.06,0,0),(0,0,0),(0,1.02,1.86))
+    cote(P,omo=(16,0),coude=(.25,.7,-1),main=(-.05,-.36,.14),mpole=(0,.36,.9),doigt=(-.03,-.33,-.05),dpole=(0,-.1,1),jar=(.40,1.12,.36),pied=(.44,.30,.14),genou=(.45,-1,.55),orteil=(.04,-.44,-.05),tpole=(0,.05,-1))
+    P["qW"]=((0,.85,-.55),(.08,.92,-.40),(.20,.97,-.14),(.36,.93,0),(.52,.85,.02),(.70,.70,.05),(.85,.45,.12)); return P
+def pendu():      # tenu sous les bras : tout le corps s'allonge, les pattes arrière pendent
+    P=_membres(_cou(dict(b=84,sp=(2,1,-3,-8),teteW=(3,0,0)),72,88),(.30,-1.35,-.55),(.10,-.55,-2.30),(.02,-.42,-.80),(0,0,3.2))
+    cote(P,omo=(14,8),coude=(.5,.8,-.6),main=(.02,-.24,-.31),mpole=(0,-.31,.24),doigt=(0,-.14,-.32),dpole=(0,-.9,.4),genou=(.25,-1,.3),orteil=(0,-.28,-.38),opole=(0,-.8,.6),tpole=(0,.9,-.4))
+    P["qW"]=((0,.45,-.90),(.02,.22,-.97),(.05,0,-1),(.08,-.22,-.97),(.10,-.50,-.86),(.10,-.78,-.62),(.08,-.97,-.20)); return P
+def blotti():      # bien tenu, une main sous les fesses : il se ramasse et se laisse porter
+    P=_membres(_cou(dict(b=74,sp=(-8,-10,-16,-8),teteW=(4,0,0)),66,86),dict(L=(.02,-.95,-.72),R=(.04,-.86,-.84)),(.14,-.62,-.92),(.04,-.84,-.22),(0,0,2.6))
+    cote(P,omo=(2,4),coude=(.3,1,-.4),main=(-.03,-.22,-.32),mpole=(0,-.32,.22),doigt=(0,-.10,-.33),dpole=(0,-.95,.3),genou=(.35,-1,.8),orteil=(0,-.36,-.28),opole=(0,-.6,.8),tpole=(0,.3,-1))
+    P["qW"]=((0,.30,-.95),(.02,-.05,-1),(.05,-.40,-.90),(.08,-.75,-.65),(.12,-.95,-.25),(.16,-.95,.15),(.2,-.85,.45)); return P
+def joue():      # penché sur la balle : l'avant bas, les pattes écartées, prêt à taper
+    P=cote(dict(DEBOUT,bp=(0,.05,-.62),b=-4,sp=(-1,0,-1,-3),teteW=(-26,0,0),q=(-6,4,14,16,10,-6,-16)),av=(.40,-2.30,.52),coude=(.35,1,.1),omo=(0,3),jar=(.40,1.98,.86),pied=(.36,1.66,.18),genou=(.28,-1,.25),orteil=(.02,-.44,-.11))
+    return appuie(_cou(P,-2,8))
+def autres(): return dict(AUTRES,dresse=(dresse(),dict(assis=.12),(0,0,1,1)),pendu=(pendu(),{},(0,0,0,0)),blotti=(blotti(),dict(assis=.6),(0,0,0,0)),joue=(joue(),dict(tapi=.45)),frotte1=(frotte1(),dict(frotte=1),(1,0,1,1)),frotte2=(frotte2(),dict(frotte=1),(1,0,1,1)),frotte3=(frotte3(),dict(frotte=.45,toilette=.55),(1,0,1,1)))      # nom : (posture, chair, pattes au sol)

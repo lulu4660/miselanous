@@ -1,6 +1,8 @@
 extends Node
 ## Images des écrans du jeu. Arguments : dossier, puis des écrans (« - » à la fin : sans image).
 
+var _doigt := Vector2.ZERO
+
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -72,6 +74,7 @@ func _ready() -> void:
 				continue
 			"doigt":  # le doigt posé là, en part de l'image
 				var d: Vector2 = Vector2(float(q[1]), float(q[2])) * s.ui.cadre.size
+				_doigt = d
 				var e := InputEventScreenTouch.new()
 				e.position = s.ui.depuis_piece(d)
 				e.pressed = true
@@ -140,12 +143,33 @@ func _ready() -> void:
 				s.objets.niveau = float(q[2])
 				s.objets._montre_niveau()
 				s.chat.va_manger(Objets.POSTE, cap, q[1], 60.0)
+			"attrape":  # le doigt se pose sur lui et ne bouge plus
+				_doigt = s.camera.unproject_position(s.chat._pres("dos3", Vector3(0, -0.04, 0)))
+				_touche(s, true)
+				continue
+			"mene":  # le doigt glisse jusque-là (en part de l'image), en tant de secondes
+				var de := _doigt
+				var but: Vector2 = Vector2(float(q[1]), float(q[2])) * s.ui.cadre.size
+				var duree := int(float(q[3]) * 60.0)
+				for k in duree:
+					var e := InputEventScreenDrag.new()
+					var ici := de.lerp(but, smoothstep(0.0, 1.0, (k + 1.0) / duree))
+					e.position = s.ui.depuis_piece(ici)
+					e.relative = ici - _doigt
+					_doigt = ici
+					s._unhandled_input(e)
+					s._essais = 0
+					await get_tree().process_frame
+				continue
+			"ouvre":
+				_touche(s, false)
+				continue
 			"attend":
 				for k in int(float(q[1]) * 60.0):
 					s._essais = 0
 					await get_tree().process_frame
 				continue
-		for k in 50:
+		for k in 0 if q[0] == "instant" else 50:
 			s._essais = 0
 			await get_tree().process_frame
 		if q[-1] == "-":
@@ -172,8 +196,17 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _touche(s: Node3D, bas: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = s.ui.depuis_piece(_doigt)
+	e.pressed = bas
+	s._unhandled_input(e)
+
+
 func _au_plus_pres(oeil: Camera3D, chat: Chat, l: Array) -> void:
 	var but := chat.global_position + Vector3(0, l[3], 0)
+	if l.size() > 4:  # et de combien devant lui
+		but += chat.global_basis.z * l[4]
 	var cap: float = chat.rotation.y + l[0]
 	var vers := Vector3(sin(cap) * cos(l[1]), sin(l[1]), cos(cap) * cos(l[1]))
 	oeil.look_at_from_position(but + vers * l[2], but)

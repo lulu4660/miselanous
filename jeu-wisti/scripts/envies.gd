@@ -4,7 +4,7 @@ extends RefCounted
 ## Le coin de la petite table, contre lequel il frotte sa joue, et ses manières de se lever,
 ## de s'asseoir et de se laver viennent de ses propres vidéos.
 
-const AU_BOL := 0.31  ## du milieu de son corps au bol, quand il mange
+const AU_BOL := 0.362  ## du milieu de son corps au bol, quand il mange
 
 
 static func pose(nom: String, fondu: float, dure: float) -> Dictionary:
@@ -172,6 +172,8 @@ static func mange(ou: Vector3, cap: float, quoi: String, dure: float) -> Array[D
 	var repas := pose("mange", 0.7, dure + 6.0)
 	repas.bol = true
 	repas.repas = true
+	repas.la = place
+	repas.cap = cap
 	suite.append(repas)
 	var apres := pose("assis", 1.2, randf_range(4, 7))
 	apres.geste = {quoi = "babines", dure = 0.75, sens = 1.0}

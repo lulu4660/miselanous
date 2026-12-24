@@ -150,6 +150,11 @@ func _sors(suite: Array) -> void:
 	await _trace(suite)
 	await _attend(0.2)
 	await _touche("Partir")
+	for i in 400:  # le quartier se charge pour de vrai, le temps de l'essai ne compte pas
+		if Quartier.pret():
+			break
+		OS.delay_msec(50)
+		await get_tree().process_frame
 	await _attend_que(func() -> bool: return salon.promenade != null and not ui.rideau.ferme, 8.0)
 
 
@@ -187,46 +192,37 @@ func _conduite() -> void:
 	var de := chat.position
 	await _attend(4.0)
 	_verifie("il suit son chemin tout seul", chat.position.distance_to(de) > 1.2)
-	# le doigt posé à droite, à gauche, au loin
-	for essai: Array in [
-		[0.75, 0.55, "à droite"], [0.25, 0.55, "à gauche"], [0.5, 0.1, "tout droit"]
-	]:
-		_doigt(ui.depuis_piece(Vector2(essai[0], essai[1]) * ui.cadre.size), true)
-		await _attend(0.4)
+	await _au_pouce(p)
+	# le doigt posé sans glisser : il va vers ce que le doigt montre
+	for essai: Array in [[0.75, 0.55, "à droite"], [0.25, 0.55, "à gauche"], [0.5, 0.1, "au loin"]]:
+		var la: Vector2 = Vector2(essai[0], essai[1]) * ui.cadre.size
+		_doigt(ui.depuis_piece(la), true)
+		await _attend(1.6)
 		var but := p._sous_le_doigt()
-		var loin := chat.position.distance_to(but)
-		var vite := 0.0
-		for i in 60:
-			await _image()
-			vite = maxf(vite, chat.allure.vitesse)
-			but = p._sous_le_doigt()
-		var pres := chat.position.distance_to(but)
 		var cap := absf(angle_difference(chat.rotation.y, Chat._cap(chat.position, but)))
 		_verifie(
-			"mené %s (cap %.2f, %.2f m/s, %.1f -> %.1f m)" % [essai[2], cap, vite, loin, pres],
-			cap < 0.6 or pres < 0.6
+			"doigt posé %s : il y va (cap %.2f, %.2f m/s)" % [essai[2], cap, chat.allure.vitesse],
+			cap < 0.6
 		)
-		_doigt(ui.depuis_piece(Vector2(essai[0], essai[1]) * ui.cadre.size), false)
-	await _attend(0.5)
-	_verifie("le doigt levé, il repart", p.mode in [Promenade.SUIT, Promenade.FAIT])
-	# contre le muret : il ne le traverse pas
-	chat.oublie()
-	chat.automatique = false
-	p._change(Promenade.SUIT)
-	chat.place(Vector3(2.0, 0, 10.4), PI)
-	_avant = Vector3.INF
-	p._filme(0.0)
-	_doigt(ui.depuis_piece(Vector2(0.5, 0.08) * ui.cadre.size), true)
-	await _attend(5.0)
-	var autour := chat.position.x < -2.9 or chat.position.x > 6.9
-	_verifie("le muret ne se traverse pas", chat.position.z > 9.6 or autour)
-	_doigt(ui.depuis_piece(Vector2(0.5, 0.08) * ui.cadre.size), false)
+		_doigt(ui.depuis_piece(la), false)
+	await _attend(3.5)
+	_verifie("le doigt levé, il reprend son chemin", p.mode in [Promenade.SUIT, Promenade.FAIT])
+	# contre le muret : il ne le traverse pas, il le longe
+	for biais: float in [0.0, 0.6]:
+		_recommence(p, Vector3(2.0, 0, 10.4), PI)
+		await _pousse(Vector2(biais, 1.0), 4.0)
+		var autour := chat.position.x < -2.9 or chat.position.x > 6.9
+		_verifie("le muret ne se traverse pas", chat.position.z > 9.6 or autour)
+		if biais > 0.0:
+			var long := absf(chat.position.x - 2.0)
+			_verifie("de biais, il le longe (%.1f m)" % long, long > 1.2)
+		_doigt(Vector2.ZERO, false)
 	# un petit coup vers toi
 	await _attend(1.0)
 	var ou := ui.depuis_piece(Vector2(0.5, 0.2) * ui.cadre.size)
 	_doigt(ou, true)
 	for i in 4:
-		ou += Vector2(0, 40)
+		ou += Vector2(0, 44)
 		_glisse(ou, Vector2(0, 40), Vector2(0, 1400))
 		await get_tree().process_frame
 	_doigt(ou, false)
@@ -267,6 +263,110 @@ func _conduite() -> void:
 	_verifie("jamais dans un obstacle (%.2f m)" % _serre, _serre > 0.10)
 	_verifie("jamais de bond (%.3f m par image)" % _saut, _saut < 0.09)
 	await _rentre()
+
+
+## Le remet là, prêt à partir, la caméra derrière lui.
+func _recommence(p: Promenade, ou: Vector3, cap: float) -> void:
+	chat.oublie()
+	chat.automatique = false
+	p._lance = 0.0
+	p._change(Promenade.SUIT)
+	chat.va("debout")
+	chat.place(ou, cap)
+	_avant = Vector3.INF
+	p._filme(0.0)
+
+
+## Le pouce se pose en bas de l'image, et glisse : x à droite, y devant, 1 au bord du rond.
+func _pousse(vers: Vector2, duree: float, releve := Callable()) -> void:
+	var de := Vector2(0.5, 0.88) * ui.cadre.size
+	if salon.promenade._geste == "":
+		_doigt(ui.depuis_piece(de), true)
+	var a: Vector2 = salon.promenade._doigt
+	var b := de + Vector2(vers.x, -vers.y) * Manche.R
+	for i in int(duree * 30.0):
+		var q := a.lerp(b, minf((i + 1) / 4.0, 1.0))
+		if i < 4:
+			_glisse(ui.depuis_piece(q))
+		await _image()
+		if releve.is_valid():
+			releve.call(i / 30.0)
+
+
+## La conduite, chiffrée : le temps de réponse, la tenue de la ligne, les virages, le demi-tour.
+func _au_pouce(p: Promenade) -> void:
+	_recommence(p, Vector3(-3.0, 0, 11.6), PI * 0.5)
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	await _attend(1.0)
+	p.process_mode = Node.PROCESS_MODE_INHERIT
+	var m := {part = -1.0, vite = 0.0, caps = [], vues = [], tourne = -1.0}
+	var vue := func() -> float: return atan2(-salon.camera.basis.z.x, -salon.camera.basis.z.z)
+	await _pousse(
+		Vector2(0, 1),
+		5.0,
+		func(t: float) -> void:
+			if m.part < 0.0 and chat.allure.vitesse > 0.25:
+				m.part = t
+			if t > 1.5:
+				m.vite = maxf(m.vite, chat.allure.vitesse)
+				m.caps.append(chat.rotation.y)
+				m.vues.append(vue.call())
+	)
+	var ecart := 0.0
+	for c: float in m.caps:
+		ecart = maxf(ecart, absf(angle_difference(c, m.caps[0])))
+	_verifie("il part tout de suite (%.2f s)" % m.part, m.part >= 0.0 and m.part < 0.55)
+	_verifie("devant, il trottine (%.2f m/s)" % m.vite, m.vite > 1.0)
+	_verifie("il tient sa ligne (%.2f rad)" % ecart, ecart < 0.30)
+	for essai: Array in [[Vector2(1, 0.1), "à droite", 0.9], [Vector2(-1, 0.1), "à gauche", 1.5]]:
+		m.tourne = -1.0
+		var de := chat.position
+		await _pousse(
+			essai[0],
+			2.2,
+			func(t: float) -> void:
+				var but := p._dans_le_monde(essai[0])
+				if m.tourne < 0.0 and absf(angle_difference(chat.rotation.y, but)) < 0.35:
+					m.tourne = t
+		)
+		_verifie(
+			"il tourne %s (%.2f s)" % [essai[1], m.tourne], m.tourne >= 0.0 and m.tourne < essai[2]
+		)
+		_verifie("sans s'arrêter (%.1f m)" % chat.position.distance_to(de), _loin_de(de) > 0.7)
+	m.tourne = -1.0
+	var recule := Vector2(0, -1)
+	await _pousse(
+		recule,
+		2.6,
+		func(t: float) -> void:
+			var but := p._dans_le_monde(recule)
+			if m.tourne < 0.0 and absf(angle_difference(chat.rotation.y, but)) < 0.4:
+				m.tourne = t
+	)
+	_verifie("il revient vers toi (%.2f s)" % m.tourne, m.tourne >= 0.0 and m.tourne < 1.9)
+	var elan := chat.allure.vitesse
+	var de := chat.position
+	_doigt(Vector2.ZERO, false)
+	var freine := 0.0
+	for i in 40:
+		var v := chat.allure.vitesse
+		await _image()
+		freine = maxf(freine, (v - chat.allure.vitesse) * 30.0)
+	_verifie(
+		"lâché à %.2f m/s, il finit son élan (%.2f m)" % [elan, _loin_de(de)], _loin_de(de) > 0.2
+	)
+	_verifie("sans piler (%.1f m/s²)" % freine, freine < 4.5)
+	await _pousse(Vector2(0, 1.5), 3.0)
+	_verifie("à fond, il court (%.2f m/s)" % chat.allure.vitesse, chat.allure.vitesse > 1.5)
+	await _pousse(Vector2(0, 0.35), 2.0)
+	_verifie("tout doux, il flâne (%.2f m/s)" % chat.allure.vitesse, chat.allure.vitesse < 0.75)
+	await _pousse(Vector2.ZERO, 1.2)
+	_verifie("au milieu, il s'arrête", chat.allure.vitesse < 0.05)
+	_doigt(Vector2.ZERO, false)
+
+
+func _loin_de(p: Vector3) -> float:
+	return chat.position.distance_to(p)
 
 
 func _rencontres() -> void:

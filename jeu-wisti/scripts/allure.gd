@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines
+# gdlint: disable=max-file-lines, max-public-methods
 class_name Allure
 extends RefCounted
 ## Les mouvements de Wisti : marche, trot, galop, virages, sauts, changements de posture.
@@ -245,7 +245,22 @@ const PAIRES := [
 	[Corps.LIGNE + 4, Corps.COTE + Corps.GENOU],
 	[Corps.LIGNE + 5, Corps.COTE + Corps.METAP],
 ]
-const DEBOUTS := ["marche", "debout", "campe", "renifle", "mange", "tapi", "gratte", "etire", "vol"]
+const DEBOUTS := [
+	"marche",
+	"debout",
+	"campe",
+	"renifle",
+	"mange",
+	"tapi",
+	"gratte",
+	"etire",
+	"vol",
+	"joue",
+	"dresse",
+	"pendu",
+	"blotti"
+]
+const PORTES := ["pendu", "blotti"]  ## dans tes mains
 const DOIGTS := 0.018  ## de la paume au bout des doigts (m)
 const ORTEILS := 0.022
 const APPUIS := [Corps.PAUME, Corps.COTE + Corps.PAUME, Corps.PIED, Corps.COTE + Corps.PIED]
@@ -272,6 +287,10 @@ var tout_droit := false  ## la voie est libre devant lui : assis, il peut partir
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
 
 var gestes := Gestes.new()
+var prise := Prise.new()
+var vif := 1.0  ## quand il joue, il démarre et freine plus sec
+var atterrit := "tapi"  ## comment il se reçoit : « joue », les pattes plaquées sur sa proie
+var porte := false  ## on le porte : c'est la main qui décide où il est
 var _but_f := PackedFloat32Array()
 var _but_v := PackedVector3Array()
 var _ecart_f := PackedFloat32Array()  ## ce qu'il reste de la posture d'avant
@@ -514,6 +533,8 @@ func _ancre(avant: String, apres: String) -> float:
 		return avance
 	if apres == "marche":
 		return 0.0
+	if "dresse" in [avant, apres] or avant in PORTES:  # il pivote sur ses pattes arrière
+		return a[1][Corps.PIED].z - b[1][Corps.PIED].z
 	return a[1][Corps.BP].z - b[1][Corps.BP].z
 
 
@@ -610,7 +631,7 @@ func maj(delta: float) -> void:
 	temps += delta
 	if saut > 0.0:
 		_bondit(delta)
-	else:
+	elif not porte:
 		_avance(delta)
 	if _pivot != Vector2.ZERO and progres < 1.0:
 		cap = lerp_angle(_pivot.x, _pivot.y, smoothstep(0.0, 1.0, progres))
@@ -619,6 +640,7 @@ func maj(delta: float) -> void:
 	_queue_haute = lerpf(_queue_haute, dressee, 1.0 - exp(-delta * 2.5))
 	_vie += delta
 	_vise(temps)
+	prise.libere(_but_f)
 	_melange(delta)
 	gestes.vit(nom, saut <= 0.0 and progres >= 1.0 and not _en_marche, f, v, delta)
 	_pas(delta)
@@ -627,6 +649,7 @@ func maj(delta: float) -> void:
 	else:
 		_corps_en_marche(delta)
 	_pattes(delta)
+	prise.applique(self, delta)
 	_souple.queue(v, cap, 1.0 if nom in DEBOUTS else 0.0, delta)
 	corps.libres = _libre
 	if corps.bouts.size() == 7:  # le sol sous la queue, là où elle était à l'image d'avant
@@ -681,7 +704,7 @@ func _avance(delta: float) -> void:
 		var l := reste()
 		var d := _devant(0.13 + 0.16 * vitesse) - place
 		ecart = angle_difference(cap, atan2(d.x, d.z))
-		veut = minf(_allure, sqrt(2.0 * (1.0 + _allure) * maxf(l - 0.015, 0.0)) + 0.05)
+		veut = minf(_allure, sqrt(2.0 * (1.0 + _allure) * vif * maxf(l - 0.015, 0.0)) + 0.05)
 		# demi-tour : il ralentit, mais il tourne en avançant, le corps plié en arc
 		veut *= lerpf(1.0, 0.46, smoothstep(0.5, 1.5, absf(ecart)))
 		veut = minf(veut, 2.6 / maxf(absf(ecart) * 4.0, 0.4) + 0.15)
@@ -719,7 +742,7 @@ func _avance(delta: float) -> void:
 		var debut := (0.34 if _part else 0.4) if _d_en_bas else 0.05
 		veut *= smoothstep(debut, debut + 0.55, progres)
 		ecart *= smoothstep(debut, debut + 0.45, progres)
-	var force := 0.95 + 2.9 * maxf(_allure - 0.6, 0.0)
+	var force := (0.95 + 2.9 * maxf(_allure - 0.6, 0.0)) * vif
 	# il ne marche jamais exactement à la même vitesse, et l'effort monte et retombe en douceur
 	veut *= 1.0 + 0.08 * Foulee.hasard(_vie * 0.9, 1.0) + 0.10 * Foulee.hasard(_vie * 0.31, 3.0)
 	var pousse := clampf((veut - vitesse) * 9.0, -force * 1.4, force)
@@ -1432,11 +1455,11 @@ func _flotte() -> void:
 
 
 ## Saute vers un point (sol ou meuble). vite : bond de chasse, sans prendre son temps.
-func saute(vers: Vector3, cap_vers: float, vite := false) -> void:
+func saute(vers: Vector3, cap_vers: float, vite := false, sommet := 0.0) -> void:
 	var haut := vers.y - place.y
 	var plat := _plat(vers - place)
 	var bas := haut < -0.1
-	var marge := 0.05 if haut > 0.1 else 0.10
+	var marge := sommet if sommet > 0.0 else (0.05 if haut > 0.1 else 0.10)
 	var h := maxf(haut, 0.0) + marge  # sommet du vol, au-dessus du départ
 	var te := 0.30 if bas else 0.15
 	# il pousse sur ses pattes arrière pendant te, puis il vole : vitesse voulue en quittant le sol
@@ -1459,7 +1482,7 @@ func saute(vers: Vector3, cap_vers: float, vite := false) -> void:
 		(
 			rad_to_deg(atan2(vy, plat / (te * 0.5 + vol))) * 0.85
 			if haut > 0.1
-			else (-34.0 if bas else 20.0)
+			else (-34.0 if bas else lerpf(20.0, 58.0, smoothstep(0.10, 0.20, sommet)))
 		),
 		fin = -30.0 if bas else 4.0,
 		haut = haut,
@@ -1473,6 +1496,43 @@ func saute(vers: Vector3, cap_vers: float, vite := false) -> void:
 	vitesse = 0.0
 	rotation = 0.0
 	change("tapi", _saut.pret * 0.9)
+
+
+## On le lâche : il tombe tout droit, sans s'accroupir, et se reçoit sur ses pattes.
+func tombe(vers: Vector3, cap_vers: float) -> void:
+	var haut := minf(vers.y - place.y, -0.012)
+	var te := 0.05
+	var vol := sqrt(-2.0 * haut / G)
+	_saut = {
+		de = place,
+		vers = vers,
+		cap = cap_vers,
+		pret = 0.0,
+		te = te,
+		vy = 0.0,
+		monte = 0.0,
+		vol = vol,
+		vx = _plat(vers - place) / (te * 0.5 + vol),
+		pente = 30.0,
+		fin = 5.0,
+		haut = haut,
+		vite = false,
+		etape = 0,
+	}
+	atterrit = "tapi"
+	saut = 0.0001
+	_chemin.clear()
+	_cap_final = INF
+	_en_marche = false
+	vitesse = 0.0
+	rotation = 0.0
+
+
+## Arrivé à peu près, il finit de se placer à tout petits pas.
+func s_ajuste(vers: Vector3, cap_vers: float, dt: float) -> void:
+	var d := (vers - place) * Vector3(1, 0, 1)
+	place += d.limit_length(minf(dt * 0.22, d.length() * dt * 5.0))
+	cap += angle_difference(cap, cap_vers) * minf(dt * 3.0, 1.0)
 
 
 ## Vrai dès que ses pattes ont quitté le sol.
@@ -1510,10 +1570,11 @@ func _bondit(delta: float) -> void:
 		place = s.vers
 	if s.etape == 1 and x > s.te + s.vol - 0.05:
 		s.etape = 2
-		change("tapi", 0.16)
+		change(atterrit, 0.16 if atterrit == "tapi" else 0.24)
 	if s.etape == 2 and x > s.te + s.vol + 0.17:
 		s.etape = 3
-		change("debout", 0.42)
+		if atterrit == "tapi":
+			change("debout", 0.42)
 	if s.etape == 3 and x > s.te + s.vol + 0.42:
 		saut = 0.0
 		retombe.emit()
@@ -1537,7 +1598,8 @@ func _corps_en_saut() -> void:
 	elif x < s.te:
 		pente = lerpf(6.0 if s.haut > 0.1 else -9.0, s.pente, smoothstep(0.0, 1.0, x / s.te))
 	else:
-		pente = lerpf(s.pente, s.fin, smoothstep(0.0, 1.0, vol))
+		# vers un jouet en l'air, il reste dressé jusqu'au sommet
+		pente = lerpf(s.pente, s.fin, smoothstep(0.40 if s.pente > 40.0 else 0.0, 1.0, vol))
 		pente *= 1.0 - smoothstep(pose_av, pose_av + (0.12 if s.fin > -10.0 else 0.26), x)
 	f[Corps.CENTRE] = smoothstep(-0.08, 0.04, x) * (1.0 - smoothstep(pose_av, pose_av + 0.2, x))
 	f[Corps.B] += pente * smoothstep(-s.pret, 0.02, x)

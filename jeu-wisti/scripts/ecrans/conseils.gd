@@ -6,15 +6,19 @@ const IDEES := [
 	"Glisse le doigt sur lui : il ronronne quand tu le caresses sous le menton.",
 	"Touche le sol ou un meuble : il vient, ou il saute dessus.",
 	"Glisse le doigt à côté de lui pour tourner autour, écarte deux doigts pour t'approcher.",
-	"Sors son plumeau et agite-le doucement : il guette, puis il bondit.",
-	"Lance-lui sa balle : il adore courir après.",
+	"Laisse ton doigt posé sur lui sans bouger : tu le prends dans tes bras.",
+	"Une fois dans tes bras, ne bouge plus : il se blottit et il ronronne.",
+	"Porte-le au-dessus du fauteuil ou du buffet, et lâche-le : il retombe sur ses pattes.",
+	"Sors son plumeau et agite-le doucement : il guette, il bondit, il s'y accroche.",
+	"Lance-lui sa balle : il court après, la fait rouler, et parfois il te la rapporte.",
 	"Emmène-le en balade : Sortir, puis Balade. Tu traces le chemin, et il te suit en laisse.",
 	"Touche son portrait : la vue s'approche tout près de lui.",
 ]
 
 const DEHORS := [
-	"Pose le doigt devant Wisti et garde-le posé : il va où tu le conduis. Plus loin, il trotte.",
+	"Pose le doigt n'importe où et glisse : Wisti va par là. Plus tu t'écartes, plus il va vite.",
 	"Lève le doigt : il reprend tout seul le chemin de la carte.",
+	"Touche un endroit : il y va, et il s'y arrête un instant.",
 	"Un petit coup sec vers le bas, et il s'arrête pour te regarder.",
 	"Les « ? » de la carte cachent une surprise. D'autres ne sont pas dessinés !",
 	"Une lueur dans l'herbe ? Mène-le par là : il y a quelque chose à trouver.",
