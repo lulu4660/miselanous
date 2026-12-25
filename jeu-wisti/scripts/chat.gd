@@ -75,6 +75,7 @@ var energie := 0.8
 var jeu := Jeu.new(self)  ## comment il joue
 var porter := Porter.new(self)  ## dans tes mains
 var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
+var main_dessus := false  ## une main posée sur lui : il ne s'élance pas
 
 var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
 var _oeil: Array[ShaderMaterial] = []
@@ -622,6 +623,8 @@ func _poursuit(delta: float) -> bool:
 			return _chemine(delta)
 		"saute":
 			if not _etape.has("parti"):
+				if main_dessus:
+					return false
 				_etape.parti = true
 				_regard_libre = _etape.vers + Vector3(0, 0.1, 0)
 				_t_regard = 1.2

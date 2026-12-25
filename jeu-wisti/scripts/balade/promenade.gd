@@ -45,6 +45,7 @@ var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
 var _vif := 0.0  ## vitesse du doigt vers le bas (pixels par seconde)
 var _tire := 0.0  ## depuis quand tu l'arraches à ce qu'il fait
 var _bloque := 0.0
+var _prevenu := false  ## on a dit qu'on ne le porte pas dehors
 var _parti_de_lui := 0.0  ## posé sur lui, le doigt a glissé à côté : c'est pour le guider
 var _dernier := Vector3.INF
 var _avant := Vector3.ZERO
@@ -684,6 +685,9 @@ func _main_posee(delta: float) -> void:
 		salon.ui.outils.montre_main("", _doigt)
 		return
 	salon.ui.outils.montre_main("main", _doigt)
+	if not _prevenu and _appui > 1.1 and _ecart < Porter.TENU * 1.5:
+		_prevenu = true
+		salon.ui.bulle("Dehors, il préfère marcher. À la maison, tu pourras le porter.", "main")
 	var o := camera.project_ray_origin(_doigt)
 	var d := camera.project_ray_normal(_doigt)
 	var t := chat.touche(o, d)

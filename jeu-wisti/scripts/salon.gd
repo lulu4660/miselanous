@@ -67,13 +67,13 @@ var _calme := 0.0  ## depuis quand tu ne touches à rien
 var _sieste := false
 var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
+var _patients := {}  ## les doigts posés trop tôt, qui attendent que l'image soit prête
 var _depart := Vector2.ZERO  ## où il s'est posé, sur l'écran
 var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
 var _doigt := Vector2.ZERO  ## où il est sur l'écran
 var _ancre := Vector2.ZERO  ## là où il s'est arrêté
 var _immobile := 0.0  ## et depuis combien de temps
 var _sur_lui := false  ## il s'est posé sur Wisti
-var _prevenu := false  ## on a dit de ranger le plumeau
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
 var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
 var _vit_vise := Vector3.ZERO
@@ -201,7 +201,6 @@ func _bonjour(connu: bool) -> void:
 
 ## On sort un objet : on va le lui montrer.
 func sort_objet(nom: String) -> void:
-	_prevenu = false
 	objets.sort(nom)
 	ui.outils.montre_objet(nom)
 	ui.guide.objet(nom)
@@ -281,6 +280,8 @@ func _rentre() -> void:
 
 
 func _oublie_les_doigts() -> void:
+	_patients.clear()
+	chat.main_dessus = false
 	chat.porter.pose()
 	_doigts.clear()
 	_mode = ""
@@ -360,10 +361,48 @@ func _fait_etincelles() -> void:
 # ---------------------------------------------------------------- gestes
 
 
-func _input(_e: InputEvent) -> void:
+func _input(e: InputEvent) -> void:
 	_calme = 0.0
 	if _sieste:
 		_regle_cadence()
+	if e is InputEventScreenTouch:
+		if not e.pressed:
+			_patients.erase(e.index)
+		elif promenade == null and ui.occupe():
+			var vise := not ui.rideau.ferme and _vise_lui(ui.vers_piece(e.position))
+			_patients[e.index] = {ou = e.position, lui = vise}
+	elif e is InputEventScreenDrag and _patients.has(e.index):
+		_patients[e.index].ou = e.position
+
+
+## Pendant que le titre se range, l'objectif est décalé : on compare sur l'écran, à son corps.
+func _vise_lui(p: Vector2) -> bool:
+	var a := camera.unproject_position(chat.visage())
+	var b := camera.unproject_position(chat.croupe())
+	var bas := camera.unproject_position(chat.position)
+	var large := maxf(a.distance_to(b), a.distance_to(bas)) * 0.45 + Porter.LARGE
+	for bout: Vector2 in [b, bas]:
+		if Geometry2D.get_closest_point_to_segment(p, a, bout).distance_to(p) < large:
+			return true
+	return false
+
+
+## Le doigt s'est posé pendant que l'image se rangeait, et il est toujours là : il compte aussi.
+func _reprend_le_patient() -> void:
+	if _patients.is_empty() or ui.occupe():
+		return
+	var i: int = _patients.keys()[0]
+	var ou: Vector2 = _patients[i].ou
+	var lui: bool = _patients[i].lui
+	_patients.clear()
+	if _mode != "" or not _doigts.is_empty() or promenade or not (lui or ui.dans_piece(ou)):
+		return
+	_index = i
+	_doigt = ou
+	_doigts[i] = ui.vers_piece(ou)
+	_debut(_doigts[i])
+	_appui = 0.7  # ce n'est plus un petit coup
+	_sur_lui = _sur_lui or lui  # l'image a glissé sous le doigt, mais c'est lui qu'il visait
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -372,6 +411,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
+		if e.pressed and _doigts.has(e.index):  # le téléphone n'a pas dit que ce doigt était parti
+			_oublie_les_doigts()
 		if _mode == "porte":  # une seule main suffit à le porter
 			if not e.pressed and _doigts.erase(e.index) and e.index == _index:
 				_leve(p)
@@ -380,6 +421,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if not ui.dans_piece(e.position):
 				return
 			var seul := _doigts.is_empty() or _une_paume(p)
+			if not seul and _mode != "zoom" and _au_bord(p):
+				return
 			_doigts[e.index] = p
 			if seul:
 				_index = e.index
@@ -393,6 +436,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_doigts.erase(e.index)
 			if geste_fini or _doigts.is_empty():
 				_leve(p)
+			elif _mode == "zoom" and _doigts.size() == 1:
+				_reprend()
 	elif e is InputEventScreenDrag and _doigts.has(e.index):
 		if _mode == "zoom" and _doigts.size() >= 2:
 			var k: Array = _doigts.keys()
@@ -425,7 +470,8 @@ func _zoome(k: float) -> void:
 
 ## Le doigt se lève. Un petit coup : on vient le voir, ou, avec lui, on l'appelle.
 func _leve(p: Vector2) -> void:
-	if _mode == "tourne" and _appui < 0.35 and _ecart < Porter.TENU * 1.5:
+	var bref := 0.35 if ui.avec else Porter.DELAI + 0.2
+	if _mode == "tourne" and _appui < bref and _ecart < Porter.TENU * 1.5:
 		if ui.avec:
 			_appelle(p)
 		else:
@@ -465,10 +511,23 @@ func _debut(p: Vector2) -> void:
 		_mode = "tourne"
 
 
+## De deux doigts, il n'en reste qu'un : il reprend la main, sans compter comme un petit coup.
+func _reprend() -> void:
+	_index = _doigts.keys()[0]
+	_doigt = ui.depuis_piece(_doigts[_index])
+	_debut(_doigts[_index])
+	_appui = 1.0
+	_ecart = Porter.CARESSE * 1.1
+
+
+func _au_bord(p: Vector2) -> bool:
+	return minf(p.x, ui.cadre.size.x - p.x) < Porter.BORD
+
+
 ## Un doigt est large : posé juste à côté de lui, il le touche aussi.
-func _est_sur_lui(p: Vector2) -> bool:
+func _est_sur_lui(p: Vector2, large := Porter.TENU) -> bool:
 	for i in 9:
-		var q := p if i == 0 else p + Vector2.from_angle(i * PI * 0.25) * Porter.TENU
+		var q := p if i == 0 else p + Vector2.from_angle(i * PI * 0.25) * large
 		if chat.touche(camera.project_ray_origin(q), camera.project_ray_normal(q)):
 			return true
 	return false
@@ -517,6 +576,7 @@ func _process(delta: float) -> void:
 		return
 	_appui += delta
 	_t_vue += delta
+	_reprend_le_patient()
 	_geste(delta)
 	if _mode != "tourne":
 		_tourne_vue(_elan * delta)
@@ -539,9 +599,12 @@ func _vit(delta: float) -> void:
 ## ou s'écraser en se posant ; après une caresse, il faut s'arrêter un peu plus longtemps.
 func _se_pose(delta: float) -> float:
 	_immobile += delta
-	if _doigt.distance_to(_ancre) > Porter.TENU:
+	# de loin, il n'y a rien à confondre : le doigt peut glisser davantage
+	if _doigt.distance_to(_ancre) > Porter.TENU * (1.6 if _mode == "tourne" else 1.0):
 		_ancre = _doigt
 		_immobile = 0.0
+	if _mode == "objet":  # il gigote sous le doigt : ce qui compte, c'est que le doigt reste là
+		return clampf(inverse_lerp(0.5, Porter.JOUET, _appui), 0.0, 1.0)
 	var caresse := _ecart > Porter.CARESSE
 	# elle a fini à côté de lui, ou on le brosse
 	if caresse and (_dernier_point == Vector3.INF or objets.sorti == "brosse"):
@@ -550,35 +613,52 @@ func _se_pose(delta: float) -> float:
 	return clampf(inverse_lerp(0.45 if caresse else 0.12, fin, _immobile), 0.0, 1.0)
 
 
-## Ce que veut dire un doigt posé sur lui, quand on ne peut pas encore le prendre.
-func _insiste() -> void:
-	if not _sur_lui or _immobile < Porter.REPRISE:
+## Le doigt s'est posé sur lui et n'est pas parti ailleurs : c'est lui qu'on veut. De près comme
+## de loin, et même un jouet à la main.
+func _le_veut() -> bool:
+	if _mode == "caresse":
+		return true
+	if not _sur_lui or _ecart > Porter.CARESSE * 1.25:
+		return false
+	return _mode == "objet" or (_mode == "tourne" and not ui.avec)
+
+
+## Le doigt attend, et Wisti est juste à côté, ou vient d'arriver dessous : c'est lui qu'on veut.
+func _vient_sous_le_doigt() -> void:
+	if _mode != "tourne" or _sur_lui or _immobile < 0.25 or _ecart > Porter.CARESSE:
 		return
-	if _mode == "tourne" and not ui.avec:  # de loin : on va d'abord le voir
-		_mode = ""
-		ui.avec_wisti()
-	elif _mode == "objet" and objets.sorti == "plumeau" and not _prevenu:
-		_prevenu = true
-		ui.bulle("Range le plumeau : tu pourras le prendre dans tes bras.", "poing")
+	_sur_lui = _est_sur_lui(_ecran, Porter.LARGE)
+	if _sur_lui and ui.avec:
+		_mode = "caresse"
+
+
+func _le_prend() -> void:
+	if _mode == "objet":
+		objets.lache()
+		if objets.sorti == "plumeau":
+			range_objet()
+	_mode = "porte"
+	chat.porter.prend()
+	Bruitages.joue("prend", 0.5, 1.0)
+	_t_vue = 0.0
+	if partie.vibrations:
+		Input.vibrate_handheld(38, 0.4)
 
 
 func _geste(delta: float) -> void:
+	if _mode != "":
+		_ecran = ui.vers_piece(_doigt)  # l'image peut glisser sous le doigt
 	_montre_la_main()
 	var pose := _se_pose(delta) if _mode != "" else 0.0
-	if _mode != "caresse" or not chat.porter.peut():
-		ui.outils.montre_prise(0.0, _ecran)
-	else:
-		ui.outils.montre_prise(pose, _ecran)
-	_insiste()
-	if _mode != "caresse":
+	_vient_sous_le_doigt()
+	var veut := _le_veut()
+	chat.main_dessus = veut
+	veut = veut and chat.porter.peut()
+	ui.outils.montre_prise(pose if veut else 0.0, _ecran)
+	if veut and pose >= 1.0:
+		_le_prend()
+	elif _mode != "caresse":
 		chat.relache(delta)
-	elif pose >= 1.0 and chat.porter.peut():
-		_mode = "porte"
-		chat.porter.prend()
-		Bruitages.joue("prend", 0.5, 1.0)
-		_t_vue = 0.0
-		if partie.vibrations:
-			Input.vibrate_handheld(38, 0.4)
 	if _mode == "porte":
 		var de := camera.project_ray_origin(_ecran)
 		chat.porter.suit(_ecran, de, camera.project_ray_normal(_ecran))
@@ -637,7 +717,7 @@ func _montre_ou_il_se_pose() -> void:
 ## On le porte : la vue recule, et ne tourne que doucement avec la main.
 func _filme_le_porter(k: float, delta: float) -> void:
 	var ici := chat.porter.ici
-	var but := Vector3(ici.x * 0.66, 0.58 + 0.20 * (ici.y - 0.7), chat.porter._fond * 0.45)
+	var but := Vector3(ici.x * 0.76, 0.58 + 0.20 * (ici.y - 0.7), chat.porter._fond * 0.45)
 	var pres := smoothstep(0.0, 1.0, chat.porter.tendre)
 	but = but.lerp(Vector3(ici.x, ici.y - 0.06, ici.z), pres)
 	_vise = _glisse(_vise, but, 0.55, delta)

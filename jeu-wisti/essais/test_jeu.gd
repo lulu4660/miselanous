@@ -8,6 +8,7 @@ var echecs := 0
 
 func _ready() -> void:
 	Partie.efface()
+	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	seed(4)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
@@ -655,8 +656,8 @@ func _porter() -> void:
 	var p := chat.porter
 	for but: Array in [
 		[Vector2(0.5, 0.42), 3.6, Lieux.SOL],
-		[Vector2(0.90, 0.38), 2.0, Lieux.FAUTEUIL],
-		[Vector2(0.46, 0.22), 2.0, Lieux.BUFFET],
+		[Vector2(0.92, 0.32), 2.8, Lieux.FAUTEUIL],
+		[Vector2(0.72, 0.20), 2.8, Lieux.BUFFET],
 		[Vector2(0.3, 0.9), 2.0, Lieux.SOL]
 	]:
 		print("   -- ", ["par terre", "sur le fauteuil", "sur le buffet"][but[2]])
@@ -763,7 +764,7 @@ func _prises() -> void:
 	await _attend(0.6)
 	# un petit coup sur le tapis, avec un doigt qui glisse un peu : il vient quand même
 	chat._plan.clear()
-	var tapis := _point(Vector3(chat.position.x + 0.45, 0.0, chat.position.z + 0.1))
+	var tapis := _point(Vector3(chat.position.x + 0.26, 0.0, chat.position.z + 0.1))
 	await _pose_un_doigt(tapis, Vector2(14, 12), 0.2)
 	_appuie(tapis, false)
 	_verifie("un petit coup l'appelle", salon._marque.visible)
@@ -846,27 +847,29 @@ func _dans_toutes_les_poses() -> void:
 	_verifie("on le prend dans %d poses %s" % [poses.size(), rates], rates.is_empty())
 
 
-## Avec le plumeau, ou de loin, on ne peut pas le prendre : le jeu dit comment faire.
+## Le plumeau à la main, ou depuis la maison : on le prend aussi, du même geste.
 func _hors_de_portee() -> void:
 	salon.sort_objet("plumeau")
 	await _attend(0.6)
-	await _pose_un_doigt(_point(chat._pres("dos3", Vector3(0, -0.04, 0))), Vector2(8, 8), 1.2)
-	_verifie(
-		"avec le plumeau, une bulle dit de le ranger", salon.ui._bulle.visible and salon._prevenu
-	)
+	await _attend_que(chat.porter.peut, 4.0)
+	await _pose_un_doigt(_sur_son_dos(), Vector2(8, 8), 1.4)
+	_verifie("le plumeau se range, et on le prend", chat.porter.actif and salon.objets.sorti == "")
 	_appuie(Vector2.ZERO, false)
-	salon.range_objet()
+	await _attend(1.4)
 	salon.ui.maison()
 	await _attend(1.6)
-	await _pose_un_doigt(_point(chat._pres("dos3", Vector3(0, -0.04, 0))), Vector2(8, 8), 1.2)
-	_verifie("de loin, garder le doigt sur lui mène à lui", salon.ui.avec)
-	_appuie(Vector2.ZERO, false)
-	await _attend(0.8)
 	await _attend_que(chat.porter.peut, 4.0)
-	var d := _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
-	await _pose_un_doigt(d, Vector2(20, 14), 0.9)
-	_verifie("et là, on le prend", chat.porter.actif)
-	_appuie(d, false)
+	await _pose_un_doigt(_sur_son_dos(), Vector2(8, 8), 0.9)
+	_verifie("de loin, on le prend sans lever le doigt", chat.porter.actif)
+	_appuie(Vector2.ZERO, false)
+	_verifie("et on le repose", not chat.porter.actif)
+	await _attend(1.4)
+	# le téléphone a perdu un doigt en route : le suivant repart de zéro
+	await _attend_que(chat.porter.peut, 4.0)
+	await _pose_un_doigt(_sur_son_dos(), Vector2(8, 8), 0.8)
+	await _pose_un_doigt(salon.ui.cadre.position + Vector2(200, 300), Vector2(8, 8), 0.3)
+	_verifie("un doigt perdu ne bloque rien", not chat.porter.actif and salon._doigts.size() == 1)
+	_appuie(Vector2.ZERO, false)
 	await _attend(1.0)
 
 

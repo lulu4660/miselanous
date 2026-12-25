@@ -19,6 +19,7 @@ var agitation := 0.0
 var ronron := 0.0
 var regard_force := Vector2.INF  ## essais : impose la direction des yeux
 var tete_monde := Basis()  ## x : sa gauche, y : le haut du crâne, z : devant lui
+var tete_ou := Vector3.INF  ## où elle est vraiment, une fois tournée vers ce qu'il regarde
 var axes := [Vector3.BACK, Vector3.BACK]  ## direction de chaque pupille, monde (gauche, droite)
 var dessus := [Vector3.UP, Vector3.UP]  ## haut de chaque œil, monde
 var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
@@ -103,6 +104,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		gt.basis.orthonormalized() * s.get_bone_global_rest(it).basis.orthonormalized().inverse()
 	)
 	tete_monde = (s.global_transform.basis * gb).orthonormalized()
+	tete_ou = s.global_transform * s.get_bone_global_pose(it).origin
 	for c in ["L", "R"]:
 		var k := 0 if c == "L" else 1
 		# quand il regarde vers le bas, la pupille reste au milieu de l'œil au lieu de filer vers le nez

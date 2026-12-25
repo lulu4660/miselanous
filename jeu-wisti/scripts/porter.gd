@@ -5,10 +5,14 @@ extends RefCounted
 
 const DELAI := 0.42  ## le doigt reste posé sur lui sans bouger : on l'attrape (s)
 const REPRISE := 1.0  ## après une caresse, la main s'attarde un peu plus avant de le prendre (s)
+## Un jouet à la main : le doigt doit s'attarder sur lui pour dire que c'est lui qu'on veut (s).
+const JOUET := 1.1
 const CARESSE := 80.0  ## le doigt a glissé plus loin que ça : c'était une caresse
 ## De combien de points le doigt peut trembler (15 par millimètre) : un vrai doigt s'écrase et roule
 ## toujours un peu en se posant.
 const TENU := 28.0
+const LARGE := 60.0  ## de loin il est petit : le doigt a le droit de tomber juste à côté de lui
+const BORD := 36.0  ## au ras de l'écran, c'est la main qui tient le téléphone, pas un doigt
 const POIGNEE := 0.08  ## il est un peu plus haut que ton doigt : on voit son visage
 const DEVANT := 0.05  ## où l'on se tient avec lui, au milieu du tapis (z)
 const CORDE := 0.34  ## du creux de ses pattes au milieu de ce qui pend (m)
@@ -114,7 +118,7 @@ func _a(z: float) -> Vector3:
 func _choisit() -> float:
 	var f := _a(-0.02)
 	var garde: float = [0.0, 0.08, -0.16][etage]
-	if f.x > 1.12 - garde and f.y > 0.64 - garde and f.y < 1.22 + garde:
+	if f.x > 1.12 - garde and f.y > 0.64 - garde and f.y < 1.02 + garde * 0.6:
 		etage = Lieux.FAUTEUIL
 		return -0.02
 	var b := _a(-1.66)

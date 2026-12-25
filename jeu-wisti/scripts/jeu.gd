@@ -192,7 +192,7 @@ func _choisit_une_idee() -> void:
 			dresse = 4.0 if _ou.y < TROP_HAUT else 0.4,
 			vole = 2.4 if _ou.y > 0.34 else 0.0,
 			assis = 2.2 if bas else 0.0,
-			bond = 1.4 if bas else 0.0,
+			bond = 2.0 if bas else 0.0,
 		}
 	else:
 		envies = {
@@ -237,9 +237,11 @@ func _approche() -> void:
 	var freine := a.vitesse * a.vitesse * 0.14 + maxf(-_elan.dot(v.normalized()), 0.0) * 0.12
 	var pret := _dist < garde + 0.05 + freine and _angle < 1.25 and _idee != "bond"
 	if _idee == "bond" and _dist < 0.95 and _angle < 0.6 and _file < 0.7:
-		pret = _dist > 0.44
-		if _dist < 0.40:  # plus la peine de bondir
-			_idee = "saisit"
+		# en l'air, il bondit même de tout près : il saute dessus, vers le haut
+		var pres := 0.21 if _en_l_air() else 0.36
+		pret = _dist > pres
+		if _dist < pres - 0.04:  # plus la peine de bondir
+			_idee = "saisit" if not _en_l_air() else "dresse"
 	if pret and _file < 1.0 and _repos <= 0.0:
 		_commence()
 		return

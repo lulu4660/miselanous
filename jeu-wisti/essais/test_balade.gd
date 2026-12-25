@@ -13,6 +13,7 @@ var _avant := Vector3.INF
 
 func _ready() -> void:
 	Partie.efface()
+	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	seed(11)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)

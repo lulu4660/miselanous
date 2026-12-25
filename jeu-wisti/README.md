@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.24.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.24.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
@@ -11,7 +11,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 - **Sortir** : quatre boutiques, ou la balade.
 - **La balade** : on trace le chemin sur la carte du quartier, puis on le promène soi-même, en harnais et en laisse. Il suit le chemin tout seul ; on glisse le pouce n'importe où, et il va de ce côté, d'autant plus vite qu'on s'écarte ; un toucher l'envoie quelque part, un coup sec vers le bas le rappelle, et on peut le caresser. En route : fontaine, étang, banc, herbe-aux-chats, carton, papillons, oiseaux, feuilles, coin de soleil, et des trésors. Au retour, un carnet raconte la balade. Plus on sort, plus il va loin.
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
-- **Le porter** : garder le doigt posé sur lui, un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Il pend, se balance, puis se blottit et ronronne si on ne bouge plus. Lâché, il retombe sur ses pattes : sur le tapis, le fauteuil ou le buffet.
+- **Le porter** : garder le doigt posé sur lui, depuis la maison comme de tout près, et même avec un jouet sorti : un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Il pend, se balance, puis se blottit et ronronne si on ne bouge plus. Lâché, il retombe sur ses pattes : sur le tapis, le fauteuil ou le buffet.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
 - **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe, bondit et s'y accroche. La balle se lance : il la fait rouler d'une patte à l'autre, la bloque, la mord, roule sur le dos avec, et parfois la rapporte. La souris file où on touche.
 - **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
@@ -51,6 +51,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
 | `essais/` | test automatique, captures et film ; non inclus dans l'APK |
 | `essais/complet.sh` | tout vérifier en une commande : code, sauvegardes, jeu, balade, calculs, triangles |
+| `essais/test_mains` | une vraie main, maladroite, sur l'écran du téléphone : on doit pouvoir le prendre partout, et jamais sans le vouloir |
 | `essais/test_base.tscn` | les sauvegardes (coupées, abîmées, venues d'une autre version), les ombreurs préparés, le repos de la batterie |
 | `essais/budget.tscn`, `essais/calculs.tscn` | ce que coûte chaque moment, avec une limite à ne pas dépasser |
 | `essais/exporte.sh` | fabrique l'application à envoyer et refuse de la rendre si quelque chose manque (il faut un Vulkan, même simulé, pour préparer les ombreurs) |
@@ -60,7 +61,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
-essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, balade, mesures
+essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, mains, balade, mesures
 PARTIES="pages caresses" essais/complet.sh jeu   # seulement ce qu'on vient de toucher
 essais/exporte.sh /dossier/wisti.apk   # l'application, avec le moteur rapide ; vérifie la version, la clé et les ombreurs
 ```

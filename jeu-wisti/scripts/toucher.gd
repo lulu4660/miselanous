@@ -7,16 +7,11 @@ const PATTE := Vector3(0, -0.006, 0.020)  ## du bout de l'os au milieu du coussi
 
 ## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
 static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
-	var squelette := chat.squelette
-	var it := squelette.find_bone("tete")
-	var gt := squelette.global_transform * squelette.get_bone_global_pose(it)
-	var br := (
-		squelette.global_transform.basis
-		* squelette.get_bone_global_pose(it).basis
-		* squelette.get_bone_global_rest(it).basis.inverse()
-	)
-	var crane := gt.origin + br * Vector3(0, 0.012, 0.055)
-	var museau := gt.origin + br * Vector3(0, -0.035, 0.125)
+	# sa tête telle qu'on la voit : tournée vers ce qu'il regarde
+	var br := chat.vivant.tete_monde
+	var nuque := chat.vivant.tete_ou if chat.vivant.tete_ou.is_finite() else chat._os("tete")
+	var crane := nuque + br * Vector3(0, 0.012, 0.055)
+	var museau := nuque + br * Vector3(0, -0.035, 0.125)
 	# la colonne passe au ras du dos : le milieu du corps est 5 cm plus bas
 	var ventre := chat._pres("dos2", Vector3(0, -0.048, 0))
 	var hanches := chat._pres("bassin", Vector3(0, -0.048, 0))
@@ -25,7 +20,7 @@ static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
 		["menton", museau, museau + br * Vector3(0, -0.01, -0.05), 0.036],
 		["oreille", crane, crane + br * Vector3(0.062, 0.085, -0.02), 0.026],
 		["oreille", crane, crane + br * Vector3(-0.062, 0.085, -0.02), 0.026],
-		["cou", chat._os("cou1"), chat._os("tete"), 0.070],
+		["cou", chat._os("cou1"), nuque, 0.070],
 		[
 			"cou",
 			chat._pres("cou1", Vector3(0, -0.075, 0.03)),
@@ -35,9 +30,14 @@ static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
 		["corps", ventre, chat._pres("cou1", Vector3(0, -0.055, 0)), 0.092],
 		["corps", hanches, ventre, 0.094],
 		["corps", hanches, chat._pres("queue1", Vector3(0, -0.03, 0)), 0.070],
-		["queue", chat._os("queue1"), chat._os("queue4"), 0.026],
-		["queue", chat._os("queue4"), chat._os("queue7"), 0.024],
 	]
+	# elle se courbe : os par os, jusqu'à la pointe
+	var queue := PackedVector3Array()
+	for n in ["queue1", "queue3", "queue5", "queue6", "queue7"]:
+		queue.append(chat._os(n))
+	queue.append(queue[4] * 2.0 - queue[3])
+	for i in 5:
+		formes.append(["queue", queue[i], queue[i + 1], 0.027])
 	for c in ["L", "R"]:
 		formes.append(["corps", chat._os("epaule." + c), chat._os("avantbras." + c), 0.045])
 		formes.append(["patte", chat._os("avantbras." + c), chat._os("doigts." + c), 0.030])
