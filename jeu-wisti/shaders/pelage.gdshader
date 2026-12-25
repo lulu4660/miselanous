@@ -1,7 +1,8 @@
 shader_type spatial;
 // La robe de Wisti : le relief de ses mèches, couchées dans le sens du poil (coups_poil.png pour le corps, ses photos pour la tête),
 // et la vraie lumière de la pièce par-dessus (chat_peint.gdshaderinc).
-// TANGENT = sens du poil, COLOR.r = creux du corps, COLOR.g = ombre sous la mâchoire, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau (0 truffe, 0.35 coussinet, 0.7 oreille, -1 dans la bouche).
+// TANGENT = sens du poil, COLOR.r = creux du corps, COLOR.g = ombre sous la mâchoire, COLOR.b = longueur, COLOR.a = peau nue, UV2.x = type de peau (0 truffe, 0.35 coussinet, 0.7 oreille, -1 dans la bouche),
+// UV2.y = poil clairsemé (la tempe : on y devine sa peau).
 render_mode cull_disabled, ambient_light_disabled, specular_disabled; // les deux faces : dans un pli, la peau se retourne
 #include "res://shaders/chat_peint.gdshaderinc"
 
@@ -15,15 +16,17 @@ uniform float photo = 0.0;
 varying vec3 v_monde;
 uniform float gueule = 0.0; // bouche ouverte : on voit le bord de ses lèvres, noires elles aussi
 
-varying vec3 v_sens;
+varying vec4 v_sens; // w : poil clairsemé (tempe)
 varying vec4 v_etat; // peau nue, creux, paupière, dessous de la tête
 varying vec4 v_genre; // truffe, oreille, bouche, coussinet : pesés point par point, sinon un liseré rose naît entre l'œil et le poil
+const vec3 PEAU_TEMPE = vec3(0.046, 0.0375, 0.0350); // sa peau brune
 varying vec3 f_n; // monde
 varying vec3 f_t;
 varying float f_valeur;
 varying vec4 f_robe;
 varying vec3 f_peau;
 varying vec3 f_piece; // ce que la pièce lui donne déjà, avant le soleil
+varying float f_tempe;
 varying vec3 f_fil; // peau nue, décalage et largeur du reflet
 
 void vertex() {
@@ -38,7 +41,7 @@ void vertex() {
 	v_etat.z = 1.0 - smoothstep(0.20, 0.42, COLOR.r); // paupières, fond des narines
 	v_etat.y = mix(v_etat.y, 0.95, v_etat.z * step(0.9, UV2.x));
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
-	v_sens = (MODEL_MATRIX * vec4(sens, 0.0)).xyz;
+	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, UV2.y); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
 	v_feuille = soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL);
 	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	vec3 sonde = place_sonde(monde);
@@ -52,7 +55,7 @@ void fragment() {
 	float loin = clamp(textureQueryLod(coups, UV).x * 0.42, 0.0, 0.85); // de loin, les touches se fondent
 	vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
-	vec3 t = normalize(v_sens - n * dot(v_sens, n));
+	vec3 t = normalize(v_sens.xyz - n * dot(v_sens.xyz, n));
 	vec4 ph = texture(peau_photo, UV);
 	f_robe = vec4(ph.rgb, ph.a * photo);
 	float bouche = smoothstep(0.2, 0.7, v_genre.z);
@@ -62,7 +65,7 @@ void fragment() {
 	// chaque touffe est un petit volume rond, tourné un peu à sa façon
 	n = normalize(n + v * 0.7 * v_etat.z * (1.0 - v_genre.x)); // le poil de la paupière prolonge celui de la joue
 	float relief = (1.0 - f_fil.x) * (1.0 - loin) * (1.0 - f_robe.a);
-	n = normalize(n + (cross(n, t) * (k.r - 0.5) * 0.85 + t * (k.g - 0.5) * 0.50) * relief);
+	n = normalize(n + (cross(n, t) * (k.r - 0.5) * 0.85 + t * (k.g - 0.5) * 0.14) * relief);
 	// la peau nue a son relief fin, elle aussi
 	vec3 px = dFdx(v_monde);
 	vec3 py = dFdy(v_monde);
@@ -73,7 +76,7 @@ void fragment() {
 	n = normalize(abs(det) * n - pente);
 	t = normalize(t - n * dot(t, n));
 	// les poils ne sont pas tous couchés pareil : ceux du dessus se redressent, le reflet s'y brise en fils
-	float pente_poil = mix(COUCHE + (f_valeur - 0.5) * 0.95 * (1.0 - loin), (ph.r - 0.5) * PI, f_robe.a);
+	float pente_poil = mix(COUCHE + (f_valeur - 0.5) * 0.60 * (1.0 - loin), (ph.r - 0.5) * PI, f_robe.a);
 	t = couche(n, t, (ph.g - 0.5) * PI * f_robe.a, pente_poil);
 	f_fil.y = 0.0;
 	f_fil.z = 0.24;
@@ -89,6 +92,9 @@ void fragment() {
 	float o = mix(0.30, 1.0, v_etat.y) * (FRONT_FACING ? 1.0 : 0.6); // les creux du corps voient moins la pièce
 	vec3 vitres = reflet_vitres(v_monde, t, n, v, f_fil.y, f_fil.z);
 	vec3 poil = poil_dans_la_piece(n, v, t, f_valeur, TEINTE, f_fil.y, vitres);
+	// à la tempe, le poil est rare : entre les poils du dessus, c'est sa peau qui prend la lumière
+	f_tempe = clamp(v_sens.w, 0.0, 1.0) * smoothstep(0.80, 0.30, f_valeur) * (1.0 - f_fil.x) * 0.50;
+	poil = mix(poil, PEAU_TEMPE * clarte(n), f_tempe);
 	// un éclat doux et mouillé sur la truffe
 	vec3 nu = peau * clarte(n) + vitres * 0.35 * oreille;
 	float mouille = smoothstep(0.25, 0.75, v_genre.x);
@@ -108,6 +114,7 @@ void light() {
 		vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
 		vec3 c = poil_au_soleil(f_n, v, l, f_t, f_valeur, TEINTE, f_fil.y, f_fil.z);
+		c = mix(c, SOLEIL_DIRECT / PI * PEAU_TEMPE * clamp(dot(f_n, l), 0.0, 1.0), f_tempe);
 		c = mix(c, SOLEIL_DIRECT / PI * f_peau * clamp(dot(f_n, l), 0.0, 1.0), f_fil.x) * ATTENUATION * v_feuille * mix(0.5, 1.0, v_etat.y) * smoothstep(0.12, 0.96, v_etat.w); // contre la joue, le soleil n'entre pas
 		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0)); // la courbe de l'écran se prend sur le total
 	}

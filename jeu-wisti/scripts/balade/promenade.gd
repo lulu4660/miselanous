@@ -83,6 +83,7 @@ func _ready() -> void:
 	chat.oublie()
 	chat.guide = _apres
 	chat.automatique = false
+	chat.penombre = 0.26  # au grand jour, des fentes
 	chat._attendu = false
 	chat.etage = Lieux.SOL
 	chat.endroit = ""

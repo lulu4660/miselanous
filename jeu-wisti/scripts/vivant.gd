@@ -120,8 +120,10 @@ func _process_modification_with_delta(delta: float) -> void:
 		var b := _os_id("paupB." + c)
 		var gh := s.get_bone_global_pose(h)
 		var suit := clampf(-_yeux.y, -0.1, 0.25) * 0.5
-		# en se plissant, la fente se redresse : sinon il a l'air fâché au lieu d'être content
-		var roule := Basis(Vector3.UP, (-0.32 if k == 0 else 0.32) * f)
+		# en se plissant, la fente se redresse : sinon il a l'air fâché au lieu d'être content ;
+		# en s'écarquillant aussi : grand ouvert, son œil est rond (sa vidéo)
+		var redresse := 0.32 * f if f > 0.0 else -0.55 * f
+		var roule := Basis(Vector3.UP, -redresse if k == 0 else redresse)
 		# content, il remonte surtout la paupière du bas ; surpris, il ouvre surtout celle du haut
 		var part := 0.56 if f > 0.0 else 0.72
 		s.set_bone_global_pose(

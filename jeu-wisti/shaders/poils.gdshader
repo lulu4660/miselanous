@@ -119,6 +119,7 @@ void light() {
 		vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
 		vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, TEINTE, 0.0, 0.24);
+		c /= 1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 1.6; // une pointe au soleil brille, elle ne devient pas blanche
 		c += SOLEIL_DIRECT * 0.004 * v_c.g;
 		c *= ATTENUATION * v_feuille * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w)) * mix(0.40, 1.0, length(v_cote));
 		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0));

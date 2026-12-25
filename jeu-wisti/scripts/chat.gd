@@ -63,6 +63,7 @@ var vivant: Vivant
 var etat := "assis"
 var plaisir := 0.0
 var excitation := 0.0
+var penombre := 0.56  ## ses pupilles au repos : plus larges dans la maison qu'au grand jour
 var affection := 0.0
 var camera: Camera3D
 var plumeau := Vector3.INF  ## position du jouet, INF si rangé
@@ -820,7 +821,7 @@ func _visage(delta: float) -> void:
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
-		lerpf(0.08, -0.34, smoothstep(0.1, 0.8, excitation))
+		lerpf(0.17, -0.34, maxf(smoothstep(0.1, 0.6, excitation), 0.55 * vivant.attention))
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat in DORMEUSES:
@@ -844,7 +845,9 @@ func _visage(delta: float) -> void:
 		_cligne = randf_range(2.2, 6.5)
 	vivant.clin = smoothstep(0.0, 1.0, maxf(0.0, 1.0 - absf(_cligne - 0.12) / 0.12))
 	# pupilles : larges dans la pénombre, toutes rondes quand il joue
-	var pu := 0.36 + 0.58 * clampf(excitation, 0, 1) + 0.16 * plaisir + 0.03 * sin(_t * 1.7)
+	var pu := (
+		lerpf(penombre, 0.94, clampf(excitation, 0, 1)) + 0.12 * plaisir + 0.03 * sin(_t * 1.7)
+	)
 	_pupille = lerpf(_pupille, clampf(pu, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
 	for o in _oeil:
 		var k := int(o.get_shader_parameter("tache"))

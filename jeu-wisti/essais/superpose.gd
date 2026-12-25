@@ -30,7 +30,10 @@ func _ready() -> void:
 			chat._t_regard = 99.0
 			chat._regard_libre = Vector3.INF
 			chat.excitation = c.get("excitation", 0.0)
+			chat.penombre = c.get("pupille", 0.30)
 			chat.vivant.attention = 0.0
+			if c.has("yeux"):  # -0.34 : écarquillés, 1 : fermés
+				chat.vivant.paupieres = c.yeux
 			chat.vivant._regard = Vector2.ZERO
 			chat.vivant._vitesse = Vector2.ZERO
 			chat.vivant.ecoute_forcee = true

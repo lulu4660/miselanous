@@ -147,7 +147,10 @@ vec3 poil_dans_la_piece(vec3 n, vec3 v, vec3 t, float h, vec3 teinte, float ecar
 }
 vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float h, vec3 teinte, float ecart, float b) {
 	float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes
-	return SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.72);
+	vec3 c = SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.72);
+	// le soleil dans le dos de celui qui regarde : l'œil se règle sur lui, et un chat noir y reste noir
+	float d = smoothstep(-0.75, 0.25, dot(l, v));
+	return c * (1.0 - 0.4 * d) / (1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 7.0 * d);
 }
 const vec3 TEINTE = vec3(1.0, 1.0, 0.99); // noir
 // Un poil n'est pas collé à la peau. pente : il se couche (moins) ou se redresse (plus) ; tour : il part de côté (radians).

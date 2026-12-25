@@ -27,7 +27,7 @@ def sculpte(V,rep,part):
 def simule(C):
     from multiprocessing import Pool; global MEM,T; P=np.load(W+"plis.npz"); V2=C.au_repos(); MEM={n:mb.Membre(V2,C.FS,C.rep,ch,pas=p) for n,ch,_,p in CHAINES}; T=[(n,{k:r[i] for i,k in enumerate(ch)}) for n,ch,_,_ in CHAINES for r in P[n]]; C.V2=V2
     with Pool(4) as p: X=p.map(_un,range(len(T)),chunksize=1)
-    for n,*_ in CHAINES: np.savez_compressed(W+"out/chairs_%s.npz"%n,X=np.stack([x for x,t in zip(X,T) if t[0]==n]).astype(np.float32),dans=MEM[n].dans)
+    for n,*_ in CHAINES: np.savez_compressed(W+"out/chairs_%s.npz"%n,X=np.stack([x for x,t in zip(X,T) if t[0]==n]).astype(np.float32),qui=C.toile.un[np.nonzero(MEM[n].dans)[0]].astype(np.int32))      # qui : quels points du modèle, quel que soit l'ordre où on les recoud
 def _un(i): n,r=T[i]; return MEM[n].plie(r,REP)
 def simplexe(w):      # le plus près de w : positif, de somme 1
     n,k=w.shape; s=-np.sort(-w,1); c=np.cumsum(s,1)-1; i=np.arange(1,k+1); r=np.maximum((s-c/i>0).sum(1),1); return np.maximum(w-(c[np.arange(n),r-1]/r)[:,None],0)
@@ -60,13 +60,15 @@ def apprend(V0,Xs,rs,w,C,ch,tab,reg,force,ridge=3e-4):
 def regle(C,dit=True,tours=5,chairs="out/chairs_%s.npz"):      # les attaches de chaque patte gauche, et le réglage de ses muscles
     r={}; P=np.load(W+"plis.npz"); garde={}
     for n,ch,tab,_ in CHAINES:
-        d=np.load(W+chairs%n); ix=np.nonzero(d["dans"])[0]; V0=C.V2[ix]; Xs=d["X"].astype(float); A=C.toile.A.tocsr()[ix][:,ix]; A=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1e-9))@A; fo=P["force_"+n].astype(float) if "force_"+n in P else np.ones(len(Xs)); fo/=fo.mean()
+        import hashlib,inspect; d=np.load(W+chairs%n); ix=C.toile.de[d["qui"]]; cle=hashlib.sha1(b"".join([C.V2[ix].round(5).tobytes(),C.W[C.toile.un][ix].round(5).tobytes(),d["X"].tobytes(),repr((n,ch,tab,tours)).encode(),*(x.tobytes() for x in P[n].ravel()[:0]),open(W+"plis.npz","rb").read(),*(inspect.getsource(x).encode() for x in(regle,attaches,apprend,douce,mu))])).hexdigest()[:16]; memo=W+"out/regle_%s_%s.npz"%(n,cle)
+        if os.path.exists(memo): z=np.load(memo); r[n]=(ix,z["w"]); garde[n]=z["reg"]; print(n,"pattes inchangées : réglage déjà fait"); continue      # retoucher le visage ne change pas ses pattes
+        d=np.load(W+chairs%n); ix=C.toile.de[d["qui"]]; V0=C.V2[ix]; Xs=d["X"].astype(float); A=C.toile.A.tocsr()[ix][:,ix]; A=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1e-9))@A; fo=P["force_"+n].astype(float) if "force_"+n in P else np.ones(len(Xs)); fo/=fo.mean()
         rs=[{k:x[i].astype(float) for i,k in enumerate(ch)} for x in P[n]]; Xs=douce(C,ix,Xs,rs,ch); w=np.zeros((len(ix),1+len(ch)+len(tab))); w[:,1:1+len(ch)]=C.W[C.toile.un][ix][:,[C.os.index(k+".L") for k in ch]]; w[:,0]=1-w.sum(1); reg=np.zeros((len(tab),6,4*len(ch))); m=np.linalg.norm(Xs-V0[None],axis=2).max(0)>.1
         for t in range(tours):
             if t: reg=apprend(V0,Xs,rs,w,C,ch,tab,reg,fo)
             RT=[mu.places(x,C.rep,ch,tab,reglage=reg) for x in rs]; w=attaches(V0,Xs,RT,A,w,fo,tours=25 if t<tours-1 else 60,nb=6 if t==tours-1 else w.shape[1])
             if dit: E=np.stack([np.linalg.norm(np.einsum("nk,kij,nj->ni",w,R,V0)+w@t_-X,axis=1) for X,(R,t_) in zip(Xs,RT)])[:,m]; print(n,len(Xs),"plis, écart moyen %.1f mm (pondéré %.1f), 95 %% %.1f, 99 %% %.1f, pire pli %.1f en moyenne"%(E.mean()*100,(E.mean(1)*fo).mean()*100,np.percentile(E,95)*100,np.percentile(E,99)*100,E.mean(1).max()*100),flush=True)
-        r[n]=(ix,w); garde[n]=reg
+        r[n]=(ix,w); garde[n]=reg; np.savez(memo,w=w,reg=reg)
     np.savez_compressed(W+"muscles.npz",**garde); mu.REGLAGE.clear(); mu.REGLAGE.update({n=="avant":v for n,v in garde.items()}); return r
 def droite(C,ix,w):      # la patte droite : la gauche en miroir
     n=C.toile.normales(C.V2[C.toile.de]/10)[C.toile.un]; q=np.c_[C.V2,.25*n]; g=q[ix]*[-1,1,1,-1,1,1]; d,k=cKDTree(g).query(q,k=5); p=1/np.maximum(d,.01)**2; p/=p.sum(1)[:,None]; r=(w[k]*p[...,None]).sum(1); f=(1-smooth(d[:,0],.6,1.))*(1-smooth(C.V2[:,0],.10,.30)); r[:,1:]*=f[:,None]; r[:,0]=1-r[:,1:].sum(1); return r

@@ -126,7 +126,7 @@ void fragment() {
 	float creux = 0.42 * smoothstep(0.18, 0.40, r) * (1.0 - smoothstep(0.55, 0.85, r));
 	v_nl = normalize(vec3(-pente + normalize(p + 1e-4) * creux * 0.6, 1.0));
 	c *= mix(0.55, 1.0, smoothstep(1.0, 1.35, e)); // bord de la pupille plus sombre
-	c *= mix(0.62, 1.04, smoothstep(0.55, -0.10, p.y)); // sombre sous la paupière
+	c *= mix(0.46, 1.10, smoothstep(0.66, -0.52, p.y)); // sombre sous la paupière, clair en bas : son croissant pâle, sur la vidéo
 	c *= mix(vec3(1.0), vec3(0.34, 0.30, 0.22), smoothstep(BORD - 0.09, BORD + 0.03, r)); // l'iris s'assombrit à peine au bord
 	c = mix(c, vec3(0.012, 0.009, 0.007), smoothstep(BORD + 0.03, BORD + 0.12, r));
 	vec3 fond = vec3(0.0006, 0.0085, 0.0145); // bleu nuit : le ciel s'y reflète
@@ -136,7 +136,7 @@ void fragment() {
 	float cote = 1.0 - 2.0 * tache;
 	float az = (atan(s.x, max(s.z, 0.01)) + angle.x) * cote;
 	float el = asin(clamp(s.y, -1.0, 1.0)) + angle.y;
-	float pente_oeil = 0.279 - 0.32 * ferme; // la fente se redresse en se fermant, comme dans vivant.gd
+	float pente_oeil = 0.279 - (ferme > 0.0 ? 0.32 : -0.55) * ferme; // la fente se redresse en se fermant, comme dans vivant.gd
 	float x = az * cos(pente_oeil) + el * sin(pente_oeil) + 0.02;
 	float y = -az * sin(pente_oeil) + el * cos(pente_oeil);
 	float tt = x / 0.9948;
@@ -147,7 +147,13 @@ void fragment() {
 	// ombre portée de la paupière du haut, plus longue au fond de l'œil qu'à sa surface
 	v_ombre = mix(0.22, 1.0, smoothstep(0.02, 0.22, bord_haut + (q.y - s.y) * 0.6));
 	v_ombre *= mix(0.45, 1.0, smoothstep(0.0, 0.10, bord_bas));
-	float coin = smoothstep(-0.80, -0.96, tt );
+	// la peau autour de l'œil : grand ouvert, c'est elle qui le borde, presque ronde (RIVE, atelier/visage.py)
+	vec2 g = degrees(vec2(az, el)) - vec2(1.5, 7.5);
+	float rond = length(vec2(g.x * 0.9877 + g.y * 0.1564, g.y * 0.9877 - g.x * 0.1564) / vec2(47.0, 38.0));
+	float bord_rond = (1.0 - rond) * 0.72;
+	bord_haut = min(bord_haut, mix(bord_rond, 1.0, smoothstep(4.0, -8.0, g.y)));
+	bord_bas = min(bord_bas, mix(bord_rond, 1.0, smoothstep(-4.0, 8.0, g.y)));
+	float coin = smoothstep(0.985, 1.05, rond); // le petit bec sombre, côté nez
 	c = mix(c, vec3(0.030, 0.016, 0.013), coin); // coin interne
 	v_iris = q;
 	v_trou = max(trou, smoothstep(BORD, BORD + 0.10, r));
@@ -159,7 +165,7 @@ void fragment() {
 	vec3 jour = clarte(normalize(devant + vec3(0.0, 0.4, 0.0)));
 	float lj = dot(jour, vec3(0.3, 0.5, 0.2));
 	vec3 vu = c * mix(vec3(lj), jour, 0.18) * v_ombre;
-	vu = max(mix(vec3(dot(vu, vec3(0.3, 0.5, 0.2))), vu, 1.16), vec3(0.0)) * vec3(0.98, 1.05, 0.84); // l'écran délave les clairs : on force l'or
+	vu *= vec3(0.87, 1.13, 1.40); // jaune paille, à peine vert : la teinte moyenne de ses photos et de sa vidéo
 	// La cornée est un miroir : on suit le rayon réfléchi jusqu'à la porte vitrée ou à la fenêtre, à leur vraie place, sinon jusqu'aux murs.
 	mat3 vers_monde = mat3(INV_VIEW_MATRIX);
 	vec3 rv = vers_monde * reflect(-VIEW, v_nc);
@@ -170,7 +176,7 @@ void fragment() {
 	float ouvert = smoothstep(0.0, 0.07, bord_haut) * smoothstep(0.0, 0.05, bord_bas) * (1.0 - coin);
 	EMISSION = avant_ecran(vu_dans * fresnel * ouvert * v_ombre + vu);
 	// filet de larme sur la paupière du bas
-	EMISSION += jour * 0.35 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
+	EMISSION += jour * 0.15 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
 	// tout à fait fermé, plus une seule fente claire au coin de l'œil
 	float clos = smoothstep(0.80, 0.96, ferme);
 	ALBEDO *= 1.0 - clos;
