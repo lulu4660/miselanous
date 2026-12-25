@@ -21,7 +21,17 @@ func _ready() -> void:
 	var quoi := OS.get_cmdline_user_args()
 	if quoi.is_empty():
 		quoi = [
-			"ouverture", "pages", "caresses", "appel", "jeu", "porter", "pattes", "siestes", "vie"
+			"ouverture",
+			"pages",
+			"caresses",
+			"appel",
+			"jeu",
+			"porter",
+			"prises",
+			"poses",
+			"pattes",
+			"siestes",
+			"vie"
 		]
 	for q in quoi:
 		salon.ui._mots.passe()
@@ -48,6 +58,13 @@ func _ready() -> void:
 			"porter":
 				await _va_le_voir()
 				await _porter()
+			"prises":
+				await _va_le_voir()
+				await _prises()
+			"poses":
+				await _va_le_voir()
+				chat.automatique = false
+				await _dans_toutes_les_poses()
 			"pattes":
 				await _va_le_voir()
 				await _poignets()
@@ -690,6 +707,167 @@ func _porter() -> void:
 		var h: float = Lieux.hauteur(chat.etage, chat.position)
 		_verifie("à la bonne hauteur", absf(chat.position.y - h) < 0.03)
 		_verifie("bien droit", chat.modele.transform.is_equal_approx(Transform3D.IDENTITY))
+
+
+## Un doigt de chair : il s'écrase en se posant (glisse, en points), puis il tremble.
+func _pose_un_doigt(d: Vector2, glisse: Vector2, dure: float) -> void:
+	_appuie(d, true)
+	var ici := d
+	for i in int(dure * 30.0):
+		await get_tree().process_frame
+		var veut := d + glisse * smoothstep(0.0, 5.0, i) + Vector2(sin(i * 1.7), cos(i * 2.3)) * 4.0
+		_glisse(veut, veut - ici)
+		ici = veut
+
+
+## Tout ce qu'un vrai doigt peut faire de travers : on l'attrape quand même, et jamais par erreur.
+func _prises() -> void:
+	var p := chat.porter
+	salon.range_objet()
+	chat.automatique = false
+	for essai: Array in [
+		["le doigt s'écrase d'un millimètre", Vector2(16, 6), 0.75],
+		["le doigt s'écrase de deux millimètres", Vector2(-26, 16), 0.95],
+		["le pouce roule de trois millimètres", Vector2(30, 34), 0.95]
+	]:
+		await _attend_que(p.peut, 4.0)
+		await _attend(1.0)
+		var d := _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
+		await _pose_un_doigt(d, essai[1], essai[2])
+		_verifie("on l'attrape : " + essai[0], p.actif)
+		_appuie(d, false)
+		await _attend(1.4)
+	# d'abord on le caresse, puis on garde la main posée sur lui
+	var c := _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
+	_appuie(c, true)
+	for i in 45:
+		_glisse(c + Vector2(sin(i * 0.35) * 60.0, 0), Vector2.ONE * 6.0)
+		await get_tree().process_frame
+		if p.actif:
+			break
+	_verifie("une caresse reste une caresse", not p.actif)
+	for i in 40:
+		_glisse(c + Vector2(sin(i * 1.7), cos(i * 2.3)) * 3.0, Vector2.ONE)
+		await get_tree().process_frame
+	_verifie("puis la main se pose : on le prend", p.actif)
+	_appuie(c, false)
+	await _attend(1.4)
+	# une caresse très lente n'est pas une prise
+	c = _point(chat._pres("dos2", Vector3(0, -0.04, 0)))
+	_appuie(c, true)
+	for i in 60:
+		_glisse(c + Vector2(i * 2.6 - 78.0, 0), Vector2(2.6, 0))
+		await get_tree().process_frame
+	_verifie("une caresse très lente non plus", not p.actif)
+	_appuie(c, false)
+	await _attend(0.6)
+	# un petit coup sur le tapis, avec un doigt qui glisse un peu : il vient quand même
+	chat._plan.clear()
+	var tapis := _point(Vector3(chat.position.x + 0.45, 0.0, chat.position.z + 0.1))
+	await _pose_un_doigt(tapis, Vector2(14, 12), 0.2)
+	_appuie(tapis, false)
+	_verifie("un petit coup l'appelle", salon._marque.visible)
+	await _attend(1.0)
+	await _maladresses()
+	await _hors_de_portee()
+	chat.automatique = true
+
+
+func _sur_son_dos() -> Vector2:
+	return _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
+
+
+func _maladresses() -> void:
+	var p := chat.porter
+	await _attend_que(p.peut, 4.0)
+	# la caresse finit à côté de lui et s'y arrête : on ne le prend pas
+	var d := _sur_son_dos()
+	_appuie(d, true)
+	for i in 40:
+		_glisse(d + Vector2(0, minf(i * 40.0, 420.0)), Vector2(0, 40))
+		await get_tree().process_frame
+	_verifie("une caresse finie à côté n'est pas une prise", not p.actif)
+	_appuie(d, false)
+	await _attend(0.4)
+	# la paume traîne au bord de l'écran
+	var bord: Vector2 = salon.ui.cadre.position + Vector2(12, 700)
+	_appuie(bord, true, 3)
+	await _attend(0.6)
+	await _pose_un_doigt(_sur_son_dos(), Vector2(14, 8), 0.8)
+	_verifie("la paume au bord ne gêne pas", p.actif)
+	_appuie(bord, false, 3)
+	await _attend(0.3)
+	_verifie("la paume se lève, il reste dans les bras", p.actif)
+	_appuie(d, false)
+	_verifie("le doigt se lève, on le pose", not p.actif)
+	await _attend(1.4)
+	# le même geste une seconde fois, sans lever la paume
+	_appuie(bord, true, 3)
+	await _attend(0.6)
+	for tour in 2:
+		await _attend_que(p.peut, 4.0)
+		await _pose_un_doigt(_sur_son_dos(), Vector2(8, 8), 0.8)
+		_verifie("la paume reste posée, prise %d" % (tour + 1), p.actif)
+		_appuie(d, false)
+		await _attend(1.4)
+	_appuie(bord, false, 3)
+	# pincer pour s'approcher marche toujours
+	var avant: float = salon._recul_voulu
+	var c: Vector2 = salon.ui.cadre.position + salon.ui.cadre.size * 0.5
+	_appuie(c - Vector2(100, 0), true, 0)
+	_appuie(c + Vector2(100, 0), true, 1)
+	for i in 15:
+		_glisse(c - Vector2(100 + i * 8, 0), Vector2(-8, 0), 0)
+		_glisse(c + Vector2(100 + i * 8, 0), Vector2(8, 0), 1)
+		await get_tree().process_frame
+	_verifie("pincer approche la vue", salon._recul_voulu < avant - 0.05 and not p.actif)
+	_appuie(c, false, 0)
+	_appuie(c, false, 1)
+	_verifie("tous les doigts sont levés", salon._mode == "" and salon._doigts.is_empty())
+	salon._recul_voulu = avant
+	await _attend(0.8)
+
+
+func _dans_toutes_les_poses() -> void:
+	var rates: Array[String] = []
+	var poses := [
+		"assis", "couche", "rond", "allonge", "etale", "pacha", "toilette", "etire", "ventre"
+	]
+	for nom: String in poses:
+		await _attend_que(chat.porter.peut, 4.0)
+		chat._plan.clear()
+		chat.va(nom, 0.6)
+		await _attend(1.0)
+		await _pose_un_doigt(_sur_son_dos(), Vector2(18, 12), 0.8)
+		if not chat.porter.actif:
+			rates.append(nom)
+		_appuie(Vector2.ZERO, false)
+		await _attend(1.3)
+	_verifie("on le prend dans %d poses %s" % [poses.size(), rates], rates.is_empty())
+
+
+## Avec le plumeau, ou de loin, on ne peut pas le prendre : le jeu dit comment faire.
+func _hors_de_portee() -> void:
+	salon.sort_objet("plumeau")
+	await _attend(0.6)
+	await _pose_un_doigt(_point(chat._pres("dos3", Vector3(0, -0.04, 0))), Vector2(8, 8), 1.2)
+	_verifie(
+		"avec le plumeau, une bulle dit de le ranger", salon.ui._bulle.visible and salon._prevenu
+	)
+	_appuie(Vector2.ZERO, false)
+	salon.range_objet()
+	salon.ui.maison()
+	await _attend(1.6)
+	await _pose_un_doigt(_point(chat._pres("dos3", Vector3(0, -0.04, 0))), Vector2(8, 8), 1.2)
+	_verifie("de loin, garder le doigt sur lui mène à lui", salon.ui.avec)
+	_appuie(Vector2.ZERO, false)
+	await _attend(0.8)
+	await _attend_que(chat.porter.peut, 4.0)
+	var d := _point(chat._pres("dos3", Vector3(0, -0.04, 0)))
+	await _pose_un_doigt(d, Vector2(20, 14), 0.9)
+	_verifie("et là, on le prend", chat.porter.actif)
+	_appuie(d, false)
+	await _attend(1.0)
 
 
 ## On pose un bol : il vient, mange, et son ventre se remplit.

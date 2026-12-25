@@ -12,6 +12,8 @@ var _objet: Touche
 var _nom := ""
 var _main: TextureRect
 var _main_nom := ""
+var _prise := 0.0  ## l'anneau qui se remplit pendant qu'on garde le doigt sur lui
+var _ou := Vector2.ZERO
 
 
 func _init(i: Interface) -> void:
@@ -94,6 +96,24 @@ func montre_objet(nom: String) -> void:
 		t.tween_property(_objet, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(
 			Tween.EASE_OUT
 		)
+
+
+## On va le prendre : l'anneau se remplit autour du doigt (k de 0 à 1) ; p dans la pièce.
+func montre_prise(k: float, p: Vector2) -> void:
+	if k == _prise and (k == 0.0 or p == _ou):
+		return
+	_prise = k
+	_ou = p
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _prise <= 0.0 or _prise >= 1.0:
+		return
+	var vu := smoothstep(0.0, 0.25, _prise)
+	draw_arc(_ou, 118.0, 0.0, TAU, 72, Color(1, 1, 1, 0.40 * vu), 13.0, true)
+	var fin := -PI * 0.5 + TAU * _prise
+	draw_arc(_ou, 118.0, -PI * 0.5, fin, 72, Color(1.0, 0.85, 0.45, vu), 13.0, true)
 
 
 ## La main (ou la brosse) sous le doigt ; p dans la pièce.

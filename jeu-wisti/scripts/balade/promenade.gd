@@ -40,7 +40,8 @@ var _doigts := {}
 var _geste := ""
 var _doigt := Vector2.ZERO
 var _appui := 0.0
-var _bouge := 0.0
+var _depart := Vector2.ZERO  ## où le doigt s'est posé
+var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
 var _vif := 0.0  ## vitesse du doigt vers le bas (pixels par seconde)
 var _tire := 0.0  ## depuis quand tu l'arraches à ce qu'il fait
 var _bloque := 0.0
@@ -558,7 +559,7 @@ func geste(e: InputEvent) -> void:
 		_doigts[e.index] = p
 		_doigt = p
 		manche.glisse(p)
-		_bouge += e.relative.length()
+		_ecart = maxf(_ecart, p.distance_to(_depart))
 		_vif = lerpf(_vif, e.velocity.y, 0.4)
 
 
@@ -586,7 +587,8 @@ func oublie_les_doigts() -> void:
 func _debut(p: Vector2) -> void:
 	_doigt = p
 	_appui = 0.0
-	_bouge = 0.0
+	_depart = p
+	_ecart = 0.0
 	_vif = 0.0
 	_tire = 0.0
 	_dernier = Vector3.INF
@@ -609,7 +611,7 @@ func _leve(p: Vector2) -> void:
 	manche.finit()
 	if g != "laisse" or mode == FIN:
 		return
-	if _appui < 0.30 and _bouge < 26.0:
+	if _appui < 0.30 and _ecart < Porter.TENU * 1.5:
 		_envoie()
 	elif _appui < 0.35 and _vif > 900.0:
 		_rappelle()

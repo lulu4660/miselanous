@@ -47,6 +47,7 @@ var _bond := 0.0  ## 1 pendant un saut
 var _recul_voulu := LOIN
 var _vise := Vector3(0, 0.24, 0)
 var _doigts := {}
+var _index := -1  ## celui qui fait le geste ; un autre peut traîner au bord de l'écran
 var _mode := ""
 var _ecran := Vector2.ZERO
 var _dernier_point := Vector3.INF
@@ -59,9 +60,13 @@ var _plafond := 6
 var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
-var _bouge := 0.0  ## de combien il a glissé
-var _depart := Vector2.ZERO  ## où il s'est posé
+var _depart := Vector2.ZERO  ## où il s'est posé, sur l'écran
 var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
+var _doigt := Vector2.ZERO  ## où il est sur l'écran
+var _ancre := Vector2.ZERO  ## là où il s'est arrêté
+var _immobile := 0.0  ## et depuis combien de temps
+var _sur_lui := false  ## il s'est posé sur Wisti
+var _prevenu := false  ## on a dit de ranger le plumeau
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
 var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
 var _vit_vise := Vector3.ZERO
@@ -187,6 +192,7 @@ func _bonjour(connu: bool) -> void:
 
 ## On sort un objet : on va le lui montrer.
 func sort_objet(nom: String) -> void:
+	_prevenu = false
 	objets.sort(nom)
 	ui.outils.montre_objet(nom)
 	ui.guide.objet(nom)
@@ -352,22 +358,25 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
 		if _mode == "porte":  # une seule main suffit à le porter
-			if not e.pressed and _doigts.has(e.index):
-				_doigts.clear()
+			if not e.pressed and _doigts.erase(e.index) and e.index == _index:
 				_leve(p)
 			return
 		if e.pressed:
 			if not ui.dans_piece(e.position):
 				return
+			var seul := _doigts.is_empty() or _une_paume(p)
 			_doigts[e.index] = p
-			if _doigts.size() == 1:
+			if seul:
+				_index = e.index
+				_doigt = e.position
 				_debut(p)
 			else:
 				objets.lache()
 				_mode = "zoom"
 		else:
+			var geste_fini: bool = e.index == _index and _mode != "zoom"
 			_doigts.erase(e.index)
-			if _doigts.is_empty():
+			if geste_fini or _doigts.is_empty():
 				_leve(p)
 	elif e is InputEventScreenDrag and _doigts.has(e.index):
 		if _mode == "zoom" and _doigts.size() >= 2:
@@ -378,9 +387,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			_zoome(avant / maxf(apres, 1.0))
 			return
 		_doigts[e.index] = ui.vers_piece(e.position)
+		if e.index != _index:
+			return
 		_ecran = ui.vers_piece(e.position)
-		_bouge += e.relative.length()
-		_ecart = maxf(_ecart, _depart.distance_to(_ecran))
+		_doigt = e.position
+		_ecart = maxf(_ecart, _depart.distance_to(_doigt))
 		if _mode == "tourne":
 			_t_vue = 0.0
 			var geste := Vector2(-e.relative.x * 0.0032, e.relative.y * 0.0022)
@@ -399,7 +410,7 @@ func _zoome(k: float) -> void:
 
 ## Le doigt se lève. Un petit coup : on vient le voir, ou, avec lui, on l'appelle.
 func _leve(p: Vector2) -> void:
-	if _mode == "tourne" and _appui < 0.35 and _bouge < 24.0:
+	if _mode == "tourne" and _appui < 0.35 and _ecart < Porter.TENU * 1.5:
 		if ui.avec:
 			_appelle(p)
 		else:
@@ -422,19 +433,38 @@ func _tourne_vue(geste: Vector2) -> void:
 func _debut(p: Vector2) -> void:
 	_ecran = p
 	_appui = 0.0
-	_bouge = 0.0
-	_depart = p
+	_depart = _doigt
 	_ecart = 0.0
+	_ancre = _doigt
+	_immobile = 0.0
 	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
+	_sur_lui = _est_sur_lui(p)
 	if not ui.avec:
 		_mode = "tourne"
 	elif objets.prend(camera.project_ray_origin(p), camera.project_ray_normal(p)):
 		_mode = "objet"
-	elif chat.touche(camera.project_ray_origin(p), camera.project_ray_normal(p)):
+	elif _sur_lui:
 		_mode = "caresse"
 	else:
 		_mode = "tourne"
+
+
+## Un doigt est large : posé juste à côté de lui, il le touche aussi.
+func _est_sur_lui(p: Vector2) -> bool:
+	for i in 9:
+		var q := p if i == 0 else p + Vector2.from_angle(i * PI * 0.25) * Porter.TENU
+		if chat.touche(camera.project_ray_origin(q), camera.project_ray_normal(q)):
+			return true
+	return false
+
+
+## Un doigt ou une paume traîne déjà sur l'écran sans rien faire, et p se pose sur Wisti :
+## c'est le nouveau doigt qui compte, pas les deux ensemble.
+func _une_paume(p: Vector2) -> bool:
+	if _mode == "":
+		return true
+	return _mode == "tourne" and _appui > 0.35 and _ecart < Porter.TENU and _est_sur_lui(p)
 
 
 func _appelle(p: Vector2) -> void:
@@ -487,11 +517,44 @@ func _vit(delta: float) -> void:
 	partie.affection = chat.affection
 
 
+## Le doigt reste posé au même endroit : de 0 à 1, jusqu'à ce qu'on prenne Wisti. Il peut trembler,
+## ou s'écraser en se posant ; après une caresse, il faut s'arrêter un peu plus longtemps.
+func _se_pose(delta: float) -> float:
+	_immobile += delta
+	if _doigt.distance_to(_ancre) > Porter.TENU:
+		_ancre = _doigt
+		_immobile = 0.0
+	var caresse := _ecart > Porter.CARESSE
+	# elle a fini à côté de lui, ou on le brosse
+	if caresse and (_dernier_point == Vector3.INF or objets.sorti == "brosse"):
+		_immobile = 0.0
+	var fin := Porter.REPRISE if caresse else Porter.DELAI
+	return clampf(inverse_lerp(0.45 if caresse else 0.12, fin, _immobile), 0.0, 1.0)
+
+
+## Ce que veut dire un doigt posé sur lui, quand on ne peut pas encore le prendre.
+func _insiste() -> void:
+	if not _sur_lui or _immobile < Porter.REPRISE:
+		return
+	if _mode == "tourne" and not ui.avec:  # de loin : on va d'abord le voir
+		_mode = ""
+		ui.avec_wisti()
+	elif _mode == "objet" and objets.sorti == "plumeau" and not _prevenu:
+		_prevenu = true
+		ui.bulle("Range le plumeau : tu pourras le prendre dans tes bras.", "poing")
+
+
 func _geste(delta: float) -> void:
 	_montre_la_main()
+	var pose := _se_pose(delta) if _mode != "" else 0.0
+	if _mode != "caresse" or not chat.porter.peut():
+		ui.outils.montre_prise(0.0, _ecran)
+	else:
+		ui.outils.montre_prise(pose, _ecran)
+	_insiste()
 	if _mode != "caresse":
 		chat.relache(delta)
-	elif _appui > Porter.DELAI and _ecart < Porter.TENU and chat.porter.peut():
+	elif pose >= 1.0 and chat.porter.peut():
 		_mode = "porte"
 		chat.porter.prend()
 		Bruitages.joue("prend", 0.5, 1.0)

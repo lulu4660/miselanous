@@ -4,7 +4,11 @@ extends RefCounted
 ## bouge, puis se blottit s'il se sent bien. On le repose par terre, sur le fauteuil ou le buffet.
 
 const DELAI := 0.42  ## le doigt reste posé sur lui sans bouger : on l'attrape (s)
-const TENU := 14.0  ## de combien de pixels le doigt peut trembler
+const REPRISE := 1.0  ## après une caresse, la main s'attarde un peu plus avant de le prendre (s)
+const CARESSE := 80.0  ## le doigt a glissé plus loin que ça : c'était une caresse
+## De combien de points le doigt peut trembler (15 par millimètre) : un vrai doigt s'écrase et roule
+## toujours un peu en se posant.
+const TENU := 28.0
 const POIGNEE := 0.08  ## il est un peu plus haut que ton doigt : on voit son visage
 const DEVANT := 0.05  ## où l'on se tient avec lui, au milieu du tapis (z)
 const CORDE := 0.34  ## du creux de ses pattes au milieu de ce qui pend (m)
