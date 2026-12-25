@@ -272,7 +272,7 @@ func _debout() -> bool:
 	if e == "saut":
 		chat.etat = "debout"
 		e = "debout"
-	if e in ["ventre", "rond"]:
+	if e in Chat.PAR_COUCHE:
 		chat.va("couche", 1.1)
 		return false
 	if e in Chat.COUCHEES and chat.allure.progres < 1.0:
@@ -308,7 +308,8 @@ func _suit(delta: float) -> void:
 		_arrive()
 		return
 	var pts := PackedVector3Array()
-	if pres > 1.4:
+	# trop loin du trait, ou un mur entre les deux : il fait le tour
+	if pres > 1.4 or not chat.lieux.voit(ici, trajet[mini(_i + 1, n - 1)]):
 		_t_route -= delta
 		if _t_route > 0.0 and chat.allure.en_route():
 			return

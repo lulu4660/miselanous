@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.19.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.19.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
@@ -18,18 +18,19 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `detour.gd` par où passe chaque patte quand il change de posture couchée, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
 | `scripts/balade/` | la balade : `promenade.gd` où il va et la caméra, `manche.gd` le rond sous le pouce qui le guide, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
 | `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ui.gd` les briques communes, une page par fichier |
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
 | `decor/` | le salon, et le quartier dans `decor/quartier/` : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
 | `polices/` | deux écritures rondes, licence OFL |
-| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` les mèches, `9_dessin.py` le chat dessiné (coups de pinceau, robe repeinte et débarrassée de l’éclairage des photos, oreilles et yeux à leur place exacte, crête qui se dresse), `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
+| `atelier/` | reconstruction du modèle 3D : `./construire.sh` (Blender 5.2) ; `postures.py` tient les poses, `silhouette.py` ses proportions, `chair.py` la chair de chaque pose, `attaches.py` accroche chaque point de peau à huit os au plus, `7_fourrure.py` les mèches, `9_dessin.py` le chat dessiné (coups de pinceau, robe repeinte et débarrassée de l’éclairage des photos, oreilles et yeux à leur place exacte, crête qui se dresse), `10_retouches.py` les dernières retouches de sa silhouette assise, `8_poses.py` les postures pour le jeu, `bouche.py` la mâchoire qui s’ouvre |
 | `atelier/src/anatomie.npz` | la vraie chair d'un chat, debout, assis et couché : mesurée sur des reconstructions 3D de photos de chats du domaine public, puis ajustée aux proportions de Wisti (aucune photo dedans) |
 | `atelier/src/decoupe.npz`, `atelier/src/mi_assis.npz` | la découpe de la peau, figée pour que le pelage tombe toujours au même endroit ; les os à mi-chemin entre debout et assis |
 | `atelier/verifie_formes.py` | contrôle que la peau ne s'étire dans aucune posture |
 | `essais/mesure.tscn`, `essais/passages.tscn`, `essais/film.tscn` | coût de chaque niveau de qualité ; photos des passages d’une pose à l’autre ; film de toutes les postures, caméra tournante, ou plan serré du visage avec `PORTRAIT=1` |
 | `essais/vie.tscn` | le regarde vivre plusieurs minutes sans l'afficher : pattes qui glissent, meubles frôlés, gestes trop brusques |
+| `essais/anatomie.tscn` | relève son squelette dans tous les passages d'une posture à l'autre ou pendant un autre essai ; `anatomie.py` mesure ensuite sur sa vraie peau : articulations, torsions, pattes qui se traversent, sol, équilibre |
 | `essais/traverse.tscn` | la laisse entre-t-elle dans son corps ? relevés lus par `atelier/quartier/traverse.py` (et `tremble.py` : bouge-t-elle sans à-coups ?) |
 | `essais/ecrans.tscn`, `essais/vues.tscn` | images de chaque écran ; une posture sous plusieurs angles, sur fond uni |
 | `essais/jouets.tscn` | le regarde jouer avec la balle, la souris ou le plumeau : son récit, et des images aux moments choisis |
@@ -76,6 +77,8 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 - Le dos et les pattes suivent les planches de Muybridge (*Animal Locomotion*, 1887, domaine public).
 - Quand il relève la tête, une forme de peau (« nuque ») tend sa nuque en courbe jusqu'aux épaules.
 - Au sol, un poignet ne se casse jamais vers l'arrière : `corps.gd` avance l'avant-bras plutôt que de plier la main à l'envers.
+- Quand il roule ou se couche, un coude ou un genou ne passe pas sous le sol : la patte s'étire, le coude change de côté, et la main tourne avec lui.
+- Il ne traverse ni mur ni meuble : la tête, les épaules et la croupe gardent chacune leur distance.
 - Assis ou debout, chaque patte avant est une colonne droite de l'épaule au pied ; il ne s'assoit jamais deux fois tout à fait pareil.
 - Pour sa toilette, il lèche sa patte plusieurs fois, puis la passe derrière l'oreille et sur la joue.
 - De temps en temps il bâille, s'ébroue, hume l'air, penche la tête ou lâche un tout petit miaulement.

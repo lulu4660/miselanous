@@ -23,7 +23,20 @@ const NUQUE := 12  ## et la dernière : tête levée, la peau de la nuque file j
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
+## Les points de sa peau qui touchent le sol quand il roule sur le flanc (os, place dans l'os),
+## relevés sur le modèle : à 6 mm près, le plus bas d'entre eux est le plus bas du corps.
+const CONTACTS := [
+	["cuisse.L", Vector3(-0.0405, 0.0917, 0.0049)],
+	["avantbras.L", Vector3(-0.0198, 0.1205, -0.0119)],
+	["dos1", Vector3(-0.0213, 0.0532, 0.0405)],
+	["tete", Vector3(-0.0724, 0.0254, 0.0459)],
+	["cuisse.L", Vector3(-0.0487, 0.0284, -0.0363)],
+	["cuisse.R", Vector3(0.0204, 0.0260, 0.1065)],
+	["dos1", Vector3(-0.0051, 0.0548, 0.0441)],
+	["jambe.L", Vector3(0.0259, 0.1338, 0.0232)]
+]
 ## Postures où il est par terre : il faut d'abord se relever.
+const PAR_COUCHE := ["rond", "ventre", "pain"]  ## on n'y passe, et on n'en sort, que couché
 const COUCHEES := ["couche", "pain", "rond", "ventre"]
 ## Vitesses en m/s : un chat flâne, marche, trotte, galope.
 const FLANE := 0.42
@@ -229,20 +242,21 @@ func _process(delta: float) -> void:
 		)
 
 
-## Quand il roule, son flanc reste posé sur le tapis.
+## Quand il roule, c'est ce qui touche le tapis qui le porte : le corps se soulève d'autant.
 func _au_sol(delta: float) -> void:
 	if _roule <= 0.0:
 		return
 	_roule = maxf(0.0, _roule - delta / _roule_duree)
+	modele.position.y = 0.0
+	if _roule <= 0.0:
+		return
 	var bas := INF
-	for nom: String in ["bassin", "dos2", "dos4"]:
-		bas = minf(bas, _pres(nom, Vector3(0, -0.048, 0)).y - 0.058)
-	bas = minf(bas, _pres("tete", Vector3(0, 0.012, 0.055)).y - 0.055)
-	for c: String in ["L", "R"]:
-		bas = minf(bas, _os("avantbras." + c).y - 0.016)
-		bas = minf(bas, _os("doigts." + c).y - 0.012)
-	var part := smoothstep(0.0, 0.3, _roule) * (1.0 - smoothstep(0.7, 1.0, _roule))
-	modele.position.y -= (bas - global_position.y) * part + modele.position.y * (1.0 - part)
+	for p: Array in CONTACTS:
+		var os := squelette.get_bone_global_pose(squelette.find_bone(p[0]))
+		bas = minf(bas, (squelette.global_transform * (os * p[1])).y)
+	# les poils s'écrasent un peu : il ne monte qu'au-delà, et sans à-coup
+	var creux := maxf(0.0, global_position.y - 0.006 - bas)
+	modele.position.y = creux * creux / (creux + 0.004)
 
 
 ## La forme de la peau suit la posture : ventre qui s'étale, cuisse qui se plie.
@@ -413,7 +427,7 @@ func _choisit() -> void:
 ## Il abandonne ce qu'il faisait et part vers un de ses endroits.
 func va_vers(quoi: String, vitesse := MARCHE) -> void:
 	oublie()
-	if etat in ["rond", "ventre"]:
+	if etat in PAR_COUCHE:
 		_plan.append(Envies.pose("couche", 1.2, 0.3))
 	_entreprend(quoi, vitesse)
 
@@ -445,7 +459,7 @@ static func _cap(de: Vector3, vers: Vector3) -> float:
 func _descend() -> void:
 	oublie()
 	var s: Array = Lieux.SAUTS[etage].descend
-	if etat in ["rond", "ventre"]:
+	if etat in PAR_COUCHE:
 		_plan.append(Envies.pose("couche", 1.0, 0.1))
 	_plan.append({fais = "va", vers = s[0], allure = 0.3, cap = _cap(s[0], s[1])})
 	_plan.append({fais = "saute", vers = s[1], etage = Lieux.SOL})
@@ -528,10 +542,10 @@ func _commence() -> void:
 	var nom: String = _etape.get("nom", "")
 	if _etape.get("ebroue", false):
 		allure.gestes.fait("ebroue", 0.7)
-	if etat in ["rond", "ventre"] and nom not in ["couche", etat] and _etape.fais != "reste":
+	if etat in PAR_COUCHE and nom not in ["couche", etat] and _etape.fais != "reste":
 		_plan.push_front(_etape)
-		_etape = Envies.pose("couche", 1.3, 0.2)
-	elif nom in ["rond", "ventre"] and etat not in ["couche", nom]:
+		_etape = Envies.pose("couche", 1.1 if etat == "pain" else 1.3, 0.2)
+	elif nom in PAR_COUCHE and etat not in ["couche", nom]:
 		_plan.push_front(_etape)
 		_etape = Envies.pose("couche", 1.3, 0.6)
 	elif _etape.fais == "va" and etage != Lieux.SOL and _etape.vers.y < 0.1:
@@ -547,9 +561,20 @@ func _commence() -> void:
 	if _etape.has("voix"):
 		miaule(_etape.voix == "douce")
 	if _etape.fais == "pose":
-		va(_etape.nom, _etape.fondu)
-		if _etape.has("geste"):
-			allure.gestes.prevu = _etape.geste
+		allure.stoppe()
+		_etape.attend = true
+		_prend_la_pose()
+
+
+## S'il marchait encore, il finit d'abord son pas.
+func _prend_la_pose() -> void:
+	if etat == "marche" and allure.vitesse > 0.10:
+		_t_etape = 0.0
+		return
+	_etape.erase("attend")
+	va(_etape.nom, _etape.fondu)
+	if _etape.has("geste"):
+		allure.gestes.prevu = _etape.geste
 
 
 ## Continue l'étape en cours ; vrai quand elle est finie.
@@ -559,6 +584,9 @@ func _poursuit(delta: float) -> bool:
 		"reste":
 			return _t_etape > _etape.dure
 		"pose":
+			if _etape.has("attend"):
+				_prend_la_pose()
+				return false
 			if _etape.has("la"):
 				allure.s_ajuste(_etape.la, _etape.cap, delta)
 			return allure.progres >= 1.0 and _t_etape > _etape.fondu + _etape.dure

@@ -221,9 +221,11 @@ func _jeu() -> void:
 	var vus := {}
 	var c := _milieu()
 	_appuie(c, true)
-	for i in 30 * 40:
+	for i in 30 * 100:  # au moins 40 s, et le temps que l'envie de bondir lui vienne
 		_glisse(c + Vector2(sin(i * 0.05) * 260.0, cos(i * 0.08) * 90.0), Vector2.ZERO)
 		vus[chat.etat] = true
+		if i > 30 * 40 and vus.has("tapi") and vus.has("saut"):
+			break
 		await get_tree().process_frame
 	_appuie(c, false)
 	print("      états en jouant : ", vus.keys())

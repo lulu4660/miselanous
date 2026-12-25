@@ -69,6 +69,22 @@ float ombre_du_corps(vec3 p, vec3 l) {
 	}
 	return jour;
 }
+// Son poitrail au-dessus de ses avant-bras, son ventre au-dessus de ses pieds : de ce côté-là, ils ne voient que du noir.
+varying vec4 v_cache; // vers où (monde), et de combien
+vec4 cache_ici(vec3 p, vec3 n) {
+	vec3 vers = vec3(0.0);
+	float combien = 0.0;
+	for (int i = 0; i < 5; i++) {
+		vec3 d = corps[i].xyz - p;
+		float l = max(length(d), 0.001);
+		float r = corps[i].w * 1.3;
+		float w = min(r * r / (l * l), 1.0) * smoothstep(r * 0.75, r * 1.05, l) * smoothstep(-0.05, 0.55, dot(n, d / l));
+		vers += d / l * w;
+		combien = max(combien, w);
+	}
+	return vec4(normalize(vers + n * 0.001), combien);
+}
+float cache(vec3 l) { return 1.0 - 0.92 * clamp(v_cache.w * 2.2, 0.0, 1.0) * smoothstep(-0.25, 0.65, dot(l, v_cache.xyz)); }
 // La porte vitrée et la fenêtre de gauche, à leur vraie place et à leur vraie taille : dix morceaux de ciel.
 vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b) {
 	if (dehors > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
@@ -78,8 +94,10 @@ vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b) {
 		return (clair + bleu) * ouvert;
 	}
 	float somme = 0.0;
-	float porte = ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p));
-	float fenetre = ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p));
+	vec3 lp = normalize(vec3(-0.88, 1.10, -2.0) - p);
+	vec3 lf = normalize(vec3(-2.4, 1.45, 1.0) - p);
+	float porte = ombre_du_corps(p, lp) * cache(lp);
+	float fenetre = ombre_du_corps(p, lf) * cache(lf);
 	for (int i = 0; i < 6; i++) {
 		vec3 d = vec3(i < 3 ? -1.26 : -0.50, 0.45 + 0.65 * float(i % 3), -2.0) - p;
 		float l2 = dot(d, d);
@@ -111,7 +129,7 @@ vec3 reflet_piece(vec3 t, vec3 n, vec3 v, float ecart) {
 		vec3 l = t * tl + (a * cos(phi) + b * sin(phi)) * r;
 		float k = 1.0 - sqrt(clamp(0.5 + 0.5 * dot(l, v), 0.0, 1.0));
 		float k2 = k * k;
-		somme += mur(l) * (0.046 + 0.954 * k2 * k2 * k) * (0.26 + 0.25 * cos(phi * 0.5)) * smoothstep(-0.30, 0.75, dot(n, l)) * mix(0.34, 1.0, smoothstep(-0.85, 0.10, l.y)); // vers le bas, son propre corps lui cache le tapis
+		somme += mur(l) * (0.046 + 0.954 * k2 * k2 * k) * (0.26 + 0.25 * cos(phi * 0.5)) * smoothstep(-0.30, 0.75, dot(n, l)) * cache(l) * mix(0.34, 1.0, smoothstep(-0.85, 0.10, l.y)); // vers le bas, son propre corps lui cache le tapis
 	}
 	// dans un coin, la pièce entière est plus sombre qu'en son milieu
 	float ici = v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2;
@@ -125,7 +143,7 @@ float grand_jour(float k) { return mix(1.0, k, dehors); }
 // h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
 vec3 poil_dans_la_piece(vec3 n, vec3 v, vec3 t, float h, vec3 teinte, float ecart, vec3 vitres) {
 	float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
-	return (NOIR * teinte * clarte(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50);
+	return (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50);
 }
 vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float h, vec3 teinte, float ecart, float b) {
 	float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes

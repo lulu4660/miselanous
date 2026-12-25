@@ -90,11 +90,19 @@ var tension := 0.0  ## patte la plus étirée : 1 = tendue à fond
 var tensions := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var libres := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## 1 : la patte ne tient pas au sol
 var meta := 0.09  ## longueur du pied, du jarret aux doigts
+var garde := PackedFloat32Array([0.0, 0.0])  ## 1 : cette patte levée reste devant sa poitrine
+var vise_haut := 0.45  ## et ne monte pas plus haut que ça par rapport à l'axe du corps (pente)
+var garrot := -1.0  ## à la réception d'un saut : ses épaules ne descendent pas plus bas (m)
 var assiette := Vector3.ZERO  ## correction de la place du corps
 ## Patte avant en l'air : la main se plie dans le plan de la patte, elle ne peut pas se tordre.
 var souplesse := PackedFloat32Array([0.0, 0.0])  ## 1 : ce pli-là, 0 : la direction de la posture
 var poignet := PackedFloat32Array([0.0, 0.0])  ## la main part derrière l'avant-bras (degrés)
 var doigts := PackedFloat32Array([0.0, 0.0])  ## les doigts s'ouvrent devant la main (degrés)
+var dessous := 0.0  ## 1 : il est sur un sol, ses doigts ne passent pas dessous
+var rase := 0.0  ## il roule sur le côté : ni coude ni genou sous le sol
+var pas_de_temps := 1.0 / 60.0
+## de combien le sol écarte chaque coude, chaque genou, de la place que veut la posture (radians)
+var ecarts := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var vrille := 0.0  ## part de la rotation de la main que l'avant-bras prend pour lui
 var glisse := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])  ## les omoplates coulissent (m)
 ## Hauteur du sol sous chaque anneau de la queue, dans le repère du corps : elle s'y pose.
@@ -112,6 +120,14 @@ var _vise_repos: Array[Basis] = []  ## repère de repos des os orientés directe
 var _pli_repos: Array[Basis] = []  ## repère de repos des os pliés par deux
 var _long := PackedFloat32Array()
 var _axe := Vector3.RIGHT  ## charnière de la dernière patte pliée
+var _devie := 0.0  ## de combien le sol vient de faire tourner cette patte autour de sa ligne
+var _ligne := Vector3.DOWN  ## cette ligne
+var _tourne_hier := PackedFloat32Array([INF, INF, INF, INF])  ## voir _hors_du_sol
+var _tourne_la := PackedFloat32Array([INF, INF, INF, INF])
+var _voulu_hier := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## où la posture le demandait
+var _voulu_la := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _etire_hier := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## la patte s'étire (0 à 1)
+var _etire_la := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 
 func _init(s: Skeleton3D) -> void:
@@ -189,6 +205,39 @@ static func porte(a: Vector3, b: Vector3, p: Vector3) -> Vector3:
 	return p.rotated(axe / sinus, atan2(sinus, a.dot(b)))
 
 
+## Quand il roule, le coude ou le genou qui passerait sous le sol tourne autour de la patte (d)
+## jusqu'à se poser dessus. Il reste du côté où il était ; pour en changer il passe par le haut, en
+## prenant son temps. haut : la hauteur du milieu du cercle qu'il décrit, creux : son rayon,
+## mini : la hauteur en dessous de laquelle il ne descend pas.
+func _hors_du_sol(
+	patte: int, haut: float, creux: float, d: Vector3, p: Vector3, mini: float
+) -> Vector3:
+	var monte := Vector3.UP - d * d.y
+	var pente := monte.length()
+	if pente < 1e-3:
+		return p
+	monte /= pente
+	var cote := d.cross(monte)
+	var voulu := atan2(p.dot(cote), p.dot(monte))
+	var il_faut := (mini - haut) / (creux * pente)
+	var large := acos(clampf(il_faut, -1.0, 1.0))
+	var but := clampf(voulu, -large, large)
+	var hier: float = _tourne_hier[patte]
+	if hier != INF:
+		# il suit la posture sans retard ; seul l'écart que le sol impose prend son temps
+		var bord := maxf(large, absf(hier))
+		hier += angle_difference(_voulu_hier[patte], voulu)
+		hier = clampf(hier, -bord, bord) if il_faut > -1.0 else hier
+		var reste := but - hier if il_faut > -1.0 else angle_difference(hier, but)
+		reste *= 1.0 - exp(-pas_de_temps * 22.0)
+		but = hier + clampf(reste, -pas_de_temps * 9.0, pas_de_temps * 9.0)
+	but = wrapf(but, -PI, PI)
+	_tourne_la[patte] = but
+	_voulu_la[patte] = voulu
+	_devie = wrapf(but - voulu, -PI, PI)
+	return monte * cos(but) + cote * sin(but)
+
+
 ## Deux os vers une cible ; pole : le côté où pointe le genou ou le coude quand la patte suit ligne.
 func _plie(a: int, but: Vector3, pole: Vector3, ligne: Vector3, patte: int) -> void:
 	var o := lieu[_parent[a]] + tour[_parent[a]] * _bras[a]
@@ -206,14 +255,45 @@ func _plie(a: int, but: Vector3, pole: Vector3, ligne: Vector3, patte: int) -> v
 	# (plus tôt quand elle ne tient pas au sol : en roulant, le pied passe tout près de la hanche)
 	var garde := lerpf(0.27, 0.50, libres[patte])
 	var d := (v + ligne * maxf(0.0, (l1 + l2) * garde - lv)).normalized()
+	if rase > 0.0 and patte < 2 and _tourne_hier[patte] != INF:
+		# son coude change de côté : il étire la patte devant lui, sinon le coude ferait une pointe
+		var passe := smoothstep(0.0, 0.7, cos(_tourne_hier[patte])) * smoothstep(0.0, 0.3, rase)
+		passe *= libres[patte] * smoothstep(0.0, 0.2, -d.y) * smoothstep(0.5, 1.3, ecarts[patte])
+		passe = move_toward(_etire_hier[patte], passe, pas_de_temps * 7.0)
+		_etire_la[patte] = passe
+		var loin := lerpf(l, maxf(l, (l1 + l2) * 0.965), smoothstep(0.0, 1.0, passe))
+		var y := d.y * l / loin
+		d = Vector3(d.x, 0, d.z).normalized() * sqrt(1.0 - y * y) + Vector3.UP * y
+		l = loin
 	var c := clampf((l1 * l1 + l * l - l2 * l2) / (2.0 * l1 * l), -1.0, 1.0)
 	pole = porte(ligne, d, pole)
 	var p := (pole - d * pole.dot(d)).normalized()
-	var pli := d * l1 * c + p * l1 * sqrt(1.0 - c * c)
+	var creux := l1 * sqrt(1.0 - c * c)
+	_devie = 0.0
+	_ligne = d
+	if rase > 0.0 and creux > 0.005:
+		p = _hors_du_sol(patte, o.y + d.y * l1 * c, creux, d, p, lerpf(-0.10, 0.024, rase))
+	ecarts[patte] = absf(_devie)
+	var pli := d * l1 * c + p * creux
 	var h := d.cross(p).normalized()
 	_axe = h
 	_pose(a, _charniere(pli.normalized(), h) * _pli_repos[a])
 	_pose(a + 1, _charniere((d * l - pli).normalized(), h) * _pli_repos[a + 1])
+
+
+## Pour amener son poignet là, le coude du côté donné : la direction de l'avant-bras, et celle où
+## regarde le dos de la main quand l'avant-bras ne tourne pas (vers le bras, comme à la marche).
+func avant_bras(k: int, poignet: Vector3, coude: Vector3) -> PackedVector3Array:
+	var c := 17 + 10 * k
+	var v := poignet - lieu[c]
+	var l1 := _long[c]
+	var l2 := _long[c + 1]
+	var l := clampf(v.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.997)
+	var d := v.normalized()
+	var a := (l1 * l1 + l * l - l2 * l2) / (2.0 * l)
+	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var p := (coude - d * coude.dot(d)).normalized()
+	return [(d * (l - a) - p * h).normalized(), (-p * (l - a) - d * h).normalized()]
 
 
 ## L'épaule, le coude et le poignet. Au sol, c'est le poignet qui porte : il ne se casse jamais vers
@@ -225,7 +305,15 @@ func _bras_pose(k: int, c: int, v: PackedVector3Array, roule: Basis) -> Vector3:
 	var ligne := roule * v[LIGNE + 3 * k]
 	var main := voulue
 	var pese := (1.0 - libres[k]) * (1.0 - souplesse[k]) * smoothstep(-0.25, 0.1, voulue.z)
-	_plie(c + 1, v[g + PAUME] - main * _long[c + 3], coude, ligne, k)
+	var paume := v[g + PAUME]
+	_plie(c + 1, paume - main * _long[c + 3], coude, ligne, k)
+	if _devie != 0.0 and libres[k] > 0.0:
+		# le coude a tourné, sa main tournera avec lui : il la lève pour qu'elle ne racle pas le sol
+		var bas := (lieu[c + 2] + tour[c + 2] * _bras[c + 3]).y
+		bas += (_avec_le_coude(k) * main).y * _long[c + 3]
+		var manque := maxf(0.024 - bas, 0.0) * libres[k]
+		paume.y += manque * manque / (manque + 0.006)
+		_plie(c + 1, paume - main * _long[c + 3], coude, ligne, k)
 	if pese <= 0.0:
 		return main
 	var a_plat := maxf(rad_to_deg(asin(clampf(-voulue.y, -1.0, 1.0))) - 1.0, 0.0)
@@ -236,17 +324,23 @@ func _bras_pose(k: int, c: int, v: PackedVector3Array, roule: Basis) -> Vector3:
 		var casse := rad_to_deg(atan2(bras.cross(profil).dot(_axe), bras.dot(profil))) + 2.0
 		if casse < 8.0:  # il commence à céder un peu avant : pas d'à-coup
 			casse = maxf(casse + 8.0, 0.0) ** 2 / 32.0
-		var but := minf(casse * pese, a_plat)
-		if absf(but - releve) < 0.05:
+		var plie := minf(casse * pese, a_plat)
+		if absf(plie - releve) < 0.05:
 			break
-		releve = but
+		releve = plie
 		main = voulue.rotated(_axe, -deg_to_rad(releve))
-		_plie(c + 1, v[g + PAUME] - main * _long[c + 3], coude, ligne, k)
+		_plie(c + 1, paume - main * _long[c + 3], coude, ligne, k)
 	return main
 
 
 ## f, v : la posture ; paumes et pieds déjà ramenés dans le repère du corps.
 func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	for i in 4:
+		_tourne_hier[i] = _tourne_la[i] if rase > 0.0 else INF
+		_tourne_la[i] = INF
+		_voulu_hier[i] = _voulu_la[i]
+		_etire_hier[i] = _etire_la[i]
+		_etire_la[i] = 0.0
 	var roule := penche(f[RT])
 	tour[0] = Basis.IDENTITY
 	lieu[0] = Vector3.ZERO
@@ -261,6 +355,10 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 	if f[CENTRE] > 0.0:
 		for i in range(1, 6):
 			lieu[i] += assiette
+	if garrot > -1.0:  # il encaisse le choc sans que sa poitrine rentre dans le sol
+		var creux := maxf(garrot - (lieu[5] + r * (_bras[16] + _bras[17])).y, 0.0)
+		for i in range(1, 6):
+			lieu[i].y += creux * creux / (creux + 0.015)
 	var n := r
 	for i in 2:
 		n = n * tourne(f[COUY + i]) * leve(f[COU + i])
@@ -287,6 +385,10 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var s := 1.0 - 2.0 * k
 		_pose(c, r * penche(s * f[OMO + 1 + 2 * k]) * leve(f[OMO + 2 * k]))
 		lieu[c] += r * glisse[k]
+		if garde[k] > 0.0:
+			v[g + PAUME] = v[g + PAUME].lerp(
+				lieu[c + 1] + _devant(v[g + PAUME] - lieu[c + 1], r), garde[k]
+			)
 		var main := _bras_pose(k, c, v, roule)
 		_bout(k, c, main, porte(v[g + MAIN].normalized(), main, v[g + MAINP]), v)
 		_plie(c + 5, v[g + JARRET], roule * v[g + GENOU], roule * v[LIGNE + 3 * k + 1], 2 + k)
@@ -295,6 +397,14 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		_vise(c + 8, v[g + ORTEIL], v[g + ORTEILP])
 		_pose(c + 9, tour[8] * leve(f[OREILLE]) * tourne(-s * f[OREILLE + 1]))
 	tension = maxf(maxf(tensions[0], tensions[1]), maxf(tensions[2], tensions[3]))
+
+
+## Une patte levée ne part pas vers la queue et ne rentre pas dans l'épaule : elle pend devant lui.
+func _devant(d: Vector3, buste: Basis) -> Vector3:
+	d -= buste.z * minf(d.dot(buste.z) - 0.010, 0.0)
+	d -= buste.y * maxf(d.dot(buste.y) - vise_haut * absf(d.dot(buste.z)), 0.0)
+	var manque := 0.125 - d.length()
+	return d + (buste.z * 0.5 - buste.y).normalized() * maxf(manque, 0.0)
 
 
 ## La queue ne traverse jamais le sol : l'anneau qui passerait dessous se couche dessus.
@@ -320,11 +430,23 @@ static func _torsion(bras: Basis, main: Basis, axe: Vector3) -> float:
 	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axe), q.w), -PI, PI)
 
 
+## Le sol a fait tourner le coude : sa main tourne d'autant. Une patte qui se pose reprend peu à peu
+## sa place, sauf en plein demi-tour : elle ne sauterait pas d'un côté à l'autre.
+func _avec_le_coude(k: int) -> Basis:
+	return Basis(_ligne, _devie * lerpf(libres[k], 1.0, smoothstep(1.2, 2.8, absf(_devie))))
+
+
 ## La main et les doigts, au bout de l'avant-bras qui vient d'être placé.
 func _bout(k: int, c: int, main: Vector3, dessus: Vector3, v: PackedVector3Array) -> void:
 	var g := COTE * k
 	var doigt := v[g + DOIGT].normalized()
 	var dessus_doigt := v[g + DOIGTP]
+	if _devie != 0.0 and libres[k] > 0.0:  # le coude a tourné, sa main tourne avec lui
+		var suit := _avec_le_coude(k)
+		main = suit * main
+		dessus = suit * dessus
+		doigt = suit * doigt
+		dessus_doigt = suit * dessus_doigt
 	var bras := (tour[c + 2] * _bras[c + 3]).normalized()
 	var w := souplesse[k]
 	if w > 0.0:
@@ -359,7 +481,28 @@ func _bout(k: int, c: int, main: Vector3, dessus: Vector3, v: PackedVector3Array
 		if absf(tors) > 1.6:
 			tors = signf(tors) * 1.6 * (PI - absf(tors)) / (PI - 1.6)
 		tour[c + 2] = Basis(bras, tors * PART * libres[k] * (1.0 - w)) * tour[c + 2]
+	if dessous > 0.0:
+		var haut := lieu[c + 3].y + (tour[c + 3] * _bras[c + 4]).y
+		var tourne_doigt := _au_dessus(haut, doigt, dessus_doigt) * dessous
+		if tourne_doigt > 0.0:
+			var axe := doigt.cross(dessus_doigt).normalized()
+			doigt = doigt.rotated(axe, tourne_doigt)
+			dessus_doigt = dessus_doigt.rotated(axe, tourne_doigt)
 	_vise(c + 4, doigt, dessus_doigt)
+
+
+## De combien relever les doigts pour qu'ils frôlent le sol au lieu d'y entrer (radians). haut : la
+## hauteur de leur base ; l'épaisseur de la patte selon leur pente est relevée sur le modèle.
+static func _au_dessus(haut: float, doigt: Vector3, dessus: Vector3) -> float:
+	var avant := Vector3(dessus.x, 0, dessus.z)
+	if doigt.y >= 0.0 or avant.length() < 0.15:
+		return 0.0
+	var vers := doigt.dot(avant.normalized())
+	var mini := 0.638 - acos(clampf((0.0306 - haut) / 0.0299, -1.0, 1.0))
+	# repliés sous la main, ou la main debout : rien à relever
+	var part := smoothstep(0.15, 0.40, avant.length()) * smoothstep(-0.95, 0.35, vers)
+	part *= lerpf(smoothstep(0.0, 0.3, -doigt.y), 1.0, smoothstep(-0.1, 0.35, vers))
+	return maxf(mini - atan2(doigt.y, vers), 0.0) * part
 
 
 ## Pour une posture de poses.gd : la ligne de chaque patte, et le côté du coude, du genou, du pied.

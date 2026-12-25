@@ -142,7 +142,13 @@ func vit(delta: float) -> void:
 			pres = 1.25
 		elif _p.tenu():  # tu le guides : à toi de l'y conduire
 			pres = minf(pres, 1.5)
-		if ici.distance_to(r.ou) < pres and _p.pret():
+		var loin := ici.distance_to(r.ou)
+		# derrière un mur, il ne la voit pas
+		if (
+			loin < pres
+			and _p.pret()
+			and Lieux.voit(ici, r.ou.move_toward(ici, minf(0.45, loin / 2)))
+		):
 			_commence(r)
 			return
 

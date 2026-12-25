@@ -12,3 +12,5 @@ python3 7_fourrure.py
 python3 8_poses.py      # les postures, pour le mouvement en direct (scripts/poses.gd)
 cp ../modeles/wisti.glb out/realiste.glb
 python3 9_dessin.py glb coups      # le même chat, dessiné : grands yeux, coups de pinceau
+cp ../modeles/wisti.glb out/dessine.glb
+python3 10_retouches.py      # assis, la silhouette d'un vrai chat

@@ -73,6 +73,7 @@ void vertex() {
 	v_uv = vec3(u, a, seul);
 	v_c.w = mix(0.30, 1.0, smoothstep(0.20, 0.90, max(COLOR.a, epi))) * mix(0.10, 1.0, smoothstep(0.02, 0.40, max(COLOR.a, epi))) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde) * pres_du_sol(monde, MODEL_MATRIX[3].y);
 	v_feuille = soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL);
+	v_cache = cache_ici(monde, normalize(v_n));
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);

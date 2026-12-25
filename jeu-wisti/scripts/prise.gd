@@ -5,11 +5,17 @@ extends RefCounted
 ## Aussi : ce que font ses pattes arrière quand il pédale sur le dos, ou quand on le porte.
 
 const LONG := 0.262  ## de l'épaule à la paume, patte presque tendue (m)
+const COURT := 0.118  ## la même, repliée autant qu'il le peut (m)
+const TOURNE := 1.25  ## de combien sa main peut tourner autour de l'avant-bras (radians)
+const MAIN := 0.038  ## du poignet à la paume (m)
 const COUSSIN := 0.012  ## du milieu de la main à la peau de la paume
 
 ## Pour poser sa bouche sur ce qu'il tient par terre : cou, haut du cou, tête (degrés).
 const BAISSE := Vector3(-18.0, -16.0, -24.0)
 const BAISSE_COUCHE := Vector3(-46.0, -26.0, -48.0)
+
+## Le crâne et le museau : centre dans le repère de la tête, rayon avec l'épaisseur d'une patte (m).
+const TETE := [[Vector3(0, -0.004, 0.045), 0.078], [Vector3(0, -0.034, 0.105), 0.046]]
 
 var force := PackedFloat32Array([0.0, 0.0])  ## 0 : la patte fait sa vie, 1 : elle est sur sa cible
 var pedale := 0.0  ## sur le dos : 1, il donne des coups de pattes arrière
@@ -73,9 +79,10 @@ func applique(al: Allure, dt: float) -> void:
 		var epaule := al.corps.lieu[17 + 10 * k]
 		if tient(k):
 			_ici[k] = _ici[k].lerp(inv * (_but[k] - al.place), 1.0 - exp(-dt * _vite[k]))
-		var d := _devant_lui(al.corps, _ici[k] - epaule)
+		var d := _devant_lui(al.corps, _ici[k] - epaule, k)
 		manque = maxf(manque, (d.length() - LONG) * w)
-		var but := epaule + d.limit_length(LONG)
+		var but := _hors_de_la_tete(al.corps, epaule + d.limit_length(LONG))
+		d = but - epaule
 		_tend(al, k, but, d.normalized(), inv * _dessus[k], w)
 		al._libre[k] = maxf(al._libre[k], w)
 	_avance = lerpf(_avance, clampf(manque, 0.0, 0.05), 1.0 - exp(-dt * 12.0))
@@ -102,17 +109,60 @@ func applique(al: Allure, dt: float) -> void:
 		_pend(al)
 
 
-## Il n'attrape rien par-dessus son dos : au pire, ses bras se lèvent le long de ses oreilles.
-func _devant_lui(c: Corps, d: Vector3) -> Vector3:
-	var dos := (c.lieu[5] - c.lieu[3]).normalized().cross((c.lieu[17] - c.lieu[27]).normalized())
-	return d - dos * maxf(d.dot(dos) - 0.30 * d.length(), 0.0)
+## Jusqu'où une patte avant peut aller, comptée depuis l'épaule : pas par-dessus le dos (au pire,
+## elle s'étire dans l'axe du corps, devant sa tête), peu sur le côté et peu vers l'arrière,
+## comme chez un vrai chat ; et jamais repliée dans l'épaule.
+func _devant_lui(c: Corps, d: Vector3, k: int) -> Vector3:
+	var avant := (c.lieu[5] - c.lieu[3]).normalized()
+	var gauche := (c.lieu[17] - c.lieu[27]).normalized()
+	var dos := avant.cross(gauche)
+	var dehors := gauche * (1.0 - 2.0 * k)
+	var l := maxf(d.length(), 1e-4)
+	d -= dos * maxf(d.dot(dos) + 0.12 * l, 0.0)
+	d -= dehors * (d.dot(dehors) - clampf(d.dot(dehors), -0.50 * l, 0.55 * l))
+	d -= avant * minf(d.dot(avant) + 0.25 * l, 0.0)
+	if d.length() < 0.02:
+		d = avant - dos
+	return d.normalized() * maxf(d.length(), COURT)
+
+
+## Ses pattes passent autour de sa tête, pas au travers.
+func _hors_de_la_tete(c: Corps, p: Vector3) -> Vector3:
+	for b: Array in TETE:
+		var centre := c.lieu[8] + c.tour[8] * (b[0] as Vector3)
+		var v := p - centre
+		var l := v.length()
+		if l < b[1]:
+			# par le bas plutôt que par le haut
+			v += c.tour[8] * Vector3(0, -0.035, 0.010) * (1.0 - l / b[1])
+			p = centre + v.normalized() * b[1]
+	return p
+
+
+## Le dos de la main ne tourne pas plus que l'avant-bras ne le permet.
+static func _supine(d: Vector3, dos: Vector3, droit: Vector3) -> Vector3:
+	var voulu := dos - d * d.dot(dos)
+	if voulu.length() < 0.05:
+		return droit
+	var angle := droit.signed_angle_to(voulu, d)
+	var peut := angle
+	if absf(angle) > TOURNE:  # au-delà, elle revient peu à peu : jamais de volte-face
+		peut = signf(angle) * TOURNE * (PI - absf(angle)) / (PI - TOURNE)
+	return dos.rotated(d, peut - angle)
 
 
 func _tend(al: Allure, k: int, but: Vector3, d: Vector3, dos: Vector3, w: float) -> void:
 	var c := Corps.COTE * k
 	var v := al.v
-	# la main prolonge le bras autant que le permet le côté où elle doit se plaquer
-	var main := d - dos * d.dot(dos) * 0.85
+	# le coude pend du côté de sa queue : vers l'arrière debout, vers le bas quand il est dressé
+	var l := al.corps.lieu
+	var dehors := (l[17] - l[27]).normalized() * (1.0 - 2.0 * k)
+	var coude := (l[3] - l[5]).normalized() + dehors * 0.38
+	var pli_bras := al.corps.avant_bras(k, but - d * MAIN, coude.normalized())
+	var bras := pli_bras[0]
+	dos = _supine(bras, dos, pli_bras[1])
+	# la main prolonge l'avant-bras autant que le permet le côté où elle doit se plaquer
+	var main := bras - dos * bras.dot(dos) * 0.85
 	main = main.normalized() if main.length() > 0.15 else Vector3(0, -0.5, 0.86)
 	var axe := main.cross(dos).normalized()
 	var doigt := main.rotated(axe, deg_to_rad(-pli))
@@ -124,10 +174,6 @@ func _tend(al: Allure, k: int, but: Vector3, d: Vector3, dos: Vector3, w: float)
 		var q := de.slerp(Allure._oriente(p[1], p[2]), w)
 		v[c + p[0]] = q * Vector3.RIGHT
 		v[c + p[0] + 1] = q * Vector3.UP
-	# le coude pend du côté de sa queue : vers l'arrière debout, vers le bas quand il est dressé
-	var l := al.corps.lieu
-	var dehors := (l[17] - l[27]).normalized() * (1.0 - 2.0 * k)
-	var coude := (l[3] - l[5]).normalized() + dehors * 0.38
 	v[c + Corps.COUDE] = v[c + Corps.COUDE].normalized().lerp(coude.normalized(), w)
 	al.v = v
 	al.f[Corps.OMO + 2 * k] += 9.0 * w

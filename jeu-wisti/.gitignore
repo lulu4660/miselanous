@@ -8,3 +8,4 @@ export_credentials.cfg
 
 # textures tirées des photos de Wisti : jamais sur GitHub
 prive/
+__pycache__/

@@ -26,7 +26,7 @@ func chasse(c: Chat, delta: float) -> void:
 	_avant = c.plumeau
 	if c.etat in Chat.COUCHEES:
 		if a.progres >= 1.0:
-			c.va("couche" if c.etat in ["ventre", "rond"] else "debout", 0.8)
+			c.va("couche" if c.etat in Chat.PAR_COUCHE else "debout", 0.8)
 		return
 	if c.etat in ["etire", "gratte", "renifle", "toilette", "mange", "joue", "dresse"]:
 		c.va("debout", 0.5)
@@ -60,13 +60,14 @@ func _guette(delta: float, v: Vector3, dist: float, cap: float, angle: float) ->
 	var pret := _affut > 1.1 and dist > 0.40
 	if _c.allure.progres >= 1.0 and dist < 0.52:
 		pret = true
-	if dist < 0.22 or dist > 1.3:
+	var ici := Vector2(_c.position.x, _c.position.z)
+	if dist < 0.22 or dist > 1.3 or not _c.lieux.voit(ici, ici + Vector2(v.x, v.z)):
 		_c.va("debout", 0.35)
 		_repos = 0.3
-	elif pret and angle < 0.9:  # au besoin, il se tourne en l'air ; il retombe les pattes dessus
+	elif pret and angle < 0.75:  # au besoin, il se tourne en l'air ; il retombe les pattes dessus
 		_affut = 0.0
 		_c.bondit(_c.position + v * ((dist - 0.24) / dist), cap)
-	elif angle > 1.3:
+	elif angle > 1.2 or _affut > 3.0:
 		_c.va("marche", 0.3)
 		_repos = 0.4
 
@@ -76,6 +77,12 @@ func _approche(delta: float, p: Vector3, v: Vector3, dist: float, cap: float, an
 		return
 	if _c.etat != "marche":
 		_c.va("marche", 0.4)
+	# elle est passée derrière un mur : il fait le tour
+	var ici := Vector2(_c.position.x, _c.position.z)
+	if not _c.lieux.voit(ici, Vector2(p.x, p.z)):
+		_vise = 0.0
+		_c.allure.suit(_c.lieux.chemin(_c.position, p), 0.9)
+		return
 	# assez près et bien en face : il s'aplatit et vise
 	if dist < 1.05 and dist > 0.40 and angle < 0.7 and _repos < 0.0:
 		_vise = 0.7

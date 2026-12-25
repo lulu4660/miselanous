@@ -168,7 +168,7 @@ func _en_l_air() -> bool:
 func _debout() -> bool:
 	if chat.etat in Chat.COUCHEES:
 		if chat.allure.progres >= 1.0:
-			chat.va("couche" if chat.etat in ["ventre", "rond"] else "debout", 0.65)
+			chat.va("couche" if chat.etat in Chat.PAR_COUCHE else "debout", 0.65)
 		return false
 	if chat.etat in ["etire", "gratte", "renifle", "toilette", "mange", "soin", "dresse"]:
 		chat.va("debout", 0.45)
@@ -445,9 +445,14 @@ func _guette(delta: float) -> void:
 		if a.vitesse < 0.14:
 			chat.va("tapi", 0.34)
 		return
-	if _dist > 1.25 or _angle > 1.2:
+	# le jouet passe d'un côté à l'autre : il se tourne, il ne renonce pas tout de suite
+	_hors = _hors + delta if _angle > 1.2 and _dist > 0.30 else 0.0
+	if _dist > 1.25 or _hors > 0.6 or _t > _dure + 1.6:
 		_passe("")
 		return
+	# aplati, il reste dans l'axe du jouet, par tout petits pas
+	if _angle > 0.12 and _dist > 0.06:
+		a.cap += clampf(angle_difference(a.cap, _cap) * 4.0, -1.5, 1.5) * delta
 	if a.progres < 1.0:
 		_t = 0.0
 		return
@@ -456,6 +461,8 @@ func _guette(delta: float) -> void:
 		a.prise.fretille, 1.0 if reste < 0.65 and reste > 0.1 else 0.0, delta * 4.0
 	)
 	if reste > 0.0 and not (_dist < 0.30 and _t > 0.25):
+		return
+	if _angle > 0.75:  # il attend de l'avoir bien en face
 		return
 	a.prise.fretille = 0.0
 	var haut := _ou.y > 0.30
@@ -493,6 +500,9 @@ func en_vol(delta: float) -> void:
 		var pose := 1.0 - smoothstep(0.0, 0.14, a.place.y)
 		objets.va_en(_ou.lerp(porte.lerp(bas, pose), 1.0 - exp(-delta * 12.0)))
 		_serre(30.0)
+		return
+	if a.va_toucher() and _ou.y > 0.24:  # manqué : ses pattes avant le reçoivent
+		a.prise.lache()
 		return
 	var r := objets.rayon()
 	if _ou.y > 0.24:
@@ -615,7 +625,7 @@ func _tient(delta: float) -> void:
 		but = chat.position + _autour(0.0, 0.0, 0.322)
 		but.y = objets.rayon() + objets.dessous()
 	else:  # il l'amène à sa bouche
-		but = bouche + _autour(0.0, -0.050, 0.008)
+		but = bouche + _autour(0.0, -0.072, 0.030)
 	objets.va_en(_ou.lerp(but, 1.0 - exp(-delta * 7.0)))
 	_serre(40.0)
 	a.gestes.serre = 0.5 + 0.3 * sin(_t * 17.0) if not au_sol and _t > 0.3 else 0.0

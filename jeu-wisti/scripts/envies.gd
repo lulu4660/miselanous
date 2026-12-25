@@ -145,7 +145,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 ## Se lever, pour un chat, c'est toute une histoire : se redresser, puis s'étirer.
 static func se_leve(chat: Chat) -> Array[Dictionary]:
 	var suite: Array[Dictionary] = []
-	if chat.etat in ["rond", "ventre"]:
+	if chat.etat in Chat.PAR_COUCHE:
 		suite.append(pose("couche", 1.5, 1.2))
 	if randf() < 0.65 and chat.etage == Lieux.SOL:
 		suite.append(pose("etire", 1.1, 1.4))

@@ -111,6 +111,18 @@ static func air(p: Vector2) -> float:
 	return d
 
 
+## Pareil, mais dans une plante il peut passer la tête.
+static func dur(p: Vector2) -> float:
+	if dehors.is_valid():
+		return dehors.call(p)
+	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
+	for r in CARRES:
+		d = minf(d, p.distance_to(p.clamp(r.position, r.end)))
+	for o: Vector3 in [RONDS[0], RONDS[4]]:
+		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
+	return d
+
+
 static func libre(p: Vector3) -> bool:
 	return air(Vector2(p.x, p.z)) >= LARGEUR
 
@@ -150,16 +162,16 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 	var a := Vector2(de.x, de.z)
 	var b := Vector2(vers.x, vers.z)
 	var pts := PackedVector2Array()
-	if not _voit(a, b):
+	if not voit(a, b):
 		pts = _carte.get_point_path(_case(a), _case(b))
 	var net := PackedVector3Array()
 	var ici := a
 	var i := 0
 	while i < pts.size():
 		var j := pts.size() - 1
-		while j > i and not _voit(ici, pts[j]):
+		while j > i and not voit(ici, pts[j]):
 			j -= 1
-		if _voit(ici, b) and not net.is_empty():
+		if voit(ici, b) and not net.is_empty():
 			break
 		ici = pts[j]
 		net.append(Vector3(ici.x, 0, ici.y))
@@ -216,7 +228,8 @@ static func _hermite(a: Vector3, va: Vector3, b: Vector3, vb: Vector3, t: float)
 	)
 
 
-func _voit(a: Vector2, b: Vector2) -> bool:
+## Peut-il aller tout droit de l'un à l'autre ?
+static func voit(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / 0.04)
 	for i in range(1, n):
 		var p := a.lerp(b, float(i) / n)
