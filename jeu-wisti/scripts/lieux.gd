@@ -42,6 +42,14 @@ const PLATEAU := 0.557  ## dessus du buffet
 const ENDROITS := {
 	"fenetre": {ou = Vector3(-0.98, 0, -1.36), cap = 3.0, etage = SOL, vue = Vector2(0.55, 0.20)},
 	"soleil": {ou = Vector3(-0.12, 0, 0.10), cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24)},
+	"coussin":  # contre : là où il se laisse tomber, le dos calé contre le coussin
+	{
+		ou = Vector3(-0.055, 0, -1.39),
+		contre = Vector3(-0.12, 0, -1.545),
+		cap = -2.077,
+		etage = SOL,
+		vue = Vector2(-0.30, 0.26),
+	},
 	"plante": {ou = Vector3(0.17, 0, -1.02), cap = 2.53, etage = SOL, vue = Vector2(-0.35, 0.18)},
 	"coin":  # par : il arrive par là, pour longer le meuble sans se cogner
 	{

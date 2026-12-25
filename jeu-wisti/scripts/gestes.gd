@@ -88,7 +88,7 @@ func installe(nom: String, f: PackedFloat32Array, v: PackedVector3Array) -> void
 			for k in 2:
 				var ici := _pattes[k]
 				v[Corps.COTE * k + Corps.PAUME] += Vector3(ici.x, 0, ici.y)
-		"couche", "pain":
+		"couche", "pain", "allonge":
 			f[Corps.SP + 1] += 2.0 * c[0]
 			f[Corps.COU] += 5.0 * c[1]
 			f[Corps.BR] += 2.5 * c[2]
@@ -151,7 +151,7 @@ func _au_hasard(nom: String) -> void:
 				fait("ebroue", randf_range(0.55, 0.8))
 			elif r < 0.78:
 				fait("babines", 0.75)
-		"couche", "pain":
+		"couche", "pain", "allonge", "pacha":
 			if r < 0.20:
 				fait("baille", randf_range(1.9, 2.6))
 			elif r < 0.45:

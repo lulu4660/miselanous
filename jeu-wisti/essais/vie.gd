@@ -71,7 +71,7 @@ func _ready() -> void:
 			var b := s.global_transform * (chat.allure.corps.lieu[os] + bout)
 			var posee: bool = chat.allure._etat[k] == Allure.POSEE and chat.allure._libre[k] <= 0.0
 			# couché, il replie ses pattes, puis les déplie en se levant : ce n'est pas un pas
-			posee = posee and chat.allure.nom not in ["pain", "rond", "couche"]
+			posee = posee and chat.allure.nom not in Chat.COUCHEES
 			posee = posee and not (chat.allure._d_en_bas and chat.allure.progres < 1.0)
 			if posee and pose[k] and image > 3:
 				var dg := Vector2(b.x - avant[k].x, b.z - avant[k].z).length()

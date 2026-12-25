@@ -178,7 +178,7 @@ func appelle_toi() -> void:
 	if chat._attendu or chat.allure.saut > 0.0 or objets.sorti != "":
 		return
 	var tout_pres := chat.position.distance_to(Vector3(0, 0, 0.3)) < 0.45
-	if chat.etage == Lieux.SOL and (tout_pres or chat.etat == "rond"):
+	if chat.etage == Lieux.SOL and (tout_pres or chat.etat in Chat.DORMEUSES):
 		return
 	chat.va_vers("toi", 0.95)
 
@@ -648,7 +648,7 @@ func _montre(k: float) -> void:
 	var vue := Vector2(clampf(_lacet_voulu, -0.55, 0.55), 0.16)
 	if Lieux.ENDROITS.has(_endroit):
 		vue = Lieux.ENDROITS[_endroit].vue
-	if chat.etat == "rond":  # d'un peu plus haut, pour voir son visage endormi
+	if chat.etat in Chat.DORMEUSES:  # d'un peu plus haut, pour voir son visage endormi
 		vue.y = maxf(vue.y, 0.60)
 	var force := k * 0.22
 	_lacet_voulu = lerpf(_lacet_voulu, vue.x, force)

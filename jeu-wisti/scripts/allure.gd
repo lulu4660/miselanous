@@ -106,6 +106,34 @@ const TEMPS := {
 		[0.12, 0.90],
 		[0.20, 1.0],
 	],
+	# la hanche bascule d'abord ; puis il allonge une patte avant, et l'autre vient la rejoindre
+	"allonge":
+	[
+		[0.0, 0.80],
+		[0.0, 0.90],
+		[0.10, 1.0],
+		[0.10, 0.72],
+		[0.34, 1.0],
+		[0.10, 0.80],
+		[0.05, 0.74],
+		[0.20, 1.0],
+		[0.10, 0.80],
+		[0.05, 0.74],
+	],
+	# il s'affaisse de tout son long, et pose le menton en dernier
+	"etale":
+	[
+		[0.0, 0.80],
+		[0.0, 0.86],
+		[0.22, 1.0],
+		[0.12, 0.80],
+		[0.0, 0.62],
+		[0.05, 0.76],
+		[0.12, 0.86],
+		[0.20, 1.0],
+		[0.05, 0.76],
+		[0.12, 0.86],
+	],
 	# une patte après l'autre
 	"pain":
 	[
@@ -134,6 +162,9 @@ const TEMPS := {
 		[0.0, 0.80],
 	],
 }
+## Les postures où il bascule sur le côté, et la manière dont il en revient.
+const ROULES := ["rond", "ventre", "allonge", "etale", "pacha"]
+const RETOURS := {ventre = "revient", pain = "pain"}
 const PETIT_PAS := 0.13  ## de combien les pattes avant reculent quand il s'assoit (m)
 const GROUPE_F := [
 	0,
@@ -361,6 +392,7 @@ var _dt := 1.0 / 60.0
 var _t_change := 9.0
 var _d_change := 1.0
 var _pivot := Vector2.ZERO  ## il tourne en se couchant : cap de départ, cap d'arrivée
+var _glisse := PackedVector3Array()  ## et il se laisse tomber à côté : d'où, jusqu'où
 var _d_en_bas := false  ## il part d'une posture assise ou couchée
 var _part := false  ## assis, il se met en marche sans se lever d'abord
 var _temps_groupes: Array = TEMPS[""]
@@ -494,6 +526,7 @@ func change(posture: String, duree: float) -> void:
 	if posture in ASSISES and nom not in ASSISES:
 		gestes.queue_derriere = randf() < 0.55
 	_pivot = Vector2.ZERO
+	_glisse.clear()
 	nom = posture
 	temps = 0.0
 	_t_change = 0.0
@@ -501,8 +534,8 @@ func change(posture: String, duree: float) -> void:
 	_temps_groupes = TEMPS.get(posture, TEMPS[""])
 	if _d_en_bas and posture in ["marche", "debout", "campe"]:
 		_temps_groupes = TEMPS["part" if _part else "leve"]
-	elif _avant in ["ventre", "pain"]:
-		_temps_groupes = TEMPS["revient" if _avant == "ventre" else "pain"]
+	elif _avant in RETOURS:
+		_temps_groupes = TEMPS[RETOURS[_avant]]
 	progres = 0.0
 	gestes.posture(posture)
 	# le repère du corps avance d'un coup, la posture recule d'autant : rien ne bouge à l'image
@@ -531,8 +564,11 @@ func change(posture: String, duree: float) -> void:
 
 
 ## Couché, il se tourne en même temps qu'il change de posture : aucune patte n'est posée.
-func pivote(vers: float) -> void:
+## la : il se laisse aussi tomber un peu à côté, contre un coussin.
+func pivote(vers: float, la := Vector3.INF) -> void:
 	_pivot = Vector2(cap, vers)
+	if la.is_finite():
+		_glisse = PackedVector3Array([place, la])
 
 
 static func _oriente(d: Vector3, dessus: Vector3) -> Quaternion:
@@ -690,6 +726,8 @@ func maj(delta: float) -> void:
 		_avance(delta)
 	if _pivot != Vector2.ZERO and progres < 1.0:
 		cap = lerp_angle(_pivot.x, _pivot.y, smoothstep(0.0, 1.0, progres))
+		if _glisse:
+			place = _glisse[0].lerp(_glisse[1], smoothstep(0.0, 1.0, progres))
 	# elle monte en dernier : pas avant qu'il soit levé
 	var dressee := queue_haute if nom in DEBOUTS and (progres > 0.6 or not _d_en_bas) else 0.0
 	_queue_haute = lerpf(_queue_haute, dressee, 1.0 - exp(-delta * 2.5))
@@ -708,7 +746,7 @@ func maj(delta: float) -> void:
 	prise.applique(self, delta)
 	_souple.queue(v, cap, 1.0 if nom in DEBOUTS else 0.0, delta)
 	corps.libres = _libre
-	var bas := nom in ["rond", "ventre"] or _avant in ["rond", "ventre"]
+	var bas := nom in ROULES or _avant in ROULES
 	corps.rase = sqrt(maxf(sin(PI * progres), 0.0)) if bas and progres < 1.0 else 0.0
 	if saut <= 0.0 and not porte:  # une patte occupée : le coude reste au-dessus du sol
 		corps.rase = maxf(corps.rase, maxf(prise.force[0], prise.force[1]))
@@ -993,8 +1031,13 @@ func _vise(t: float) -> void:
 			_but_f[Corps.TETE + 1] += 12.0 * sin(o * 1.3 + 0.5)
 			_but_f[Corps.COU] += 3.0 * sin(o * 2.9)
 			_but_f[Corps.TETE] += 1.6 * sin(TAU * 3.2 * t) * smoothstep(-0.2, 0.4, sin(o * 1.1))
-		"rond", "pain":
+		"rond", "pain", "allonge":
 			_but_f[Corps.SP + 1] += 0.5 * sin(o)
+		"etale":  # il dort : le souffle est lent
+			_but_f[Corps.SP + 1] += 0.6 * sin(o * 0.7)
+		"pacha":  # la patte qui pend se balance à peine, au rythme du souffle
+			_but_f[Corps.SP + 1] += 0.6 * sin(o * 0.8)
+			_but_v[Corps.PAUME] += Vector3(0.002, 0.003, 0.002) * sin(o * 0.8 - 0.6)
 		"ventre":
 			_but_f[Corps.TETE + 2] += 3.0 * sin(o * 1.25)
 			for k in 2:

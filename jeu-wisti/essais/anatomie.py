@@ -56,7 +56,7 @@ def mesure(f):
     com=np.einsum("b,nbij,bj->ni",MS/MS.sum(),G,CTR)[:,:3]; haut=H[:,8]-H[:,10]; formes=H[:,21:34]; pose=(H[:,5]<=0)&(H[:,7]<.5)
     S=np.array([sol((G[i],formes[i],haut[i],com[i])) for i in range(len(H))]); nom=[j["noms"][int(i)] for i in H[:,2]]; bas=S[:,:5].min(1)
     for c,k in enumerate(("doigts","pieds","fesses","poitrine","tête","queue")): mal["sous le sol : "+k]=np.where(pose,-S[:,c]-.004,0)/.008
-    assise=np.array([n in("assis","toilette","patte","soin","couche","pain","rond","ventre") for n in nom])&(H[:,4]>=1); mal["fesses en l'air"]=np.where(pose&assise,S[:,2]-.006,0)/.012
+    assise=np.array([n in("assis","toilette","patte","soin","couche","pain","rond","ventre","allonge","etale","pacha") for n in nom])&(H[:,4]>=1); mal["fesses en l'air"]=np.where(pose&assise,S[:,2]-.006,0)/.012
     mal["flotte"]=np.where(pose,bas-.004,0)/.008; mal["déséquilibre"]=np.where(pose&(H[:,6]<.03)&(S[:,6]<5),S[:,6]-.012,0)/.015
     r["S"]=S; return f,j,H,G,r,mal
 def dessine(g,w,cap=0.,taille=230,cote=(1.,.18,.55),cadre=.60,teinte=True):      # un petit croquis ombré, sans le jeu

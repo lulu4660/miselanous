@@ -80,7 +80,10 @@ func _ready() -> void:
 		var b := Basis(Vector3.UP, al.cap)
 		var noms := OS.get_environment("VUES").split(" ", false)
 		for vue in noms if not noms.is_empty() else PackedStringArray(["cote"]):
-			var cote: Vector3 = b * VUES[vue]
+			var libre := vue.split_floats(",")  # une vue à soi : « x,y,z »
+			var cote: Vector3 = (
+				b * (VUES[vue] if VUES.has(vue) else Vector3(libre[0], libre[1], libre[2]))
+			)
 			var vise := al.place + b * Vector3(0, _regle("HAUT", 0.17), _regle("AVANT", 0.03))
 			var haut := b * Vector3.BACK if vue == "dessus" else Vector3.UP
 			camera.look_at_from_position(vise + cote.normalized() * 0.8, vise, haut)

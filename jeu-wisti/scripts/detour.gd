@@ -9,6 +9,8 @@ const PAR := {
 	"ventre couche": "flanc",
 	"couche pain": "replie",
 	"pain couche": "replie",
+	"couche pacha": "bascule",
+	"pacha couche": "bascule",
 }
 
 var _f := PackedFloat32Array()

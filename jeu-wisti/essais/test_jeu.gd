@@ -20,7 +20,7 @@ func _ready() -> void:
 	# des parties indépendantes, pour les lancer en même temps : « -- caresses » par exemple
 	var quoi := OS.get_cmdline_user_args()
 	if quoi.is_empty():
-		quoi = ["pages", "caresses", "appel", "jeu", "porter", "pattes", "vie"]
+		quoi = ["pages", "caresses", "appel", "jeu", "porter", "pattes", "siestes", "vie"]
 	for q in quoi:
 		salon.ui._mots.passe()
 		match q:
@@ -46,6 +46,9 @@ func _ready() -> void:
 			"pattes":
 				await _va_le_voir()
 				await _poignets()
+			"siestes":
+				await _va_le_voir()
+				await _siestes()
 			"vie":
 				await _va_le_voir()
 				await _vie_libre()
@@ -177,6 +180,42 @@ func _attend_que(ok: Callable, secondes: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return false
+
+
+## Ses façons à lui de se coucher, celles de ses photos, et le coussin contre lequel il s'affale.
+func _siestes() -> void:
+	var fois := {couche = 0, allonge = 0, etale = 0}
+	for i in 200:
+		fois[Envies.couche(8.0, 0.3)[-1].nom] += 1
+	_verifie(
+		"les pattes devant le plus souvent, parfois étalé %s" % fois,
+		fois.allonge > 90 and fois.etale > 25 and fois.couche > 15
+	)
+	for nom: String in ["allonge", "etale"]:
+		chat.oublie()
+		chat._plan.append(Envies.pose(nom, 1.5, 3.0))
+		var installe := func() -> bool: return chat.etat == nom and chat.allure.progres >= 1.0
+		_verifie("il se couche « %s »" % nom, await _attend_que(installe, 12.0))
+		await _attend(1.0)
+		var devant := chat._os("main.L") - chat._os("tete")
+		var bas := chat._os("tete").y < 0.14
+		_verifie("la tête à sa place (%s)" % nom, bas == (nom == "etale"))
+		_verifie("une patte devant lui (%s)" % nom, devant.dot(chat.global_basis.z) > 0.0)
+	chat.va_vers("coussin")
+	var affale := func() -> bool: return chat.etat == "pacha" and chat.allure.progres >= 1.0
+	_verifie("il va s'affaler contre le coussin", await _attend_que(affale, 25.0))
+	var coussin: Rect2 = Lieux.CARRES[2]
+	var epaule := chat._os("omo.R")
+	var loin := Vector2(epaule.x, epaule.z)
+	loin -= loin.clamp(coussin.position, coussin.end)
+	_verifie("son dos s'appuie dessus (%.0f mm)" % (loin.length() * 1000.0), loin.length() < 0.07)
+	await _frotte("dos3", 0.0, 3.0)
+	_verifie("il aime qu'on le caresse là", chat.plaisir > 0.2)
+	chat.va_vers("toi")
+	_verifie("il se relève", await _attend_que(func() -> bool: return chat.etat == "marche", 14.0))
+	_verifie(
+		"sans rester dans le coussin", Lieux.air(Vector2(chat.position.x, chat.position.z)) > 0.08
+	)
 
 
 ## Quand on revient, il fait le gros dos, le poil dressé, puis tout se calme.
@@ -450,7 +489,7 @@ func _poignets() -> void:
 			chat.oublie()
 			chat._plan.append(Envies.pose("etire", 0.4, 4.0))
 		await get_tree().process_frame
-		if chat.etat in ["pain", "rond", "ventre"]:  # les pattes sont repliées sous lui
+		if chat.etat in Chat.PAR_COUCHE:  # les pattes sont repliées sous lui
 			continue
 		for k in 2:
 			# une patte en l'air, elle, se plie comme elle veut

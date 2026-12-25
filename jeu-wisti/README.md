@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.19.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.20.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
@@ -14,6 +14,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
 - **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe, bondit et s'y accroche. La balle se lance : il la fait rouler d'une patte à l'autre, la bloque, la mord, roule sur le dos avec, et parfois la rapporte. La souris file où on touche.
 - **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
+- **Le voir se coucher** : à sa façon, le plus souvent les pattes avant tendues devant lui, parfois étalé à plat ventre, le nez dans le tapis, ou affalé contre le coussin rayé, une patte dans le vide.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
 
 | Dossier | Contenu |
@@ -51,7 +52,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
 godot --headless --fixed-fps 30 --resolution 1080x1920 res://essais/test_jeu.tscn   # doit finir par « ECHECS 0 »
-# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (caresses, appel, jeu, porter, pattes, vie)
+# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (caresses, appel, jeu, porter, pattes, siestes, vie)
 godot --headless --fixed-fps 30 res://essais/test_balade.tscn   # la balade ; par morceaux : -- carte   (conduite, rencontres, entiere)
 godot --headless --export-debug apk wisti.apk
 ```

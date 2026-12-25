@@ -34,6 +34,15 @@ static func toilette() -> Array[Dictionary]:
 	return suite
 
 
+## Ses façons à lui de se coucher, celles de ses photos : le plus souvent les deux pattes avant
+## allongées devant lui, parfois étalé à plat ventre, le nez par terre.
+static func couche(dure: float, sommeil: float) -> Array[Dictionary]:
+	if randf() < 0.2:
+		return [pose("couche", 1.3, dure)]
+	var nom := "etale" if randf() < sommeil else "allonge"
+	return [pose("couche", 1.3, randf_range(0.4, 1.0)), pose(nom, 1.5, dure)]
+
+
 ## Vient te voir, la queue en l'air, et s'assoit devant toi.
 static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
 	var c := chat.camera.global_position if chat.camera else Vector3(0, 0, 2)
@@ -51,7 +60,7 @@ static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
 	if r < 0.35:
 		suite.append_array(toilette())
 	elif r < 0.75:
-		suite.append(pose("couche", 1.3, randf_range(6, 11)))
+		suite.append_array(couche(randf_range(8, 14), 0.3))
 		if randf() < 0.3:
 			suite.append(pose("ventre", 1.3, randf_range(5, 8)))
 	return suite
@@ -113,8 +122,10 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			if randf() < 0.4:
 				suite.append(pose("pain", 1.4, randf_range(8, 14)))
 		"soleil":  # la sieste au chaud
-			suite.append(pose("couche", 1.4, randf_range(5, 9)))
-			var dort: String = "rond" if chat.energie < 0.5 or randf() < 0.4 else "pain"
+			suite.append_array(couche(randf_range(7, 12), 0.0))
+			var dort: String = ["rond", "etale", "pain"].pick_random()
+			if chat.energie < 0.4:
+				dort = ["rond", "etale"].pick_random()
 			suite.append(pose(dort, 1.6, randf_range(12, 22)))
 		"coin":  # il frotte sa joue contre le coin du meuble, la queue dressée
 			suite[0].queue = 1.0
@@ -123,6 +134,9 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			suite.push_front(par)
 			suite.append(campe(randf_range(4.2, 6.8), l.cote))
 			suite.append(campe(randf_range(0.8, 1.6)))
+		"coussin":  # il se couche à côté, puis se laisse aller contre lui, le ventre à l'air
+			suite.append(pose("couche", 1.3, randf_range(0.7, 1.4)))
+			suite.append(pose("pacha", 1.7, randf_range(14, 26)))
 		"plante", "feuillage":
 			suite.append(pose("renifle", 0.7, randf_range(2, 3.5)))
 			suite.append(pose("debout", 0.6, randf_range(0.8, 1.6)))

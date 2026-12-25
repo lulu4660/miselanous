@@ -80,6 +80,13 @@ func _ready() -> void:
 				e.pressed = true
 				s.promenade.geste(e)
 				continue
+			"envie":  # un endroit : il y est déjà, et fait ce qu'il aime y faire
+				var l: Dictionary = Lieux.ENDROITS[q[1]]
+				s.chat.oublie()
+				s.chat.etat = "debout"
+				s.chat.place(l.ou, l.cap)
+				s.chat.va_vers(q[1])
+				continue
 			"pose":  # laquelle : elle est prise tout de suite
 				s.chat.automatique = false
 				s.chat.va(q[1])

@@ -36,8 +36,10 @@ const CONTACTS := [
 	["jambe.L", Vector3(0.0259, 0.1338, 0.0232)]
 ]
 ## Postures où il est par terre : il faut d'abord se relever.
-const PAR_COUCHE := ["rond", "ventre", "pain"]  ## on n'y passe, et on n'en sort, que couché
-const COUCHEES := ["couche", "pain", "rond", "ventre"]
+## On n'y passe, et on n'en sort, que couché.
+const PAR_COUCHE := ["rond", "ventre", "pain", "allonge", "etale", "pacha"]
+const COUCHEES := ["couche", "pain", "rond", "ventre", "allonge", "etale", "pacha"]
+const DORMEUSES := ["rond", "etale"]  ## là, il dort pour de bon
 ## Vitesses en m/s : un chat flâne, marche, trotte, galope.
 const FLANE := 0.42
 const MARCHE := 0.62
@@ -81,6 +83,7 @@ var _etape := {}
 var _t_etape := 0.0
 var _dernier := ""
 var _cap_couche := 0.0  ## vers où il était tourné avant de se rouler en boule
+var _lieu_couche := Vector3.INF  ## et où, avant de glisser contre le coussin
 var _loin := 0  ## combien de fois de suite il est parti loin de toi
 var _caresse := 0.0
 var _depuis_caresse := 99.0
@@ -191,8 +194,16 @@ func va(nom: String, fondu := -1.0) -> void:
 		if nom == "rond":  # en boule, il montre son visage plutôt que son dos
 			_cap_couche = rotation.y
 			allure.pivote(rotation.y - 1.2)
+		elif nom == "pacha" and endroit == "coussin":  # il se laisse aller contre le coussin
+			_cap_couche = rotation.y
+			_lieu_couche = position
+			allure.pivote(Lieux.ENDROITS.coussin.cap, Lieux.ENDROITS.coussin.contre)
 		elif etat == "rond" and nom == "couche":
 			allure.pivote(_cap_couche)
+		elif etat == "pacha" and nom == "couche" and _lieu_couche.is_finite():
+			allure.pivote(_cap_couche, _lieu_couche)
+		if etat == "pacha":
+			_lieu_couche = Vector3.INF
 	_fondu = maxf(fondu, 0.0)
 	etat = nom
 
@@ -288,7 +299,7 @@ func _chair() -> void:
 
 ## Un petit miaulement, très court ; la bouche s'ouvre avec le son.
 func miaule(doux := false) -> void:
-	if _voix.playing or etat in ["toilette", "soin", "saut", "rond"]:
+	if _voix.playing or etat in ["toilette", "soin", "saut", "rond", "etale"]:
 		return
 	var choix: Array = (ROUCOULES if doux else MIAOUS).filter(
 		func(n: String) -> bool: return n != _dernier_cri
@@ -334,7 +345,7 @@ func oublie() -> void:
 func _decide(delta: float) -> void:
 	var bouge := allure.vitesse > 0.1
 	energie = clampf(energie + delta * (-0.010 - 0.03 * allure.vitesse if bouge else 0.0), 0.0, 1.0)
-	if etat in ["rond", "pain"]:
+	if etat in ["rond", "pain", "etale", "pacha"]:
 		energie = minf(1.0, energie + delta * 0.03)
 	if _joue() and allure.saut > 0.0:
 		jeu.en_vol(delta)
@@ -378,7 +389,9 @@ func _cajole() -> void:
 	elif etat in ["assis", "debout", "campe"] and _temps_cajole > 5.0:
 		va("couche", 1.3)
 		_temps_cajole = 1.5
-	elif etat in ["rond", "pain"] and _temps_cajole > 3.0:
+	elif etat in ["rond", "pain", "etale"] and _temps_cajole > 3.0:
+		va("couche", 1.2)
+	elif etat == "allonge" and _temps_cajole > 9.0:
 		va("couche", 1.2)
 	elif etat == "couche" and _temps_cajole > 10.0:
 		va("ventre", 1.2)
@@ -401,6 +414,7 @@ func _choisit() -> void:
 		"fenetre": 1.6,
 		"soleil": 1.3,
 		"coin": 1.0,
+		"coussin": 1.1,
 		"plante": 0.8,
 		"feuillage": 0.7,
 		"tapis": 0.9,
@@ -771,7 +785,8 @@ func _visage(delta: float) -> void:
 			att = 1.0 if allure.en_halte() else 0.7
 	elif (
 		allure.gestes.se_frotte()
-		or etat in ["soin", "toilette", "ventre", "etire", "rond", "renifle", "gratte", "mange"]
+		or etat in ["soin", "toilette", "ventre", "etire", "renifle", "gratte", "mange"]
+		or etat in DORMEUSES
 	):
 		att = 0.0
 	elif etat == "patte":
@@ -795,13 +810,13 @@ func _visage(delta: float) -> void:
 		lerpf(0.08, -0.34, smoothstep(0.1, 0.8, excitation))
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
-	if etat == "rond":
+	if etat in DORMEUSES:
 		ferme = 0.96
 	elif etat == "pain":
 		ferme = maxf(ferme, 0.50 + 0.25 * sin(_t * 0.3))
 	elif etat in ["etire", "gratte", "mange"]:
 		ferme = 0.4
-	elif etat == "couche" and _caresse < 0.1:
+	elif etat in ["couche", "allonge", "pacha"] and _caresse < 0.1:
 		ferme = 0.18 + 0.12 * sin(_t * 0.4)
 	if _joue():
 		ferme = -0.34
@@ -826,7 +841,7 @@ func _visage(delta: float) -> void:
 		o.set_shader_parameter("angle", vivant.angles[k])
 		o.set_shader_parameter("ferme", vivant.ferme())
 	_respire += (
-		delta * lerpf(1.5 if etat == "rond" else 2.1, 4.2, maxf(excitation * 0.6, allure.effort))
+		delta * lerpf(1.5 if etat in DORMEUSES else 2.1, 4.2, maxf(excitation * 0.6, allure.effort))
 	)
 	var souffle := sin(_respire) * 0.0016
 	var crane := visage() + Vector3(0, 0.005, -0.01)
