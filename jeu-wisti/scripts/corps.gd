@@ -366,7 +366,6 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var creux := maxf(garrot - (lieu[5] + r * (_bras[16] + _bras[17])).y, 0.0)
 		for i in range(1, 6):
 			lieu[i].y += creux * creux / (creux + 0.015)
-	_se_souleve()
 	var n := r
 	for i in 2:
 		n = n * tourne(f[COUY + i]) * leve(f[COU + i])
@@ -439,27 +438,6 @@ func _orteils(c: int) -> Vector3:
 	return tour[c + 3] * _repos[c + 3].y * 0.035
 
 
-## Pour passer une patte sous lui, il se soulève juste assez : ni genou ni coude dans le sol.
-func _se_souleve() -> void:
-	var creux := 0.0
-	for patte in 4:
-		if articule[patte].size() < 4:
-			continue
-		var c := _premier(patte)
-		var p := _parent[c]
-		var t := tour[p]
-		var ou := lieu[p]
-		if patte < 2:  # l'omoplate est posée après
-			t = tour[5]
-			ou = lieu[5] + t * _bras[p]
-		var genou := ou + t * _bras[c] + t * Basis(articule[patte][0] as Quaternion) * _bras[c + 1]
-		creux = maxf(creux, pas_dessous[patte][0] - genou.y)
-	if creux > 0.0:
-		creux = creux * creux / (creux + 0.006)
-		for i in range(1, 6):
-			lieu[i].y += creux
-
-
 ## La patte suit ses articulations ; ce qui passerait sous le sol se relève, sans changer de côté.
 func _tourne_patte(patte: int) -> void:
 	var c := _premier(patte)
@@ -467,6 +445,8 @@ func _tourne_patte(patte: int) -> void:
 	for i in 4:
 		t = t * Basis(articule[patte][i] as Quaternion)
 		_pose(c + i, t)
+	# la cuisse du dessous se rabat contre lui, elle ne le soulève pas
+	_releve(c, 1, pas_dessous[patte][0], c + 3)
 	_releve(c, 2, pas_dessous[patte][1], c + 3)
 	_releve(c + 2, 1, pas_dessous[patte][2], c + 3)
 	_releve(c + 3, 0, pas_dessous[patte][3], c + 3)
@@ -478,10 +458,15 @@ func _tourne_patte(patte: int) -> void:
 func _releve(a: int, loin: int, mini: float, dernier: int) -> void:
 	var u := (lieu[a + loin] - lieu[a]) if loin > 0 else _orteils(a - 3)
 	var creux := mini - lieu[a].y - u.y
-	var plat := Vector3(u.x, 0, u.z)
-	if creux <= 0.0 or plat.length() < 1e-4:
+	if creux <= 0.0:
 		return
 	var l := u.length()
+	var plat := Vector3(u.x, 0, u.z)
+	# elle pendait tout droit : elle part vers l'avant de son corps
+	var devant := tour[_parent[a]].z
+	plat += Vector3(devant.x, 0, devant.z) * maxf(0.5 - plat.length() / l, 0.0) * l
+	if plat.length() < 1e-4:
+		return
 	var y := clampf((u.y + creux * creux / (creux + 0.004)) / l, -1.0, 1.0)
 	var vers := plat.normalized() * sqrt(1.0 - y * y) + Vector3.UP * y
 	var r := Basis(Quaternion(u / l, vers))

@@ -19,9 +19,10 @@ var pieces := 120
 var affaires := {plumeau = 1, balle = 1, brosse = 1, eau = 1, croquettes = 3, friandise = 2}
 var tresors := {}
 var son := true
+var musique := true
 var vibrations := true
 var sait_guider := false  ## on lui a déjà montré comment mener Wisti dehors
-var sait_porter := false  ## et comment le prendre dans ses bras
+var sait := {}  ## les gestes qu'on a déjà faits, qu'il n'est plus utile de montrer
 var nettete := 4
 var ronde := true  ## l'horloge à aiguilles
 var nettete_dehors := 4
@@ -45,9 +46,11 @@ func charge() -> bool:
 	affaires = _dico(f, "affaires", "liste", affaires)
 	tresors = _dico(f, "affaires", "tresors", tresors)
 	son = bool(f.get_value("reglages", "son", son))
+	musique = bool(f.get_value("reglages", "musique", musique))
 	vibrations = bool(f.get_value("reglages", "vibrations", vibrations))
 	sait_guider = bool(f.get_value("moments", "sait_guider", false))
-	sait_porter = bool(f.get_value("moments", "sait_porter", false))
+	# avant la 0.22, on ne notait pas encore les gestes : qui a déjà joué les connaît
+	sait = _dico(f, "moments", "sait", _tout_su())
 	nettete = int(f.get_value("reglages", "nettete", nettete))
 	nettete_dehors = int(f.get_value("reglages", "nettete_dehors", nettete))
 	ronde = bool(f.get_value("reglages", "ronde", ronde))
@@ -73,12 +76,13 @@ func sauve() -> void:
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
 	f.set_value("reglages", "son", son)
+	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
 	f.set_value("reglages", "nettete", nettete)
 	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)
 	f.set_value("moments", "sait_guider", sait_guider)
-	f.set_value("moments", "sait_porter", sait_porter)
+	f.set_value("moments", "sait", sait)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
 	f.set_value("moments", "balades", balades)
@@ -89,6 +93,13 @@ func sauve() -> void:
 
 func _borne(f: ConfigFile, ou: String, quoi: String, defaut: float, fin := 1.0) -> float:
 	return clampf(float(f.get_value(ou, quoi, defaut)), 0.0, fin)
+
+
+static func _tout_su() -> Dictionary:
+	var su := {}
+	for nom: String in Guide.PAS:
+		su[nom] = true
+	return su
 
 
 func _dico(f: ConfigFile, ou: String, quoi: String, defaut: Dictionary) -> Dictionary:

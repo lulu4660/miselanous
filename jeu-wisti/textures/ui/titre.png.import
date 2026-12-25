@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sqlh8e4k4val"
-path="res://.godot/imported/marcheur.png-38ff2e956dd4d058250bab82c363bf49.ctex"
+uid="uid://bg26v6tnp5oda"
+path="res://.godot/imported/titre.png-7de2d0b51692f8ca885dec03d779ed5f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/ui/marcheur.png"
-dest_files=["res://.godot/imported/marcheur.png-38ff2e956dd4d058250bab82c363bf49.ctex"]
+source_file="res://textures/ui/titre.png"
+dest_files=["res://.godot/imported/titre.png-7de2d0b51692f8ca885dec03d779ed5f.ctex"]
 
 [params]
 

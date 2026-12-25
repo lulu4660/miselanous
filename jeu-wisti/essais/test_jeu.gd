@@ -20,10 +20,15 @@ func _ready() -> void:
 	# des parties indépendantes, pour les lancer en même temps : « -- caresses » par exemple
 	var quoi := OS.get_cmdline_user_args()
 	if quoi.is_empty():
-		quoi = ["pages", "caresses", "appel", "jeu", "porter", "pattes", "siestes", "vie"]
+		quoi = [
+			"ouverture", "pages", "caresses", "appel", "jeu", "porter", "pattes", "siestes", "vie"
+		]
 	for q in quoi:
 		salon.ui._mots.passe()
 		match q:
+			"ouverture":
+				await _ouverture()
+				await _premiers_pas()
 			"pages":
 				await _boutons()
 				await _pages()
@@ -72,6 +77,79 @@ func _verifie(nom: String, ok: bool) -> void:
 	print("OK    " if ok else "ECHEC ", nom)
 	if not ok:
 		echecs += 1
+
+
+## Le titre s'ouvre, se range au toucher, et l'image de Wisti ne saute pas au dernier moment.
+func _ouverture() -> void:
+	var ui: Interface = salon.ui
+	salon.ouvre(false, true)
+	_verifie("le titre prend tout l'écran", ui.cadre.size.y > ui._taille.y - 1.0 and ui.occupe())
+	while ui.rideau.ferme:
+		await get_tree().process_frame
+	await _attend(1.0)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	ui.ouverture._gui_input(e)
+	var saut := 0.0
+	var avant := Vector2.INF
+	for i in 90:
+		var ici := ui.depuis_piece(salon.camera.unproject_position(chat.visage()))
+		if avant != Vector2.INF:
+			saut = maxf(saut, ici.distance_to(avant))
+		avant = ici
+		if i == 40:
+			_verifie("le panneau monte", ui._bas.position.y < ui._taille.y)
+		await get_tree().process_frame
+	print("      son visage a glissé au plus de %.0f points par image" % saut)
+	_verifie("rien ne saute", saut < 60.0)
+	var en_place := ui.ouverture == null and ui.a_la_maison()
+	_verifie("puis tout est à sa place", en_place and ui.cadre.size.y < ui._taille.y - Ui.HAUT)
+	_verifie(
+		"il se remet à vivre",
+		chat.automatique and salon.camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+	)
+
+
+## La main montre chaque geste dans l'ordre, et se tait dès qu'on l'a fait.
+func _premiers_pas() -> void:
+	var ui: Interface = salon.ui
+	var g := ui.guide
+	salon.partie.sait = {}
+	while ui._mots.ouvert():
+		ui._mots.passe()
+	await _attend(2.5)
+	_verifie("elle montre le rond doré", g.montre == "voir" and ui._bulle.visible)
+	ui.avec_wisti()
+	await _attend(0.5)
+	chat.automatique = false
+	chat.oublie()
+	chat.va("assis")
+	await _attend(6.0)
+	_verifie("puis la caresse", g.montre == "caresse")
+	salon.partie.temps_cajole += 3.0
+	await _attend(5.0)
+	_verifie("puis l'appel", g.montre == "appelle" and salon.partie.sait.has("caresse"))
+	var vue := Rect2(ui.cadre.position, ui.cadre.size)
+	_verifie("sur le tapis, dans l'image", vue.has_point(g._ou))
+	g.fait("appelle")
+	await _attend(5.0)
+	_verifie("puis les bras", g.montre == "porte")
+	g.fait("porte")
+	await _attend(5.0)
+	_verifie("puis ses jouets", g.montre == "joue")
+	salon.sort_objet("plumeau")
+	await _attend(0.5)
+	_verifie("on a sorti un jouet : elle se tait", g.montre == "" and salon.partie.sait.has("joue"))
+	salon.range_objet()
+	ui.maison()
+	await _attend(5.0)
+	_verifie("à la maison, la balade", g.montre == "sortir")
+	ui.ouvre_sortir()
+	await _attend(0.5)
+	_verifie("tout est su", g.montre == "" and salon.partie.sait.size() >= Guide.PAS.size())
+	ui.retour()
+	chat.automatique = true
 
 
 func _attend(t: float) -> void:

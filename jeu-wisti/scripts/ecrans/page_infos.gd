@@ -16,19 +16,35 @@ func _init(i: Interface) -> void:
 	super(i, "fond_liste")
 	bandeau("brun", "Infos", Color("6d4620"))
 	_barre(0, "Nos moments", Color("a9d3ea"), _moments)
-	_barre(1, "Son : %s" % ("oui" if partie.son else "non"), Color("b9dfa0"), _son)
-	_barre(2, "Vibrations : %s" % ("oui" if partie.vibrations else "non"), Color("f1e49c"), _vibre)
+	_demi(1, 0, "Son : %s" % ("oui" if partie.son else "non"), Color("b9dfa0"), _son)
+	_demi(1, 1, "Musique : %s" % ("oui" if partie.musique else "non"), Color("d3c3ea"), _musique)
+	_demi(
+		2, 0, "Vibrations : %s" % ("oui" if partie.vibrations else "non"), Color("f1e49c"), _vibre
+	)
+	_demi(2, 1, "Les gestes", Color("c4e3d0"), _gestes)
 	_barre(3, "Merci à…", Color("f3b795"), _merci)
 
 
 func _barre(k: int, mots: String, couleur: Color, action: Callable) -> void:
-	var t := Ui.touche(corps, "", Ui.r(14 + k * 5, 37 + k * 37.5, 208, 33), action)
+	_plaque(Ui.r(14 + k * 5, 37 + k * 37.5, 208, 33), mots, couleur, action)
+
+
+## Deux réglages côte à côte.
+func _demi(k: int, cote: int, mots: String, couleur: Color, action: Callable) -> void:
+	_plaque(Ui.r(14 + k * 5 + cote * 106, 37 + k * 37.5, 102, 33), mots, couleur, action)
+
+
+func _plaque(place: Rect2, mots: String, couleur: Color, action: Callable) -> void:
+	var t := Ui.touche(corps, "", place, action)
 	var s := Ui.boite(couleur, 34, Color.WHITE, 6)
 	s.shadow_color = Color(0.3, 0.25, 0.15, 0.22)
 	s.shadow_size = 5
 	s.shadow_offset = Vector2(0, 4)
 	Ui.plaque(t, Rect2(Vector2.ZERO, t.size), s)
-	Ui.texte(t, mots, Ui.r(12, 0, 184, 33), 50, Color("55503f"), Ui.GRAS, HORIZONTAL_ALIGNMENT_LEFT)
+	var large := place.size.x / Ui.P - 14.0
+	Ui.texte(
+		t, mots, Ui.r(9, 0, large, 33), 48, Color("55503f"), Ui.GRAS, HORIZONTAL_ALIGNMENT_LEFT
+	)
 
 
 func _son() -> void:
@@ -37,10 +53,23 @@ func _son() -> void:
 	ui.refait()
 
 
+func _musique() -> void:
+	partie.musique = not partie.musique
+	ui.salon.applique()
+	ui.refait()
+
+
 func _vibre() -> void:
 	partie.vibrations = not partie.vibrations
 	ui.salon.applique()
 	ui.refait()
+
+
+## Revoir les premiers pas : la main montre à nouveau chaque geste.
+func _gestes() -> void:
+	partie.sait = {}
+	ui.maison()
+	ui.message("La main te remontre les gestes, un par un.\nEssaie-les quand tu veux.")
 
 
 func _moments() -> void:

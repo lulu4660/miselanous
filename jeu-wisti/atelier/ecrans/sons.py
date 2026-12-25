@@ -17,7 +17,6 @@ ecrit("ui_ouvre",fondu(pose([(0,note(659,.25,20,BOIS)),(.075,note(988,.30,17,BOI
 ecrit("ui_message",fondu(pose([(0,note(784,.2,26,BOIS)),(.06,note(1047,.24,24,BOIS))],.30)),.36)
 ecrit("ui_piece",fondu(pose([(0,note(1568,.4,16,LAME)),(.07,note(2093,.5,12,LAME))],.6)),.40)
 ecrit("ui_gagne",fondu(pose([(i*.105,note(midi(n),.9,6.5,LAME)) for i,n in enumerate((77,81,84,89))]+[(.46,note(midi(93),1.1,5,LAME))],1.6)),.46)
-t=np.arange(int(.12*F))/F; ecrit("ui_rebond",fondu(np.sin(2*np.pi*(95*t+55/38*(1-np.exp(-38*t))))*np.exp(-t*42)+.25*note(420,.12,75)),.5)
 # une petite valse en fa, 16 mesures ; chaque lame continue de sonner sur la suivante, et la fin rejoint le début
 CHANT=[[84,0,81],[86,84,81],[79,0,82],[81,0,0],[77,81,86],[84,0,88],[86,82,79],[81,0,0],[89,0,88],[86,0,81],[82,86,84],[79,0,0],[81,84,89],[88,86,82],[79,81,76],[77,0,0]]
 BASSE=dict(F=(65,72,69),D=(62,69,65),G=(55,70,62),C=(60,67,64),B=(58,70,65)); ACC="FDGFDCGFFDBCFBCF"; T=60/104; L=[]

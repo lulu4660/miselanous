@@ -191,7 +191,8 @@ func _conduite() -> void:
 	p.rencontres.liste.clear()
 	var de := chat.position
 	await _attend(4.0)
-	_verifie("il suit son chemin tout seul", chat.position.distance_to(de) > 1.2)
+	var fait := chat.position.distance_to(de)
+	_verifie("il suit son chemin tout seul (%.1f m)" % fait, fait > 1.2)
 	await _au_pouce(p)
 	# le doigt posé sans glisser : il va vers ce que le doigt montre
 	for essai: Array in [[0.75, 0.55, "à droite"], [0.25, 0.55, "à gauche"], [0.5, 0.1, "au loin"]]:

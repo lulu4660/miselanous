@@ -198,6 +198,10 @@ func va_en(p: Vector3) -> void:
 
 
 func saisit(comment: String) -> void:
+	if dans == "":
+		Bruitages.joue("tape", 0.45, 0.9)
+		if sorti == "souris":
+			Bruitages.joue("couic", 0.35, 0.9)
 	dans = comment
 	_colle = 0.0
 	if sorti != "plumeau":
@@ -226,8 +230,9 @@ func pousse(elan: Vector3) -> void:
 	_vit = elan if sorti != "plumeau" else _vit + elan * 1.6
 	if sorti == "souris":
 		_but = chat.lieux.accessible(_pos + Vector3(elan.x, 0, elan.z) * 0.6)
-	if sorti != "plumeau":
-		Bruits.joue("rebond", randf_range(0.95, 1.25))
+	Bruitages.joue("tape", 0.5, 1.0)
+	if sorti == "souris":
+		Bruitages.joue("couic", 0.45, 1.0)
 
 
 ## Quand tu tires sur ce qu'il tient : la distance entre ton doigt et ses pattes.
@@ -305,8 +310,8 @@ func _bouge_balle(d: float) -> void:
 		_pos += _vit * d
 		if _pos.y < SOL:
 			_pos.y = SOL
-			if _vit.y < -0.5:
-				Bruits.joue("rebond", randf_range(0.95, 1.1))
+			if _vit.y < -0.4:
+				_rebondit(-_vit.y / 2.6, 1.0)
 			_vit.y = -_vit.y * 0.58 if _vit.y < -0.35 else 0.0
 			var frein := 0.9 + 0.35 / maxf(Vector2(_vit.x, _vit.z).length(), 0.15)
 			_vit.x *= exp(-d * frein)
@@ -350,7 +355,7 @@ func _contre_lui(d: float) -> void:
 				_vit += n * minf(elan * 1.4, 2.2)
 				_interet = maxf(_interet, 8.0)
 				if elan > 0.35:
-					Bruits.joue("rebond", randf_range(1.0, 1.25))
+					Bruitages.joue("tape", smoothstep(0.2, 1.8, elan) * 0.5, 1.1)
 	_pattes_avant = ici
 	var pose := chat.allure.saut <= 0.0 and not chat.porter.actif and chat.etage == Lieux.SOL
 	if not pose or _pos.y > 0.2 or chat.etat == "ventre":
@@ -363,6 +368,13 @@ func _contre_lui(d: float) -> void:
 			var n := e.normalized() if e.length() > 0.001 else Vector2(avant.x, avant.z)
 			_pos += Vector3(n.x, 0, n.y) * (c.y - e.length())
 			_renvoie(n)
+
+
+## Sur le tapis ou sur le parquet, ce n'est pas le même bruit.
+func _rebondit(force: float, hauteur: float) -> void:
+	var bord := Piece.TAPIS * 0.5
+	var mou := absf(_pos.x) < bord.x and absf(_pos.z + 0.02) < bord.y
+	Bruitages.joue("rebond_tapis" if mou else "rebond_bois", clampf(force, 0.1, 0.9), hauteur)
 
 
 ## Elle rebondit contre les meubles et les murs.
@@ -389,6 +401,8 @@ func _cogne() -> void:
 func _renvoie(n: Vector2) -> void:
 	var v := Vector2(_vit.x, _vit.z)
 	if v.dot(n) < 0.0:
+		if v.dot(n) < -0.35:  # contre un meuble
+			Bruitages.joue("rebond_bois", smoothstep(0.2, 2.0, -v.dot(n)) * 0.6, 1.1)
 		v = v.bounce(n) * 0.6
 		_vit = Vector3(v.x, _vit.y, v.y)
 

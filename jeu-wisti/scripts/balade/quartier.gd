@@ -28,6 +28,7 @@ var _herbe: ShaderMaterial
 var _eau: ShaderMaterial
 var _pollen: CPUParticles3D
 var _libre: Image
+var _pas: Image
 var _herbes: Array[MultiMeshInstance3D] = []
 var _poissons: Array[Vector4] = []
 var _pres_du_bord := 0.0
@@ -39,7 +40,7 @@ var _t := 0.0
 static func prepare() -> void:
 	if not _demandes.is_empty():
 		return
-	for f in ["zones", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes", "eau"]:
+	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes", "eau"]:
 		_demandes.append(D + f + ".png")
 	for f in ["paves", "dalles", "terre", "terreau", "herbe", "crepi", "pierre", "tuiles", "bois"]:
 		_demandes.append(D + f + ".png")
@@ -81,6 +82,7 @@ func _ready() -> void:
 	add_child(soleil)
 	soleil.look_at_from_position(-Lumieres.SOLEIL, Vector3.ZERO)
 	_libre = (load(D + "libre.png") as Texture2D).get_image()
+	_pas = (load(D + "pas.png") as Texture2D).get_image()
 	_ciel()
 	_bati()
 	_verdure()
@@ -370,6 +372,14 @@ func qualite(niveau: int) -> void:
 ## Distance (m) au premier obstacle, autour de ce point.
 func air(p: Vector2) -> float:
 	return _lit(p).r * 2.55
+
+
+## Ce qu'il a sous les pattes, pour le bruit de ses pas.
+func sol_pour_ses_pas(p: Vector3) -> String:
+	var c := Vector2i(((Vector2(p.x, p.z) - PlanQuartier.COIN) * 10.0).floor())
+	c = c.clamp(Vector2i.ZERO, _pas.get_size() - Vector2i.ONE)
+	var v := _pas.get_pixel(c.x, c.y).r
+	return "pave" if v > 0.75 else ("tapis" if v > 0.25 else "herbe")
 
 
 ## Pareil, mais seulement pour ce qui cacherait Wisti à la caméra.

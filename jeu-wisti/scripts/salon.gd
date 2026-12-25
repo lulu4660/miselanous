@@ -33,6 +33,7 @@ var camera: Camera3D
 var partie := Partie.new()
 var ui: Interface
 var objets: Objets
+var bruitages: Bruitages
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
@@ -59,7 +60,6 @@ var _cadence := 60.0  ## images par seconde visées
 var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _bouge := 0.0  ## de combien il a glissé
-var _t_porter := 0.0  ## avant de montrer comment le porter ; -1 : c'est fait
 var _depart := Vector2.ZERO  ## où il s'est posé
 var _ecart := 0.0  ## le plus loin qu'il s'en soit éloigné
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
@@ -92,16 +92,42 @@ func _ready() -> void:
 	chat.content.connect(_sur_content)
 	objets = Objets.new(chat, partie, camera)
 	add_child(objets)
+	bruitages = Bruitages.new(self)
+	add_child(bruitages)
+	add_child(Musique.new(self))
 	_fait_etincelles()
 	_fait_marque()
 	applique()
 	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
 	chat.affection = partie.affection
-	if _absence(partie.vu):
-		chat.retrouve(true)
+	var parti := _absence(partie.vu)
+	if get_tree().current_scene == self:  # le vrai jeu, pas un essai
+		ouvre(parti, connu)
+	else:
+		if parti:
+			chat.retrouve(true)
+		_place_camera(1.0)
+		_bonjour(connu)
 	regle_qualite(_finesse)
+
+
+## Le titre : il est là, au soleil. On touche ; s'il t'attendait depuis un moment, il vient à toi.
+func ouvre(parti: bool, connu: bool) -> void:
+	chat.oublie()
+	chat.automatique = false
+	chat.etat = "assis"
+	chat.place(Lieux.ENDROITS.soleil.ou, 0.30)
+	chat._regard_libre = Vector3.INF
+	chat._t_regard = 8.0  # d'abord, c'est toi qu'il regarde
 	_place_camera(1.0)
-	_bonjour(connu)
+	ui.ouvre_le_titre(
+		func() -> void:
+			_change_de_finesse(_finesse)
+			chat.automatique = true
+			chat.oublie()
+			chat._attendu = parti
+			_bonjour(connu)
+	)
 
 
 func _notification(quoi: int) -> void:
@@ -163,6 +189,7 @@ func _bonjour(connu: bool) -> void:
 func sort_objet(nom: String) -> void:
 	objets.sort(nom)
 	ui.outils.montre_objet(nom)
+	ui.guide.objet(nom)
 	if not ui.avec:
 		ui.avec_wisti()
 
@@ -415,6 +442,7 @@ func _appelle(p: Vector2) -> void:
 	if ou.is_empty():
 		return
 	chat.appelle(ou.etage, ou.point)
+	ui.guide.fait("appelle")
 	var cible: Vector3 = ou.point
 	if ou.etage == Lieux.SOL:
 		cible = chat.lieux.accessible(ou.point)
@@ -432,8 +460,12 @@ func _appelle(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_vit(delta)
-	_adapte(delta)
+	if ui.ouverture == null:
+		_adapte(delta)
 	if promenade:
+		return
+	if ui.ouverture:
+		_filme_le_titre(delta)
 		return
 	_appui += delta
 	_t_vue += delta
@@ -457,13 +489,12 @@ func _vit(delta: float) -> void:
 
 func _geste(delta: float) -> void:
 	_montre_la_main()
-	_apprend_a_porter(delta)
 	if _mode != "caresse":
 		chat.relache(delta)
 	elif _appui > Porter.DELAI and _ecart < Porter.TENU and chat.porter.peut():
 		_mode = "porte"
 		chat.porter.prend()
-		partie.sait_porter = true
+		Bruitages.joue("prend", 0.5, 1.0)
 		_t_vue = 0.0
 		if partie.vibrations:
 			Input.vibrate_handheld(38, 0.4)
@@ -485,6 +516,8 @@ func _geste(delta: float) -> void:
 		var m: Vector3 = Vector3.ZERO if _dernier_point == Vector3.INF else t.point - _dernier_point
 		_dernier_point = t.point
 		chat.caresse(t.zone, t.point, m, delta)
+		var main := "brosse" if objets.sorti == "brosse" else "caresse"
+		bruitages.frotte(main, m.length() / maxf(delta, 0.004))
 		partie.temps_cajole += delta
 		if objets.sorti == "brosse" and m.length() > 0.0004:
 			partie.poil = minf(partie.poil + delta * 0.028, 1.0)
@@ -511,17 +544,6 @@ func _montre_la_main() -> void:
 	ui.outils.montre_main(nom, _ecran)
 
 
-## Une fois, quand tout est calme : comment le prendre dans ses bras.
-func _apprend_a_porter(delta: float) -> void:
-	if partie.sait_porter or _t_porter < 0.0:
-		return
-	if ui.avec and _mode == "" and objets.sorti == "" and chat.porter.peut():
-		_t_porter += delta
-	if _t_porter > 14.0:
-		_t_porter = -1.0
-		ui.bulle("Garde le doigt posé sur Wisti sans bouger : tu le prends dans tes bras.", "poing")
-
-
 ## Un anneau, là où il se poserait si tu ouvrais les mains.
 func _montre_ou_il_se_pose() -> void:
 	var haut := chat.porter.hauteur()
@@ -544,6 +566,14 @@ func _filme_le_porter(k: float, delta: float) -> void:
 	_large = _glisse(Vector3(_large, 0, 0), Vector3.ZERO, 0.8, delta, true).x
 	_detour = lerpf(_detour, 0.0, k)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * (_recul + _large), _vise)
+
+
+## Le titre : la vue respire autour de lui, puis rejoint sa place pendant que l'image se range.
+func _filme_le_titre(delta: float) -> void:
+	_t_vue = 0.0
+	_lacet_voulu = sin(Time.get_ticks_msec() * 0.00025) * 0.16 * ui.ouverture.plein
+	_lacet = lerpf(_lacet, _lacet_voulu, 1.0 - exp(-delta * 3.0))
+	_place_camera(1.0 - exp(-delta * 3.0), delta)
 
 
 ## La caméra suit Wisti comme quelqu'un qui le filme : elle part et s'arrête en douceur,

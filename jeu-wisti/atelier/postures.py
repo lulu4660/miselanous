@@ -194,8 +194,8 @@ def rond():
     d["qW"]=((.40,.75,-.62),(.90,.35,-.48),(1,-.05,-.22),(.85,-.55,-.04),(.40,-.92,0),(-.05,-1,0),(-.55,-.83,.06)); return d
 # le nez au sol : l'avant du corps descend, le cou reste dans la ligne du dos, la tête à peine plus basse
 RENIFLE=cote(dict(MARCHE,bp=(0,-.02,-.30),b=-6,sp=(-3,-4,-4,-2),cou=(-40,-26),teteW=(-48,0,0),q=(-6,0,4,4,2,-4,-8)),av=(.27,-2.02,.52),omo=(3,0))
-# il mange, il boit : ramassé devant le bol, coudes et jarrets pliés, le cou allongé vers l'avant dans la ligne du dos, la tête à peine inclinée (relevé sur de vrais chats)
-MANGE=cote(dict(DEBOUT,bp=(0,.02,-.93),b=0,sp=(-3,-2,-3,-4),cou=(-27,-22),teteW=(-34,0,0),q=(-34,-14,14,16,8,2,0)),av=(.31,-2.40,.52),coude=(.40,1,.25),omo=(-2,3),jar=(.42,1.76,.34),pied=(.40,.89,.14),genou=(.36,-1,.40),orteil=(.03,-.44,-.05))
+# il mange, il boit : ramassé devant le bol, les pattes avant d'aplomb sous les épaules, les pieds juste derrière, le dos rond, le cou allongé dans sa ligne (relevé sur de vrais chats)
+MANGE=cote(dict(DEBOUT,bp=(0,.02,-1.20),b=12,sp=(-11,-12,-7,1),cou=(-24,-22),teteW=(-40,0,0),q=(-14,-10,8,16,14,6,0)),av=(.31,-1.82,.52),coude=(.40,1,.25),omo=(0,3),jar=(.42,1.36,.34),pied=(.40,.49,.14),genou=(.36,-1,.40),orteil=(.03,-.44,-.05))
 # campé : arrêté, l'arrière-train ramené sous lui, le dos rond, la tête un peu basse, la queue en point d'interrogation (relevé sur sa vidéo)
 CAMPE=cote(dict(DEBOUT,bp=(0,.05,.02),b=18,sp=(-4,-13,-20,4),cou=(-6,30),teteW=(0,0,0),q=(101,10,4,6,14,28,34)),omo=(4,0)); CAMPE.update(avL=(.34,-1.90,.52),avR=(-.34,-1.72,.52),piedL=(.34,1.00,.18),piedR=(-.34,1.16,.18),jarL=(.36,1.20,1.00),jarR=(-.36,1.36,1.00))
 # il lèche sa cuisse : assis, le dos rond, une patte arrière tendue devant lui, les orteils en l'air (relevé sur sa vidéo)

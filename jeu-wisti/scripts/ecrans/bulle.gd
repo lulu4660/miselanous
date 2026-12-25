@@ -4,6 +4,7 @@ extends Control
 
 const TAILLE := Vector2(690, 126)
 const DURE := 3.4
+const GRANDE := 164.0  ## sa hauteur quand il y a plus à lire
 
 var _t := 0.0
 var _anime: Tween
@@ -16,22 +17,28 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func dit(mots: String, image: String) -> void:
+func dit(mots: String, image: String, dure := DURE) -> void:
+	size.y = GRANDE if mots.length() > 52 else TAILLE.y
 	for c in get_children():
 		c.free()
 	var s := Ui.boite(Color("fffdf7f2"), 42, Color("e0a83a"), 6)
 	s.shadow_color = Color(0.1, 0.08, 0.1, 0.28)
 	s.shadow_size = 10
-	Ui.plaque(self, Rect2(Vector2.ZERO, TAILLE), s)
+	Ui.plaque(self, Rect2(Vector2.ZERO, size), s)
 	var x := 34.0
 	if image != "":
-		Ui.image(self, image, Rect2(18, 11, 104, 104))
+		Ui.image(self, image, Rect2(18, (size.y - 104.0) * 0.5, 104, 104))
 		x = 134.0
-	var place := Rect2(x, 8, TAILLE.x - x - 26.0, TAILLE.y - 16.0)
+	var place := Rect2(x, 8, size.x - x - 26.0, size.y - 16.0)
 	Ui.texte(self, mots, place, 40, Ui.BRUN, Ui.GRAS, HORIZONTAL_ALIGNMENT_LEFT, true)
 	visible = true
-	_t = DURE
+	_t = dure
 	_vers(1.0, 0.28, Tween.TRANS_BACK)
+
+
+## Il a compris : elle s'en va sans attendre.
+func efface() -> void:
+	_t = minf(_t, 0.01)
 
 
 func ferme() -> void:

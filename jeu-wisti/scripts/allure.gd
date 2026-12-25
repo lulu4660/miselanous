@@ -1734,6 +1734,7 @@ func tombe(vers: Vector3, cap_vers: float) -> void:
 		haut = haut,
 		vite = false,
 		etape = 0,
+		lache = true,
 	}
 	atterrit = "tapi"
 	saut = 0.0001

@@ -19,7 +19,9 @@ var _avant_hier := [[], [], [], []]
 var _arcs := [[], [], [], []]
 var _elans := [[], [], [], []]
 var _milieux := [[], [], [], []]  ## vers la posture par laquelle il passe
-var _bas_de := [[], [], [], []]  ## hauteur de chaque articulation au départ
+var _bas_de := [[], [], [], []]  ## hauteur de chaque articulation au départ, ou à mi-chemin
+
+var _bas_par := [[], [], [], []]
 
 
 func _init(s: Skeleton3D) -> void:
@@ -45,6 +47,7 @@ func part(corps: Corps, de: String, vers: String, but: Array, dt: float) -> void
 		_essai.calcule(p[0], p[1])
 		for k in 4:
 			passe[k] = _essai.articulations(k)
+			_bas_par[k] = _essai.hauteurs(k)
 	for k in 4:
 		if not actives[k]:
 			continue
@@ -64,6 +67,9 @@ func part(corps: Corps, de: String, vers: String, but: Array, dt: float) -> void
 				mi = Allure._arc(Allure._tourne(arc * 0.5) * fin[k][i], passe[k][i])
 			_milieux[k].append(mi)
 		_bas_de[k] = corps.hauteurs(k)
+		if par != "":
+			for i in 4:
+				_bas_de[k][i] = minf(_bas_de[k][i], _bas_par[k][i])
 
 
 ## À chaque image du passage : les plis de l'instant. gardes : ce qu'il reste du départ, par patte.

@@ -1,12 +1,17 @@
 class_name Rideau
 extends Control
 ## Le changement de décor : tout s'éteint autour d'une petite tête de chat, on déménage dans le
-## noir, et l'image se rouvre. Wisti trottine en attendant.
+## noir, et l'image se rouvre. En attendant, Wisti passe devant la lune (trotteur.gd, à l'atelier).
+
+const LUNE := 300.0
+const PAS := Vector2i(260, 195)  ## une image de sa marche ; il y en a douze
+const CADENCE := 15.0
 
 var ferme := false  ## vrai tant qu'on ne peut rien toucher
 
 var _nuit: ColorRect
-var _marcheur: TextureRect
+var _lune: TextureRect
+var _marche := AtlasTexture.new()
 var _mots: Label
 var _t := 0.0
 
@@ -20,8 +25,11 @@ func _init() -> void:
 	_nuit.material.shader = load("res://shaders/rideau.gdshader")
 	_nuit.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_nuit)
-	_marcheur = Ui.image(self, "marcheur", Rect2(0, 0, 230, 230))
-	_marcheur.pivot_offset = Vector2(115, 200)
+	_lune = Ui.image(self, "lune", Rect2(0, 0, LUNE, LUNE))
+	_marche.atlas = Ui.image_de("trotteur")
+	var ici := Rect2((LUNE - PAS.x) * 0.5, (LUNE - PAS.y) * 0.5 + 13.0, PAS.x, PAS.y)
+	Ui.image(_lune, "trotteur", ici).texture = _marche
+	_avance()
 	_mots = Ui.texte(self, "", Rect2(0, 0, 1000, 90), 60, Color("fdf3dc"))
 
 
@@ -32,7 +40,7 @@ func change(mots: String, pret: Callable, fais: Callable) -> void:
 	ferme = true
 	visible = true
 	_mots.text = mots
-	_mots.position = Vector2((size.x - 1000.0) * 0.5, size.y * 0.5 + 130.0)
+	_mots.position = Vector2((size.x - 1000.0) * 0.5, size.y * 0.5 + 170.0)
 	_nuit.material.set_shader_parameter("taille", size)
 	_ouvre(1.0)
 	_pose_les_mots(0.0)
@@ -54,23 +62,47 @@ func change(mots: String, pret: Callable, fais: Callable) -> void:
 	ferme = false
 
 
+## Au lancement : le noir s'ouvre sur la pièce, une fois les premières images dessinées.
+func leve(ensuite: Callable) -> void:
+	ferme = true
+	visible = true
+	_mots.text = ""
+	_nuit.material.set_shader_parameter("taille", size)
+	_ouvre(0.0)
+	_pose_les_mots(1.0)
+	for i in 12:
+		await get_tree().process_frame
+	var t := create_tween()
+	t.tween_interval(0.25)
+	t.tween_method(_pose_les_mots, 1.0, 0.0, 0.2)
+	t.tween_method(_ouvre, 0.0, 1.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_callback(ensuite)
+	await t.finished
+	visible = false
+	ferme = false
+
+
 func _ouvre(k: float) -> void:
 	_nuit.material.set_shader_parameter("ouvert", k)
 
 
 func _pose_les_mots(k: float) -> void:
 	_mots.modulate.a = k
-	_marcheur.modulate.a = k
+	_lune.modulate.a = k
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
-	_marcheur.position = Vector2(
-		size.x * 0.5 - 115.0, size.y * 0.5 - 130.0 - absf(sin(_t * 8.0)) * 9.0
-	)
-	_marcheur.rotation = sin(_t * 8.0) * 0.05
+	_lune.position = (size - Vector2.ONE * LUNE) * 0.5
+	_avance()
+
+
+## L'image suivante de son pas.
+func _avance() -> void:
+	var k := int(_t * CADENCE) % 12
+	_marche.region = Rect2(Vector2(k % 4, k / 4) * Vector2(PAS), PAS)
 
 
 func _gui_input(_e: InputEvent) -> void:

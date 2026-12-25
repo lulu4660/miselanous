@@ -2,8 +2,9 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.21.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.22.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
+- **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
 - **Ses affaires** : jouets, soins, douceurs, trésors, musique, horloge et livres. On touche une rangée, l'objet arrive dans la pièce.
@@ -16,12 +17,13 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 - **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
 - **Le voir se coucher** : à sa façon, le plus souvent les pattes avant tendues devant lui, parfois étalé à plat ventre, le nez dans le tapis, ou affalé contre le coussin rayé, une patte dans le vide.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
+- **Écouter** : ses pas changent selon le sol, il croque, lape et ronronne ; une musique douce se fait petite quand on est avec lui et s'étouffe quand il dort. Elle se coupe dans « Infos ».
 
 | Dossier | Contenu |
 |---|---|
-| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `muscles.gd` sa chair : 32 muscles placés à chaque image par le pli de ses articulations (réglages dans `muscles_regles.gd`, écrit par l'atelier), `articule.gd` ses pattes quand il roule d'une position couchée à l'autre, `detour.gd` par où passe chaque patte quand il change de posture couchée, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
+| `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `muscles.gd` sa chair : 32 muscles placés à chaque image par le pli de ses articulations (réglages dans `muscles_regles.gd`, écrit par l'atelier), `articule.gd` ses pattes quand il roule d'une position couchée à l'autre, `detour.gd` par où passe chaque patte quand il change de posture couchée, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `bruitages.gd` tout ce qu'on entend de lui et de ses jouets, `musique.gd` quand la musique joue et à quelle force, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages), `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
 | `scripts/balade/` | la balade : `promenade.gd` où il va et la caméra, `manche.gd` le rond sous le pouce qui le guide, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
-| `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ui.gd` les briques communes, une page par fichier |
+| `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ouverture.gd` l'écran du titre, `guide.gd` les premiers pas, `rideau.gd` le passage d'un lieu à l'autre, `avance.gd` prépare les images des écrans avant qu'on les ouvre, `ui.gd` les briques communes, une page par fichier |
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
 | `decor/` | le salon, et le quartier dans `decor/quartier/` : modèles, peintures (la couleur et la lumière sont deux images séparées), sondes de lumière |
 | `polices/` | deux écritures rondes, licence OFL |
@@ -41,7 +43,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `atelier/piece/` | refait le salon : `./piece.sh` (une demi-heure). `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout |
 | `atelier/quartier/` | refait le quartier : `./quartier.sh`. `plan.py` tient le plan (allées, maisons, arbres, endroits), `batit.py` construit, `cuit.py` lance les rayons, `carte.py` peint la carte, `harnais.py` taille le harnais sur lui, `enveloppe.py` mesure les formes de son corps pour la laisse |
 | `atelier/icone.py` | peint l'icône |
-| `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `sons.py` les bruits des boutons et la boîte à musique |
+| `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `titre.py` le nom du jeu, `trotteur.gd` et `trotteur.py` sa silhouette qui marche devant la lune, `sons.py` les bruits des boutons, la boîte à musique, le jardin et la fontaine, `bruitages.py` ses pas, ses croquettes, ses jouets, et `musique.py` les deux musiques (tout est composé et calculé ici, sans aucun enregistrement ; demande `ffmpeg`) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |
 | `atelier/photos/robe/` | sa tête, son cou, sa nuque et le sens de ses poils, réglés sur ses deux photos de référence : `./robe.sh` donne les étapes. La robe ne contient aucune lumière peinte : tous les reflets viennent du salon |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
@@ -52,7 +54,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
 godot --headless --fixed-fps 30 --resolution 1080x1920 res://essais/test_jeu.tscn   # doit finir par « ECHECS 0 »
-# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (caresses, appel, jeu, porter, pattes, siestes, vie)
+# ou par morceaux, à lancer en même temps : … test_jeu.tscn -- pages   (ouverture, caresses, appel, jeu, porter, pattes, siestes, vie)
 godot --headless --fixed-fps 30 res://essais/test_balade.tscn   # la balade ; par morceaux : -- carte   (conduite, rencontres, entiere)
 godot --headless --export-debug apk wisti.apk
 ```

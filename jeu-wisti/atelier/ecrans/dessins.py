@@ -104,7 +104,7 @@ for n,s in I.items():
 for n in("plumeau","balle","souris","croquettes","patee","friandise","eau","brosse","musique"): S["ranger_"+n]=(I["ranger"].replace("{objet}",f'<g transform="translate(9 46) scale(.46)">{O[n]}</g>'),"-10 -6 116 116",240,1)
 for n,s in H.items(): S["humeur_"+n]=(s,"-2 -10 108 108",300,2)
 for n,s in R.items(): S["rond_"+n]=(s,"0 0 200 200",480,3)
-S["marcheur"]=(CHAT_M.format(c="#25212b"),"-4 -4 108 108",240,4); S["horloge_ronde"]=(HORLOGE,"0 0 200 200",520,0); S["horloge_noire"]=(CADRAN,"0 0 200 200",520,0); S["fleche_haut"]=(fleche(1),"0 0 100 100",140,0); S["fleche_bas"]=(fleche(0),"0 0 100 100",140,0); S["question"]=(Q,"0 0 100 100",140,0)
+S["horloge_ronde"]=(HORLOGE,"0 0 200 200",520,0); S["horloge_noire"]=(CADRAN,"0 0 200 200",520,0); S["fleche_haut"]=(fleche(1),"0 0 100 100",140,0); S["fleche_bas"]=(fleche(0),"0 0 100 100",140,0); S["question"]=(Q,"0 0 100 100",140,0)
 def dilate(a,r):      # le contour d'un autocollant : tous les points à moins de r du dessin
     d=cv2.distanceTransform((a<.5).astype(np.uint8),cv2.DIST_L2,5); return np.clip(r-d+.5,0,1)
 def main_nue(im):      # la main : un simple trait de contour, pour garder les doigts bien séparés

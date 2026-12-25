@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cx0hgioa60ug5"
-path="res://.godot/imported/ui_rebond.wav-364776aba7f83412892219f3771f9949.sample"
+uid="uid://dk6r1oxolmkcw"
+path="res://.godot/imported/v_pas_herbe1.wav-1aaab694932572ad1b4226be79a10253.sample"
 
 [deps]
 
-source_file="res://sons/ui_rebond.wav"
-dest_files=["res://.godot/imported/ui_rebond.wav-364776aba7f83412892219f3771f9949.sample"]
+source_file="res://sons/v_pas_herbe1.wav"
+dest_files=["res://.godot/imported/v_pas_herbe1.wav-1aaab694932572ad1b4226be79a10253.sample"]
 
 [params]
 

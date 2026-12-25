@@ -27,20 +27,22 @@ const NUQUE := 15  ## et la suivante : tête levée, la peau de la nuque file ju
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
 ## Les points de sa peau qui touchent le sol quand il roule sur le flanc (os, place dans l'os),
-## choisis par atelier/contacts.py : à 6 mm près, le plus bas d'entre eux est le plus bas du corps.
+## choisis par atelier/contacts.py : à 1 cm près, le plus bas d'entre eux est le plus bas du corps.
 const CONTACTS := [
-	["queue1", Vector3(0.0408, 0.0668, -0.0355)],
-	["aine.L", Vector3(0.0565, 0.0295, 0.0640)],
-	["quadriceps.L", Vector3(0.0313, -0.0997, -0.0551)],
-	["aine.L", Vector3(0.0509, 0.0350, 0.0925)],
-	["oreille.L", Vector3(0.0114, 0.0576, 0.0070)],
-	["jambe.L", Vector3(-0.0310, 0.0341, -0.0208)],
-	["avantbras.L", Vector3(-0.0124, 0.1230, -0.0173)],
-	["dos1", Vector3(0.0203, 0.0325, 0.0488)],
-	["avantbras.L", Vector3(-0.0207, 0.1215, -0.0106)],
-	["aine.L", Vector3(0.0381, 0.0582, 0.0076)],
-	["quadriceps.L", Vector3(0.0558, -0.0979, 0.0238)],
-	["quadriceps.L", Vector3(0.0600, -0.0804, 0.0214)]
+	["queue1", Vector3(0.0372, 0.0716, -0.0486)],
+	["quadriceps.R", Vector3(-0.0425, -0.0535, -0.0560)],
+	["aine.L", Vector3(0.0536, 0.0263, 0.0945)],
+	["dos2", Vector3(-0.0198, 0.1195, -0.1707)],
+	["triceps.L", Vector3(0.0366, -0.0794, -0.0543)],
+	["triceps.R", Vector3(-0.0326, -0.0796, -0.0687)],
+	["bassin", Vector3(0.0044, -0.0548, -0.0878)],
+	["quadriceps.L", Vector3(0.0485, -0.0305, -0.0493)],
+	["quadriceps.R", Vector3(-0.0573, -0.0465, -0.0258)],
+	["oreille.L", Vector3(0.0145, 0.0539, 0.0048)],
+	["quadriceps.R", Vector3(-0.0446, 0.0058, -0.0476)],
+	["dos3", Vector3(0.0327, 0.0582, -0.1605)],
+	["quadriceps.R", Vector3(-0.0545, -0.0779, -0.0200)],
+	["dos1", Vector3(-0.0293, 0.0716, 0.0396)]
 ]
 ## Postures où il est par terre : il faut d'abord se relever.
 ## On n'y passe, et on n'en sort, que couché.
@@ -196,7 +198,7 @@ func va(nom: String, fondu := -1.0) -> void:
 	if fondu <= 0.0:
 		allure.pose_net(nom, position, rotation.y)
 	elif nom != etat:
-		if (etat == "ventre") != (nom == "ventre"):
+		if etat in Allure.ROULES or nom in Allure.ROULES:
 			_roule = 1.0
 			_roule_duree = fondu
 		allure.change(nom, fondu)
@@ -276,7 +278,9 @@ func _au_sol(delta: float) -> void:
 		bas = minf(bas, (squelette.global_transform * (os * p[1])).y)
 	# les poils s'écrasent un peu : il ne monte qu'au-delà, et sans à-coup
 	var creux := maxf(0.0, global_position.y - 0.006 - bas)
-	modele.position.y = creux * creux / (creux + 0.004)
+	# à plat ventre, il s'enfonce un peu dans le tapis : cela part et revient en douceur
+	var pris := smoothstep(0.0, 0.25, _roule) * smoothstep(1.0, 0.85, _roule)
+	modele.position.y = creux * creux / (creux + 0.004) * pris
 
 
 ## La forme de la peau suit la posture : ventre qui s'étale, cuisse qui se plie.

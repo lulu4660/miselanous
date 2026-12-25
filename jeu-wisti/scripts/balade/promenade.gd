@@ -89,6 +89,7 @@ func _ready() -> void:
 	chat._regard_libre = Vector3.INF
 	chat.plaisir = 0.0
 	chat.energie = 1.0
+	chat._t_flane = 6.0  # il est content de sortir : il part d'un bon pas
 	chat.va("debout")
 	chat.place(DEPART, PI)
 	Quartier.reflets(chat, true)
@@ -690,6 +691,7 @@ func _main_posee(delta: float) -> void:
 	var m: Vector3 = Vector3.ZERO if _dernier == Vector3.INF else t.point - _dernier
 	_dernier = t.point
 	chat.caresse(t.zone, t.point, m, delta)
+	salon.bruitages.frotte("caresse", m.length() / maxf(delta, 0.004))
 	partie.temps_cajole += delta
 	_t_vibre -= delta
 	if chat.plaisir > 0.18 and _t_vibre < 0.0 and partie.vibrations:

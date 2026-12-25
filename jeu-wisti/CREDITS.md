@@ -9,7 +9,7 @@
 - **Moteur** : Godot Engine 4.8, licence MIT.
 - Miaulements et roucoulements (`sons/miaou1` à `4`, `sons/rrr1` à `4`) : MBPL, Freesound, licence CC0, raccourcis pour le jeu.
   Sons 668816, 668817, 668814, 668815 (miaulements) et 668820, 668824, 668821, 668823 (roucoulements).
-- Interface (dessins, fonds, horloge, icônes), sons des boutons et mélodie de la boîte à musique : créés pour ce jeu.
+- Interface (titre, dessins, fonds, horloge, icônes), musiques, bruits de pas, de repas et de jouets, sons des boutons et mélodie de la boîte à musique : composés et calculés pour ce jeu, sans enregistrement.
 - Quartier de la balade (maisons, arbres, fleurs, fontaine, harnais, carte), chants d'oiseaux, vent et fontaine : créés pour ce jeu.
 - Peintures, jardin, tableau, icône, ronronnement, code : créés pour ce jeu.
 

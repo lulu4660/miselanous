@@ -16,6 +16,8 @@ var avec := false  ## vrai quand on est avec Wisti
 var marge := 0.0  ## ce que l'encoche et les coins du téléphone mangent
 var outils: Outils
 var rideau: Rideau
+var ouverture: Ouverture  ## l'écran du titre, tant qu'on n'a pas touché
+var guide: Guide
 
 var _k := 0.0  ## 0 : à la maison, 1 : avec Wisti
 var _taille := Vector2.ZERO
@@ -70,10 +72,13 @@ func _ready() -> void:
 	add_child(_bas)
 	_bulle = Bulle.new()
 	add_child(_bulle)
+	guide = Guide.new(self)
+	add_child(guide)
 	_mots = Message.new()
 	add_child(_mots)
 	rideau = Rideau.new()
 	add_child(rideau)
+	add_child(Avance.new())
 	racine.size_changed.connect(_place)
 	_place()
 
@@ -82,6 +87,8 @@ func _process(delta: float) -> void:
 	var but := 1.0 if avec else 0.0
 	if _k != but:
 		_k = move_toward(_k, but, delta / GLISSE)
+		_range()
+	if ouverture:
 		_range()
 	_t -= delta
 	if _t < 0.0:
@@ -103,16 +110,13 @@ func taille_panneau() -> Vector2:
 func _place() -> void:
 	_taille = get_viewport().get_visible_rect().size
 	marge = _bords()
-	var h := _taille.y - Ui.HAUT - marge - ECART
-	cadre.size = Vector2(_taille.x, h)
-	cadre.material.set_shader_parameter("taille", cadre.size)
-	var fin := get_window().size.x / _taille.x
-	vue.size = Vector2i((cadre.size * fin).round())
-	vue.size_2d_override = Vector2i(cadre.size)
+	_taille_la_piece()
 	_bas.size = taille_panneau()
 	_pose_le_haut()
 	_mots.pose(_taille, marge)
 	rideau.size = _taille
+	if ouverture:
+		ouverture.pose(_taille, marge)
 	outils.size = cadre.size
 	outils.pose()
 	_pile.resize(mini(_pile.size(), 1))
@@ -120,6 +124,47 @@ func _place() -> void:
 		_pile.append(PageMaison.new.bind(self))
 	_montre(0)
 	_range()
+
+
+## La taille de l'image : son cadre, ou tout l'écran pendant le titre.
+func _taille_la_piece() -> void:
+	var h := _taille.y if ouverture else _taille.y - Ui.HAUT - marge - ECART
+	cadre.size = Vector2(_taille.x, h)
+	cadre.material.set_shader_parameter("taille", cadre.size)
+	cadre.material.set_shader_parameter("vu", cadre.size)
+	var fin := get_window().size.x / _taille.x
+	vue.size = Vector2i((cadre.size * fin).round())
+	vue.size_2d_override = Vector2i(cadre.size)
+
+
+## Le titre : la pièce prend tout l'écran. Quand on le touche, elle se range dans son cadre ;
+## l'image glisse sans jamais sauter, parce que l'objectif se décale au lieu de se couper.
+func ouvre_le_titre(ensuite: Callable) -> void:
+	ouverture = Ouverture.new()
+	add_child(ouverture)
+	move_child(ouverture, rideau.get_index())
+	_place()
+	ouverture.fini.connect(
+		func() -> void:
+			ouverture.queue_free()
+			ouverture = null
+			salon.camera.set_perspective(30.0, 0.05, 14.0)
+			_taille_la_piece()
+			_range()
+			ensuite.call()
+	)
+	rideau.leve(ouverture.montre)
+
+
+## Ce que montre l'objectif quand l'image est plus haute que son cadre.
+func _objectif() -> void:
+	var k := ouverture.plein
+	var h := _taille.y - Ui.HAUT - marge - ECART
+	var c: Camera3D = salon.camera
+	var point := 2.0 * c.near * tan(deg_to_rad(15.0)) / h * lerpf(1.0, Ouverture.LARGE, k)
+	var axe := lerpf(h * 0.5, _taille.y * Ouverture.AXE, k)
+	c.set_frustum(_taille.y * point, Vector2(0, (axe - _taille.y * 0.5) * point), c.near, c.far)
+	cadre.material.set_shader_parameter("vu", Vector2(_taille.x, lerpf(h, _taille.y, k)))
 
 
 ## La date et l'heure, ou, dehors, la carte où l'on se suit.
@@ -165,8 +210,12 @@ func _range() -> void:
 	outils.position = cadre.position
 	_bulle.position = cadre.position + Vector2((cadre.size.x - Bulle.TAILLE.x) * 0.5, 22)
 	_bas.position = Vector2(0, k * pas + cadre.size.y + ECART)
+	outils.visible = ouverture == null
 	_haut.visible = _k > 0.0
 	_bas.visible = _k < 1.0
+	if ouverture:  # le panneau monte par-dessus l'image
+		_objectif()
+		_bas.position.y = lerpf(_taille.y - Ui.HAUT - marge, _taille.y + 20.0, ouverture.plein)
 	outils.regle(k)
 
 
@@ -201,6 +250,8 @@ func retour() -> void:
 func recule() -> bool:
 	if rideau.ferme:
 		pass
+	elif ouverture:
+		return false
 	elif _mots.ouvert():
 		_mots.passe()
 	elif salon.promenade:
@@ -297,8 +348,32 @@ func message(mots: String, suite := Callable()) -> void:
 
 
 ## Un petit mot en passant : il s'en va tout seul.
-func bulle(mots: String, image := "") -> void:
-	_bulle.dit(mots, image)
+func bulle(mots: String, image := "", dure := Bulle.DURE) -> void:
+	_bulle.dit(mots, image, dure)
+
+
+func efface_bulle() -> void:
+	_bulle.efface()
+
+
+## Vrai quand un message, le rideau ou le titre prend toute la place.
+func occupe() -> bool:
+	return ouverture != null or rideau.ferme or _mots.ouvert() or (_k > 0.0 and _k < 1.0)
+
+
+## Vrai sur le premier écran, celui de la maison.
+func a_la_maison() -> bool:
+	return not avec and _pile.size() == 1 and salon.promenade == null
+
+
+## Où se trouve ce bouton sur l'écran, pour le montrer du doigt.
+func ou_est(quoi: String) -> Vector2:
+	match quoi:
+		"voir":
+			return _bas.position + (_page.corps.position + Vector2(128, 114) * Ui.P)
+		"sortir":
+			return _bas.position + (_page.corps.position + Vector2(56, 73) * Ui.P)
+	return cadre.position + Vector2(94, 300)
 
 
 func demande(mots: String, oui: Callable) -> void:

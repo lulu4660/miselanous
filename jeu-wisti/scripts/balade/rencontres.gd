@@ -29,6 +29,7 @@ var _p: Promenade
 var _t := 0.0
 var _t_ici := 0.0
 var _seul := RandomNumberGenerator.new()
+var _t_filet := 0.0
 
 
 func _init(p: Promenade, prevues: Array[Dictionary]) -> void:
@@ -72,12 +73,13 @@ static func au_passage(l: Array[Dictionary], chemin: PackedVector2Array, q: Quar
 	for k in parts.size():
 		var r: Dictionary = lueurs[0 if k == 0 else -1]
 		var i := int(parts[k] * chemin.size())
-		for essai in 24:  # au bord de l'allée, à l'écart du reste
-			var j := clampi(i + (essai / 2) * (1 if essai % 2 else -1), 2, chemin.size() - 3)
+		for essai in 72:  # au bord de l'allée, à l'écart du reste ; sinon, d'un peu moins loin
+			var j := clampi(i + (essai % 24 / 2) * (1 if essai % 2 else -1), 2, chemin.size() - 3)
 			var cote := (chemin[j + 1] - chemin[j - 1]).normalized().orthogonal()
 			var p := chemin[j] + cote * randf_range(0.45, 0.75) * (1.0 if randf() < 0.5 else -1.0)
+			var loin: float = [3.2, 2.2, 1.3][essai / 24]
 			var seul := l.all(
-				func(a: Dictionary) -> bool: return a == r or p.distance_to(a.ou) > 3.2
+				func(a: Dictionary) -> bool: return a == r or p.distance_to(a.ou) > loin
 			)
 			if seul and q.air(p) > 0.35:
 				r.ou = p
@@ -133,6 +135,10 @@ func vit(delta: float) -> void:
 	if not en_cours.is_empty():
 		_accompagne(delta)
 		return
+	_t_filet -= delta
+	if _t_filet < 0.0:
+		_t_filet = 1.0
+		_ne_rentre_pas_bredouille()
 	var ici := Vector2(_p.chat.position.x, _p.chat.position.z)
 	for r in liste:
 		if r.fait:
@@ -151,6 +157,27 @@ func vit(delta: float) -> void:
 		):
 			_commence(r)
 			return
+
+
+## La maison approche et il n'a encore rien trouvé : une des lueurs l'attend un peu plus loin.
+func _ne_rentre_pas_bredouille() -> void:
+	var suite := _p.reste_du_chemin()
+	if _p.avance() < 0.72 or suite.size() < 6 or not _p.bilan.tresors.is_empty():
+		return
+	for r in liste:
+		if r.quoi != "tresor" or r.fait or r.contient == "pieces":
+			continue
+		if r.has("filet"):
+			return
+		for k in range(3, suite.size() - 2):
+			var sens := (suite[k] - suite[k - 1]).normalized().orthogonal()
+			for cote: float in [0.55, -0.55, 0.0]:
+				var p := suite[k] + sens * cote
+				if _p.quartier.air(p) > 0.35:
+					(r.corps as Node3D).position += Vector3(p.x - r.ou.x, 0, p.y - r.ou.y)
+					r.ou = p
+					r.filet = true
+					return
 
 
 func _commence(r: Dictionary) -> void:

@@ -18,6 +18,7 @@ func _ready() -> void:
 	s.partie.affection = 56.0
 	s.chat.affection = 56.0
 	s.ui._mots._ferme(true)
+	s.partie.sait = Partie._tout_su()
 	var n := 0
 	var loupe := []
 	for a in args.slice(1):
@@ -79,6 +80,20 @@ func _ready() -> void:
 				e.position = s.ui.depuis_piece(d)
 				e.pressed = true
 				s.promenade.geste(e)
+				continue
+			"rideau":  # le noir du chargement
+				s.ui.rideau.change("On y va, Wisti ?", func() -> bool: return false, Callable())
+			"titre":  # l'écran du titre, le rideau levé
+				s.ouvre(false, true)
+				while s.ui.rideau.ferme:
+					await get_tree().process_frame
+			"commence":  # on touche le titre
+				s.ui.ouverture.commence()
+				continue
+			"ignore":  # un nouveau joueur : la main montre les gestes ; ceux-là sont déjà faits
+				s.partie.sait = {}
+				for g in q.slice(1):
+					s.partie.sait[g] = true
 				continue
 			"envie":  # un endroit : il y est déjà, et fait ce qu'il aime y faire
 				var l: Dictionary = Lieux.ENDROITS[q[1]]
