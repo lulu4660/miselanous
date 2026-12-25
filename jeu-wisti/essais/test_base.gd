@@ -1,0 +1,197 @@
+extends Node
+## Ce sur quoi tout repose, et qu'une mise à jour ne doit jamais casser : les sauvegardes d'avant,
+## le repos de la batterie, et la liste de ce qu'on prépare d'avance.
+## godot --headless --fixed-fps 60 --path . res://essais/test_base.tscn
+
+## La sauvegarde d'un joueur de la 0.23, telle quelle.
+const ANCIENNE := """[wisti]
+
+affection=63.5
+vu=%f
+
+[besoins]
+
+ventre=0.5
+soif=0.4
+poil=0.9
+
+[affaires]
+
+pieces=345
+liste={
+"balle": 1,
+"croquettes": 7,
+"plumeau": 1
+}
+tresors={
+"plume": 2
+}
+
+[reglages]
+
+son=true
+musique=false
+vibrations=true
+nettete=5
+nettete_dehors=3
+ronde=false
+
+[moments]
+
+sait_guider=true
+sait={
+"caresse": true
+}
+jours=12
+dernier_jour="2026-12-24"
+balades=9
+repas=21
+caresses=812.5
+"""
+
+var echecs := 0
+
+
+func _ready() -> void:
+	_sauvegardes()
+	_abimees()
+	_prepare_d_avance()
+	await _sieste()
+	Partie.efface()
+	print("ECHECS %d" % echecs)
+	get_tree().quit(mini(echecs, 1))
+
+
+func _verifie(nom: String, ok: bool) -> void:
+	print(("OK     " if ok else "ECHEC  ") + nom)
+	echecs += int(not ok)
+
+
+func _ecrit(chemin: String, texte: String) -> void:
+	FileAccess.open(chemin, FileAccess.WRITE).store_string(texte)
+
+
+func _ancienne() -> String:
+	return ANCIENNE % Time.get_unix_time_from_system()
+
+
+func _sauvegardes() -> void:
+	Partie.efface()
+	var p := Partie.new()
+	_verifie("première fois : rien à relire", not p.charge() and p.pieces == 120)
+	p.pieces = 200
+	p.affection = 40.0
+	p.sauve()
+	var q := Partie.new()
+	_verifie(
+		"ce qui est gardé est retrouvé", q.charge() and q.pieces == 200 and q.affection == 40.0
+	)
+
+	Partie.efface()
+	_ecrit(Partie.CHEMIN, _ancienne())
+	p = Partie.new()
+	var lu := p.charge()
+	_verifie("une partie de la 0.23 est reprise", lu and p.pieces == 345 and p.jours == 12)
+	_verifie(
+		"avec ses affaires et ses réglages",
+		p.a("croquettes") == 7 and p.tresors.get("plume") == 2 and p.balades == 9 and not p.ronde
+	)
+	_verifie("et son lien avec Wisti", is_equal_approx(p.affection, 63.5) and p.sait.has("caresse"))
+	p.sauve()
+	q = Partie.new()
+	_verifie("puis gardée à la nouvelle façon", q.charge() and q.pieces == 345 and q.nettete == 5)
+
+	var f := ConfigFile.new()
+	f.load(Partie.CHEMIN)
+	f.set_value("demain", "chapeau", "rouge")
+	f.set_value("fin", "version", 99)
+	f.save(Partie.CHEMIN)
+	p = Partie.new()
+	p.charge()
+	p.sauve()
+	f = ConfigFile.new()
+	f.load(Partie.CHEMIN)
+	_verifie(
+		"ce qui vient d'une version plus récente n'est pas perdu",
+		f.get_value("demain", "chapeau", "") == "rouge" and f.get_value("fin", "version") == 99
+	)
+
+
+func _abimees() -> void:
+	Partie.efface()
+	var p := Partie.new()
+	p.pieces = 500
+	p.sauve()
+	p.pieces = 510
+	p.sauve()
+	var tout := FileAccess.get_file_as_string(Partie.CHEMIN)
+	for part: float in [0.0, 0.2, 0.5, 0.8, 0.95]:
+		_ecrit(Partie.CHEMIN, tout.left(int(tout.length() * part)))
+		var q := Partie.new()
+		_verifie(
+			"coupée à %d %% : on reprend celle d'avant" % int(part * 100),
+			q.charge() and q.pieces == 500
+		)
+	_ecrit(Partie.CHEMIN, "\u0001\u0002[[[ n'importe quoi ===")
+	p = Partie.new()
+	_verifie("illisible : celle d'avant", p.charge() and p.pieces == 500)
+	p.sauve()
+	_verifie("et elle est réparée", Partie.new().charge())
+
+	Partie.efface()
+	var drole := _ancienne().replace("pieces=345", 'pieces="beaucoup"')
+	drole = drole.replace("affection=63.5", "affection=nan").replace("nettete=5", "nettete=[]")
+	drole = drole.replace('"croquettes": 7', '"croquettes": "sept"').replace("son=true", "son=3")
+	_ecrit(Partie.CHEMIN, drole)
+	p = Partie.new()
+	var lu := p.charge()
+	_verifie(
+		"des valeurs absurdes sont écartées, le reste est gardé",
+		lu and p.pieces == 120 and p.affection == 0.0 and p.nettete == 4 and p.jours == 12
+	)
+	_verifie("sans perdre ses jouets", p.a("balle") == 1 and p.a("croquettes") == 0 and p.son)
+
+
+func _prepare_d_avance() -> void:
+	if not FileAccess.file_exists("res://shaders/tous.tscn"):
+		return  # dans l'application, la liste n'est plus un texte : elle a déjà servi
+	var liste := FileAccess.get_file_as_string("res://shaders/tous.tscn")
+	var manque: Array[String] = []
+	for d: String in ["res://shaders/", "res://shaders/dehors/"]:
+		for f in ResourceLoader.list_directory(d):
+			if f.get_extension() == "gdshader" and not liste.contains(d + f):
+				manque.append(f)
+	_verifie("tous les ombreurs sont préparés à l'export %s" % str(manque), manque.is_empty())
+	var perdus: Array[String] = []
+	for f in Reserve.FICHIERS:
+		if not ResourceLoader.exists(f) and not f.begins_with("res://prive/"):
+			perdus.append(f)
+	_verifie("tout ce qu'on lit d'avance existe %s" % str(perdus), perdus.is_empty())
+
+
+func _passe(secondes: float) -> void:
+	while secondes > 0.0:
+		await get_tree().process_frame
+		secondes -= get_process_delta_time()
+
+
+func _sieste() -> void:
+	Partie.efface()
+	var salon: Node3D = load("res://salon.tscn").instantiate()
+	add_child(salon)
+	salon.chat._attendu = false
+	salon.chat.automatique = false
+	var plein := Engine.max_fps
+	salon.chat.va("rond")
+	await _passe(40.0)
+	_verifie("il dort, mais tu viens de toucher : image fluide", Engine.max_fps == plein)
+	await _passe(8.0)
+	_verifie("il dort depuis un moment : la batterie se repose", Engine.max_fps == 30)
+	var e := InputEventScreenTouch.new()
+	e.position = Vector2(500, 900)
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_verifie("au premier toucher, tout redevient fluide", Engine.max_fps == plein)
+	salon.queue_free()

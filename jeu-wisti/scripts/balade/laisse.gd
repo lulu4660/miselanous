@@ -11,6 +11,7 @@ const RAYON := 0.0036
 const MARGE := 0.0075  ## son rayon, et l'épaisseur du poil couché dessous
 const TRONC := [0, 1, 2, 3, 4, 5, 9, 10]  ## son dos et son ventre seulement
 const DOS := 12  ## les premières formes : son dos et son ventre
+const PRES := 0.05  ## d'ici une image, un point plus loin que ça ne peut pas le toucher
 const COTES := 6
 const ANNEAUX := 141
 
@@ -37,7 +38,11 @@ var _echine: Array[Array] = []  ## pour chaque point du dos : [os, poids, point 
 var _a := PackedVector3Array()
 var _ab := PackedVector3Array()
 var _inv := PackedFloat32Array()
+var _boules := PackedVector3Array()  ## une boule autour de chaque forme : (milieu)
+var _larges := PackedFloat32Array()  ## … et son rayon, au carré
+var _boite := AABB()  ## tout son corps
 var _voisins: Array[PackedInt32Array] = []  ## les formes proches de chaque point
+var _rien := PackedInt32Array()
 var _pres := PackedInt32Array()  ## les points qui en ont
 
 
@@ -125,14 +130,14 @@ func vit(delta: float, anneau: Vector3, poignet: Vector3, chat: Chat) -> void:
 	_long = lerpf(_long, clampf(veut * 1.006 + 0.012, 0.4, LONGUE), 1.0 - exp(-delta * 6.0))
 	_mesure()
 	tension = clampf(loin / LONGUE, 0.0, 1.0)
-	_proches(chat.global_position)
+	_proches()
 	_reste = minf(_reste + delta, 0.05)
 	while _reste >= 1.0 / 120.0:
 		_reste -= 1.0 / 120.0
 		_pas(1.0 / 120.0, anneau, main)
 	_p[0] = anneau
 	_p[N - 1] = main
-	_proches(chat.global_position)
+	_proches()
 	_touche = 0
 	for tour in 2:
 		for k in _pres:
@@ -190,7 +195,7 @@ func _apaise(delta: float) -> void:
 	_vu[0] = calcul[0]
 	_vu[N - 1] = calcul[N - 1]
 	_p = _vu
-	_proches(_place.origin)
+	_proches()
 	for tour in 3:
 		for k in _pres:
 			_ecarte_milieu(k)
@@ -220,6 +225,8 @@ func _corps(chat: Chat) -> void:
 		_a.resize(Enveloppe.LIENS.size())
 		_ab.resize(_a.size())
 		_inv.resize(_a.size())
+		_boules.resize(_a.size())
+		_larges.resize(_a.size())
 	var c := PackedVector3Array()
 	var monde := s.global_transform
 	for i in _os.size():
@@ -241,22 +248,32 @@ func _corps(chat: Chat) -> void:
 		_a[i] = c[l.x]
 		_ab[i] = c[l.y] - c[l.x]
 		_inv[i] = 1.0 / maxf(_ab[i].length_squared(), 1e-6)
+		var r := Enveloppe.RAYONS[i]
+		var large := 0.5 * _ab[i].length() + maxf(r.x, r.y) + PRES
+		_boules[i] = _a[i] + _ab[i] * 0.5
+		_larges[i] = large * large
+		var boite := AABB(_a[i], Vector3.ZERO).expand(c[l.y]).grow(maxf(r.x, r.y) + PRES)
+		_boite = boite if i == 0 else _boite.merge(boite)
 
 
-func _proches(ou: Vector3) -> void:
+## Les formes de son corps près de chaque point : ensuite, on ne regarde qu'elles.
+func _proches() -> void:
 	_pres.clear()
-	var milieu := ou + Vector3(0, 0.22, 0)
 	for k in range(1, N - 1):
-		var l := PackedInt32Array()
 		var p := _p[k]
-		if p.distance_squared_to(milieu) < 0.55:
-			for i in _a.size():
-				var v := p - _a[i]
-				var t := clampf(v.dot(_ab[i]) * _inv[i], 0.0, 1.0)
-				var r := Enveloppe.RAYONS[i]
-				var large := lerpf(r.x, r.y, t) + 0.05
-				if (v - _ab[i] * t).length_squared() < large * large:
-					l.append(i)
+		if not _boite.has_point(p):
+			_voisins[k] = _rien
+			continue
+		var l := PackedInt32Array()
+		for i in _larges.size():
+			if p.distance_squared_to(_boules[i]) > _larges[i]:
+				continue
+			var v := p - _a[i]
+			var t := clampf(v.dot(_ab[i]) * _inv[i], 0.0, 1.0)
+			var r := Enveloppe.RAYONS[i]
+			var large := lerpf(r.x, r.y, t) + PRES
+			if (v - _ab[i] * t).length_squared() < large * large:
+				l.append(i)
 		_voisins[k] = l
 		if not l.is_empty():
 			_pres.append(k)

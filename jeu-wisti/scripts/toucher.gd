@@ -91,3 +91,14 @@ static func pattes(chat: Chat) -> PackedVector3Array:
 	]:
 		b.append(chat._os(o))
 	return b
+
+
+## La boule qui contient tout ça : plus loin, le sol n'a ni son ombre ni son reflet à calculer.
+static func autour(corps: PackedVector4Array, bouts: PackedVector3Array) -> Vector4:
+	var boite := AABB(bouts[0], Vector3.ZERO)
+	for p in bouts:
+		boite = boite.expand(p)
+	for b in corps:
+		boite = boite.merge(AABB(Vector3(b.x, b.y, b.z), Vector3.ZERO).grow(b.w))
+	var c := boite.get_center()
+	return Vector4(c.x, c.y, c.z, boite.size.length() * 0.5)

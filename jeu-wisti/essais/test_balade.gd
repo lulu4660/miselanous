@@ -12,7 +12,7 @@ var _avant := Vector3.INF
 
 
 func _ready() -> void:
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	seed(11)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)

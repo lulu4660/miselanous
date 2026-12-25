@@ -72,7 +72,7 @@ func _ready() -> void:
 		add_child(load(OS.get_environment("AVEC")).instantiate())
 		return
 	seed(int(a[1]) + 5)
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.set_process(false)

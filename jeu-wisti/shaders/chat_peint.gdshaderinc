@@ -8,7 +8,7 @@ global uniform sampler3D sondes_b : filter_linear, repeat_disable;
 varying vec4 v_sr; // pente selon x, y, z, puis moyenne (remplis par vertex())
 varying vec4 v_sv;
 varying vec4 v_sb;
-varying float v_feuille;
+varying vec3 v_jour; // part du soleil, de la porte et de la fenêtre qui arrive jusqu'ici
 vec3 place_sonde(vec3 p) {
 	if (dehors > 0.5) return (vec3((p.x + 20.0) / 0.8, (p.z + 16.0) / 0.8, 1.56 * log((max(p.y, 0.0) + 0.10) / 0.14)) + 0.5) / vec3(51.0, 41.0, 4.0);
 	vec3 i = vec3((p.x + 2.25) * 4.0, (p.z + 1.85) * 4.04762, 3.8 * log((max(p.y, 0.0) + 0.25) / 0.27));
@@ -43,18 +43,18 @@ const vec3 SOLEIL_DIRECT = vec3(8.985) * OR; // ce que le soleil envoie, face à
 
 // Part de la lumière venue de l que des poils de sens t, plantés dans une peau de normale n, renvoient vers v.
 // ecart : les écailles du poil décalent le reflet vers la racine ; b : largeur du reflet (poils plus ou moins bien rangés).
-float reflet_poil(vec3 t, vec3 n, vec3 v, vec3 l, float ecart, float b) {
-	float tv = dot(t, v);
-	float tl = dot(t, l);
+// tv, tl, vl, nl : produits des mêmes vecteurs, tous de longueur 1.
+float eclat_poil(float tv, float tl, float vl, float nl, float ecart, float b) {
 	float s = (tl + tv - ecart) / b;
 	float cone = (0.86 * exp(-0.5 * s * s) + 0.14 * exp(-0.055 * s * s)) / (b * 2.9); // quelques poils partent toujours de travers : le reflet s'éteint en douceur
-	vec3 vp = v - t * tv;
-	vec3 lp = l - t * tl;
-	float tour = sqrt(max(0.5 + 0.5 * dot(vp, lp) / sqrt(max(dot(vp, vp) * dot(lp, lp), 1e-5)), 0.0)) * 0.25;
-	float k = 1.0 - sqrt(clamp(0.5 + 0.5 * dot(l, v), 0.0, 1.0));
+	float tour = sqrt(max(0.5 + 0.5 * (vl - tv * tl) * inversesqrt(max((1.0 - tv * tv) * (1.0 - tl * tl), 1e-5)), 0.0)) * 0.25;
+	float k = 1.0 - sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0));
 	float k2 = k * k;
 	float fresnel = 0.046 + 0.954 * k2 * k2 * k; // à contre-jour, il renvoie presque tout : le liseré
-	return (0.06 + tour) * cone * fresnel * smoothstep(-0.22, 0.60, dot(n, l));
+	return (0.06 + tour) * cone * fresnel * smoothstep(-0.22, 0.60, nl);
+}
+float reflet_poil(vec3 t, vec3 n, vec3 v, vec3 l, float ecart, float b) {
+	return eclat_poil(dot(t, v), dot(t, l), dot(v, l), dot(n, l), ecart, b);
 }
 // Son propre corps lui cache parfois la fenêtre : tête, cou, poitrine, ventre, bassin (centre monde, rayon).
 uniform vec4 corps[5];
@@ -86,29 +86,34 @@ vec4 cache_ici(vec3 p, vec3 n) {
 }
 float cache(vec3 l) { return 1.0 - 0.92 * clamp(v_cache.w * 2.2, 0.0, 1.0) * smoothstep(-0.25, 0.65, dot(l, v_cache.xyz)); }
 // La porte vitrée et la fenêtre de gauche, à leur vraie place et à leur vraie taille : dix morceaux de ciel.
-vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b) {
+// vu : ce que son propre corps en laisse voir (vitres_vues, aux points de la maille : cela varie doucement).
+const vec3 COTE_CLAIR = vec3(-0.396, 0.660, -0.638);
+vec2 vitres_vues(vec3 p) {
+	if (dehors > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), 1.0);
+	return vec2(ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p)), ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p)));
+}
+vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b, vec2 vu) {
 	if (dehors > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
 		float ouvert = smoothstep(0.04, 0.42, v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2);
-		vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, vec3(-0.396, 0.660, -0.638), ecart, b * 1.5) * ombre_du_corps(p, vec3(-0.396, 0.660, -0.638));
+		vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, COTE_CLAIR, ecart, b * 1.5) * vu.x;
 		vec3 bleu = vec3(1.25, 1.5, 1.8) * (reflet_poil(t, n, v, vec3(0.640, 0.704, -0.307), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(-0.707, 0.606, 0.364), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(0.305, 0.711, 0.634), ecart, b * 1.7));
 		return (clair + bleu) * ouvert;
 	}
 	float somme = 0.0;
 	vec3 lp = normalize(vec3(-0.88, 1.10, -2.0) - p);
 	vec3 lf = normalize(vec3(-2.4, 1.45, 1.0) - p);
-	float porte = ombre_du_corps(p, lp) * cache(lp);
-	float fenetre = ombre_du_corps(p, lf) * cache(lf);
+	float porte = vu.x * cache(lp);
+	float fenetre = vu.y * cache(lf);
+	float tv = dot(t, v);
 	for (int i = 0; i < 6; i++) {
 		vec3 d = vec3(i < 3 ? -1.26 : -0.50, 0.45 + 0.65 * float(i % 3), -2.0) - p;
-		float l2 = dot(d, d);
-		float l = sqrt(l2);
-		somme += porte * reflet_poil(t, n, v, d / l, ecart, b) * 0.455 * max(-d.z, 0.0) / (l * l2);
+		float k = inversesqrt(dot(d, d));
+		somme += porte * eclat_poil(tv, dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * 0.455 * max(-d.z, 0.0) * k * k * k;
 	}
 	for (int i = 0; i < 4; i++) {
 		vec3 d = vec3(-2.4, i < 2 ? 1.11 : 1.79, i % 2 == 0 ? 0.63 : 1.37) - p;
-		float l2 = dot(d, d);
-		float l = sqrt(l2);
-		somme += fenetre * reflet_poil(t, n, v, d / l, ecart, b) * 0.49 * max(-d.x, 0.0) / (l * l2);
+		float k = inversesqrt(dot(d, d));
+		somme += fenetre * eclat_poil(tv, dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * 0.49 * max(-d.x, 0.0) * k * k * k;
 	}
 	return CIEL * somme;
 }

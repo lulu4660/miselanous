@@ -75,7 +75,7 @@ vec3 couleur_iris(vec2 p) {
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_feuille = soleil_ici(monde, TIME);
+	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);
@@ -194,5 +194,5 @@ void light() {
 	float cote = dot(v_iris, -l.xy);
 	float croissant = 0.62 + 1.15 * smoothstep(-0.10, 0.62, cote) * smoothstep(0.75, 0.45, length(v_iris));
 	float nl = clamp(dot(v_nl, lr), 0.0, 1.0);
-	DIFFUSE_LIGHT += nl * croissant * entre * mix(v_ombre, 1.0, 0.15) * ATTENUATION * v_feuille * LIGHT_COLOR / PI * (1.0 - v_trou * 0.6);
+	DIFFUSE_LIGHT += nl * croissant * entre * mix(v_ombre, 1.0, 0.15) * ATTENUATION * v_jour.x * LIGHT_COLOR / PI * (1.0 - v_trou * 0.6);
 }

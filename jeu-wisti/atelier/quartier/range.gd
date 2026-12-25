@@ -52,6 +52,7 @@ func _init() -> void:
 	print(ResourceSaver.save(sol, VERS + "sol.res", ResourceSaver.FLAG_COMPRESS))
 	var tout := Herbier.new()
 	tout.carres = herbes
+	tout.range_par_taille()
 	print(ResourceSaver.save(tout, VERS + "herbes.res", ResourceSaver.FLAG_COMPRESS))
 	_sondes()
 	quit()

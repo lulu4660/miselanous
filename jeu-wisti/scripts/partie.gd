@@ -3,6 +3,10 @@ extends RefCounted
 ## Tout ce qui est gardé d'une fois sur l'autre : ses besoins, tes affaires, tes réglages.
 
 const CHEMIN := "user://wisti.cfg"
+const SECOURS := "user://wisti.avant.cfg"  ## la sauvegarde d'avant, si la dernière est abîmée
+const BROUILLON := "user://wisti.neuf.cfg"
+## À augmenter quand une donnée change de sens, avec sa conversion dans _remonte().
+const VERSION := 1
 const HEURE := 3600.0
 ## En combien d'heures il passe de « tout va bien » à « au plus bas ». Jamais il n'en souffre.
 const FAIM := 14.0
@@ -32,33 +36,43 @@ var balades := 0
 var repas := 0
 var temps_cajole := 0.0
 
+var _version_lue := 0
+var _lu := ConfigFile.new()  ## tel qu'on l'a trouvé : ce qu'on n'y comprend pas est gardé
 
+
+## Faux si c'est la toute première fois.
 func charge() -> bool:
-	var f := ConfigFile.new()
-	if f.load(CHEMIN) != OK:
+	var f := _ouvre(CHEMIN)
+	if f == null:
+		f = _ouvre(SECOURS)
+	if f == null:  # avant la 0.24, il n'y avait pas de marque de fin
+		f = _ouvre(CHEMIN, false)
+	if f == null:
 		return false
-	vu = float(f.get_value("wisti", "vu", 0.0))
+	_lu = f
+	_remonte(f, int(_valeur(f, "fin", "version", 0)))
+	vu = _valeur(f, "wisti", "vu", 0.0)
 	affection = _borne(f, "wisti", "affection", affection, 100.0)
 	ventre = _borne(f, "besoins", "ventre", ventre)
 	soif = _borne(f, "besoins", "soif", soif)
 	poil = _borne(f, "besoins", "poil", poil)
-	pieces = clampi(int(f.get_value("affaires", "pieces", pieces)), 0, PLEIN)
-	affaires = _dico(f, "affaires", "liste", affaires)
-	tresors = _dico(f, "affaires", "tresors", tresors)
-	son = bool(f.get_value("reglages", "son", son))
-	musique = bool(f.get_value("reglages", "musique", musique))
-	vibrations = bool(f.get_value("reglages", "vibrations", vibrations))
-	sait_guider = bool(f.get_value("moments", "sait_guider", false))
+	pieces = clampi(_valeur(f, "affaires", "pieces", pieces), 0, PLEIN)
+	affaires = _compte(_valeur(f, "affaires", "liste", affaires))
+	tresors = _compte(_valeur(f, "affaires", "tresors", tresors))
+	son = _valeur(f, "reglages", "son", son)
+	musique = _valeur(f, "reglages", "musique", musique)
+	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
+	sait_guider = _valeur(f, "moments", "sait_guider", false)
 	# avant la 0.22, on ne notait pas encore les gestes : qui a déjà joué les connaît
-	sait = _dico(f, "moments", "sait", _tout_su())
-	nettete = int(f.get_value("reglages", "nettete", nettete))
-	nettete_dehors = int(f.get_value("reglages", "nettete_dehors", nettete))
-	ronde = bool(f.get_value("reglages", "ronde", ronde))
-	jours = maxi(int(f.get_value("moments", "jours", jours)), 1)
-	dernier_jour = str(f.get_value("moments", "dernier_jour", dernier_jour))
-	balades = maxi(int(f.get_value("moments", "balades", 0)), 0)
-	repas = maxi(int(f.get_value("moments", "repas", 0)), 0)
-	temps_cajole = maxf(float(f.get_value("moments", "caresses", 0.0)), 0.0)
+	sait = _valeur(f, "moments", "sait", _tout_su())
+	nettete = _valeur(f, "reglages", "nettete", nettete)
+	nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
+	ronde = _valeur(f, "reglages", "ronde", ronde)
+	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
+	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
+	balades = maxi(_valeur(f, "moments", "balades", 0), 0)
+	repas = maxi(_valeur(f, "moments", "repas", 0), 0)
+	temps_cajole = maxf(_valeur(f, "moments", "caresses", 0.0), 0.0)
 	# le temps a passé sans toi : il s'est débrouillé, mais il t'attend un peu
 	passe(clampf(Time.get_unix_time_from_system() - vu, 0.0, 200.0 * HEURE), 0.12)
 	return true
@@ -66,7 +80,7 @@ func charge() -> bool:
 
 func sauve() -> void:
 	vu = Time.get_unix_time_from_system()
-	var f := ConfigFile.new()
+	var f := _lu
 	f.set_value("wisti", "affection", affection)
 	f.set_value("wisti", "vu", vu)
 	f.set_value("besoins", "ventre", ventre)
@@ -88,11 +102,67 @@ func sauve() -> void:
 	f.set_value("moments", "balades", balades)
 	f.set_value("moments", "repas", repas)
 	f.set_value("moments", "caresses", temps_cajole)
-	f.save(CHEMIN)
+	# en dernier : sans cette marque, on sait que l'écriture s'est arrêtée en route
+	if f.has_section("fin"):
+		f.erase_section("fin")
+	f.set_value("fin", "version", maxi(VERSION, _version_lue))
+	# d'abord à côté ; elle ne prend sa place qu'une fois entière, d'un seul coup
+	if f.save(BROUILLON) != OK or _ouvre(BROUILLON) == null:
+		return
+	if _ouvre(CHEMIN):
+		DirAccess.copy_absolute(CHEMIN, SECOURS)
+	DirAccess.rename_absolute(BROUILLON, CHEMIN)
+
+
+## Tout oublier (pour les essais).
+static func efface() -> void:
+	for f: String in [CHEMIN, SECOURS, BROUILLON]:
+		DirAccess.remove_absolute(f)
+
+
+## Une sauvegarde entière, ou rien.
+static func _ouvre(chemin: String, entiere := true) -> ConfigFile:
+	if not FileAccess.file_exists(chemin):
+		return null
+	var f := ConfigFile.new()
+	if f.load(chemin) != OK or not f.has_section_key("wisti", "vu"):
+		return null
+	if entiere and not f.has_section_key("fin", "version"):
+		return null
+	return f
+
+
+## Les sauvegardes d'une ancienne version, mises au goût du jour, étape par étape.
+func _remonte(_f: ConfigFile, version: int) -> void:
+	_version_lue = version
+	# if version < 2: … (convertir ici ce qui a changé de sens)
+
+
+## Ce qui est écrit, si c'est bien du même genre que ce qu'on attend.
+static func _valeur(f: ConfigFile, ou: String, quoi: String, defaut: Variant) -> Variant:
+	var v: Variant = f.get_value(ou, quoi, defaut)
+	if v is float and not is_finite(v):
+		return defaut
+	if typeof(v) == typeof(defaut):
+		return v
+	if defaut is float and v is int:
+		return float(v)
+	if defaut is int and v is float:
+		return int(v)
+	return defaut
+
+
+## Des quantités : on laisse tomber ce qui n'en est pas.
+static func _compte(d: Dictionary) -> Dictionary:
+	var bon := {}
+	for k: Variant in d:
+		if (k is String or k is StringName) and (d[k] is int or d[k] is float):
+			bon[k] = clampi(int(d[k]), 0, PLEIN)
+	return bon
 
 
 func _borne(f: ConfigFile, ou: String, quoi: String, defaut: float, fin := 1.0) -> float:
-	return clampf(float(f.get_value(ou, quoi, defaut)), 0.0, fin)
+	return clampf(_valeur(f, ou, quoi, defaut), 0.0, fin)
 
 
 static func _tout_su() -> Dictionary:
@@ -100,11 +170,6 @@ static func _tout_su() -> Dictionary:
 	for nom: String in Guide.PAS:
 		su[nom] = true
 	return su
-
-
-func _dico(f: ConfigFile, ou: String, quoi: String, defaut: Dictionary) -> Dictionary:
-	var d: Variant = f.get_value(ou, quoi, defaut)
-	return d if d is Dictionary else defaut
 
 
 func passe(secondes: float, fond := 0.0) -> void:

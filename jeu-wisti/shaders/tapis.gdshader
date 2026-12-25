@@ -19,7 +19,7 @@ void fragment() {
 	float pose = contact(v_monde, pattes);
 	vec4 l = texture(lumiere, UV + d * 0.011);
 	ALBEDO = c;
-	v_soleil = soleil(l.a) * entre_les_feuilles(v_monde, TIME) * mix(0.75, 1.0, o) * mix(0.3, 1.0, pose);
+	v_soleil = l.a < 0.004 ? vec3(0.0) : soleil(l.a) * entre_les_feuilles(v_monde, TIME) * mix(0.75, 1.0, o) * mix(0.3, 1.0, pose);
 	EMISSION = c * decode(l.rgb) * ombre_peinte(o) * creux(pose);
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += v_soleil * ATTENUATION; }

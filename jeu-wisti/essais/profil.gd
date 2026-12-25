@@ -20,7 +20,7 @@ func _regle(quoi: String, sinon: float) -> float:
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	seed(3)
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	RenderingServer.render_loop_enabled = false
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)

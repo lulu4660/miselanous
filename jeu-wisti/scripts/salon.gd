@@ -22,6 +22,11 @@ const CACHES: Array[Vector4] = [
 	Vector4(-2.05, 0.35, -0.45, 0.32),
 ]
 
+## Il dort et tu ne touches à rien depuis ce temps (s) : une image sur deux suffit.
+const SIESTE := 45.0
+## La part du temps que le dessin peut prendre ; au-delà, une image plus fine ferait chauffer.
+const A_L_AISE := 0.7
+
 ## D'où l'on regarde : toute la pièce à la maison, plus près avec lui, et son visage.
 const LOIN := 2.75
 const AVEC := 1.72
@@ -58,6 +63,8 @@ var _finesse := 4
 var _essais := 0
 var _plafond := 6
 var _cadence := 60.0  ## images par seconde visées
+var _calme := 0.0  ## depuis quand tu ne touches à rien
+var _sieste := false
 var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _depart := Vector2.ZERO  ## où il s'est posé, sur l'écran
@@ -113,7 +120,9 @@ func _ready() -> void:
 			chat.retrouve(true)
 		_place_camera(1.0)
 		_bonjour(connu)
+	RenderingServer.viewport_set_measure_render_time(ui.vue.get_viewport_rid(), true)
 	regle_qualite(_finesse)
+	Reserve.oublie()
 
 
 ## Le titre : il est là, au soleil. On touche ; s'il t'attendait depuis un moment, il vient à toi.
@@ -351,6 +360,12 @@ func _fait_etincelles() -> void:
 # ---------------------------------------------------------------- gestes
 
 
+func _input(_e: InputEvent) -> void:
+	_calme = 0.0
+	if _sieste:
+		_regle_cadence()
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if promenade:
 		promenade.geste(e)
@@ -490,7 +505,10 @@ func _appelle(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_vit(delta)
-	if ui.ouverture == null:
+	_calme += delta
+	if _sieste != _dort():
+		_regle_cadence(not _sieste)
+	if ui.ouverture == null and not _sieste:
 		_adapte(delta)
 	if promenade:
 		return
@@ -779,7 +797,16 @@ func _sur_content(p: Vector3) -> void:
 ## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.
 ## Une image par battement de l'écran, ou une sur deux s'il est très rapide : c'est la régularité
 ## qui rend le mouvement fluide.
-func _regle_cadence() -> void:
+func _dort() -> bool:
+	return (
+		_calme > SIESTE and chat.etat in Chat.DORMEUSES and promenade == null and not ui.ouverture
+	)
+
+
+func _regle_cadence(sieste := false) -> void:
+	_sieste = sieste
+	_t_images = 0.0
+	_images = 0
 	var hz := DisplayServer.screen_get_refresh_rate()
 	if hz < 50.0:
 		hz = 60.0
@@ -790,6 +817,8 @@ func _regle_cadence() -> void:
 	else:
 		Engine.max_fps = 0  # l'écran donne déjà le rythme ; un second limiteur ferait des à-coups
 	_cadence = hz
+	if sieste:
+		Engine.max_fps = roundi(hz * 0.5)
 
 
 func _adapte(delta: float) -> void:
@@ -809,8 +838,21 @@ func _adapte(delta: float) -> void:
 	if ips < assez and _finesse > 0:
 		_plafond = _finesse - 1
 		regle_qualite(_finesse - (2 if ips < 30.0 and _finesse > 1 else 1))
-	elif ips > _cadence * 0.96 and _finesse < _plafond:
+	elif ips > _cadence * 0.96 and _finesse < _plafond and _tiendrait(_finesse + 1):
 		regle_qualite(_finesse + 1)
+
+
+## Vrai si la carte graphique ferait une image plus fine sans forcer.
+func _tiendrait(niveau: int) -> bool:
+	var pris := RenderingServer.viewport_get_measured_render_time_gpu(ui.vue.get_viewport_rid())
+	if pris < 0.1:  # ce téléphone ne sait pas le dire
+		return true
+	return pris * _travail(niveau) / _travail(_finesse) < 1000.0 / _cadence * A_L_AISE
+
+
+func _travail(niveau: int) -> float:
+	var e := ETAGES[niveau]
+	return pow(minf(e.x, ui.vue.size.x), 2.0) * (1.25 if e.y == 4 else 1.0)
 
 
 ## De 0 (téléphone modeste) à 6 (tout) : voir ETAGES.

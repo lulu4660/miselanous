@@ -11,7 +11,7 @@ void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_monde = monde;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_feuille = soleil_ici(monde, TIME);
+	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);
@@ -33,5 +33,5 @@ void fragment() {
 	EMISSION += eau * (0.25 + 0.75 * smoothstep(0.35, 0.95, dot(r, normalize(vec3(-0.3, 0.6, -0.8))))) * vec3(0.55, 0.75, 0.85) * clarte(vec3(0.0, 1.0, 0.0)) * 0.45;
 }
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += OR * 2.9 * v_feuille * smoothstep(-0.05, 0.75, dot(NORMAL, LIGHT)) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += OR * 2.9 * v_jour.x * smoothstep(-0.05, 0.75, dot(NORMAL, LIGHT)) * ATTENUATION;
 }

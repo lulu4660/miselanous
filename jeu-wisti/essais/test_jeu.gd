@@ -7,7 +7,7 @@ var echecs := 0
 
 
 func _ready() -> void:
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	seed(4)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)

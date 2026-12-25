@@ -3,6 +3,7 @@ extends Node3D
 ## La lumière de fin d'après-midi : le soleil bas qui entre par la porte, l'air doré, les couleurs.
 ## Tout ce qui ne bouge pas est déjà calculé dans Blender ; ici, seulement ce que Wisti change.
 
+const GRILLE := 14  ## les voiles d'air, en petits carreaux : ce qui varie doucement s'y calcule
 const SOLEIL := Vector3(0.52, -0.60, 1.0)  ## comme dans Blender et dans les shaders
 
 static var dehors := Callable()  ## en promenade, c'est le quartier qui sait
@@ -78,15 +79,25 @@ func _fait_rayons() -> void:
 	var long := SOLEIL / absf(SOLEIL.y) * 2.10  # du haut de la porte jusqu'au sol
 	for i in 9:
 		var x := -1.60 + 1.44 * (i + 0.5) / 9.0
-		var t := []
-		t.resize(Mesh.ARRAY_MAX)
 		var haut := Vector3(x, 2.12, -1.98)
 		var bas := Vector3(x, 0.03, -1.98)
-		t[Mesh.ARRAY_VERTEX] = PackedVector3Array([haut, haut + long, bas + long, bas])
-		t[Mesh.ARRAY_TEX_UV] = PackedVector2Array(
-			[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		)
-		t[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		var t := []
+		t.resize(Mesh.ARRAY_MAX)
+		var p := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var faces := PackedInt32Array()
+		for l in GRILLE + 1:
+			for c in GRILLE + 1:
+				var ou := Vector2(c, l) / GRILLE
+				uv.append(ou)
+				p.append(bas.lerp(haut, ou.y) + long * ou.x)
+				if c < GRILLE and l < GRILLE:
+					var k := l * (GRILLE + 1) + c
+					var g := k + GRILLE + 1
+					faces.append_array([g, g + 1, k + 1, g, k + 1, k])
+		t[Mesh.ARRAY_VERTEX] = p
+		t[Mesh.ARRAY_TEX_UV] = uv
+		t[Mesh.ARRAY_INDEX] = faces
 		var voile := ArrayMesh.new()
 		voile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
 		var mi := MeshInstance3D.new()

@@ -11,7 +11,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var pas := int(60.0 / float(args[1]))
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	RenderingServer.render_loop_enabled = false
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)

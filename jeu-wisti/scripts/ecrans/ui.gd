@@ -92,6 +92,30 @@ static func etiquette(ou: Control, mots: String, place: Rect2, cote: int) -> Lab
 	return l
 
 
+## Un disque blanc, ou un anneau, tout prêt : le redessiner à chaque image ne coûte rien.
+static func rond(rayon: float, large := 0.0) -> GradientTexture2D:
+	var bout := rayon + 2.0
+	var vide := Color(1, 1, 1, 0)
+	var g := Gradient.new()
+	if large > 0.0:
+		var m := large * 0.5
+		var l := [rayon - m - 0.6, rayon - m + 0.6, rayon + m - 0.6, rayon + m + 0.6]
+		bout += m
+		g.offsets = PackedFloat32Array(l.map(func(d: float) -> float: return d / bout))
+		g.colors = PackedColorArray([vide, Color.WHITE, Color.WHITE, vide])
+	else:
+		g.offsets = PackedFloat32Array([(rayon - 0.6) / bout, (rayon + 0.6) / bout])
+		g.colors = PackedColorArray([Color.WHITE, vide])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = int(bout * 2.5)
+	t.height = t.width
+	return t
+
+
 static func boite(fond: Color, rayon := 24, bord := Color.TRANSPARENT, large := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fond

@@ -27,9 +27,11 @@ func _ready() -> void:
 func eclaire(chat: Chat) -> void:
 	_lumieres.suit(chat.global_position, chat.visage())
 	var boules := chat.boules()
+	var pattes := Toucher.pattes(chat)
+	var autour := Toucher.autour(boules, pattes)
 	for m in _au_sol:
 		m.set_shader_parameter("boules", boules)
-	var pattes := Toucher.pattes(chat)
+		m.set_shader_parameter("sa_boule", autour)
 	for m in _pattes:
 		m.set_shader_parameter("pattes", pattes)
 
@@ -66,7 +68,9 @@ func _decor() -> void:
 	}
 	for f: String in ["murs", "meubles", "vives"]:
 		for mi: MeshInstance3D in _pieces("res://decor/%s.glb" % f):
-			mi.material_override = m[String(mi.name)]
+			# découpés en objets (atelier/piece/decoupe.py) : on ne dessine que ce qu'on voit
+			mi.material_override = m[mi.name.get_slice("_", 0)]
+			mi.extra_cull_margin = 0.15 if f == "vives" else 0.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# version légère, invisible : elle découpe le soleil sur Wisti
 	for mi: MeshInstance3D in _pieces("res://decor/ombres.glb"):

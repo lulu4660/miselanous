@@ -1,0 +1,53 @@
+#!/bin/bash
+# Le contrôle complet avant chaque mise à jour, en une commande. Finit par « TOUT VA BIEN », ou dit ce qui cloche.
+#   essais/complet.sh                  tout (sept à huit minutes sur quatre cœurs)
+#   essais/complet.sh code jeu         seulement ces morceaux : code, jeu, balade, mesures
+#   PARTIES="pages caresses" essais/complet.sh jeu      seulement ces parties d'un morceau
+# Les relevés restent dans le dossier affiché au début. Rien ne touche à la partie du joueur.
+cd "$(dirname "$0")/.." || exit 2
+D=${RELEVES:-$(mktemp -d)}; mkdir -p "$D"; export D; echo "relevés : $D"
+ENSEMBLE=${ENSEMBLE:-4}   # essais lancés en même temps
+: > "$D/echecs"
+echec() { echo "ECHEC  $*" | tee -a "$D/echecs"; }
+
+# un essai : nom, scène, partie ; chacun a son propre dossier de sauvegarde
+essai() {
+	local f="$D/$1.txt" t=$SECONDS
+	mkdir -p "$D/partie_$1"
+	XDG_DATA_HOME="$D/partie_$1" timeout "${ATTENTE:-170}" godot --headless --fixed-fps "${4:-30}" --path . "res://essais/$2.tscn" -- $3 > "$f" 2>&1 < /dev/null
+	if grep -q "^ECHECS 0" "$f" && ! grep -q "SCRIPT ERROR\|SHADER ERROR\|Parse Error\|^ECHEC " "$f"; then
+		echo "ok     $1 ($(grep -c '^OK' "$f") vérifications, $((SECONDS - t)) s)"
+	else
+		echo "ECHEC  $1 : $(grep -h 'ECHEC \|SCRIPT ERROR\|SHADER ERROR\|Parse Error' "$f" | head -4 | tr '\n' ' ')$(grep -q '^ECHECS' "$f" || echo 'ne va pas au bout')"
+	fi
+}
+export -f essai
+# « nom scène partie » par ligne, ENSEMBLE à la fois
+lance() { xargs -P "$ENSEMBLE" -I{} bash -c 'set -- {}; essai "$@"' | tee "$D/lot"; grep '^ECHEC' "$D/lot" >> "$D/echecs"; }
+
+code() {
+	local avant; avant=$(cat shaders/tous.tscn 2> /dev/null)
+	python3 essais/fait_cuisson.py > /dev/null
+	[ "$avant" = "$(cat shaders/tous.tscn)" ] || echo "note   shaders/tous.tscn mis à jour : l'ajouter à la livraison"
+	XDG_DATA_HOME="$D" timeout 170 godot --headless --path . --import > "$D/import.txt" 2>&1 < /dev/null
+	grep "SCRIPT ERROR\|Parse Error\|SHADER ERROR" "$D/import.txt" | sort -u | grep . && echec "erreurs à la préparation"
+	if command -v gdlint > /dev/null; then
+		gdformat -l 100 --check $(git ls-files -co --exclude-standard '*.gd' | grep -v "scripts/poses.gd") > "$D/forme.txt" 2>&1 || echec "mise en forme : $(grep would "$D/forme.txt" | head -3)"
+		gdlint $(git ls-files -co --exclude-standard 'scripts/*.gd' | grep -v "muscles_regles.gd") > "$D/style.txt" 2>&1 || echec "style : $(grep Error "$D/style.txt" | head -3)"
+	fi
+	echo "base test_base" | lance
+}
+jeu() { for q in ${PARTIES:-vie siestes poses ouverture pages caresses appel jeu porter prises pattes}; do echo "$q test_jeu $q"; done | lance; }
+balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
+# seules sur la machine, pour que les temps veuillent dire quelque chose
+mesures() {
+	echo "calculs calculs '' 60" | ENSEMBLE=1 lance
+	command -v xvfb-run > /dev/null || { echo "note   pas d'écran virtuel : triangles et mémoire non mesurés"; return; }
+	for q in ${PARTIES:-avec porte balade}; do
+		XDG_DATA_HOME="$D/partie_budget" timeout 120 xvfb-run -a -s "-screen 0 800x1400x24" godot --path . --rendering-method mobile --fixed-fps 60 --audio-driver Dummy --resolution 216x482 res://essais/budget.tscn -- "$q" > "$D/budget_$q.txt" 2>&1 < /dev/null
+		if grep -q "^ECHECS 0" "$D/budget_$q.txt"; then echo "ok     $(grep "^$q" "$D/budget_$q.txt")"
+		else echec "budget $q : $(grep "ECHEC \|ERROR" "$D/budget_$q.txt" | head -3)"; fi
+	done
+}
+for m in ${@:-code jeu balade mesures}; do echo "== $m"; "$m"; done
+echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

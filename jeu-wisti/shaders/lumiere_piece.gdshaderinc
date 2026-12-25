@@ -41,7 +41,20 @@ float soleil_ici(vec3 p, float t) {
 
 // Le corps de Wisti bouche la lumière autour de lui : quelques boules suffisent (xyz monde, w = rayon).
 uniform vec4 boules[5];
+// Une grande boule qui le contient tout entier : loin d'elle, rien de ce qui suit ne se calcule (l'image reste la même).
+uniform vec4 sa_boule = vec4(0.0, 0.0, 0.0, 1000.0);
+float loin_de_lui(vec3 p) { return distance(p, sa_boule.xyz) - sa_boule.w; }
+// Un rayon parti de p, qui s'élargit de large par mètre (et de plus au départ), peut-il le toucher ?
+bool peut_le_toucher(vec3 p, vec3 vers, float large, float plus) {
+	vec3 v = sa_boule.xyz - p;
+	float k = max(dot(v, vers), 0.0);
+	vec3 e = v - vers * k;
+	float d = sa_boule.w * 1.1 + (k + sa_boule.w) * large + plus;
+	return dot(e, e) < d * d;
+}
 float ombre_douce(vec3 p) {
+	float loin = loin_de_lui(p);
+	if (loin > 1.3) return 1.0;
 	float o = 1.0;
 	for (int i = 0; i < 5; i++) {
 		vec3 d = boules[i].xyz - p;
@@ -49,7 +62,7 @@ float ombre_douce(vec3 p) {
 		float r = boules[i].w;
 		o *= 1.0 - clamp(d.y / l, 0.0, 1.0) * clamp(r * r / (l * l), 0.0, 1.0) * 0.85;
 	}
-	return o * o * mix(o, 1.0, 0.4);
+	return mix(o * o * mix(o, 1.0, 0.4), 1.0, smoothstep(0.9, 1.3, loin));
 }
 
 // La fenêtre est grande : vue du sol, son corps et ses pattes en cachent un morceau. On lance un cône vers elle.
@@ -59,6 +72,7 @@ float ombre_fenetre(vec3 p, vec3 pattes[13]) {
 	float loin = length(vers);
 	vers /= loin;
 	float large = 0.62 / loin;
+	if (!peut_le_toucher(p, vers, large, 0.024)) return 1.0;
 	float o = 1.0;
 	for (int i = 0; i < 5; i++) {
 		vec3 v = boules[i].xyz - p;
@@ -89,6 +103,7 @@ float jusqu_a(vec3 p, vec3 a, vec3 b) {
 
 // Là où il touche le sol, la lumière n'entre plus : le noir part du bord de la patte, et s'adoucit en deux centimètres.
 float contact(vec3 p, vec3 pattes[13]) {
+	if (loin_de_lui(p) > 0.16) return 1.0;
 	float o = 1.0;
 	for (int i = 0; i < 4; i++) {
 		vec3 pli = i < 2 ? pattes[i + 11] : pattes[i + 4]; // devant, la patte plie au poignet

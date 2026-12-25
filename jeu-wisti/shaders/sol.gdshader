@@ -44,7 +44,7 @@ void fragment() {
 	float plinthe = min(min(m.x, 4.8 - m.x) - 0.014, 4.6 - m.y - 0.030);
 	pose *= mix(0.50, 1.0, smoothstep(-0.002, 0.026 + 0.012 * g.r, plinthe));
 	ALBEDO = bois;
-	v_soleil = soleil(l.a) * entre_les_feuilles(v_monde, TIME) * mix(0.6, 1.0, pose) * mix(0.3, 1.0, touche);
+	v_soleil = l.a < 0.004 ? vec3(0.0) : soleil(l.a) * entre_les_feuilles(v_monde, TIME) * mix(0.6, 1.0, pose) * mix(0.3, 1.0, touche);
 	// le reflet s'étire vers nous, comme sur un vrai parquet
 	vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
 	float fresnel = 0.045 + 0.70 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 4.0);
@@ -54,13 +54,14 @@ void fragment() {
 	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.03, 0.0)), 2.8) * 0.33;
 	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.08, 0.0)), 3.6) * 0.22;
 	// Wisti s'y reflète en sombre
-	for (int i = 0; i < 5; i++) {
+	bool la = peut_le_toucher(v_monde, r, 0.10, 0.024);
+	for (int i = 0; i < 5 && la; i++) {
 		vec3 v = boules[i].xyz - v_monde;
 		float k = max(dot(v, r), 0.0);
 		float w = boules[i].w;
 		c *= mix(0.10, 1.0, smoothstep(w * 0.60, w * 1.10 + k * 0.10, length(v - r * k)));
 	}
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 4 && la; i++) {
 		vec3 a = pattes[i] - v_monde;
 		vec3 j = pattes[i + 4] - pattes[i];
 		// le point de la patte le plus proche du rayon réfléchi

@@ -30,6 +30,9 @@ var _pollen: CPUParticles3D
 var _libre: Image
 var _pas: Image
 var _herbes: Array[MultiMeshInstance3D] = []
+var _herbier: Herbier
+var _portee := 9.5  ## au-delà, seules les grandes plantes se voient (m)
+var _touffes := 1.0  ## la part qu'on en montre
 var _poissons: Array[Vector4] = []
 var _pres_du_bord := 0.0
 var _bord := Vector2.ZERO
@@ -164,7 +167,8 @@ func _verdure() -> void:
 		_pose(load(D + "feuillage_%d.res" % i), feuilles)
 	_herbe = _matiere("herbe", {"image": "plantes.png"})
 	var touffe := _touffe()
-	for mm: MultiMesh in (load(D + "herbes.res") as Herbier).carres:
+	_herbier = load(D + "herbes.res")
+	for mm: MultiMesh in _herbier.carres:
 		mm.mesh = touffe
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
@@ -349,7 +353,9 @@ func poisson(i: int) -> Vector3:
 func eclaire(chat: Chat) -> void:
 	var boules := chat.boules()
 	_au_sol.set_shader_parameter("boules", boules)
-	_au_sol.set_shader_parameter("pattes", Toucher.pattes(chat))
+	var pattes := Toucher.pattes(chat)
+	_au_sol.set_shader_parameter("pattes", pattes)
+	_au_sol.set_shader_parameter("sa_boule", Toucher.autour(boules, pattes))
 	_herbe.set_shader_parameter("boules", boules)
 	_pollen.position = chat.global_position + Vector3(0, 0.75, 0)
 
@@ -359,11 +365,21 @@ func qualite(niveau: int) -> void:
 	_pollen.emitting = n > 0
 	if n > 0:
 		_pollen.amount = n
-	_herbe.set_shader_parameter("portee", 5.0 if niveau < 2 else (7.0 if niveau < 4 else 9.5))
-	for mi in _herbes:
-		mi.multimesh.visible_instance_count = (
-			-1 if niveau >= 3 else mi.multimesh.instance_count * (2 + niveau) / 5
-		)
+	_portee = 5.0 if niveau < 2 else (7.0 if niveau < 4 else 9.5)
+	_herbe.set_shader_parameter("portee", _portee)
+	_touffes = 1.0 if niveau >= 3 else (2 + niveau) / 5.0
+
+
+## Loin de l'œil, la petite herbe est effacée : inutile de la faire calculer.
+func montre_l_herbe(oeil: Vector3) -> void:
+	for i in _herbes.size():
+		var b := _herbier.boites[i]
+		var pres := oeil.distance_to(oeil.clamp(b.position, b.end)) < _portee + 0.6
+		var mm := _herbes[i].multimesh
+		var n := int(mm.instance_count * _touffes) if pres else _herbier.grandes[i]
+		if mm.visible_instance_count != n:
+			mm.visible_instance_count = n
+		_herbes[i].visible = n > 0
 
 
 # ---------------------------------------------------------------- où l'on peut aller

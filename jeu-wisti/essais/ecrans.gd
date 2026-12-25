@@ -7,7 +7,7 @@ var _doigt := Vector2.ZERO
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	# entre deux images, tout se dessine sauf la pièce, bien trop lente ici

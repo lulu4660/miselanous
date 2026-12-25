@@ -28,7 +28,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	_dossier = a[0]
 	seed(int(_regle("GRAINE", 3)))
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	var voit := a.size() > 3
 	if voit:
 		RenderingServer.render_loop_enabled = false

@@ -7,7 +7,7 @@ uniform float force = 0.040;
 uniform vec3 tete = vec3(0.0, 0.3, 0.0);
 uniform vec3 chat = vec3(0.0); // le voile s'ouvre autour de Wisti, sinon il le couperait net
 varying vec3 v_monde;
-void vertex() { v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying float v_air; // tout ce qui varie doucement : calculé aux points de la grille (lumieres.gd)
 // Entre Wisti et nous, l'air s'écarte aussi : un voile posé sur lui grisait son noir et le coupait d'un trait.
 float devant_lui(vec3 p, vec3 oeil) {
 	vec3 r = p - oeil;
@@ -18,12 +18,19 @@ float devant_lui(vec3 p, vec3 oeil) {
 	float loin = min(length(a - r * dot(a, r)), length(b - r * dot(b, r)));
 	return mix(smoothstep(0.16, 0.55, loin), 1.0, smoothstep(0.0, 0.25, d - length(a)));
 }
+void vertex() {
+	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float fume = 0.6 + 0.8 * textureLod(coup, v_monde.xy * vec2(0.16, 0.22) + v_monde.z * 0.11 + vec2(TIME * 0.004, -TIME * 0.002), 5.0).r;
+	v_air = fume * pow(1.0 - UV.x, 1.2);
+}
 void fragment() {
 	float h = 0.03 + UV.y * 2.09;
-	float bois = smoothstep(0.0, 0.05, min(min(abs(h - 0.62), abs(h - 1.13)), abs(h - 1.64)));
-	float fume = 0.6 + 0.8 * textureLod(coup, v_monde.xy * vec2(0.16, 0.22) + v_monde.z * 0.11 + vec2(TIME * 0.004, -TIME * 0.002), 5.0).r;
-	float loin = pow(1.0 - UV.x, 1.2) * smoothstep(0.0, 0.08, UV.x);
-	float bord = smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.92, UV.y);
-	ALBEDO = OR * force * fume * loin * bord * mix(0.25, 1.0, bois) * entre_les_feuilles(v_monde, TIME)
-			* smoothstep(0.02, 0.12, v_monde.y) * smoothstep(0.20, 0.62, distance(v_monde, chat)) * devant_lui(v_monde, CAMERA_POSITION_WORLD);
+	float ici = v_air * smoothstep(0.0, 0.08, UV.x) * smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.92, UV.y) * smoothstep(0.02, 0.12, v_monde.y)
+			* smoothstep(0.20, 0.62, distance(v_monde, chat));
+	ici *= ici > 0.004 ? devant_lui(v_monde, CAMERA_POSITION_WORLD) : 0.0;
+	if (ici > 0.004) { // ailleurs, pas de rayon : les feuilles qui le découpent ne se calculent pas
+		float bois = smoothstep(0.0, 0.05, min(min(abs(h - 0.62), abs(h - 1.13)), abs(h - 1.64)));
+		ici *= mix(0.25, 1.0, bois) * entre_les_feuilles(v_monde, TIME);
+	}
+	ALBEDO = OR * force * ici;
 }

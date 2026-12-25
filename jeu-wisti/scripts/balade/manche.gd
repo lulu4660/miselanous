@@ -7,6 +7,7 @@ extends Control
 const R := 150.0  ## du milieu au bord du rond
 const LOIN := 1.45  ## plus loin que ça, le rond suit le doigt
 const REPOS := 0.16  ## en dessous, il s'arrête
+const BOUTON := 56.0
 const GLISSE := 16.0  ## avant ça, le doigt n'a pas vraiment bougé
 
 var pousse := Vector2.ZERO  ## x : à droite, y : devant ; 1 au bord du rond
@@ -23,12 +24,20 @@ var _appris := 0.0
 var _mots: Panel
 var _patte: Texture2D
 var _main: Texture2D
+var _fond: Texture2D
+var _ombre: Texture2D
+var _bord: Texture2D
+var _bouton: Texture2D
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_patte = Ui.image_de("empreinte")
 	_main = Ui.image_de("main")
+	_fond = Ui.rond(R)
+	_ombre = Ui.rond(R, 9.0)
+	_bord = Ui.rond(R, 6.0)
+	_bouton = Ui.rond(BOUTON)
 
 
 func commence(p: Vector2) -> void:
@@ -151,18 +160,24 @@ func _rond(o: Vector2, q: Vector2, k: float, image: Texture2D) -> void:
 	var d := (q - o) / R
 	var fort := smoothstep(0.6, 1.35, d.length())
 	var bord := Color("fffdf6").lerp(Color("ffc24a"), fort)
-	draw_circle(o, r, Color(0.13, 0.11, 0.16, 0.16 * k), true, -1.0, true)
-	draw_arc(o + Vector2(0, 3), r, 0, TAU, 72, Color(0.15, 0.12, 0.1, 0.22 * k), 9.0, true)
-	draw_arc(o, r, 0, TAU, 72, Color(bord, 0.82 * k), 6.0, true)
+	_tampon(_fond, o, r + 2.0, Color(0.13, 0.11, 0.16, 0.16 * k))
+	_tampon(_ombre, o + Vector2(0, 3), r + 6.5, Color(0.15, 0.12, 0.1, 0.22 * k))
+	_tampon(_bord, o, r + 5.0, Color(bord, 0.82 * k))
 	if d.length() > REPOS:  # une petite flèche au bord, du côté où il va
 		var n := d.normalized()
 		var c := o + n * (r + 26.0)
 		var l := n.orthogonal() * 24.0
 		var bouts := PackedVector2Array([c - l, c + n * 26.0, c + l])
-		draw_colored_polygon(bouts, Color(bord, 0.9 * k))
-	var bouton := 56.0
-	draw_circle(q + Vector2(0, 5), bouton, Color(0.15, 0.12, 0.1, 0.25 * k), true, -1.0, true)
-	draw_circle(q, bouton, Color(Color("fffdf6"), 0.94 * k), true, -1.0, true)
+		var teinte := Color(bord, 0.9 * k)
+		draw_primitive(bouts, [teinte, teinte, teinte], PackedVector2Array())
+	_tampon(_bouton, q + Vector2(0, 5), BOUTON + 2.0, Color(0.15, 0.12, 0.1, 0.25 * k))
+	_tampon(_bouton, q, BOUTON + 2.0, Color(Color("fffdf6"), 0.94 * k))
 	draw_texture_rect(
 		image, Rect2(q - Vector2(38, 38), Vector2(76, 76)), false, Color(1, 1, 1, 0.95 * k)
+	)
+
+
+func _tampon(image: Texture2D, ou: Vector2, demi: float, teinte: Color) -> void:
+	draw_texture_rect(
+		image, Rect2(ou - Vector2.ONE * demi, Vector2.ONE * demi * 2.0), false, teinte
 	)

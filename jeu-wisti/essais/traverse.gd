@@ -32,7 +32,7 @@ func _ready() -> void:
 	_dossier = a[0]
 	if a.size() > 2:
 		_chaque = int(a[2])
-	DirAccess.remove_absolute("user://wisti.cfg")
+	Partie.efface()
 	seed(5)
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)

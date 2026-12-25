@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.23.1"
+config/version="0.24.0"
 run/main_scene="res://salon.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.086, 0.078, 0.102, 1)
@@ -12,6 +12,10 @@ boot_splash/show_image=true
 boot_splash/image="res://textures/ouverture.png"
 boot_splash/stretch_mode=0
 config/icon="res://textures/icone.png"
+
+[autoload]
+
+Depart="*res://scripts/reserve.gd"
 
 [display]
 

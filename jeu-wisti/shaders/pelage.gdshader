@@ -42,7 +42,7 @@ void vertex() {
 	v_etat.y = mix(v_etat.y, 0.95, v_etat.z * step(0.9, UV2.x));
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, UV2.y); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
-	v_feuille = soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL);
+	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL), vitres_vues(monde));
 	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
@@ -90,7 +90,7 @@ void fragment() {
 	peau = mix(peau, mix(vec3(0.0085, 0.0082, 0.0080), vec3(0.030, 0.0135, 0.0145), smoothstep(0.02, 0.25, gueule)), bouche); // fermée, ses lèvres se perdent dans le noir
 	f_peau = peau;
 	float o = mix(0.30, 1.0, v_etat.y) * (FRONT_FACING ? 1.0 : 0.6); // les creux du corps voient moins la pièce
-	vec3 vitres = reflet_vitres(v_monde, t, n, v, f_fil.y, f_fil.z);
+	vec3 vitres = reflet_vitres(v_monde, t, n, v, f_fil.y, f_fil.z, v_jour.yz);
 	vec3 poil = poil_dans_la_piece(n, v, t, f_valeur, TEINTE, f_fil.y, vitres);
 	// à la tempe, le poil est rare : entre les poils du dessus, c'est sa peau qui prend la lumière
 	f_tempe = clamp(v_sens.w, 0.0, 1.0) * smoothstep(0.80, 0.30, f_valeur) * (1.0 - f_fil.x) * 0.50;
@@ -101,7 +101,7 @@ void fragment() {
 	nu += clarte(reflect(-v, n)) * vec3(0.050, 0.047, 0.045) * mouille * smoothstep(0.30, 1.0, dot(reflect(-v, n), normalize(vec3(-0.3, 0.9, 0.2))) * 0.5 + 0.5);
 	nu = mix(nu, vec3(1.03, 1.0, 0.98) * dot(nu, vec3(0.3, 0.5, 0.2)), 0.80 * mouille); // noire, sans violet
 	// à contre-jour, le soleil traverse ses oreilles
-	nu += vec3(0.040, 0.0185, 0.0130) * oreille * soleil_tete * v_feuille * smoothstep(0.15, 0.75, dot(-v, VERS_SOLEIL)) * (0.6 + 0.5 * k.b);
+	nu += vec3(0.040, 0.0185, 0.0130) * oreille * soleil_tete * v_jour.x * smoothstep(0.15, 0.75, dot(-v, VERS_SOLEIL)) * (0.6 + 0.5 * k.b);
 	f_piece = mix(poil, nu, f_fil.x) * o * mix(1.0, 1.0 - 0.92 * v_etat.z, smoothstep(0.25, 0.75, v_genre.x)) * v_etat.w;
 	ALBEDO = vec3(1.0);
 	EMISSION = avant_ecran(f_piece);
@@ -115,7 +115,7 @@ void light() {
 		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
 		vec3 c = poil_au_soleil(f_n, v, l, f_t, f_valeur, TEINTE, f_fil.y, f_fil.z);
 		c = mix(c, SOLEIL_DIRECT / PI * PEAU_TEMPE * clamp(dot(f_n, l), 0.0, 1.0), f_tempe);
-		c = mix(c, SOLEIL_DIRECT / PI * f_peau * clamp(dot(f_n, l), 0.0, 1.0), f_fil.x) * ATTENUATION * v_feuille * mix(0.5, 1.0, v_etat.y) * smoothstep(0.12, 0.96, v_etat.w); // contre la joue, le soleil n'entre pas
+		c = mix(c, SOLEIL_DIRECT / PI * f_peau * clamp(dot(f_n, l), 0.0, 1.0), f_fil.x) * ATTENUATION * v_jour.x * mix(0.5, 1.0, v_etat.y) * smoothstep(0.12, 0.96, v_etat.w); // contre la joue, le soleil n'entre pas
 		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0)); // la courbe de l'écran se prend sur le total
 	}
 }

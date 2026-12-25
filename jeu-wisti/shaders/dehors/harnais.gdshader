@@ -28,7 +28,7 @@ void vertex() {
 	v_monde = monde;
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_genre = UV2.x;
-	v_feuille = soleil_ici(monde, TIME);
+	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);
@@ -57,6 +57,6 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float eclat = pow(max(dot(normalize(LIGHT + VIEW), NORMAL), 0.0), mix(24.0, 70.0, step(0.5, v_genre))) * mix(0.12, 1.6, step(0.5, v_genre));
-		DIFFUSE_LIGHT += OR * 2.9 * v_feuille * ATTENUATION * (smoothstep(-0.05, 0.85, dot(NORMAL, LIGHT)) + eclat);
+		DIFFUSE_LIGHT += OR * 2.9 * v_jour.x * ATTENUATION * (smoothstep(-0.05, 0.85, dot(NORMAL, LIGHT)) + eclat);
 	}
 }

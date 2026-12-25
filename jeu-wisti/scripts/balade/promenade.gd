@@ -108,6 +108,7 @@ func _ready() -> void:
 	_avant = DEPART
 	_vise = DEPART + Vector3(0, 0.25, -0.3)
 	_filme(0.0)
+	quartier.montre_l_herbe(camera.global_position)
 	for s: String in ["dehors", "fontaine"]:
 		var ou := "res://sons/%s.wav" % s
 		var v := AudioStreamPlayer.new()
@@ -233,6 +234,8 @@ func _process(delta: float) -> void:
 	if mode != FIN:
 		rencontres.vit(delta)
 	_filme(delta)
+	if Engine.get_process_frames() % 8 == 0:
+		quartier.montre_l_herbe(camera.global_position)
 	_dt += delta
 	_entend(delta)
 
@@ -785,9 +788,12 @@ static func _derriere(cap: float) -> Vector3:
 func _meilleur_cote(veut: float) -> float:
 	var mieux := 0.0
 	var note := -INF
-	for i in range(-5, 6):
+	for i: int in [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]:
 		var d := i * 0.25
-		var n := _degage(_derriere(_cap_vue + d), veut) - 0.55 * absf(d) - 0.22 * absf(d - _detour)
+		var perd := 0.55 * absf(d) + 0.22 * absf(d - _detour)
+		if veut - perd <= note:  # même sans rien derrière, ce ne serait pas mieux
+			continue
+		var n := _degage(_derriere(_cap_vue + d), veut) - perd
 		if n > note:
 			note = n
 			mieux = d
@@ -799,9 +805,10 @@ func _degage(arriere: Vector3, veut: float) -> float:
 	var l := 0.35
 	while l < veut:
 		var p := _vise + arriere * l
-		if quartier.vue(Vector2(p.x, p.z)) < 0.20:
+		var d := quartier.vue(Vector2(p.x, p.z))
+		if d < 0.20:
 			return maxf(l - 0.12, 0.55)
-		l += 0.10
+		l += maxf(0.10, floorf((d - 0.20) * 10.0) * 0.10)  # aussi loin que rien ne peut gêner
 	return veut
 
 

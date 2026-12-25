@@ -20,7 +20,7 @@ void vertex() {
 	v_plein = clamp(demi * 2.0 / px, 0.0, 1.0);
 	v_clair = UV2.y;
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_feuille = soleil_ici(monde, TIME);
+	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
 	v_sv = textureLod(sondes_v, sonde, 0.0);
@@ -40,5 +40,5 @@ void fragment() {
 }
 void light() {
 	float tl = dot(v_sens, LIGHT);
-	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.7 * ATTENUATION * v_feuille * mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.5, 0.2))), LIGHT_COLOR, 0.35) / PI;
+	DIFFUSE_LIGHT += sqrt(max(0.0, 1.0 - tl * tl)) * 0.7 * ATTENUATION * v_jour.x * mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.5, 0.2))), LIGHT_COLOR, 0.35) / PI;
 }
