@@ -19,7 +19,8 @@ const OREILLE := 27
 const CHAIR := 29  ## 10 formes de peau
 const APPUI := 39  ## pattes au sol : avant gauche, avant droite, arrière gauche, arrière droite
 const CENTRE := 43  ## 1 : la place du corps est celle de son milieu, 0 : celle du bassin
-const NF := 44
+const FACONS := 44  ## ses façons à lui de se coucher : allongé, étalé, pacha (formes de peau)
+const NF := 47
 
 # vecteurs
 const BP := 0  ## déplacement du bassin
@@ -105,11 +106,16 @@ var pas_de_temps := 1.0 / 60.0
 var ecarts := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var vrille := 0.0  ## part de la rotation de la main que l'avant-bras prend pour lui
 var glisse := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])  ## les omoplates coulissent (m)
+## Quand il roule d'une position couchée à l'autre : les plis de chaque patte (voir articule.gd), et
+## la hauteur sous laquelle ses articulations ne descendent pas. Vide : la patte vise un endroit.
+var articule := [[], [], [], []]
+var pas_dessous := [[], [], [], []]
 ## Hauteur du sol sous chaque anneau de la queue, dans le repère du corps : elle s'y pose.
 var sol_queue := PackedFloat32Array([-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0])
 var bouts := PackedVector3Array()  ## bout de chaque anneau de la queue
 
 var _s: Skeleton3D
+var _muscles: Muscles  ## la chair suit les articulations
 var _id := PackedInt32Array()
 var _parent := PackedInt32Array()
 var _repos: Array[Basis] = []
@@ -162,6 +168,7 @@ func _init(s: Skeleton3D) -> void:
 			_pli_repos[a + 1] = _charniere(w.normalized(), h).transposed()
 			_long[a] = u.length()
 			_long[a + 1] = w.length()
+	_muscles = Muscles.new(self, s)
 
 
 static func _repere(d: Vector3, p: Vector3) -> Basis:
@@ -359,6 +366,7 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var creux := maxf(garrot - (lieu[5] + r * (_bras[16] + _bras[17])).y, 0.0)
 		for i in range(1, 6):
 			lieu[i].y += creux * creux / (creux + 0.015)
+	_se_souleve()
 	var n := r
 	for i in 2:
 		n = n * tourne(f[COUY + i]) * leve(f[COU + i])
@@ -385,18 +393,100 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var s := 1.0 - 2.0 * k
 		_pose(c, r * penche(s * f[OMO + 1 + 2 * k]) * leve(f[OMO + 2 * k]))
 		lieu[c] += r * glisse[k]
-		if garde[k] > 0.0:
-			v[g + PAUME] = v[g + PAUME].lerp(
-				lieu[c + 1] + _devant(v[g + PAUME] - lieu[c + 1], r), garde[k]
-			)
-		var main := _bras_pose(k, c, v, roule)
-		_bout(k, c, main, porte(v[g + MAIN].normalized(), main, v[g + MAINP]), v)
-		_plie(c + 5, v[g + JARRET], roule * v[g + GENOU], roule * v[LIGNE + 3 * k + 1], 2 + k)
-		var pied := v[g + PIED] - lieu[c + 6] - tour[c + 6] * _bras[c + 7]
-		_vise(c + 7, pied, porte(v[LIGNE + 3 * k + 2], pied, v[g + METAP]))
-		_vise(c + 8, v[g + ORTEIL], v[g + ORTEILP])
+		if articule[k].size() == 4:
+			_tourne_patte(k)
+		else:
+			if garde[k] > 0.0:
+				v[g + PAUME] = v[g + PAUME].lerp(
+					lieu[c + 1] + _devant(v[g + PAUME] - lieu[c + 1], r), garde[k]
+				)
+			var main := _bras_pose(k, c, v, roule)
+			_bout(k, c, main, porte(v[g + MAIN].normalized(), main, v[g + MAINP]), v)
+		if articule[2 + k].size() == 4:
+			_tourne_patte(2 + k)
+		else:
+			_plie(c + 5, v[g + JARRET], roule * v[g + GENOU], roule * v[LIGNE + 3 * k + 1], 2 + k)
+			var pied := v[g + PIED] - lieu[c + 6] - tour[c + 6] * _bras[c + 7]
+			_vise(c + 7, pied, porte(v[LIGNE + 3 * k + 2], pied, v[g + METAP]))
+			_vise(c + 8, v[g + ORTEIL], v[g + ORTEILP])
 		_pose(c + 9, tour[8] * leve(f[OREILLE]) * tourne(-s * f[OREILLE + 1]))
 	tension = maxf(maxf(tensions[0], tensions[1]), maxf(tensions[2], tensions[3]))
+
+
+## Les quatre os d'une patte (avant gauche, avant droite, arrière gauche, arrière droite).
+static func _premier(patte: int) -> int:
+	return (17 if patte < 2 else 21) + 10 * (patte % 2)
+
+
+## De combien chaque articulation d'une patte est pliée, à partir de l'os qui la porte.
+func articulations(patte: int) -> Array:
+	var c := _premier(patte)
+	var l := []
+	var t := tour[_parent[c]]
+	for i in 4:
+		l.append((t.transposed() * tour[c + i]).get_rotation_quaternion())
+		t = tour[c + i]
+	return l
+
+
+## La hauteur du genou, du jarret, du pied et du bout des orteils (coude, poignet, main, doigts).
+func hauteurs(patte: int) -> Array:
+	var c := _premier(patte)
+	return [lieu[c + 1].y, lieu[c + 2].y, lieu[c + 3].y, (lieu[c + 3] + _orteils(c)).y]
+
+
+func _orteils(c: int) -> Vector3:
+	return tour[c + 3] * _repos[c + 3].y * 0.035
+
+
+## Pour passer une patte sous lui, il se soulève juste assez : ni genou ni coude dans le sol.
+func _se_souleve() -> void:
+	var creux := 0.0
+	for patte in 4:
+		if articule[patte].size() < 4:
+			continue
+		var c := _premier(patte)
+		var p := _parent[c]
+		var t := tour[p]
+		var ou := lieu[p]
+		if patte < 2:  # l'omoplate est posée après
+			t = tour[5]
+			ou = lieu[5] + t * _bras[p]
+		var genou := ou + t * _bras[c] + t * Basis(articule[patte][0] as Quaternion) * _bras[c + 1]
+		creux = maxf(creux, pas_dessous[patte][0] - genou.y)
+	if creux > 0.0:
+		creux = creux * creux / (creux + 0.006)
+		for i in range(1, 6):
+			lieu[i].y += creux
+
+
+## La patte suit ses articulations ; ce qui passerait sous le sol se relève, sans changer de côté.
+func _tourne_patte(patte: int) -> void:
+	var c := _premier(patte)
+	var t := tour[_parent[c]]
+	for i in 4:
+		t = t * Basis(articule[patte][i] as Quaternion)
+		_pose(c + i, t)
+	_releve(c, 2, pas_dessous[patte][1], c + 3)
+	_releve(c + 2, 1, pas_dessous[patte][2], c + 3)
+	_releve(c + 3, 0, pas_dessous[patte][3], c + 3)
+	tensions[patte] = 0.5
+	ecarts[patte] = 0.0
+
+
+## Tourne les os de a jusqu'au dernier pour que l'articulation suivante ne descende pas sous mini.
+func _releve(a: int, loin: int, mini: float, dernier: int) -> void:
+	var u := (lieu[a + loin] - lieu[a]) if loin > 0 else _orteils(a - 3)
+	var creux := mini - lieu[a].y - u.y
+	var plat := Vector3(u.x, 0, u.z)
+	if creux <= 0.0 or plat.length() < 1e-4:
+		return
+	var l := u.length()
+	var y := clampf((u.y + creux * creux / (creux + 0.004)) / l, -1.0, 1.0)
+	var vers := plat.normalized() * sqrt(1.0 - y * y) + Vector3.UP * y
+	var r := Basis(Quaternion(u / l, vers))
+	for i in range(a, dernier + 1):
+		_pose(i, r * tour[i])
 
 
 ## Une patte levée ne part pas vers la queue et ne rentre pas dans l'épaule : elle pend devant lui.
@@ -523,6 +613,11 @@ func complete(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			v[l[i][1]] = r.y
 
 
+## Où est l'articulation i, debout au repos.
+func repos(i: int) -> Vector3:
+	return _depart[i]
+
+
 ## Donne la pose au squelette.
 func applique() -> void:
 	for i in range(1, NOMS.size()):
@@ -533,3 +628,4 @@ func applique() -> void:
 	for k in 2:
 		var o := 16 + 10 * k
 		_s.set_bone_pose_position(_id[o], _repos_inv[_parent[o]] * (_bras[o] + glisse[k]))
+	_muscles.applique()

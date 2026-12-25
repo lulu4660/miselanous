@@ -1,6 +1,6 @@
 # Dernières retouches de la chair, posture par posture : le modèle dessiné (out/dessine.glb) est mis dans la posture, corrigé là où il se voit,
 # puis la correction retourne dans la forme de peau. Rien d'autre ne bouge. Trois secondes : on peut juger, corriger, recommencer.
-import os,sys,json,struct,numpy as np,ossature,postures as po,attaches,scipy.sparse as sp; from scipy.interpolate import CubicSpline; from scipy.spatial import cKDTree
+import os,sys,json,struct,numpy as np,ossature,postures as po,attaches,muscles,scipy.sparse as sp; from scipy.interpolate import CubicSpline; from scipy.spatial import cKDTree
 W=os.path.dirname(os.path.abspath(__file__))+"/"; T={5121:np.uint8,5123:np.uint16,5125:np.uint32,5126:np.float32}; NB={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}
 A=np.array([[1,0,0],[0,0,1],[0,-1,0.]]); B=ossature.os_corps(); po.charge(B)      # repère de l'atelier -> repère du jeu
 def lisse(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
@@ -13,12 +13,14 @@ class Modele:
         return X
     def ecrit(s,i,X):      # une forme : seulement les points qui bougent
         a=s.J["accessors"][i]; q=a["sparse"]; k=np.where(np.abs(X).max(1)>2e-5)[0].astype(np.uint32); x=X[k].astype(np.float32); q["count"]=len(k); q["indices"]["componentType"]=5125; s.v[q["indices"]["bufferView"]]=k.tobytes(); s.v[q["values"]["bufferView"]]=x.tobytes(); z=np.vstack([x,np.zeros((1,3),np.float32)]); a["min"],a["max"]=[float(c) for c in z.min(0)],[float(c) for c in z.max(0)]
+    def forme(s,n):      # une forme de peau de plus, vide
+        k=len(s.v); s.v+=[b"",b""]; s.J["bufferViews"]+=[{"buffer":0,"byteLength":0},{"buffer":0,"byteLength":0}]; s.J["accessors"].append({"componentType":5126,"count":n,"type":"VEC3","min":[0,0,0],"max":[0,0,0],"sparse":{"count":0,"indices":{"bufferView":k,"componentType":5125},"values":{"bufferView":k+1}}}); return len(s.J["accessors"])-1
     def range(s,f):
         o=0; bl=[]
         for v,d in zip(s.J["bufferViews"],s.v): v["byteOffset"],v["byteLength"]=o,len(d); d=bytes(d)+b"\0"*(-len(d)%4); bl.append(d); o+=len(d)
         s.J["buffers"]=[{"byteLength":o}]; t=json.dumps(s.J,separators=(",",":")).encode(); t+=b" "*(-len(t)%4); open(f,"wb").write(struct.pack("<III",0x46546C67,2,28+len(t)+o)+struct.pack("<II",len(t),0x4E4F534A)+t+struct.pack("<II",o,0x004E4942)+b"".join(bl))
 def matrices(P,noms):      # de la peau au repos à la posture, dans le repère du jeu
-    g=lambda k:k if k in P.R else "tete"; R=np.stack([P.R[g(k)] for k in noms]); H=np.stack([P.H[g(k)] for k in noms]); r=np.stack([np.array(B[g(k)][1],float) for k in noms]); t=H-np.einsum("bij,bj->bi",R,r); return np.einsum("ij,bjk,lk->bil",A,R,A),.1*t@A.T
+    g=lambda k:k if k in P.R else "tete"; R=np.stack([P.R[g(k)] for k in noms]); H=np.stack([P.H[g(k)] for k in noms]); r=np.stack([np.array(B[g(k)][1],float) for k in noms]); t=H-np.einsum("bij,bj->bi",R,r); return muscles.complete(noms,np.einsum("ij,bjk,lk->bil",A,R,A),.1*t@A.T,lambda k:.1*A@np.array(B[k][1],float))
 # ---------------- assis ----------------
 # De face, sa largeur ne fait qu'augmenter du cou aux hanches : 1,08 tête au bas du cou, 1,30 au poitrail, 1,49 aux coudes, 1,59 aux cuisses
 # (mesuré sur ses deux photos de face, et sur onze vrais chats assis de face). Hauteurs en mètres ; corps : le tronc et les cuisses, bras : la patte avant d'un seul tenant.

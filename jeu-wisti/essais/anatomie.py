@@ -7,7 +7,8 @@ re_=importlib.import_module("10_retouches"); M=re_.Modele(os.environ.get("MODELE
 IB=M.lit(sk["inverseBindMatrices"]).reshape(-1,4,4).transpose(0,2,1).astype(float); REPOS=np.linalg.inv(IB)
 _p=next(m for m in M.J["meshes"] if m["name"]=="Wisti"); _q=_p["primitives"][0]; _a=_q["attributes"]; V=M.lit(_a["POSITION"]).astype(float); F=M.lit(_q["indices"]).reshape(-1,3).astype(int)
 WG=np.concatenate([M.lit(_a["WEIGHTS_%d"%k]) for k in(0,1)],1).astype(float); WG/=np.maximum(WG.sum(1),1e-9)[:,None]; JT=np.concatenate([M.lit(_a["JOINTS_%d"%k]) for k in(0,1)],1).astype(int); D=np.stack([M.lit(t["POSITION"]) for t in _q["targets"]]).astype(float)
-MAJ=JT[np.arange(len(V)),WG.argmax(1)]      # l'os qui tient le plus chaque point
+import muscles; _v=np.array([OS.index(muscles.TIENT[k.split(".")[0]]+("."+k.split(".")[1] if muscles.TIENT[k.split(".")[0]] not in("dos4","bassin") else "")) if k in muscles.NOMS else i for i,k in enumerate(OS)])      # un os d'appoint compte pour le vrai os dont il fait partie
+_t=np.zeros((len(V),len(OS))); np.add.at(_t,(np.arange(len(V))[:,None].repeat(8,1),_v[JT]),WG); MAJ=_t.argmax(1)      # l'os qui tient le plus chaque point
 o=OS.index; par={c:i for i,x in enumerate(M.J["nodes"]) for c in x.get("children",[])}
 AXES={k:(o(k),o(e)) for k,e in(("dos1","dos2"),("dos2","dos3"),("dos3","dos4"),("dos4","cou1"),("cou1","cou2"),("cou2","tete"))}
 for S in"LR": AXES|={k+"."+S:(o(k+"."+S),o(e+"."+S)) for k,e in(("omo","epaule"),("epaule","avantbras"),("avantbras","main"),("main","doigts"),("cuisse","jambe"),("jambe","meta"),("meta","pied"))}
@@ -18,7 +19,7 @@ def rayon(k):      # l'épaisseur de la peau autour de l'os (moitié la plus fin
     i,j=AXES[k] if k in AXES else (BOUTS[k][0],None); a=REPOS[i][:3,3]; b=REPOS[j][:3,3] if j is not None else (REPOS[i]@FIN[k])[:3]; p=V[MAJ==i]; u=b-a; t=np.clip((p-a)@u/(u@u),0,1); d=np.linalg.norm(p-a-t[:,None]*u,axis=1)[(t>0)&(t<1)]; return float(np.percentile(d,35)) if len(d) else .012
 R={k:rayon(k) for k in[*AXES,*BOUTS]}
 LIMITES=dict(coude=(18,172),genou=(22,172),jarret=(25,178),epaule=(35,178),hanche=(18,178),poignet_plie=(0,152),poignet_ouvert=(0,100),poignet_charge=(0,14),dos=(0,42),cou=(0,68),tete=(0,95),torsion=(0,95))
-T_,E0=json.load(open(sys.argv[1]+".json")) if len(sys.argv)>1 else {"tete":34},None; NT=T_["tete"]; NOMS=[]
+T_,E0=json.load(open(sys.argv[1]+".json")) if len(sys.argv)>1 else {"tete":37},None; NT=T_["tete"]; NOMS=[]
 def ang(u,v): return np.degrees(np.arctan2(np.linalg.norm(np.cross(u,v),axis=-1),(u*v).sum(-1)))
 def segments(p1,q1,p2,q2):      # distance entre deux segments, pour tous les instants à la fois
     d1,d2,r=q1-p1,q2-p2,p1-p2; a,e,f=(d1*d1).sum(-1),(d2*d2).sum(-1),(d2*r).sum(-1); c,b=(d1*r).sum(-1),(d1*d2).sum(-1); den=a*e-b*b; s=np.clip(np.where(den>1e-12,(b*f-c*e)/np.maximum(den,1e-12),0),0,1); t=(b*s+f)/np.maximum(e,1e-12); s=np.where(t<0,np.clip(-c/np.maximum(a,1e-12),0,1),np.where(t>1,np.clip((b-c)/np.maximum(a,1e-12),0,1),s)); t=np.clip(t,0,1); return np.linalg.norm(p1+d1*s[...,None]-p2-d2*t[...,None],axis=-1)
@@ -53,7 +54,7 @@ def mesure(f):
     av=lambda S:[k+"."+S for k in("avantbras","main","doigts")]; ar=lambda S:[k+"."+S for k in("jambe","meta","pied")]; croise=lambda A,B:[(a,b) for a in A for b in B]
     paires={"pattes avant l'une dans l'autre":croise(av("L"),av("R")),"pattes arrière l'une dans l'autre":croise(ar("L"),ar("R"))+croise(["cuisse.L"],["meta.R","pied.R"])+croise(["cuisse.R"],["meta.L","pied.L"]),"avant dans arrière":croise(av("L")+av("R"),ar("L")+ar("R")),"patte avant dans la tête":croise(av("L")+av("R"),["tete"]),"patte arrière dans la tête":croise(ar("L")+ar("R"),["tete"]),"patte avant dans le corps":croise(av("L")+av("R"),["dos1","dos2","dos3","dos4","cou1"]),"pied dans le corps":croise(["meta.L","pied.L","meta.R","pied.R"],["dos1","dos2","dos3","dos4","cou1"]),"tête dans le corps":croise(["tete"],["dos1","dos2","dos3"])}
     for k,L in paires.items(): mal[k]=np.max([(R[a]+R[b])-segments(*seg[a],*seg[b]) for a,b in L],0)/.010      # 1 = un centimètre l'une dans l'autre
-    com=np.einsum("b,nbij,bj->ni",MS/MS.sum(),G,CTR)[:,:3]; haut=H[:,8]-H[:,10]; formes=H[:,21:34]; pose=(H[:,5]<=0)&(H[:,7]<.5)
+    com=np.einsum("b,nbij,bj->ni",MS/MS.sum(),G,CTR)[:,:3]; haut=H[:,8]-H[:,10]; formes=H[:,21:37]; pose=(H[:,5]<=0)&(H[:,7]<.5)
     S=np.array([sol((G[i],formes[i],haut[i],com[i])) for i in range(len(H))]); nom=[j["noms"][int(i)] for i in H[:,2]]; bas=S[:,:5].min(1)
     for c,k in enumerate(("doigts","pieds","fesses","poitrine","tête","queue")): mal["sous le sol : "+k]=np.where(pose,-S[:,c]-.004,0)/.008
     assise=np.array([n in("assis","toilette","patte","soin","couche","pain","rond","ventre","allonge","etale","pacha") for n in nom])&(H[:,4]>=1); mal["fesses en l'air"]=np.where(pose&assise,S[:,2]-.006,0)/.012
@@ -85,7 +86,7 @@ if __name__=="__main__":
             q=[(f,j,H,G,i) for f,j,H,G,r,mal in L for i in np.where((H[:,4]>=1)&(H[:,5]<=0))[0] if j["noms"][int(H[i,2])]==n_]
             if not q: continue
             f,j,H,G,i=q[len(q)//2]; g=G[i]; d.text((c%n*4*t+2,c//n*(t+14)+1),n_,fill=0)
-            for e,cote in enumerate(((1.,.10,.0),(.0,.12,1.),(.7,.35,.75),(-.6,.3,-.8))): C.paste(dessine(g,H[i,21:34],taille=t,cote=cote,cadre=.62,teinte=False),((c%n*4+e)*t,c//n*(t+14)+14))
+            for e,cote in enumerate(((1.,.10,.0),(.0,.12,1.),(.7,.35,.75),(-.6,.3,-.8))): C.paste(dessine(g,H[i,21:37],taille=t,cote=cote,cadre=.62,teinte=False),((c%n*4+e)*t,c//n*(t+14)+14))
         C.save(os.environ["POSTURES"]); print(C.size)
     n=sum(len(x[2]) for x in L); print(n,"instants,",len(pire),"soucis"); T=sorted(pire.items(),key=lambda x:-x[1][0])
     for (k,o_),(m,v,(q,i),nb) in T[:int(os.environ.get("LIGNES",60))]: print("%5.1f  %-34s %-20s %7.1f  %4d fois  %s %.2f s progrès %.2f"%(m,k,o_,v,nb,os.path.basename(L[q][0]),L[q][2][i,0],L[q][2][i,4]))
@@ -93,6 +94,6 @@ if __name__=="__main__":
         from PIL import Image,ImageDraw
         vus=[]; [vus.append((k,o_,x[2])) for (k,o_),x in T if not any(a==x[2] for *_,a in vus)]; vus=vus[:int(os.environ.get("NB",24))]; n=6; t=230; C=Image.new("RGB",(n*2*t,-(-len(vus)//n)*(t+16)),"white"); d=ImageDraw.Draw(C)
         for c,(k,o_,(q,i)) in enumerate(vus):
-            for e,cote in enumerate(((1.,.18,.35),(.15,.18,1.))): C.paste(dessine(L[q][3][i],L[q][2][i,21:34],taille=t,cote=cote),((c%n*2+e)*t,c//n*(t+16)+16))
+            for e,cote in enumerate(((1.,.18,.35),(.15,.18,1.))): C.paste(dessine(L[q][3][i],L[q][2][i,21:37],taille=t,cote=cote),((c%n*2+e)*t,c//n*(t+16)+16))
             d.text((c%n*2*t+2,c//n*(t+16)+3),"%s | %s"%(k,o_),fill=0)
         C.save(os.environ["IMAGES"]); print(C.size)

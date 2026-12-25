@@ -147,7 +147,7 @@ func _note() -> void:
 	l.append_array([g.origin.x, g.origin.y, g.origin.z, chat.global_rotation.y])
 	l.append_array(al.corps.tensions)
 	l.append_array(al.corps.libres)
-	for k in 13:
+	for k in 16:
 		l.append(_formes.get_blend_shape_value(k))
 	for i in s.get_bone_count():
 		var t := s.get_bone_global_pose(i)
@@ -163,5 +163,5 @@ func _exit_tree() -> void:
 	for i in chat.squelette.get_bone_count():
 		os.append(chat.squelette.get_bone_name(i))
 	var j := FileAccess.open(OS.get_environment("RELEVE") + ".json", FileAccess.WRITE)
-	j.store_string(JSON.stringify({noms = _noms, os = os, tete = 34}))
+	j.store_string(JSON.stringify({noms = _noms, os = os, tete = 37}))
 	_f.close()

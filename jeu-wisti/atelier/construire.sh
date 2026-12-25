@@ -14,3 +14,5 @@ cp ../modeles/wisti.glb out/realiste.glb
 python3 9_dessin.py glb coups      # le même chat, dessiné : grands yeux, coups de pinceau
 cp ../modeles/wisti.glb out/dessine.glb
 python3 10_retouches.py      # assis, la silhouette d'un vrai chat
+cp ../modeles/wisti.glb out/avant_anatomie.glb
+python3 11_anatomie.py simule      # la vraie anatomie : la chair suit les os dans toutes les positions

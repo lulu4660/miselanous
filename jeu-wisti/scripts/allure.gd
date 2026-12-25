@@ -210,6 +210,9 @@ const GROUPE_F := [
 	4,
 	5,
 	6,
+	0,
+	0,
+	0,
 	0
 ]
 const GROUPE_V := [
@@ -350,6 +353,7 @@ const APPUIS := [Corps.PAUME, Corps.COTE + Corps.PAUME, Corps.PIED, Corps.COTE +
 static var _bases := {}
 
 var corps: Corps
+var articule: Articule  ## ses pattes quand il roule d'une position couchée à l'autre
 var place := Vector3.ZERO  ## milieu du corps, au niveau du sol sous lui
 var cap := 0.0
 var vitesse := 0.0
@@ -448,6 +452,7 @@ var _port_tete := 0.0  ## pressé, il porte la tête basse et en avant ; curieux
 
 func _init(s: Skeleton3D) -> void:
 	corps = Corps.new(s)
+	articule = Articule.new(s)
 	for a: PackedFloat32Array in [f, _but_f, _ecart_f, _elan_f, _sorti_f, _hier_f]:
 		a.resize(Corps.NF)
 	for a: PackedVector3Array in [v, _but_v, _ecart_v, _elan_v, _sorti_v, _hier_v]:
@@ -505,6 +510,8 @@ func pose_net(posture: String, ou := Vector3.ZERO, vers := 0.0) -> void:
 	_tete = Vector3.ZERO
 	_port_tete = 0.0
 	_souple.remet()
+	articule.fini(corps)
+	articule.oublie()
 
 
 ## Change de posture. avance : de combien le corps se déplace pendant ce temps (m, vers l'avant).
@@ -561,6 +568,7 @@ func change(posture: String, duree: float) -> void:
 	for i in 7:
 		_queue_de[i] = ici[i] - but[i]
 	_detour = Detour.entre(_avant, posture, [_sorti_f, _sorti_v], [_but_f, _but_v])
+	articule.part(corps, _avant, posture, [_but_f, _but_v], _dt)
 
 
 ## Couché, il se tourne en même temps qu'il change de posture : aucune patte n'est posée.
@@ -768,7 +776,9 @@ func maj(delta: float) -> void:
 			var vite := 2.0 if saut > 0.0 else 0.6
 			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -0.4), sol, delta * vite)
 	corps.pas_de_temps = _dt
+	_articule()
 	corps.calcule(f, v)
+	articule.note(corps)
 	_queue_monde.resize(7)
 	for i in 7:
 		_queue_monde[i] = place + Basis(Vector3.UP, cap) * corps.bouts[i]
@@ -778,6 +788,24 @@ func maj(delta: float) -> void:
 		if corps.tension > 0.985 and _etat.count(LIBRE) == 0:
 			_tasse = minf(_tasse + (corps.tension - 0.985) * delta * 6.0, 0.02)
 	corps.applique()
+
+
+## D'une position couchée à l'autre, ses pattes suivent leurs articulations (voir articule.gd).
+func _articule() -> void:
+	if true not in articule.actives:
+		return
+	if (progres >= 1.0 and _t_change > 0.7) or porte or saut > 0.0:
+		articule.fini(corps)
+		return
+	var gardes := []
+	var libre := []
+	for k in 4:
+		var g: Array = _temps_groupes[GROUPE_V[Articule.GROUPES[k]]]
+		var x := clampf((progres - g[0]) / (g[1] - g[0]), 0.0, 1.0)
+		gardes.append(1.0 - x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
+		libre.append(k > 1 or prise.force[k] <= 0.0)
+	var lance := _t_change * exp(-_t_change * 11.0)
+	articule.vit(corps, [_but_f, _but_v], gardes, lance, libre)
 
 
 ## Sur un siège ou une bosse, son corps prend la pente que ses pattes ont trouvée.
@@ -800,12 +828,15 @@ func chair() -> PackedFloat32Array:
 	var reste := 1.0
 	for i in 10:
 		reste -= w[i]
+	for i in range(Corps.FACONS, Corps.NF):
+		reste -= f[i]
 	var campe := w[8]
 	var debout := maxf(reste, 0.0) + campe
 	var milieu := minf(w[0], debout)
 	w[0] -= milieu
 	w[8] = campe * (1.0 - milieu / maxf(debout, 1e-4))
 	w.append(2.0 * milieu)
+	w.append_array(f.slice(Corps.FACONS, Corps.NF))
 	return w
 
 

@@ -67,7 +67,9 @@ void vertex() {
 	v_c.z *= sort * (1.0 - blanc * v_ph.a); // le duvet des oreilles est déjà sur ses photos
 	VERTEX += c * (u - 0.5) * max(l, mini) * step(0.02, sort);
 	v_sens = (MODEL_MATRIX * vec4(couche(NORMAL, TANGENT, (v_ph.g - 0.5) * PI * v_ph.a, mix(COUCHE + (COLOR.r - 0.5) * 0.6, (v_ph.r - 0.5) * PI, v_ph.a)), 0.0)).xyz;
-	v_cote = (MODEL_MATRIX * vec4(c, 0.0)).xyz;
+	// sa longueur dit si la mèche est au bord du corps (1) ou couchée sur lui (presque 0) : là, elle prend la lumière de la robe,
+	// sinon quelques brins trop clairs feraient de la neige sur son dos
+	v_cote = (MODEL_MATRIX * vec4(c, 0.0)).xyz * mix(1.0, 0.12, smoothstep(0.06, 0.26, face) * (1.0 - blanc) * (1.0 - epi * dresse));
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_c.xy = vec2(COLOR.r, COLOR.g < 0.5 ? COLOR.g / 0.45 : 0.0);
 	v_uv = vec3(u, a, seul);
@@ -100,9 +102,9 @@ void fragment() {
 	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 	vec3 n = normalize(v_n);
 	if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.2);
-	n = normalize(n + normalize(v_cote) * ((v_uv.x - 0.5) * 0.45 + (v_c.r - 0.5) * 0.5));
+	n = normalize(n + v_cote * ((v_uv.x - 0.5) * 0.45 + (v_c.r - 0.5) * 0.5));
 	f_n = n;
-	f_valeur = clamp(mix(v_c.r, hasard, vrai) * 0.8 + 0.25 * a, 0.0, 1.0);
+	f_valeur = mix(0.30, clamp(mix(v_c.r, hasard, vrai) * 0.8 + 0.25 * a, 0.0, 1.0), length(v_cote));
 	float o = mix(0.30, 1.0, v_c.w) * v_vitres.w;
 	vec3 vitres = v_vitres.rgb;
 	f_piece = poil_dans_la_piece(n, v, normalize(v_sens), f_valeur, TEINTE, 0.0, vitres);
@@ -118,7 +120,7 @@ void light() {
 		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
 		vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, TEINTE, 0.0, 0.24);
 		c += SOLEIL_DIRECT * 0.004 * v_c.g;
-		c *= ATTENUATION * v_feuille * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w));
+		c *= ATTENUATION * v_feuille * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w)) * mix(0.40, 1.0, length(v_cote));
 		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0));
 	}
 }

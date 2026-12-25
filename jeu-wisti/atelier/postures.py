@@ -80,6 +80,12 @@ def appuie(d,cotes="LR",plus=6.):
             h=a(m)+.8*(h-a(m)); m=(m[0],-l*math.sin(math.radians(h)),-l*math.cos(math.radians(h))); d["main"+S]=m; d["av"+S]=tuple(p-uni(V(*m))*np.linalg.norm(p-w))
         q=d.get("doigt"+S,DOIGT); n=math.hypot(q[1],q[2]); h=max(a(q),min(a(d.get("main"+S,MAIN))+4,90)); d["doigt"+S]=(q[0],-n*math.sin(math.radians(h)),-n*math.cos(math.radians(h)))
     return d
+def cheville(d,cotes="LR",jeu=12.):
+    "la cheville d'un chat plie, elle ne tourne presque pas : le pied garde le sens du tibia, et se pose sur sa tranche quand la jambe est couchée"
+    d=dict(d)
+    for S in cotes:
+        o=make(d); u=RB["pied."+S][1]-RB["meta."+S][1]; ax=uni(o.R["meta."+S]@u); trop=torsion(o.R["jambe."+S],o.R["meta."+S],u); trop-=max(-math.radians(jeu),min(math.radians(jeu),trop)); R=autour(ax,-trop); d["tpole"+S]=tuple(R@o.R["meta."+S]@V(0,1,0)); d["orteil"+S]=tuple(R@V(*d.get("orteil"+S,ORTEIL))); d["opole"+S]=tuple(R@V(*d.get("opole"+S,(0,0,1))))
+    return d
 DEBOUT=dict(b=0,sp=(0,)*4,cou=(4,4),teteW=(0,0,0),avL=(.36,-2.13,.52),avR=(-.36,-2.01,.52),jarL=(.33,1.94,1.08),jarR=(-.33,2.10,1.08),piedL=(.31,1.92,.18),piedR=(-.31,2.08,.18),q=(-26,-20,-10,2,12,18,20),qy=(0,)*7)
 def assis():      # calculé sur un vrai chat assis reconstruit en volume : bassin posé, dos rond, genoux près des coudes
     d=dict(b=88.7,sp=(-16.8,-8.0,-31.2,-15.4),cou=(20,14),teteW=(0,0,0),bp=(0,-0.78,-2.51))
@@ -102,7 +108,7 @@ def couche():      # calculé sur un vrai chat couché en sphinx reconstruit en 
 COUCHE_VRAI=couche()      # la posture du chat reconstruit : c'est d'elle que part la chair (6b_chair.py)
 def couche_detendu():      # Wisti couché : dos bombé, poitrail plein posé au sol, coudes sous les épaules, la tête au-dessus des pattes
     d=dict(COUCHE_VRAI,b=56,sp=(-30,-22,-10,-2),cou=(30,28),bp=(0,-.55,-2.33))
-    for S,s in(("L",1),("R",-1)): d["av"+S]=(s*.36,-2.40,.17); d["omo"+S]=(-18.,0); d["coude"+S]=(s*.36,1,.5)
+    for S,s in(("L",1),("R",-1)): d["av"+S]=(s*.34,-2.82,.17); d["omo"+S]=(1.,0); d["coude"+S]=(s*.20,1,.2)
     return d
 COUCHE=couche_detendu()
 def f_debout(t): d=dict(DEBOUT); d["bp"]=(0.02*s2(t),0,-.01+.012*s2(t,.2)); d["q"]=tuple(x+4*s2(t,-i*.1) for i,x in enumerate(d["q"])); d["qy"]=tuple(3*s2(t,-i*.09) for i in range(7)); return d
@@ -202,6 +208,7 @@ AUTRES=dict(tapi=(TAPI,dict(tapi=1)),vol=(VOL,{},(0,0,0,0)),pain=(PAIN,dict(couc
 def pose_les_pattes():      # au sol, le poignet porte dans le bon sens dans toutes les postures debout, assises ou ramassées
     for d,c in((TAPI,"LR"),(RENIFLE,"LR"),(MANGE,"LR"),(CAMPE,"LR"),(GRATTE,"LR"),(AUTRES["soin"][0],"LR")): d.update(appuie(d,c))
     ASSIS.update(appuie(ASSIS,plus=2))
+    AUTRES["rond"][0].update(cheville(AUTRES["rond"][0]))
 # ---------------- le jeu, et quand on le porte ----------------
 def _membres(P,bras,jarret,pied,bassin):
     "place les pattes d'après le corps : bras = de l'épaule aux doigts, jarret = de la hanche au jarret, pied = du jarret aux orteils"
@@ -240,12 +247,12 @@ def _bras(d,L,R):      # de chaque épaule au poignet ; le quatrième nombre, s'
     return d
 def allonge():      # les deux pattes avant allongées droit devant lui, presque collées, la tête haute ; il s'est laissé tomber sur une hanche, les pattes arrière sortent du même côté
     d=_nuque(_dos(dict(COUCHE,teteW=(0,0,0),bp=(.12,.62,-2.15)),((10,24,-45),(7,15,-36),(3,6,-24),(0,-1,-11),(-1,-6,0))),32,66)
-    cote(d,main=(-.05,-.38,-.03),mpole=(0,0,1),doigt=(-.02,-.33,-.03),coude=(.8,.25,-1),omo=(2,0)); _bras(d,(-.20,-2.12,0,.20),(.20,-2.02,0,.20))
+    cote(d,main=(-.05,-.38,-.03),mpole=(0,0,1),doigt=(-.02,-.33,-.03),coude=(.45,.2,-1),omo=(2,0)); _bras(d,(-.24,-2.20,0,.20),(.22,-2.14,0,.20))
     d.update(jarL=(1.40,1.32,.48),jarR=(1.05,1.80,.17),piedL=(2.04,.62,.26),piedR=(1.80,1.28,.15),genouL=(.9,-1,-.35),genouR=(.3,-1,.1),orteilL=(.25,-.36,-.08),orteilR=(.36,-.25,-.05),tpoleL=(-.3,.05,-1),tpoleR=(-.3,.05,-1))
     d["qW"]=((.10,.76,-.66),(.25,.82,-.52),(.45,.84,-.28),(.70,.70,-.05),(.90,.40,0),(1,0,.02),(.90,-.40,.04)); return d
 def etale():      # à plat ventre, le nez dans le tapis, une patte avant de chaque côté de la tête, les deux pattes arrière jetées du même côté
     d=_nuque(_dos(dict(COUCHE,teteW=(-34,0,0),bp=(-.55,.85,-2.21)),((-22,17.6,54),(-17,10,42),(-11,4.5,27),(-6,-3,12),(-3,-9,0))),-6,3)
-    cote(d,main=(-.02,-.38,-.03),mpole=(0,0,1),doigt=(0,-.33,-.03),coude=(1,.3,-.1),omo=(-4,0)); _bras(d,(.60,-1.34,0,.20),(-.60,-1.42,0,.20))
+    cote(d,main=(-.02,-.38,-.03),mpole=(0,0,1),doigt=(0,-.33,-.03),coude=(1,.45,.12),omo=(-4,0)); _bras(d,(.50,-2.02,0,.20),(-.46,-2.12,0,.20))
     d.update(jarR=(-2.18,2.08,.54),jarL=(-1.80,2.70,.17),piedR=(-2.88,1.56,.24),piedL=(-2.62,2.30,.15),genouR=(-.9,-1,-.25),genouL=(-.3,-1,0),orteilR=(-.42,-.12,-.08),orteilL=(-.43,-.08,-.05),tpoleR=(.3,.05,-1),tpoleL=(.3,.05,-1))
     d["qW"]=((-.30,.76,-.62),(-.60,.62,-.52),(-.85,.42,-.30),(-.97,.22,-.06),(-1,.05,0),(-1,-.05,0),(-.95,-.25,.02)); return d
 def pacha():      # affalé sur le côté droit, le dos calé contre un coussin, le ventre à l'air, un avant-bras posé, l'autre patte qui pend, les pattes arrière étendues devant lui
@@ -260,4 +267,4 @@ def bascule():      # à mi-chemin, avant de se laisser aller contre le coussin 
     _bras(d,(.45,-.25,-.95),(.45,-.42,0,.20))
     d.update(jarL=(1.35,1.65,.62),piedL=(1.95,1.10,.36),genouL=(.8,-1,.8),orteilL=(.22,-.36,-.06),tpoleL=(-.2,.05,-1),jarR=(.80,1.15,.24),piedR=(1.15,.35,.20),genouR=(.4,-1,.4),orteilR=(.12,-.40,.05),tpoleR=(0,.1,-1),opoleR=(-.2,.2,1))
     d["qW"]=((.02,.85,-.70),(.30,.84,-.45),(.66,.70,-.18),(.86,.35,-.02),(.88,-.10,0),(.72,-.38,0),(.5,-.5,.03)); return d
-def autres(): return dict(AUTRES,flanc=(flanc(),dict(couche=.35,ventre=.35),(0,0,0,0)),dresse=(dresse(),dict(assis=.12),(0,0,1,1)),pendu=(pendu(),{},(0,0,0,0)),blotti=(blotti(),dict(assis=.6),(0,0,0,0)),joue=(joue(),dict(tapi=.45)),frotte1=(frotte1(),dict(frotte=1),(1,0,1,1)),frotte2=(frotte2(),dict(frotte=1),(1,0,1,1)),frotte3=(frotte3(),dict(frotte=.45,toilette=.55),(1,0,1,1)),allonge=(allonge(),dict(couche=.6),(1,1,0,0)),etale=(etale(),dict(couche=.6),(1,1,0,0)),bascule=(bascule(),dict(couche=.6,ventre=.3),(0,0,0,0)),pacha=(pacha(),dict(couche=.2,ventre=.7),(0,0,0,0)))      # nom : (posture, chair, pattes au sol)
+def autres(): return dict(AUTRES,flanc=(flanc(),dict(couche=.35,ventre=.35),(0,0,0,0)),dresse=(dresse(),dict(assis=.12),(0,0,1,1)),pendu=(pendu(),{},(0,0,0,0)),blotti=(blotti(),dict(assis=.6),(0,0,0,0)),joue=(joue(),dict(tapi=.45)),frotte1=(frotte1(),dict(frotte=1),(1,0,1,1)),frotte2=(frotte2(),dict(frotte=1),(1,0,1,1)),frotte3=(frotte3(),dict(frotte=.45,toilette=.55),(1,0,1,1)),allonge=(cheville(allonge()),dict(allonge=1),(1,1,0,0)),etale=(cheville(etale()),dict(etale=1),(1,1,0,0)),bascule=(cheville(bascule()),dict(couche=.6,ventre=.3),(0,0,0,0)),pacha=(cheville(pacha()),dict(pacha=1),(0,0,0,0)))      # nom : (posture, chair, pattes au sol)

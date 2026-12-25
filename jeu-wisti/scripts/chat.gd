@@ -16,24 +16,31 @@ const FORMES := [
 	"frotte",
 	"campe",
 	"soin",
-	"mi_assis"
+	"mi_assis",
+	"allonge",
+	"etale",
+	"pacha"
 ]
-const OUVERTE := 11  ## la forme d'après : la mâchoire qui descend
-const NUQUE := 12  ## et la dernière : tête levée, la peau de la nuque file jusqu'aux épaules
+const OUVERTE := 14  ## la forme d'après : la mâchoire qui descend
+const NUQUE := 15  ## et la suivante : tête levée, la peau de la nuque file jusqu'aux épaules
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
 ## Les points de sa peau qui touchent le sol quand il roule sur le flanc (os, place dans l'os),
-## relevés sur le modèle : à 6 mm près, le plus bas d'entre eux est le plus bas du corps.
+## choisis par atelier/contacts.py : à 6 mm près, le plus bas d'entre eux est le plus bas du corps.
 const CONTACTS := [
-	["cuisse.L", Vector3(-0.0405, 0.0917, 0.0049)],
-	["avantbras.L", Vector3(-0.0198, 0.1205, -0.0119)],
-	["dos1", Vector3(-0.0213, 0.0532, 0.0405)],
-	["tete", Vector3(-0.0724, 0.0254, 0.0459)],
-	["cuisse.L", Vector3(-0.0487, 0.0284, -0.0363)],
-	["cuisse.R", Vector3(0.0204, 0.0260, 0.1065)],
-	["dos1", Vector3(-0.0051, 0.0548, 0.0441)],
-	["jambe.L", Vector3(0.0259, 0.1338, 0.0232)]
+	["queue1", Vector3(0.0408, 0.0668, -0.0355)],
+	["aine.L", Vector3(0.0565, 0.0295, 0.0640)],
+	["quadriceps.L", Vector3(0.0313, -0.0997, -0.0551)],
+	["aine.L", Vector3(0.0509, 0.0350, 0.0925)],
+	["oreille.L", Vector3(0.0114, 0.0576, 0.0070)],
+	["jambe.L", Vector3(-0.0310, 0.0341, -0.0208)],
+	["avantbras.L", Vector3(-0.0124, 0.1230, -0.0173)],
+	["dos1", Vector3(0.0203, 0.0325, 0.0488)],
+	["avantbras.L", Vector3(-0.0207, 0.1215, -0.0106)],
+	["aine.L", Vector3(0.0381, 0.0582, 0.0076)],
+	["quadriceps.L", Vector3(0.0558, -0.0979, 0.0238)],
+	["quadriceps.L", Vector3(0.0600, -0.0804, 0.0214)]
 ]
 ## Postures où il est par terre : il faut d'abord se relever.
 ## On n'y passe, et on n'en sort, que couché.
@@ -70,7 +77,7 @@ var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du co
 var _oeil: Array[ShaderMaterial] = []
 var _maille: MeshInstance3D
 var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
-var _poids: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _poids: Array[float] = []
 var _duree := 6.0
 var _cligne := 2.0
 var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
@@ -130,6 +137,8 @@ func _ready() -> void:
 	squelette.add_child(_bouche)
 	_applique()
 	# la forme de départ, sur la peau comme sur les poils
+	_poids.resize(FORMES.size())
+	_poids[0] = 1.0
 	for m in _souples:
 		for k in FORMES.size():
 			m.set_blend_shape_value(k, _poids[k])
