@@ -11,6 +11,7 @@ const DE_TOUT_SON_LONG := ["rond", "ventre", "pacha"]
 
 ## L'épaisseur de la patte au genou, au jarret, au pied, aux orteils : plus haut, rien ne touche.
 const EPAIS := [0.050, 0.030, 0.022, 0.014]
+const REPRISE := 0.30  ## le temps que ses pattes se reposent quand il se relève aussitôt (s)
 
 var actives := [false, false, false, false]
 var _essai: Corps  ## pour savoir quels plis demande une posture sans la montrer
@@ -22,6 +23,7 @@ var _milieux := [[], [], [], []]  ## vers la posture par laquelle il passe
 var _bas_de := [[], [], [], []]  ## hauteur de chaque articulation au départ, ou à mi-chemin
 
 var _bas_par := [[], [], [], []]
+var _reprise := -1.0  ## depuis quand ses pattes quittent la roulade pour se reposer au sol
 
 
 func _init(s: Skeleton3D) -> void:
@@ -32,9 +34,11 @@ func _init(s: Skeleton3D) -> void:
 func part(corps: Corps, de: String, vers: String, but: Array, dt: float) -> void:
 	var roule: bool = de in Allure.ROULES or vers in Allure.ROULES
 	var avant: bool = de in DE_TOUT_SON_LONG or vers in DE_TOUT_SON_LONG
-	actives = [avant, avant, roule, roule]
-	if not roule:
+	if not roule:  # il se relève sans attendre : ses pattes n'y restent pas repliées
+		_repose(corps)
 		return
+	actives = [avant, avant, roule, roule]
+	_reprise = -1.0
 	_regle(corps)
 	_essai.calcule(but[0], but[1])
 	var par: String = Detour.PAR.get(de + " " + vers, "")
@@ -94,6 +98,51 @@ func vit(corps: Corps, but: Array, gardes: Array, lance: float, libre: Array) ->
 		corps.pas_dessous[k] = bas
 
 
+## Il ne roule plus, mais ses pattes étaient encore pliées comme en roulant.
+func _repose(corps: Corps) -> void:
+	for k in 4:
+		actives[k] = corps.articule[k].size() == 4
+	_reprise = 0.0 if true in actives else -1.0
+
+
+## Vrai tant que ses pattes rejoignent l'endroit où elles se posent.
+func se_repose() -> bool:
+	return _reprise >= 0.0
+
+
+## Chaque articulation va de son dernier pli de roulade à celui de la patte posée. f, v : la posture
+## de cette image, pattes au sol.
+func rejoint(corps: Corps, f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
+	_regle(corps)
+	for quoi: String in ["rase", "garrot", "pas_de_temps"]:
+		_essai.set(quoi, corps.get(quoi))
+	_essai.calcule(f, v.duplicate())
+	_essai.rase = 0.0
+	_essai.garrot = -1.0
+	var debut := _reprise == 0.0
+	_reprise += dt
+	if _reprise >= REPRISE:
+		fini(corps)
+		return
+	var g := 1.0 - smoothstep(0.0, REPRISE, _reprise)
+	for k in 4:
+		if not actives[k]:
+			continue
+		var la := _essai.articulations(k)
+		if debut:
+			_arcs[k] = []
+			for i in 4:
+				_arcs[k].append(Allure._arc(la[i], _hier[k][i]))
+			_bas_de[k] = corps.hauteurs(k)
+		var bas := _essai.hauteurs(k)
+		var plis := []
+		for i in 4:
+			plis.append((Allure._tourne(_arcs[k][i] * g) * la[i]).normalized())
+			bas[i] = minf(minf(bas[i], _bas_de[k][i]), EPAIS[i])
+		corps.articule[k] = plis
+		corps.pas_dessous[k] = bas
+
+
 ## Le corps d'essai, comme neuf : pour calculer une posture sans la montrer.
 func essai() -> Corps:
 	for k in 2:
@@ -112,6 +161,7 @@ func essai() -> Corps:
 func fini(corps: Corps) -> void:
 	actives = [false, false, false, false]
 	corps.articule = [[], [], [], []]
+	_reprise = -1.0
 
 
 ## Une image de plus : d'où viendra son élan s'il change d'avis.

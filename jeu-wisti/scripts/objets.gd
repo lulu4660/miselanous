@@ -11,6 +11,7 @@ const CAP_REPAS := 0.95  ## il mange de trois quarts : on voit son museau
 const BALLE := 0.026  ## son rayon : une balle souple, qu'il peut porter dans sa gueule
 const SOL := BALLE + 0.001
 const DEVANT := 0.62  ## plus près, un jouet sortirait de l'image
+const PRES_DE_TOI := 0.95  ## la souris qu'on mène au doigt ne vient pas plus près
 const REPAS := {
 	croquettes = {dure = 15.0, ventre = 0.45},
 	patee = {dure = 17.0, ventre = 0.75},
@@ -170,7 +171,8 @@ func suit(o: Vector3, d: Vector3) -> void:
 	if sorti == "souris":
 		var s := Lieux.touche(o, d)
 		if not s.is_empty() and s.etage == Lieux.SOL:
-			_but = chat.lieux.accessible(s.point)
+			var la: Vector3 = s.point  # sans venir se cacher sous la caméra
+			_but = chat.lieux.accessible(Vector3(la.x, 0, minf(la.z, PRES_DE_TOI)))
 		return
 	var devant := camera.global_basis.z
 	var plan := Plane(devant, chat.global_position + devant * 0.30)

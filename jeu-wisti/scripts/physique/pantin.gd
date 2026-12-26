@@ -76,6 +76,8 @@ const TRONC := [
 const ANNEAUX := 7
 const G := 9.81
 const PAS := 0.0024  ## un petit pas de calcul (s)
+const RETARD := 0.03  ## les bras ne tirent pas plus fort au-delà (m)
+const FORCE := 60.0  ## ce que peut une main, en accélération (m/s²)
 const PAS_TENU := 0.0034  ## et quand on le porte : rien ne le cogne, et cela peut durer
 const VITE := 5.0  ## rien de lui ne va plus vite que ça (m/s)
 const GLISSE := 0.03  ## ce que son omoplate peut glisser sur ses côtes (m)
@@ -125,6 +127,7 @@ var _bas := PackedVector3Array()  ## et dans lui
 var _voulu: Array[Quaternion] = []  ## l'angle que veut la posture
 var _droit: Array[Quaternion] = []  ## et sa place dans la pièce
 var _la := PackedVector3Array()
+var _porte_a := Vector3.ZERO  ## la vitesse des bras qui le portent : il ne traîne pas derrière
 var _lieu_de := PackedVector3Array()
 var _tour_de: Array[Quaternion] = []
 var _bm := PackedInt32Array()  ## les boules : morceau, place, rayon
@@ -270,6 +273,7 @@ func part(corps: Corps, place: Vector3, cap: float) -> void:
 	serre = 4.0
 	glisse = 1.0
 	actif = true
+	_porte_a = Vector3.ZERO
 
 
 ## Roulé en boule, il est plié bien plus fort que quand il bouge : pris dans cette pose, il se
@@ -326,6 +330,11 @@ func milieu() -> Vector3:
 	return (lieu[BASSIN] * 1.6 + lieu[VENTRE] * 1.4 + lieu[POITRINE] * 2.0) / 5.0
 
 
+## Ce qu'il manque à son corps pour être là où les bras le veulent.
+func retard() -> Vector3:
+	return (_la[0] + _la[1] + _la[2] - lieu[0] - lieu[1] - lieu[2]) / 3.0
+
+
 func vitesse() -> Vector3:
 	return (vit[BASSIN] * 1.6 + vit[VENTRE] * 1.4 + vit[POITRINE] * 2.0) / 5.0
 
@@ -352,7 +361,10 @@ func cap() -> float:
 ## désir, avance de dt, puis rend au squelette ce qui est vraiment arrivé.
 func avance(corps: Corps, place: Vector3, cap_voulu: float, dt: float) -> void:
 	_t += dt
+	var hier := _la[VENTRE]
 	_veut(corps, place, cap_voulu)
+	var va := Vector3.ZERO if prises.is_empty() else (_la[VENTRE] - hier) / dt
+	_porte_a = _porte_a.lerp(va.limit_length(3.0), 1.0 - exp(-dt * 25.0))
 	_s_assouplit(dt)
 	if affole > 0.0:
 		_court_dans_le_vide()
@@ -435,7 +447,7 @@ func _pas(h: float, dernier: bool) -> void:
 	if redresse > 0.0 or tourne > 0.0 or rappel > 0.0:
 		_se_redresse(h)
 	for p in prises:
-		_tenu(p)
+		_tenu(p, h)
 	_articulations(h)
 	_contacts(h, dernier)
 	_se_touche()
@@ -520,10 +532,11 @@ func _tire(m: int, r: Vector3, v: Vector3) -> void:
 	tour[m] = (Quaternion(c.x, c.y, c.z, 0.0) * t + t).normalized()
 
 
-func _tenu(p: Dictionary) -> void:
+func _tenu(p: Dictionary, h: float) -> void:
 	var m: int = p.m
 	var r: Vector3 = tour[m] * p.p
-	_tire(m, r, (p.la - lieu[m] - r) * (p.force as float))
+	# des bras, pas un étau : coincé contre un meuble, il leur résiste
+	_tire(m, r, ((p.la - lieu[m] - r) * (p.force as float)).limit_length(FORCE * h * h))
 
 
 func _contacts(h: float, dernier: bool) -> void:
@@ -598,8 +611,14 @@ func _se_redresse(h: float) -> void:
 	if rappel > 0.0:
 		var r := rappel * h
 		r = r * r / (1.0 + r * r)
+		var trop := Vector3.ZERO
+		var fort := INF
+		if not prises.is_empty():  # si un meuble le retient, on ne tire pas plus fort
+			trop = retard()
+			trop -= trop.limit_length(RETARD)
+			fort = FORCE * h * h
 		for j in 3:
-			lieu[j] += (_la[j] - lieu[j]) * r
+			lieu[j] += ((_la[j] - lieu[j] - trop) * r).limit_length(fort)
 
 
 ## Un morceau revient, d'une part k, dans le sens que veut la posture.
@@ -628,7 +647,7 @@ func _amortit(h: float) -> void:
 	if rappel > 0.0:
 		var f := minf(rappel * 1.6 * h, 0.5)
 		for j in 3:
-			vit[j] *= 1.0 - f
+			vit[j] = vit[j].lerp(_porte_a, f)
 	for p in prises:
 		var m: int = p.m
 		spin[m] *= 1.0 - minf(serre * h, 0.5)

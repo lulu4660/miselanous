@@ -781,10 +781,11 @@ func maj(delta: float) -> void:
 	if saut > 0.0 and saut > _saut.pret + _saut.te + _saut.vol - 0.08:
 		corps.garrot = _saut.vers.y - place.y + _relief.x + 0.122
 	if corps.bouts.size() == 7:  # le sol sous la queue, là où elle était à l'image d'avant
+		var muret := 0.18 if nom in ROULES else 0.10  # couché, elle suit le bombé de l'assise
 		for i in 7:
 			var sol: float = hauteur.call(_queue_monde[i]) - place.y if _queue_monde else 0.0
 			# un dossier ou un accoudoir n'est pas un sol ; et le sol ne monte jamais d'un coup
-			sol = (-0.4 if saut > 0.0 else 0.0) if sol > 0.10 else sol
+			sol = (-0.4 if saut > 0.0 else 0.0) if sol > muret else sol
 			var vite := 2.0 if saut > 0.0 else 0.6
 			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -0.4), sol, delta * vite)
 	corps.pas_de_temps = _dt
@@ -848,6 +849,9 @@ func _suivi(delta: float) -> void:
 ## D'une position couchée à l'autre, ses pattes suivent leurs articulations (voir articule.gd).
 func _articule() -> void:
 	if true not in articule.actives:
+		return
+	if articule.se_repose() and not porte:
+		articule.rejoint(corps, f, v, _dt)
 		return
 	if (progres >= 1.0 and _t_change > 0.7) or porte or saut > 0.0:
 		articule.fini(corps)

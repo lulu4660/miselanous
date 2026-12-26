@@ -185,13 +185,14 @@ VOL=cote(dict(DEBOUT,bp=(0,0,-.90),b=0,sp=(2,2,1,0),cou=(-14,-6),teteW=(0,0,0),q
 PAIN=cote(dict(COUCHE,b=57,sp=(-33,-27,-6,4),cou=(26,20),bp=(0,-.55,-2.35)),av=(.27,-2.42,.44),main=(-.06,.28,-.24),mpole=(0,-.65,-.75),doigt=(-.03,.33,.0),dpole=(0,0,-1),coude=(.16,1,.1),omo=(-18,0),vrille=.55)
 # pour replier ses pattes sous lui, il les soulève l'une après l'autre, la main qui pend, et se repose dessus
 REPLIE=cote(dict(COUCHE,b=60,cou=(28,24),bp=(0,-.52,-2.28)),av=(.30,-2.72,.86),main=(-.02,-.02,-.38),mpole=(0,-1,0),doigt=(0,.12,-.31),dpole=(0,-1,-.35),coude=(.16,1,.1),omo=(-14,0),vrille=.55)
-# en rond : dos courbé vers sa gauche, la tête contre les pattes arrière, la queue qui referme le cercle
+# en boule : un disque plein (relevé sur de vrais chats vus de dessus). Le dos fait le tour, la cuisse remplit le milieu, la tête se pose
+# contre elle, les pattes se rangent sous le menton, la queue longe la hanche et les pieds jusqu'au nez
 def rond():
-    d=dict(COUCHE); d.update(b=12,by=-72,br=-50,sp=(-16,-13,-8,-6),sy=(30,31,31,30),sr=(7,7,7,6),cou=(-43,-33),couy=(18,23),teteW=(-24,130,22),bp=(-.45,.05,-2.28))
+    d=dict(COUCHE); d.update(b=10,by=-76,br=-46,sp=(-14,-12,-10,-8),sy=(33,35,36,34),sr=(6,6,6,5),cou=(-43,-26),couy=(24,28),teteW=(-18,146,20),bp=(-.35,.05,-2.36))
     c=lambda x,y,z: (x,y,z)
-    d.update(avL=c(1.02,-.92,.20),avR=c(.52,-1.34,.15),mainL=(.20,.33,-.05),mainR=(.35,.15,-.02),doigtL=(.10,.32,-.03),doigtR=(.26,.20,-.02),mpoleL=(0,0,1),mpoleR=(0,0,1),coudeL=(-.4,-1,-.4),coudeR=(-.7,-1,-.7),omoL=(-6,0),omoR=(-2,0))
-    d.update(jarL=c(1.05,.98,.34),jarR=c(.80,1.30,.17),piedL=c(1.80,.45,.20),piedR=c(1.62,.80,.15),genouL=(-.2,-1,.5),genouR=(-.2,-1,-.1),orteilL=(.36,-.25,-.05),orteilR=(.40,-.18,-.05),tpoleL=(-.3,.05,-1),tpoleR=(-.3,.05,-1))
-    d["qW"]=((.40,.75,-.62),(.90,.35,-.48),(1,-.05,-.22),(.85,-.55,-.04),(.40,-.92,0),(-.05,-1,0),(-.55,-.83,.06)); return d
+    d.update(avL=c(.64,-.56,.21),avR=c(.30,-.84,.15),mainL=(.20,.32,-.05),mainR=(.33,.20,-.02),doigtL=(.08,.33,-.03),doigtR=(.24,.23,-.02),mpoleL=(0,0,1),mpoleR=(0,0,1),coudeL=(-.8,.5,.1),coudeR=(-.5,.5,-.9),omoL=(-6,0),omoR=(-2,0))
+    d.update(jarL=c(.98,1.20,.32),jarR=c(.72,1.34,.17),piedL=c(1.16,.36,.21),piedR=c(.96,.46,.15),genouL=(-.2,-1,.5),genouR=(-.2,-1,-.1),orteilL=(-.05,-.44,-.05),orteilR=(.0,-.44,-.05),tpoleL=(-.3,.05,-1),tpoleR=(-.3,.05,-1))
+    d["qW"]=((.62,.40,-.70),(.90,.06,-.62),(.86,-.46,-.30),(.42,-.91,-.06),(.04,-1,-.02),(-.26,-.97,0),(-.66,-.75,.03)); return d
 # le nez au sol : l'avant du corps descend, le cou reste dans la ligne du dos, la tête à peine plus basse
 RENIFLE=cote(dict(MARCHE,bp=(0,-.02,-.30),b=-6,sp=(-3,-4,-4,-2),cou=(-40,-26),teteW=(-48,0,0),q=(-6,0,4,4,2,-4,-8)),av=(.27,-2.02,.52),omo=(3,0))
 # il mange, il boit : ramassé devant le bol, les pattes avant d'aplomb sous les épaules, les pieds juste derrière, le dos rond, le cou allongé dans sa ligne (relevé sur de vrais chats)

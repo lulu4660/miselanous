@@ -2,10 +2,21 @@ extends Node
 ## Test automatique de tout ce qui pèse, tombe, roule et s'envole : son corps quand on le porte ou
 ## quand il se rate, le carton, le gobelet, le miroir, les bulles, l'herbe, le carnet et l'album.
 ## godot --headless --fixed-fps 60 --path . res://essais/test_folies.tscn -- chutes
-## parties : plis porte lache chutes folie jouets carton gobelet souvenirs
+## parties : plis porte lache chutes folie jouets carton gobelet souvenirs souris balle partout
 
 const PARTIES := [
-	"plis", "porte", "lache", "chutes", "folie", "jouets", "carton", "gobelet", "souvenirs"
+	"plis",
+	"porte",
+	"lache",
+	"chutes",
+	"folie",
+	"jouets",
+	"carton",
+	"gobelet",
+	"souvenirs",
+	"souris",
+	"balle",
+	"partout",
 ]
 const DT := 1.0 / 60
 ## Au-delà, on verrait une patte se décoller (mm), ou se plier à l'envers (degrés).
@@ -20,6 +31,9 @@ var _doigt := Vector2(0.5, 0.5)
 var _pose := false
 var _ecart := 0.0
 var _tordu := 0.0
+var _force := 0  ## depuis combien d'images ses articulations forcent, et le pire
+var _force_max := 0
+var _penche := 0.0  ## de combien son corps s'écarte de la position où on le tient
 var _sous := 0.0
 var _vite := 0.0
 var _pese := 0  ## combien d'images la physique a tenu son corps
@@ -87,20 +101,40 @@ func _pas() -> void:
 	salon.gobelet._process(DT)
 	salon.carton._process(DT)
 	chat._process(DT)
-	chat.vivant._process_modification_with_delta(DT)  # sa tête et ses yeux
+	_tete()
 	var tout_juste := not chat.allure.pantin.actif
 	salon._process(DT)  # le doigt peut le prendre à cet instant : il pèsera à l'image suivante
 	var p := chat.allure.pantin
 	if not p.actif or tout_juste:
 		return
+	var ecart := 0.0
+	var tordu := 0.0
 	for i in range(1, Pantin.N):
 		var q := p._porte[i]
-		_ecart = maxf(_ecart, (p._de(i, p._bas[i]) - p._de(q, p._haut[i])).length() * 1000.0)
-		_tordu = maxf(_tordu, _depasse(p, i, p.tour[q].inverse() * p.tour[i]))
+		ecart = maxf(ecart, (p._de(i, p._bas[i]) - p._de(q, p._haut[i])).length() * 1000.0)
+		tordu = maxf(tordu, _depasse(p, i, p.tour[q].inverse() * p.tour[i]))
+	_ecart = maxf(_ecart, ecart)
+	_tordu = maxf(_tordu, tordu)
+	_force = _force + 1 if ecart > 0.5 * ECART or tordu > 0.7 * TORDU else 0
+	_force_max = maxi(_force_max, _force)
+	for i: int in [Pantin.BASSIN, Pantin.VENTRE, Pantin.POITRINE]:
+		_penche = maxf(_penche, rad_to_deg(p.tour[i].angle_to(p._droit[i])))
 	_vite = maxf(_vite, p.vitesse().length())
 	_pese += 1
 	for b: String in BOUTS:
 		_sous = minf(_sous, chat._os(b).y)
+
+
+## Sa tête et ses yeux, comme le fait le moteur : ensuite, ses os reprennent leur place.
+func _tete() -> void:
+	var q := chat.squelette
+	var garde: Array[Transform3D] = []
+	for i in q.get_bone_count():
+		garde.append(q.get_bone_pose(i))
+	chat.vivant._process_modification_with_delta(DT)
+	salon.objets._suit_sa_gueule()
+	for i in q.get_bone_count():
+		q.set_bone_pose(i, garde[i])
 
 
 ## De combien de degrés cette articulation plie plus loin que chez un vrai chat.
@@ -234,11 +268,12 @@ func _porte() -> void:
 		)
 		_promene(Vector2(0.5, 0.45), 0.8)
 		_laisse(0.6)
-		var pend := chat._os("dos3").y - chat._os("pied.L").y
-		if not chat.porter.par_le_ventre:
-			_verifie("il pend de tout son long (%.2f m)" % pend, pend > 0.16)
+		var dresse := chat._os("tete").y - chat._os("bassin").y
+		_verifie("il est tenu bien droit (%.2f m)" % dresse, dresse > 0.12)
+		_penche = 0.0
 		for i in 5:
 			_promene(Vector2(0.24 if i % 2 == 0 else 0.76, 0.42), 0.32)
+		_verifie("secoué, il ne se balance pas (%.0f°)" % _penche, _penche < 15.0)
 		_tient_bon("secoué, pris par « %s »" % os)
 		_promene(Vector2(0.5, 0.5), 0.5)
 		_laisse(1.4)
@@ -252,6 +287,52 @@ func _porte() -> void:
 
 func _attend_vrai(vrai: Callable) -> bool:
 	return _attend_que(vrai, 2.0)
+
+
+## Pris n'importe où, même contre un meuble ou un mur, et mené n'importe où par un doigt pressé :
+## les bras ne le tirent jamais à travers un meuble.
+func _partout() -> void:
+	var pris := 0
+	var pire := [0.0, 0.0]
+	_force_max = 0
+	for i in 24:
+		var au_bord := Vector3(randf_range(-2.0, 2.0), 0, randf_range(-1.8, 0.9))
+		var la := chat.lieux.accessible(au_bord)
+		var cap := 0.0
+		for essai in 40:  # il ne se tient jamais le nez dans un meuble
+			cap = randf() * TAU
+			var nez := la + Vector3(sin(cap), 0, cos(cap)) * 0.34
+			if Lieux.air(Vector2(nez.x, nez.z)) > 0.05:
+				break
+		_repart(la)
+		chat.place(la, cap)
+		_laisse(1.2)
+		_touche(_vu(chat._os("bassin" if i % 4 == 3 else "dos3")))
+		_attend_vrai(func() -> bool: return chat.porter.actif)
+		for k in 5:
+			var vers := Vector2(randf_range(0.03, 0.97), randf_range(0.15, 0.9))
+			_promene(vers, randf_range(0.25, 0.9))
+			_laisse(randf_range(0.0, 0.5))
+		pris += int(chat.porter.actif)
+		_touche(_doigt, false)
+		_attend_que(_debout, 3.0)
+		if _ecart > ECART or _tordu > TORDU:
+			print(
+				(
+					"      pris en %s : %.0f mm, %.0f°"
+					% [au_bord.snapped(Vector3.ONE * 0.1), _ecart, _tordu]
+				)
+			)
+		pire = [maxf(pire[0], _ecart), maxf(pire[1], _tordu)]
+	_verifie("on le mène partout (%d fois sur 24)" % pris, pris == 24)
+	# coincé derrière un meuble puis arraché : ça force un instant, jamais plus
+	_verifie(
+		(
+			"son corps tient bon, mené partout (%.0f mm, %.0f°, %.2f s au plus)"
+			% [pire[0], pire[1], _force_max * DT]
+		),
+		pire[0] < 1.6 * ECART and pire[1] < 1.8 * TORDU and _force_max * DT < 0.15
+	)
 
 
 ## Lâché de haut, lancé, ou lâché au-dessus d'un meuble : il se retourne et se reçoit.
@@ -389,8 +470,11 @@ func _jouets() -> void:
 	salon.sort_objet("bulles")
 	var creve := [0]
 	o.bulle_eclatee.connect(func(par_lui: bool) -> void: creve[0] += int(par_lui))
-	_doigt = Vector2(0.8, 0.45)
-	_promene(Vector2(0.70, 0.42), 1.8)
+	_laisse(1.0)  # la vue le rejoint ; puis on souffle à côté de lui, pas sur lui
+	var lui := _vu(chat._os("dos3"))
+	var cote := 0.34 if lui.x < 0.5 else -0.34
+	_doigt = Vector2(lui.x + cote, 0.45)
+	_promene(Vector2(lui.x + cote * 0.8, 0.42), 1.8)
 	_touche(_doigt, false)
 	_laisse(14.0)
 	_verifie("il crève %d bulles" % creve[0], creve[0] >= 1)
@@ -506,6 +590,8 @@ func _souvenirs() -> void:
 	_court_vers(Vector3(0.75, 0, -0.35), "culbute")
 	_attend_que(func() -> bool: return chat.cascade.actif(), 6.0)
 	_attend_que(_debout, 5.0)
+	chat.oublie()  # encore tout fou, il pourrait retomber aussitôt
+	chat._plan.append({fais = "reste", dure = 9.0})
 	_laisse(1.5)
 	_verifie("la chute est dans le carnet", int(salon.partie.betises.get("culbute", 0)) == 1)
 	_verifie("on peut la revoir", salon.betises.revoir > 0.0)
@@ -536,3 +622,59 @@ func _souvenirs() -> void:
 	var p := Partie.new()
 	p.charge()
 	_verifie("les bêtises sont dans la sauvegarde", int(p.betises.get("culbute", 0)) == 1)
+
+
+# ---------------------------------------------------------------- longtemps
+
+
+func _souris() -> void:
+	await _joue_longtemps("souris")
+
+
+func _balle() -> void:
+	await _joue_longtemps("balle")
+
+
+## Trois minutes de jeu, le doigt qui va et vient, s'arrête, lâche et reprend : il court, bondit, se
+## roule sur le dos avec sa proie... et n'est jamais en l'air plus longtemps qu'un saut.
+func _joue_longtemps(quoi: String) -> void:
+	chat.oublie()
+	salon.objets.sort(quoi)
+	var but := Vector2(0.5, 0.6)
+	var encore := 0.0
+	var vol := 0.0
+	var pire := 0.0
+	var ou := "nulle part"
+	for i in int(180.0 / DT):
+		encore -= DT
+		if encore < 0.0:
+			encore = randf_range(0.4, 3.0)
+			but = Vector2(randf_range(0.15, 0.85), randf_range(0.45, 0.85))
+			var envie := randf()
+			if envie < 0.25 and _pose:
+				_touche(_doigt, false)
+			elif not _pose and envie < 0.75:
+				_touche(but)
+		if _pose:
+			_touche(_doigt.lerp(but, 0.12))
+		_pas()
+		var tenu := chat.porter.actif or chat.allure.porte or chat.etage != Lieux.SOL
+		vol = 0.0 if tenu or _plus_bas() < 0.06 else vol + DT
+		if vol > pire:
+			pire = vol
+			ou = "à %.0f s, %s" % [i * DT, chat.etat]
+	_verifie("il a vraiment joué (%d prises)" % chat.jeu.prises, chat.jeu.prises > 0)
+	_verifie("jamais resté en l'air (%.2f s, %s)" % [pire, ou], pire < 0.8)
+	_pese = maxi(_pese, 11)
+	_tient_bon("après le jeu")
+
+
+## Le point le plus bas de son corps.
+func _plus_bas() -> float:
+	var bas := INF
+	for p: Array in Chat.CONTACTS:
+		var os := chat.squelette.get_bone_global_pose(chat.squelette.find_bone(p[0]))
+		bas = minf(bas, (chat.squelette.global_transform * (os * p[1])).y)
+	for b: String in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
+		bas = minf(bas, chat._os(b).y - 0.012)
+	return bas

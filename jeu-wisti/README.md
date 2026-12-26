@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.25.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.25.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
@@ -11,7 +11,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 - **Sortir** : quatre boutiques, ou la balade.
 - **La balade** : on trace le chemin sur la carte du quartier, puis on le promène soi-même, en harnais et en laisse. Il suit le chemin tout seul ; on glisse le pouce n'importe où, et il va de ce côté, d'autant plus vite qu'on s'écarte ; un toucher l'envoie quelque part, un coup sec vers le bas le rappelle, et on peut le caresser. En route : fontaine, étang, banc, herbe-aux-chats, carton, papillons, oiseaux, feuilles, coin de soleil, et des trésors. Au retour, un carnet raconte la balade. Plus on sort, plus il va loin.
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
-- **Le porter** : garder le doigt posé sur lui, depuis la maison comme de tout près, et même avec un jouet sorti : un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Son corps pèse vraiment : il pend, ballotte quand on bouge, puis se blottit et ronronne si on ne bouge plus ; pris par les hanches, il pend des deux côtés de la main. On le repose sur le tapis, le fauteuil, le buffet ou dans son carton ; lâché ou lancé doucement, il se retourne et retombe sur ses pattes.
+- **Le porter** : garder le doigt posé sur lui, depuis la maison comme de tout près, et même avec un jouet sorti : un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Une main sous la poitrine, puis l'autre sous les fesses : il est tenu bien droit, les pattes ramassées, et ne se balance presque pas même quand on bouge vite ; après un instant de calme, il ronronne. Pris par les hanches, il est vite redressé. On le repose sur le tapis, le fauteuil, le buffet ou dans son carton ; lâché ou lancé doucement, il se retourne et retombe sur ses pattes.
 - **Ses folies** : tout fou, il file à travers la pièce, dérape dans les virages, culbute, rate le buffet, court après sa queue jusqu'à en tomber ; endormi, il peut rouler du fauteuil. Il se relève toujours, l'air de rien. On peut le rattraper au vol, revoir la scène au ralenti, et chaque bêtise a sa vignette dans son carnet.
 - **Le prendre en photo** : le bouton à côté de lui ; les photos vont dans son album, et se copient dans le téléphone si on le veut.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
@@ -100,6 +100,7 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 - Le dos et les pattes suivent les planches de Muybridge (*Animal Locomotion*, 1887, domaine public).
 - Quand il relève la tête, une forme de peau (« nuque ») tend sa nuque en courbe jusqu'aux épaules.
 - Au sol, un poignet ne se casse jamais vers l'arrière : `corps.gd` avance l'avant-bras plutôt que de plier la main à l'envers.
+- Pour dormir en boule, il se ferme en rond comme les vrais chats vus de dessus : la tête contre la cuisse, les pattes sous le menton, la queue jusqu'au nez ; sur le fauteuil, il se cale au creux de l'assise.
 - Quand il roule ou se couche, un coude ou un genou ne passe pas sous le sol : la patte s'étire, le coude change de côté, et la main tourne avec lui.
 - Il ne traverse ni mur ni meuble : la tête, les épaules et la croupe gardent chacune leur distance.
 - Assis ou debout, chaque patte avant est une colonne droite de l'épaule au pied ; il ne s'assoit jamais deux fois tout à fait pareil.
@@ -113,7 +114,7 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 Porté, ou quand il tombe, ce n'est plus lui qui décide : `pantin.gd` calcule son poids.
 
 - Dix-sept morceaux, chacun avec sa masse, tenus par des articulations qui butent où celles d'un vrai chat s'arrêtent ; sept anneaux de plus pour la queue.
-- Ses muscles tirent vers une posture, plus ou moins fort : mou quand il dort, ferme quand il se reçoit.
+- Ses muscles tirent vers une posture, plus ou moins fort : mou quand il dort, ferme quand il se reçoit, ferme aussi dans les bras.
 - En l'air, il se retourne ventre en bas comme un vrai chat, tend les pattes, puis plie tout en touchant le sol.
 - Ses pattes sont dessinées exactement là où le calcul les pose ; l'omoplate glisse un peu, comme chez le chat.
 

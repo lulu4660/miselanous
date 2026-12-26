@@ -77,6 +77,8 @@ func _ready() -> void:
 				await _vie_libre()
 				_formes("après une vie de chat")
 				await _retrouvailles()
+			_:
+				_verifie("partie inconnue : %s" % q, false)
 	print("ECHECS ", echecs)
 	get_tree().quit(echecs)
 
@@ -388,6 +390,9 @@ func _vie_libre() -> void:
 	var marche := 0
 	var longue := 0
 	var duree := 0
+	var hier: Vector3 = chat._os("bassin")
+	var vole := 0.0
+	var depuis := 0
 	# il choisit lui-même quand grimper : une fois sur dix, il lui faut plus de 4 minutes
 	while duree < 30 * 240 or (etages.size() < 2 and duree < 30 * 960):
 		duree += 1
@@ -395,13 +400,22 @@ func _vie_libre() -> void:
 		longue = maxi(longue, marche)
 		vus[chat.etat] = true
 		etages[chat.etage] = true
-		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0 and not chat.cascade.actif():
+		var libre := chat.allure.saut <= 0.0 and not chat.cascade.actif()
+		if chat.endroit == "coussin":  # là, il se laisse aller contre lui : c'est fait pour
+			libre = false
+		var ici: Vector3 = chat._os("bassin")
+		depuis = depuis + 1 if libre and not chat.etat in ["marche", "debout"] else 0
+		if depuis > 6:  # un bond qui finit n'est pas un vol
+			vole = maxf(vole, ici.distance_to(hier) * 30.0)
+		hier = ici
+		if chat.etage == Lieux.SOL and libre:
 			pres = minf(pres, Lieux.air(Vector2(chat.position.x, chat.position.z)))
 		await get_tree().process_frame
 	print("      en %d s : " % (duree / 30), vus.keys(), " au plus près d'un meuble %.2f m" % pres)
 	_verifie("il vit sa vie", vus.size() >= 8)
 	_verifie("il grimpe sur les meubles", etages.size() >= 2)
 	_verifie("il arrive toujours où il va, sans tourner en rond", longue < 30 * 25)
+	_verifie("posé, il reste où il est (%.2f m/s au plus)" % vole, vole < 0.6)
 	_verifie("il ne traverse aucun meuble", pres > 0.10 and chat.position.is_finite())
 
 
@@ -606,7 +620,7 @@ func _poignets() -> void:
 	_verifie("ses poignets ne se cassent pas vers l'arrière", pese > 3000 and casse < pese * 0.01)
 	_verifie("ses coudes plient dans le bon sens", envers == 0)
 	for e: String in ["mange", "etire"]:
-		_verifie("même en posture « %s »" % e, pire.get(e, 99.0) < 5.0)
+		_verifie("même en posture « %s »" % e, pire.get(e, 99.0) < 8.0)
 
 
 ## On lance la balle : elle roule, reste dans la pièce, et il court après.

@@ -21,6 +21,8 @@ const RONDS: Array[Vector3] = [
 	Vector3(-1.84, -1.38, 0.27),  # grande plante
 	Vector3(-0.52, -1.28, 0.10),  # lanterne
 	Vector3(2.05, -0.86, 0.15),  # lampadaire
+	Vector3(1.90, -0.36, 0.30),  # fauteuil : le coin de son dossier
+	Vector3(1.32, -0.27, 0.24),  # et celui de son accoudoir
 ]
 ## Le fauteuil : centre, direction de l'avant, et hauteur de l'assise tous les 8 cm
 ## (du dossier vers l'avant, puis de gauche à droite).
@@ -45,7 +47,7 @@ const CARTON_HAUT := 0.20
 const ENDROITS := {
 	"fenetre": {ou = Vector3(-0.98, 0, -1.36), cap = 3.0, etage = SOL, vue = Vector2(0.55, 0.20)},
 	"soleil": {ou = Vector3(-0.12, 0, 0.10), cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24)},
-	"coussin":  # contre : là où il se laisse tomber, le dos calé contre le coussin
+	"coussin":  # contre : là où il se laisse tomber, bien calé
 	{
 		ou = Vector3(-0.055, 0, -1.39),
 		contre = Vector3(-0.12, 0, -1.545),
@@ -67,7 +69,13 @@ const ENDROITS := {
 	{ou = Vector3(-1.40, 0, -1.05), cap = -2.21, etage = SOL, vue = Vector2(0.5, 0.18)},
 	"tapis": {ou = Vector3(0.45, 0, 0.38), cap = -0.9, etage = SOL, vue = Vector2(-0.1, 0.20)},
 	"fauteuil":
-	{ou = Vector3(1.440, 0.45, -0.004), cap = -1.003, etage = FAUTEUIL, vue = Vector2(-0.72, 0.36)},
+	{
+		ou = Vector3(1.440, 0.45, -0.004),
+		contre = Vector3(1.469, 0.44, -0.070),
+		cap = -1.003,
+		etage = FAUTEUIL,
+		vue = Vector2(-0.72, 0.36),
+	},
 	"buffet":
 	{ou = Vector3(1.74, 0.557, -1.69), cap = -0.42, etage = BUFFET, vue = Vector2(-0.62, 0.10)},
 	"carton":
@@ -148,7 +156,7 @@ static func dur(p: Vector2) -> float:
 		d = minf(d, p.distance_to(p.clamp(r.position, r.end)))
 	if carton:
 		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
-	for o: Vector3 in [RONDS[0], RONDS[4]]:
+	for o: Vector3 in [RONDS[0], RONDS[4], RONDS[5], RONDS[6]]:
 		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
 	return d
 

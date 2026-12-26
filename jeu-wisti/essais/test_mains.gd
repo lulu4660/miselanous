@@ -41,6 +41,8 @@ func _ready() -> void:
 			await _erreurs()
 		elif q == "lancement":
 			await _lancement()
+		elif not q in PARTIES:
+			_verifie("partie inconnue : %s" % q, false)
 		else:
 			await _prises(q)
 	print("ECHECS ", echecs)
@@ -98,9 +100,16 @@ func _sur_lui() -> Vector2:
 		for j in par:
 			p += (_ici[_os[k * par + j]] * _sommets[k]) * _poids[k * par + j]
 		var d: Vector2 = salon.ui.depuis_piece(salon.camera.unproject_position(p))
-		if image.has_point(d):
+		if image.has_point(d) and not _sur_un_bouton(d):
 			return d
 	return Vector2.INF
+
+
+func _sur_un_bouton(d: Vector2) -> bool:
+	for b: BaseButton in salon.ui.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree() and b.get_global_rect().has_point(d):
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- le doigt

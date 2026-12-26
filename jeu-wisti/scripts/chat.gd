@@ -98,7 +98,7 @@ var _etape := {}
 var _t_etape := 0.0
 var _dernier := ""
 var _cap_couche := 0.0  ## vers où il était tourné avant de se rouler en boule
-var _lieu_couche := Vector3.INF  ## et où, avant de glisser contre le coussin
+var _lieu_couche := Vector3.INF  ## et où, avant de glisser contre un coussin
 var _loin := 0  ## combien de fois de suite il est parti loin de toi
 var _caresse := 0.0
 var _depuis_caresse := 99.0
@@ -201,6 +201,7 @@ func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
 
 ## Change de posture ; fondu négatif : tout de suite.
 func va(nom: String, fondu := -1.0) -> void:
+	var garde := Vector3.INF  # hors d'un somme, il n'a nulle part où revenir
 	if fondu <= 0.0:
 		allure.pose_net(nom, position, rotation.y)
 	elif nom != etat:
@@ -208,19 +209,18 @@ func va(nom: String, fondu := -1.0) -> void:
 			_roule = 1.0
 			_roule_duree = fondu
 		allure.change(nom, fondu)
-		if nom == "rond":  # en boule, il montre son visage plutôt que son dos
+		if nom == "rond" or (nom == "pacha" and endroit == "coussin"):
 			_cap_couche = rotation.y
-			allure.pivote(rotation.y - 1.2)
-		elif nom == "pacha" and endroit == "coussin":  # il se laisse aller contre le coussin
-			_cap_couche = rotation.y
-			_lieu_couche = position
-			allure.pivote(Lieux.ENDROITS.coussin.cap, Lieux.ENDROITS.coussin.contre)
-		elif etat == "rond" and nom == "couche":
-			allure.pivote(_cap_couche)
-		elif etat == "pacha" and nom == "couche" and _lieu_couche.is_finite():
+			garde = position
+			var l: Dictionary = Lieux.ENDROITS.fauteuil if nom == "rond" else Lieux.ENDROITS.coussin
+			if nom == "pacha":  # il se laisse aller contre le coussin
+				allure.pivote(l.cap, l.contre)
+			else:  # en boule, il montre son visage, et se cale au creux du fauteuil
+				var la: Vector3 = l.contre if etage == Lieux.FAUTEUIL else Vector3.INF
+				allure.pivote(rotation.y - 1.2, la)
+		elif nom == "couche" and etat in ["rond", "pacha"] and _lieu_couche.is_finite():
 			allure.pivote(_cap_couche, _lieu_couche)
-		if etat == "pacha":
-			_lieu_couche = Vector3.INF
+		_lieu_couche = garde
 	_fondu = maxf(fondu, 0.0)
 	etat = nom
 

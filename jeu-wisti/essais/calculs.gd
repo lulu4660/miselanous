@@ -8,7 +8,9 @@ const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
 ## Au-delà, une nouveauté a alourdi le jeu : complet.sh le signale.
 ## En « étalons », le temps d'un petit calcul toujours pareil, refait à côté : la machine des essais
 ## va plus ou moins vite d'un moment à l'autre. La 0.24 : 2 à 3 dans la pièce, 6 à 9 en balade.
-const LIMITES := {"balade": 12.0}
+## Le porter, avec tout son corps qui pèse : 3,3 à 5 selon le lancement, pour exactement le même
+## travail (la 0.25.0 comme la 0.25.1).
+const LIMITES := {"balade": 12.0, "porter": 6.0}
 const LIMITE := 4.2
 
 var salon: Node3D

@@ -16,6 +16,8 @@ const DEBOUT := 0.62  ## plus droit que ça, il se reçoit sur ses pattes
 const MOU := {tonus = 1.5, pattes = 1.0, nuque = 2.2}
 const EVEILLE := {tonus = 3.2, pattes = 2.4, nuque = 4.0}
 const FERME := {tonus = 6.0, pattes = 5.5, nuque = 5.0}
+## Et quand il se reçoit : ses pattes amortissent, sa nuque retient sa tête.
+const PRET := {tonus = 9.0, pattes = 9.0, nuque = 12.0}
 
 var chat: Chat
 var phase := RIEN
@@ -213,7 +215,11 @@ func _vole(p: Pantin, dt: float) -> void:
 	var haut := p.milieu().y - _sol
 	a.nom = "debout" if doux or (vit.y < -0.4 and haut < 0.62 and p.droit() > 0.3) else "vol"
 	var eveil := 1.0 if doux else reflexe * smoothstep(0.03, 0.22, _depuis)
-	_muscles(p, FERME if doux else (MOU if reflexe < 0.3 else EVEILLE), 10.0, dt)
+	if a.nom == "debout" and haut < 0.62 and reflexe > 0.5:  # ses pattes l'attendent, sa tête aussi
+		_muscles(p, PRET, 30.0, dt)
+		p.aplomb = 24.0
+	else:
+		_muscles(p, FERME if doux else (MOU if reflexe < 0.3 else EVEILLE), 10.0, dt)
 	p.redresse = lerpf(p.redresse, 18.0 * eveil, 1.0 - exp(-dt * 30.0))
 	p.tourne = 5.0 * eveil
 	if vers.is_finite():
@@ -235,8 +241,11 @@ func _vole(p: Pantin, dt: float) -> void:
 ## Sur ses pattes : elles plient et prennent tout le choc.
 func _se_recoit(p: Pantin, dt: float) -> void:
 	# il finit de basculer sur ses pattes avant, puis tout plie
-	chat.allure.nom = "tapi" if p.droit() > 0.8 else "debout"
-	_muscles(p, FERME, 16.0, dt)
+	var bien := p.droit() > 0.8
+	chat.allure.nom = "tapi" if bien and _t > 0.12 else "debout"
+	_muscles(p, PRET, 30.0, dt)
+	p.aplomb = 24.0
+	p.rappel = lerpf(p.rappel, 26.0 if bien else 0.0, 1.0 - exp(-dt * 60.0))
 	p.redresse = 19.0
 	p.tourne = 3.0
 	var plat := p.vitesse() * Vector3(1, 0, 1)

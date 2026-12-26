@@ -21,6 +21,8 @@ const VENTRE := Vector3(0, 0.235, -0.01)  ## la main qui le tient par le milieu 
 ## Ce que pèse le bras : le temps que met Wisti à rejoindre le doigt (s).
 const BRAS := 0.13
 
+const SOUTIEN := 0.35  ## l'autre main arrive sous ses fesses (s)
+
 var chat: Chat
 var actif := false
 var etage := Lieux.SOL  ## sur quoi il se poserait
@@ -169,11 +171,15 @@ func _pend() -> float:
 	return _long
 
 
-## Le plus haut des meubles qu'il survole en ce moment.
-func _sous_lui() -> float:
+## Le plus haut des meubles qu'il survole, ou qu'il va rencontrer en allant là.
+func _sous_lui(vers: Vector3) -> float:
 	var h := 0.0
 	for d: Vector2 in [Vector2.ZERO, Vector2(0.13, 0), Vector2(-0.13, 0), Vector2(0, -0.13)]:
 		h = maxf(h, Relief.dessus(ici + Vector3(d.x, 0, d.y)))
+	h = maxf(h, Relief.dessus(chat.allure.pantin.lieu[Pantin.BASSIN]))  # ses fesses suivent
+	var va := ((vers - ici) * Vector3(1, 0, 1)).limit_length(0.40)
+	for i in 3:
+		h = maxf(h, Relief.dessus(ici + va * (i + 1) / 3.0))
 	return h
 
 
@@ -253,11 +259,15 @@ func maj(dt: float) -> void:
 		but.x = lerpf(but.x, (dessous().ou as Vector3).x, 0.75)
 	var sol: float = [0.0, 0.50, Lieux.PLATEAU, Lieux.CARTON_HAUT][etage]
 	if etage == Lieux.SOL:  # il passe au-dessus des meubles, pas à travers
-		sol = _sous_lui()
-	but.y = clampf(but.y, sol + _pend() + (0.0 if etage == Lieux.SOL else 0.05), 1.62)
+		sol = _sous_lui(but)
+	but.y = clampf(but.y, sol + _pend() + (0.05 if sol > 0.05 else 0.0), 1.62)
+	# un meuble barre la route : on le soulève d'abord, et on avance à mesure qu'il passe
+	if etage == Lieux.SOL and sol > 0.05:
+		var passe := smoothstep(0.16, 0.05, sol + _pend() - ici.y)
+		but = Vector3(lerpf(ici.x, but.x, passe), but.y, lerpf(ici.z, but.z, passe))
 	if _la.is_finite() and _depose <= 0.0:
 		but = _la
-	elif chat.etat == "blotti" and chat.allure.progres > 0.6 and _vit.length() < 0.1:
+	elif chat.etat == "blotti" and _calme > 1.4 and _vit.length() < 0.1:
 		_la = but
 	var serre := _la.is_finite() and chat.etat == "blotti"
 	tendre = move_toward(tendre, 1.0 if serre else 0.0, dt * (0.6 if serre else 1.6))
@@ -265,7 +275,8 @@ func maj(dt: float) -> void:
 	var k := 2.0 / lerpf(0.30, BRAS, smoothstep(0.0, 0.6, _t))
 	var force := (but - ici) * k * k - _vit * 2.0 * k
 	force = force.limit_length(38.0)
-	_vit = (_vit + force * dt).limit_length(3.2)
+	# on ne l'arrache pas du sol : le geste ne prend sa vitesse qu'une fois son poids dans les mains
+	_vit = (_vit + force * dt).limit_length(lerpf(1.3, 3.2, smoothstep(0.1, 0.6, _t)))
 	ici += _vit * dt
 	ici.y = maxf(ici.y, 0.12)
 	_humeur(dt)
@@ -278,32 +289,33 @@ func maj(dt: float) -> void:
 	a.place = ici - Basis(Vector3.UP, a.cap) * tenu
 
 
-## La main le tient ; tout le reste pend, traîne et se balance avec son poids. Surpris, il se
-## raidit ; en confiance, il se laisse aller.
+## Une main sous la poitrine, l'autre sous les fesses : on tient tout son corps. Il ne reste que son
+## poids, qui le fait traîner un peu derrière le geste, et ses pattes et sa queue qui balancent.
 func _tient(dt: float) -> void:
 	var p := chat.allure.pantin
 	var calin := chat.etat == "blotti"
-	var raide := 1.6 * exp(-_t * 2.2) + 2.6 * _rue
-	var k := 1.0 - exp(-dt * (3.0 if calin else 6.0))
-	p.tonus = lerpf(p.tonus, 5.0 if calin else (0.75 if par_le_ventre else 1.7) + raide, k)
-	p.pattes = lerpf(p.pattes, 4.0 if calin else 0.95 + raide, k)
-	p.nuque = lerpf(p.nuque, 4.5, k)
+	var k := 1.0 - exp(-dt * 7.0)
+	# l'autre main arrive : il ne pend qu'un court instant
+	var sous := smoothstep(0.05, SOUTIEN, _t if _bras.is_empty() else _t_bras)
+	p.tonus = lerpf(p.tonus, 13.0, k)
+	p.pattes = lerpf(p.pattes, 11.0 if calin else 8.0, k)
+	p.nuque = lerpf(p.nuque, 8.0, k)
 	_t_bras += dt
 	# d'un bras à l'autre, il pivote sans se presser
-	var vif := lerpf(0.16, 1.0, smoothstep(0.1, 1.1, _t_bras))
-	p.redresse = vif * lerpf(p.redresse, 11.0 if calin else (17.0 if par_le_ventre else 3.4), k)
-	p.tourne = vif * lerpf(p.tourne, 15.0, k)
-	p.rappel = lerpf(p.rappel, 9.0 if calin else 0.0, k)
-	p.allege = lerpf(p.allege, 0.9 if calin else 0.0, k)
+	var vif := lerpf(0.16, 1.0, smoothstep(0.0, 0.7, _t_bras))
+	p.redresse = vif * lerpf(p.redresse, 17.0 + 48.0 * sous, k)
+	p.tourne = vif * lerpf(p.tourne, 17.0 + 48.0 * sous, k)
+	p.rappel = lerpf(p.rappel, 0.0 if par_le_ventre else 55.0 * sous, k)
+	p.allege = lerpf(p.allege, 0.85 * sous, k)
 	p.aplomb = lerpf(p.aplomb, 14.0, k)
-	p.serre = 11.0
+	p.serre = 13.0
 	_prise.la = ici
 	_prise.force = lerpf(_prise.force, 0.6, k)
 	if not _bras.is_empty():
-		_prise.force = lerpf(0.02, 0.6, smoothstep(0.0, 0.7, _t_bras))
-		_bras.force = lerpf(0.4, 0.0, smoothstep(0.0, 0.5, _t_bras))
-		_bras.la = ici - Vector3(0, 0.22 * smoothstep(0.0, 0.5, _t_bras), 0)
-		if _t_bras > 0.5:
+		_prise.force = lerpf(0.02, 0.6, smoothstep(0.0, 0.5, _t_bras))
+		_bras.force = lerpf(0.4, 0.0, smoothstep(0.0, 0.4, _t_bras))
+		_bras.la = ici - Vector3(0, 0.22 * smoothstep(0.0, 0.4, _t_bras), 0)
+		if _t_bras > 0.4:
 			p.prises.erase(_bras)
 			_bras = {}
 	_long = lerpf(_long, 0.26 if par_le_ventre else _longueur(chat.allure.nom), k)
@@ -323,14 +335,15 @@ func _humeur(dt: float) -> void:
 	if assez and _agite + dt >= 0.0:
 		chat.miaule()
 	if par_le_ventre:
-		if _calme > 0.8 and _t > 1.8:
+		if _t > SOUTIEN:
 			_redresse()
 		return
-	if chat.etat == "pendu" and _calme > 0.95 and not assez and chat.allure.progres >= 1.0:
-		chat.va("blotti", 0.95)
+	if chat.etat == "pendu" and _t > SOUTIEN and _t_bras > 0.4 and not assez:
+		chat.va("blotti", 0.6)
+	elif chat.etat == "blotti" and assez:
+		chat.va("pendu", 0.5)
+	if chat.etat == "blotti" and _calme > 1.2 and _calme - dt <= 1.2:
 		chat.content.emit(chat.visage())
-	elif chat.etat == "blotti" and (assez or va > 1.25):
-		chat.va("pendu", 0.45)
 	if chat.etat == "blotti":
 		chat.plaisir = move_toward(chat.plaisir, 0.75, dt * 0.22)
 		chat.affection = minf(chat.affection + dt * 0.12, 100.0)

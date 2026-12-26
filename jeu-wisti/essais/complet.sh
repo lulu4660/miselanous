@@ -39,7 +39,7 @@ code() {
 }
 jeu() { for q in ${PARTIES:-vie siestes poses ouverture pages caresses appel jeu porter prises pattes}; do echo "$q test_jeu $q"; done | lance; }
 # son corps qui pèse et qui tombe, le carton, le gobelet, le miroir, les bulles, le carnet, l'album
-folies() { for q in ${PARTIES:-plis porte lache chutes folie jouets carton gobelet souvenirs}; do echo "folies_$q test_folies $q 60"; done | lance; }
+folies() { for q in ${PARTIES:-plis porte lache chutes folie jouets carton gobelet souvenirs souris balle partout}; do echo "folies_$q test_folies $q 60"; done | lance; }
 # une vraie main, maladroite, n'importe où sur lui : on le prend, et jamais sans le vouloir
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
