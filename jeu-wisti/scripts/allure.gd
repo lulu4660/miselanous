@@ -351,6 +351,7 @@ const ORTEILS := 0.022
 const APPUIS := [Corps.PAUME, Corps.COTE + Corps.PAUME, Corps.PIED, Corps.COTE + Corps.PIED]
 
 static var _bases := {}
+static var _formes := {}
 
 var corps: Corps
 var articule: Articule  ## ses pattes quand il roule d'une position couchée à l'autre
@@ -374,9 +375,12 @@ var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du m
 
 var gestes := Gestes.new()
 var prise := Prise.new()
+var pantin: Pantin  ## son corps physique : porté, ou quand il tombe
 var vif := 1.0  ## quand il joue, il démarre et freine plus sec
 var atterrit := "tapi"  ## comment il se reçoit : « joue », les pattes plaquées sur sa proie
 var porte := false  ## on le porte : c'est la main qui décide où il est
+var tourne_en_rond := false  ## il court après sa queue
+var libre := false  ## il tombe : la physique décide de tout, la posture n'est qu'une envie
 var _but_f := PackedFloat32Array()
 var _but_v := PackedVector3Array()
 var _ecart_f := PackedFloat32Array()  ## ce qu'il reste de la posture d'avant
@@ -438,6 +442,9 @@ var _porte := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## poids que chaque patt
 var _recul := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])  ## -1 : patte devant, 1 : patte derrière
 var _hanches := Vector4.ZERO  ## bassin : tourne, penche, monte ; et décalage du corps de côté
 var _epaules := Vector4.ZERO
+var _chair_de := PackedFloat32Array()  ## les formes de sa peau, quand la physique lui rend la main
+var _t_chair := 9.0
+var _d_chair := 0.0
 var _queue_monde := PackedVector3Array()  ## bout de chaque anneau de la queue, dans la pièce
 var _colonne := 1.0  ## 1 : pattes avant bien droites vues de face ; 0 pendant un saut
 var _souple := Souple.new()
@@ -453,6 +460,7 @@ var _port_tete := 0.0  ## pressé, il porte la tête basse et en avant ; curieux
 func _init(s: Skeleton3D) -> void:
 	corps = Corps.new(s)
 	articule = Articule.new(s)
+	pantin = Pantin.new(corps)
 	for a: PackedFloat32Array in [f, _but_f, _ecart_f, _elan_f, _sorti_f, _hier_f]:
 		a.resize(Corps.NF)
 	for a: PackedVector3Array in [v, _but_v, _ecart_v, _elan_v, _sorti_v, _hier_v]:
@@ -728,6 +736,10 @@ func ballant() -> Vector3:
 func maj(delta: float) -> void:
 	_dt = maxf(delta, 0.001)
 	temps += delta
+	_t_chair += delta
+	if libre:
+		_tombe_vraiment(delta)
+		return
 	if saut > 0.0:
 		_bondit(delta)
 	elif not porte:
@@ -779,15 +791,58 @@ func maj(delta: float) -> void:
 	_articule()
 	corps.calcule(f, v)
 	articule.note(corps)
-	_queue_monde.resize(7)
-	for i in 7:
-		_queue_monde[i] = place + Basis(Vector3.UP, cap) * corps.bouts[i]
-	_souple.poids(place + Basis(Vector3.UP, cap) * corps.lieu[Corps.MILIEU], cap, delta)
+	if pantin.actif:
+		pantin.avance(corps, place, cap, _dt)
+	else:
+		pantin.note(corps, place, cap, _dt)
+	_suivi(delta)
 	if saut <= 0.0:
 		_tasse = lerpf(_tasse, 0.0, 1.0 - exp(-delta * 3.0))
 		if corps.tension > 0.985 and _etat.count(LIBRE) == 0:
 			_tasse = minf(_tasse + (corps.tension - 0.985) * delta * 6.0, 0.02)
 	corps.applique()
+
+
+## Une posture toute seule, sans sol ni élan : {tour, lieu, bouts, f}.
+func forme(posture: String) -> Dictionary:
+	if not _formes.has(posture):
+		var b := _base(posture)
+		var c := articule.essai()
+		c.calcule(b[0], b[1])
+		_formes[posture] = {
+			tour = c.tour.duplicate(),
+			lieu = c.lieu.duplicate(),
+			bouts = c.bouts.duplicate(),
+			f = b[0]
+		}
+	return _formes[posture]
+
+
+## Plus d'appuis, plus de pas : son corps pèse, et ses muscles tirent vers une posture.
+func _tombe_vraiment(delta: float) -> void:
+	_vie += delta
+	var e := forme(nom)
+	var k := 1.0 - exp(-delta * 9.0)
+	var veut: PackedFloat32Array = e.f
+	for i in Corps.NF:
+		f[i] = lerpf(f[i], veut[i], k)
+	for i in 2:
+		corps.glisse[i] = corps.glisse[i].lerp(Vector3.ZERO, k)
+	corps.tour = (e.tour as Array[Basis]).duplicate()
+	corps.lieu = (e.lieu as PackedVector3Array).duplicate()
+	corps.bouts = (e.bouts as PackedVector3Array).duplicate()
+	pantin.avance(corps, place, cap, _dt)
+	_suivi(delta)
+	corps.applique()
+
+
+## Ce qui se souvient de l'image d'avant : le bout de sa queue, le poids de son ventre.
+func _suivi(delta: float) -> void:
+	var b := Basis(Vector3.UP, cap)
+	_queue_monde.resize(7)
+	for i in 7:
+		_queue_monde[i] = place + b * corps.bouts[i]
+	_souple.poids(place + b * corps.lieu[Corps.MILIEU], cap, delta)
 
 
 ## D'une position couchée à l'autre, ses pattes suivent leurs articulations (voir articule.gd).
@@ -837,7 +892,18 @@ func chair() -> PackedFloat32Array:
 	w[8] = campe * (1.0 - milieu / maxf(debout, 1e-4))
 	w.append(2.0 * milieu)
 	w.append_array(f.slice(Corps.FACONS, Corps.NF))
+	if _t_chair < _d_chair:
+		var k := smoothstep(0.0, 1.0, _t_chair / _d_chair)
+		for i in w.size():
+			w[i] = lerpf(_chair_de[i], w[i], k)
 	return w
+
+
+## Sa posture change d'un coup sous la physique : sa peau, elle, prend l'autre forme en douceur.
+func garde_sa_chair(duree: float) -> void:
+	_chair_de = chair()
+	_d_chair = duree
+	_t_chair = 0.0
 
 
 ## Avance le long du chemin comme un animal : il accélère, tourne en avançant, freine.
@@ -859,7 +925,7 @@ func _avance(delta: float) -> void:
 		veut *= lerpf(1.0, 0.46, smoothstep(0.5, 1.5, absf(ecart)))
 		veut = minf(veut, 2.6 / maxf(absf(ecart) * 4.0, 0.4) + 0.15)
 		# trop près du but pour l'atteindre sans tourner autour : plus doucement, donc plus court
-		if absf(_vire) > 3.4:
+		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
 		if place.y < 0.05 and absf(ecart) > 0.15:
@@ -901,7 +967,7 @@ func _avance(delta: float) -> void:
 	if veut <= 0.0 and vitesse < 0.03:
 		vitesse = 0.0
 		_elan.x = 0.0
-	var max_tour := minf(2.5, 3.2 / maxf(vitesse, 0.5))
+	var max_tour := 7.0 if tourne_en_rond else minf(2.5, 3.2 / maxf(vitesse, 0.5))
 	var vire := clampf(ecart * 4.2, -max_tour, max_tour)
 	var brusque := 10.0 if vitesse < 1.0 else 14.0
 	_elan.y = lerpf(
@@ -1714,42 +1780,16 @@ func saute(vers: Vector3, cap_vers: float, vite := false, sommet := 0.0) -> void
 	change("tapi", _saut.pret * 0.9)
 
 
-## On le lâche : il tombe tout droit, sans s'accroupir, et se reçoit sur ses pattes.
-func tombe(vers: Vector3, cap_vers: float) -> void:
-	var haut := minf(vers.y - place.y, -0.012)
-	var te := 0.05
-	var vol := sqrt(-2.0 * haut / G)
-	_saut = {
-		de = place,
-		vers = vers,
-		cap = cap_vers,
-		pret = 0.0,
-		te = te,
-		vy = 0.0,
-		monte = 0.0,
-		vol = vol,
-		vx = _plat(vers - place) / (te * 0.5 + vol),
-		pente = 30.0,
-		fin = 5.0,
-		haut = haut,
-		vite = false,
-		etape = 0,
-		lache = true,
-	}
-	atterrit = "tapi"
-	saut = 0.0001
-	_chemin.clear()
-	_cap_final = INF
-	_en_marche = false
-	vitesse = 0.0
-	rotation = 0.0
-
-
 ## Arrivé à peu près, il finit de se placer à tout petits pas.
 func s_ajuste(vers: Vector3, cap_vers: float, dt: float) -> void:
 	var d := (vers - place) * Vector3(1, 0, 1)
 	place += d.limit_length(minf(dt * 0.22, d.length() * dt * 5.0))
 	cap += angle_difference(cap, cap_vers) * minf(dt * 3.0, 1.0)
+
+
+## Jusqu'où ses pattes montent pendant ce saut.
+func sommet() -> float:
+	return _saut.monte + _saut.vy * _saut.vy / (2.0 * G) if saut > 0.0 else 0.0
 
 
 ## Vrai dès que ses pattes ont quitté le sol.

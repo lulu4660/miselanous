@@ -1,7 +1,8 @@
 class_name Porter
 extends RefCounted
-## On l'attrape sous les pattes avant et on le porte. Il pend de tout son long, se balance quand on
-## bouge, puis se blottit s'il se sent bien. On le repose par terre, sur le fauteuil ou le buffet.
+## On l'attrape et on le porte. Son corps pèse (voir physique/pantin.gd) : il pend de tout son long,
+## se balance quand on bouge, puis se blottit s'il se sent bien. Pris par les hanches, il pend des
+## deux côtés de la main. On le repose par terre ou sur un meuble, ou on le lâche.
 
 const DELAI := 0.42  ## le doigt reste posé sur lui sans bouger : on l'attrape (s)
 const REPRISE := 1.0  ## après une caresse, la main s'attarde un peu plus avant de le prendre (s)
@@ -14,15 +15,17 @@ const TENU := 28.0
 const LARGE := 60.0  ## de loin il est petit : le doigt a le droit de tomber juste à côté de lui
 const BORD := 36.0  ## au ras de l'écran, c'est la main qui tient le téléphone, pas un doigt
 const POIGNEE := 0.08  ## il est un peu plus haut que ton doigt : on voit son visage
+const PRES := 0.11  ## assez près du meuble pour ouvrir les mains (m)
 const DEVANT := 0.05  ## où l'on se tient avec lui, au milieu du tapis (z)
-const CORDE := 0.34  ## du creux de ses pattes au milieu de ce qui pend (m)
+const VENTRE := Vector3(0, 0.235, -0.01)  ## la main qui le tient par le milieu (debout au repos)
 ## Ce que pèse le bras : le temps que met Wisti à rejoindre le doigt (s).
 const BRAS := 0.13
 
 var chat: Chat
 var actif := false
 var etage := Lieux.SOL  ## sur quoi il se poserait
-var ici := Vector3.ZERO  ## le creux de ses pattes avant, là où on le tient
+var ici := Vector3.ZERO  ## le creux de ses pattes avant (ou son ventre), là où on le tient
+var par_le_ventre := false  ## la main l'a pris par le milieu : il pend des deux côtés
 var tendre := 0.0  ## 1 : blotti contre toi, le doigt ne bouge plus ; la vue s'approche
 var fois := 0  ## combien de fois on l'a porté
 
@@ -34,32 +37,54 @@ var _la := Vector3.INF  ## blotti, il ne bouge plus tant que le doigt reste là
 var _fond := DEVANT
 var _vit_fond := 0.0
 var _vit := Vector3.ZERO
-var _penche := Vector2.ZERO  ## de combien le bas de son corps s'écarte de la verticale
-var _elan := Vector2.ZERO
+var _prise := {}  ## où la main le tient (voir Pantin.tient)
+var _bras := {}  ## la première main, qui le lâche peu à peu quand l'autre l'a redressé
+var _t_bras := 9.0  ## depuis quand
+var _long := 0.72  ## du creux de ses pattes à ses pieds, quand il pend (m)
 var _t := 0.0
 var _calme := 0.0
 var _agite := 0.0  ## avant qu'il en ait assez
 var _rue := 0.0
+var _depose := 0.0  ## le doigt est parti, les bras finissent leur geste (s)
 
 
 func _init(c: Chat) -> void:
 	chat = c
 
 
-## On ne l'attrape pas en plein bond.
+## Il est en l'air, ou il roule encore : la main qui le touche le rattrape aussitôt.
+func rattrape() -> bool:
+	var quand := chat.cascade.phase
+	if actif or quand not in [Cascade.VOL, Cascade.ROULE, Cascade.ACCROCHE]:
+		return false
+	return quand != Cascade.ROULE or chat.allure.pantin.vitesse().length() > 0.45
+
+
+## On ne l'attrape pas en plein bond ; mais s'il tombe, on peut le rattraper.
 func peut() -> bool:
 	return not actif and chat.allure.saut <= 0.0
 
 
-func prend() -> void:
+## Debout, touché plus près des hanches que des épaules : la main passe sous son ventre.
+func sous_le_ventre(point: Vector3) -> bool:
+	if not point.is_finite() or not (chat.etat in Allure.DEBOUTS or chat.cascade.actif()):
+		return false
+	return point.distance_to(chat.croupe()) < 0.8 * point.distance_to(chat._os("dos4"))
+
+
+## ventre : la main l'a pris par le milieu du corps.
+func prend(ventre := false) -> void:
 	var a := chat.allure
+	par_le_ventre = ventre
+	_bras = {}
+	_t_bras = 9.0
 	actif = true
 	fois += 1
 	_t = 0.0
 	_calme = 0.0
 	_agite = randf_range(11.0, 17.0)
+	_depose = 0.0
 	_rue = 0.0
-	_elan = Vector2.ZERO
 	_vit_fond = 0.0
 	_la = Vector3.INF
 	_repos = Vector2.INF
@@ -68,17 +93,61 @@ func prend() -> void:
 	a.stoppe()
 	a.vitesse = 0.0
 	a.queue_haute = 0.0
-	ici = _creux()
-	_vit = Vector3.ZERO
+	var p := a.pantin
+	var vole := chat.cascade.actif()
+	if vole:  # rattrapé au vol
+		chat.cascade.arrete()
+		chat.etat = "tapi"
+		a.pose_net("tapi", a.place, a.cap)
+	elif not p.actif:
+		p.part(a.corps, a.place, a.cap)
+	p.prises.clear()
+	p.affole = 0.0
+	p.tonus = 5.0
+	p.pattes = 4.0
+	p.nuque = 4.0
+	if ventre:
+		ici = p.ou(Pantin.VENTRE, VENTRE)
+		_prise = p.tient(Pantin.VENTRE, VENTRE, ici, 0.35)
+		_long = 0.26
+	else:
+		ici = p.ou(Pantin.POITRINE, _creux())
+		_prise = p.tient(Pantin.POITRINE, _creux(), ici, 0.35)
+		_long = _longueur("pendu")
+	_vit = p.vitesse().limit_length(2.0) if vole else Vector3.ZERO
 	_fond = ici.z
 	etage = chat.etage
 	chat.endroit = ""
-	chat.va("pendu", 0.62)
 	chat._roule = 0.0
 	a.porte = true
+	if ventre:
+		chat.etat = "pendu"
+		a.nom = "vol"
+		a.libre = true
+	else:
+		chat.va("pendu", 0.62)
 	chat.excitation = maxf(chat.excitation, 0.65)
 	if randf() < 0.7:
 		chat.miaule(randf() < 0.4)
+
+
+## Le creux de ses pattes avant, au repos.
+func _creux() -> Vector3:
+	var c := chat.allure.corps
+	return (c.repos(17) + c.repos(27)) * 0.5
+
+
+## Pris par le ventre, il se calme : l'autre bras passe sous ses pattes avant et le redresse.
+func _redresse() -> void:
+	var a := chat.allure
+	par_le_ventre = false
+	_bras = _prise
+	_prise = a.pantin.tient(Pantin.POITRINE, _creux(), a.pantin.ou(Pantin.POITRINE, _creux()), 0.02)
+	_t_bras = 0.0
+	a.garde_sa_chair(0.6)
+	a.libre = false
+	chat.etat = "pendu"
+	a.pose_net("pendu", a.place, a.cap)
 
 
 ## Le doigt, et le rayon qui passe dessous.
@@ -88,25 +157,24 @@ func suit(doigt: Vector2, origine: Vector3, dir: Vector3) -> void:
 	_dir = dir
 
 
-## Le creux de ses pattes avant, dans la pièce.
-func _creux() -> Vector3:
-	return chat.allure.place + Basis(Vector3.UP, chat.allure.cap) * _aisselles()
+## Du creux de ses pattes avant au bas de ses coussinets, dans une de ses postures.
+func _longueur(posture: String) -> float:
+	var f := chat.allure.forme(posture)
+	var l: PackedVector3Array = f.lieu
+	return (l[17].y + l[27].y) * 0.5 - minf(minf(l[20].y, l[30].y), minf(l[24].y, l[34].y)) + 0.025
 
 
-func _aisselles() -> Vector3:
-	var l := chat.allure.corps.lieu
-	return (l[17] + l[27]) * 0.5
-
-
-## Du creux de ses pattes au plus bas de ses coussinets, penché comme il est.
+## La hauteur qu'il lui faut sous la main pour ne pas traîner par terre.
 func _pend() -> float:
-	var v := chat.allure.v
-	var bas := 0.0
-	var creux := _aisselles()
-	for p: int in Allure.APPUIS:
-		var d := v[p] - creux
-		bas = maxf(bas, -d.y * cos(_penche.length()))
-	return bas + 0.038
+	return _long
+
+
+## Le plus haut des meubles qu'il survole en ce moment.
+func _sous_lui() -> float:
+	var h := 0.0
+	for d: Vector2 in [Vector2.ZERO, Vector2(0.13, 0), Vector2(-0.13, 0), Vector2(0, -0.13)]:
+		h = maxf(h, Relief.dessus(ici + Vector3(d.x, 0, d.y)))
+	return h
 
 
 ## Où passe le doigt à cette profondeur.
@@ -117,7 +185,7 @@ func _a(z: float) -> Vector3:
 ## Au-dessus d'un meuble, on s'en approche ; sinon on reste sur le tapis, devant les meubles.
 func _choisit() -> float:
 	var f := _a(-0.02)
-	var garde: float = [0.0, 0.08, -0.16][etage]
+	var garde: float = [0.0, 0.08, -0.16, 0.0][etage]
 	if f.x > 1.12 - garde and f.y > 0.64 - garde and f.y < 1.02 + garde * 0.6:
 		etage = Lieux.FAUTEUIL
 		return -0.02
@@ -126,6 +194,12 @@ func _choisit() -> float:
 	if b.x > 0.62 - garde and b.y > 0.98 - garde:
 		etage = Lieux.BUFFET
 		return -1.66
+	if Lieux.carton:
+		var c := _a(Lieux.BOITE.get_center().y)
+		garde = 0.05 if etage == Lieux.CARTON else 0.0
+		if absf(c.x - Lieux.BOITE.get_center().x) < 0.19 + garde and c.y < 0.62 + garde:
+			etage = Lieux.CARTON
+			return Lieux.BOITE.get_center().y
 	etage = Lieux.SOL
 	var z := DEVANT
 	# plus bas que ses pieds : on le pose plus près de toi
@@ -140,7 +214,7 @@ func _choisit() -> float:
 ## Là où il se poserait si on le lâchait : {ou, cap}.
 func dessous() -> Dictionary:
 	if etage != Lieux.SOL:
-		var e: Dictionary = Lieux.ENDROITS["fauteuil" if etage == Lieux.FAUTEUIL else "buffet"]
+		var e: Dictionary = Lieux.ENDROITS[Envies.OU[etage]]
 		return {ou = e.ou, cap = e.cap}
 	var p := chat.allure.place
 	return {ou = chat.lieux.accessible(Vector3(p.x, 0, p.z)), cap = chat.allure.cap}
@@ -151,8 +225,8 @@ func hauteur() -> float:
 
 
 func maj(dt: float) -> void:
+	Relief.en_main = actif
 	if not actif:
-		_retombe(dt)
 		return
 	if not _repos.is_finite() or _doigt.distance_to(_repos) > TENU * 1.6:
 		_repos = _doigt
@@ -160,17 +234,28 @@ func maj(dt: float) -> void:
 		_calme = minf(_calme, 0.5)
 	var a := chat.allure
 	_t += dt
-	var z := _choisit() if not _la.is_finite() else _fond
-	var w := 2.0 / 0.34
+	var z := _fond
+	if _depose > 0.0:
+		z = (dessous().ou as Vector3).z
+	elif not _la.is_finite():
+		z = _choisit()
+	if _depose > 0.0:
+		_depose -= dt
+		if _depose <= 0.0 or (_loin() < PRES and _vit.length() < 0.7):
+			_ouvre_les_mains()
+			return
+	var w := 2.0 / (0.34 if _depose <= 0.0 else 0.20)
 	_vit_fond += ((z - _fond) * w * w - 2.0 * w * _vit_fond) * dt
 	_fond += _vit_fond * dt
 	var but := _a(_fond) + Vector3(0, POIGNEE, 0)
 	but.x = clampf(but.x, -2.05, 2.05)
 	if etage != Lieux.SOL:  # il glisse tout seul au-dessus du coussin, ou du plateau
 		but.x = lerpf(but.x, (dessous().ou as Vector3).x, 0.75)
-	var sol: float = [0.0, 0.50, Lieux.PLATEAU][etage]
+	var sol: float = [0.0, 0.50, Lieux.PLATEAU, Lieux.CARTON_HAUT][etage]
+	if etage == Lieux.SOL:  # il passe au-dessus des meubles, pas à travers
+		sol = _sous_lui()
 	but.y = clampf(but.y, sol + _pend() + (0.0 if etage == Lieux.SOL else 0.05), 1.62)
-	if _la.is_finite():
+	if _la.is_finite() and _depose <= 0.0:
 		but = _la
 	elif chat.etat == "blotti" and chat.allure.progres > 0.6 and _vit.length() < 0.1:
 		_la = but
@@ -182,37 +267,46 @@ func maj(dt: float) -> void:
 	force = force.limit_length(38.0)
 	_vit = (_vit + force * dt).limit_length(3.2)
 	ici += _vit * dt
-	ici.y = maxf(ici.y, _pend())
-	_balance(force, dt)
+	ici.y = maxf(ici.y, 0.12)
 	_humeur(dt)
+	_tient(dt)
 	var vers := chat._vers_camera(ici) + 0.10 * sin(_t * 0.9)
+	if par_le_ventre:  # de trois quarts : on voit pendre ses deux bouts
+		vers -= 0.75
 	a.cap = lerp_angle(a.cap, vers, 1.0 - exp(-dt * 4.5))
-	a.place = ici - Basis(Vector3.UP, a.cap) * _aisselles()
+	var tenu := Vector3(0, 0.24, 0) if par_le_ventre else a.pantin.aisselles
+	a.place = ici - Basis(Vector3.UP, a.cap) * tenu
 
 
-## Un pendule : le bas de son corps traîne, dépasse, et revient.
-func _balance(force: Vector3, dt: float) -> void:
-	var g := 9.81 / CORDE
-	var pousse := Vector2(force.x, force.z).limit_length(14.0) / CORDE
-	_elan += (-_penche * g - _elan * 3.4 - pousse) * dt
-	_penche = (_penche + _elan * dt).limit_length(0.62)
-	var local := Basis(Vector3.UP, -chat.allure.cap) * Vector3(_penche.x, 0, _penche.y)
-	var p := chat.allure.prise
-	var monte := clampf(-force.y * 0.0016, -0.02, 0.02)
-	var veut := local * 0.085 + Vector3(0, monte, 0)
-	p.balance = p.balance.lerp(veut, 1.0 - exp(-dt * 11.0))
-
-
-## Après l'image de son corps : tout penche autour de la main qui le tient.
-func incline() -> void:
-	if _penche.length_squared() < 1e-7:
-		if chat.modele.basis != Basis.IDENTITY:
-			chat.modele.transform = Transform3D.IDENTITY
-		return
-	var vers := Basis(Vector3.UP, -chat.allure.cap) * Vector3(_penche.x, 0, _penche.y)
-	var b := Basis(Vector3.DOWN.cross(vers).normalized(), atan(vers.length()))
-	var autour := _aisselles()
-	chat.modele.transform = Transform3D(b, autour - b * autour)
+## La main le tient ; tout le reste pend, traîne et se balance avec son poids. Surpris, il se
+## raidit ; en confiance, il se laisse aller.
+func _tient(dt: float) -> void:
+	var p := chat.allure.pantin
+	var calin := chat.etat == "blotti"
+	var raide := 1.6 * exp(-_t * 2.2) + 2.6 * _rue
+	var k := 1.0 - exp(-dt * (3.0 if calin else 6.0))
+	p.tonus = lerpf(p.tonus, 5.0 if calin else (0.75 if par_le_ventre else 1.7) + raide, k)
+	p.pattes = lerpf(p.pattes, 4.0 if calin else 0.95 + raide, k)
+	p.nuque = lerpf(p.nuque, 4.5, k)
+	_t_bras += dt
+	# d'un bras à l'autre, il pivote sans se presser
+	var vif := lerpf(0.16, 1.0, smoothstep(0.1, 1.1, _t_bras))
+	p.redresse = vif * lerpf(p.redresse, 11.0 if calin else (17.0 if par_le_ventre else 3.4), k)
+	p.tourne = vif * lerpf(p.tourne, 15.0, k)
+	p.rappel = lerpf(p.rappel, 9.0 if calin else 0.0, k)
+	p.allege = lerpf(p.allege, 0.9 if calin else 0.0, k)
+	p.aplomb = lerpf(p.aplomb, 14.0, k)
+	p.serre = 11.0
+	_prise.la = ici
+	_prise.force = lerpf(_prise.force, 0.6, k)
+	if not _bras.is_empty():
+		_prise.force = lerpf(0.02, 0.6, smoothstep(0.0, 0.7, _t_bras))
+		_bras.force = lerpf(0.4, 0.0, smoothstep(0.0, 0.5, _t_bras))
+		_bras.la = ici - Vector3(0, 0.22 * smoothstep(0.0, 0.5, _t_bras), 0)
+		if _t_bras > 0.5:
+			p.prises.erase(_bras)
+			_bras = {}
+	_long = lerpf(_long, 0.26 if par_le_ventre else _longueur(chat.allure.nom), k)
 
 
 ## D'abord surpris, puis il se blottit et ronronne ; au bout d'un moment, il gigote pour descendre.
@@ -228,6 +322,10 @@ func _humeur(dt: float) -> void:
 	chat.allure.prise.gigote = _rue
 	if assez and _agite + dt >= 0.0:
 		chat.miaule()
+	if par_le_ventre:
+		if _calme > 0.8 and _t > 1.8:
+			_redresse()
+		return
 	if chat.etat == "pendu" and _calme > 0.95 and not assez and chat.allure.progres >= 1.0:
 		chat.va("blotti", 0.95)
 		chat.content.emit(chat.visage())
@@ -238,38 +336,46 @@ func _humeur(dt: float) -> void:
 		chat.affection = minf(chat.affection + dt * 0.12, 100.0)
 
 
-## On ouvre les mains : il retrouve ses pattes, ou il retombe dessus.
+## On ouvre les mains : il retrouve ses pattes, ou il retombe dessus. S'il est encore loin du
+## meuble que montre l'anneau, les bras finissent d'abord leur geste.
 func pose() -> void:
 	if not actif:
 		return
+	if etage != Lieux.SOL and _loin() > PRES and _depose <= 0.0:
+		_depose = 0.9
+		return
+	_ouvre_les_mains()
+
+
+## Il lui reste ça à parcourir jusqu'au meuble où on le pose, à plat (m).
+func _loin() -> float:
+	var ou: Vector3 = dessous().ou
+	return Vector2(ou.x - ici.x, ou.z - ici.z).length()
+
+
+func _ouvre_les_mains() -> void:
+	_depose = 0.0
 	var a := chat.allure
 	var sur := dessous()
 	var haut := hauteur()
+	var elan := Vector2(_vit.x, _vit.z).length()
 	actif = false
 	tendre = 0.0
-	a.porte = false
 	a.prise.gigote = 0.0
-	chat.endroit = {Lieux.FAUTEUIL: "fauteuil", Lieux.BUFFET: "buffet"}.get(etage, "")
 	chat.etage = etage
 	chat.oublie()
 	var loin: Vector3 = (sur.ou - a.place) * Vector3(1, 0, 1)
-	if haut < 0.10 and loin.length() < 0.06:
-		chat.va("debout", 0.62)
+	if haut < 0.10 and loin.length() < 0.12 and elan < 0.6 and not par_le_ventre:
+		chat.cascade.repose(sur.ou, a.cap)
 	else:
-		chat.tombe(sur.ou, sur.cap)
+		chat.cascade.part("lance" if elan > 0.9 else "lache")
+		chat.cascade.doux = elan < 0.9
+		if elan < 0.9 or etage != Lieux.SOL:
+			chat.cascade.vers = sur.ou
+	chat.endroit = Envies.OU.get(etage, "")
 	var suite: Array[Dictionary] = [{fais = "reste", dure = randf_range(0.7, 1.4)}]
 	if etage != Lieux.SOL:
 		suite.append(Envies.pose("assis", 0.9, randf_range(5.0, 9.0)))
 	elif randf() < 0.45:
 		suite.append({fais = "reste", dure = 0.9, ebroue = true})
-	chat._plan = suite
-
-
-## Lâché, il finit de se balancer en un clin d'œil.
-func _retombe(dt: float) -> void:
-	if _penche != Vector2.ZERO:
-		_penche = _penche.move_toward(Vector2.ZERO, dt * 3.2)
-		_elan = Vector2.ZERO
-	var p := chat.allure.prise
-	if p.balance != Vector3.ZERO:
-		p.balance = p.balance.move_toward(Vector3.ZERO, dt * 0.35)
+	chat.cascade.suite = suite

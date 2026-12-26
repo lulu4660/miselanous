@@ -3,8 +3,9 @@ extends Node3D
 ## L'objet qu'on a sorti : le plumeau, la balle, la souris, un bol, la boîte à musique ou la brosse.
 
 signal vide(nom: String)  ## le bol est fini
+signal bulle_eclatee(par_lui: bool)
 
-const JOUETS := ["plumeau", "balle", "souris"]
+const JOUETS := ["plumeau", "balle", "souris", "reflet", "bulles"]
 const POSTE := Vector3(0.20, 0, 0.34)  ## où l'on pose les bols
 const CAP_REPAS := 0.95  ## il mange de trois quarts : on voit son museau
 const BALLE := 0.026  ## son rayon : une balle souple, qu'il peut porter dans sa gueule
@@ -39,6 +40,9 @@ var _interet := 0.0  ## combien de temps ce jouet l'amuse encore
 var _t_regain := 0.0  ## quand il s'en est lassé : l'envie lui revient plus tard
 var _pattes_avant := PackedVector3Array()  ## où étaient ses pattes à l'image d'avant
 var _t_appel := 0.0
+var _reflet: Reflet
+var _brins: MultiMesh  ## l'herbe à chat
+var _bulles: Bulles
 var _colle := 0.0  ## 0 -> 1 : le jouet rejoint sa gueule en douceur
 
 
@@ -75,6 +79,15 @@ func sort(nom: String) -> void:
 			_ombre = Formes.ombre(_objet, 0.11)
 			_pos = Vector3(0.34, 0, 0.42)
 			_but = Vector3(-0.12, 0, 0.33)
+		"reflet":
+			_reflet = Reflet.new()
+			_objet.add_child(_reflet)
+		"bulles":
+			_bulles = Bulles.new()
+			_objet.add_child(_bulles)
+			_bulles.eclate.connect(
+				func(par_lui: bool, _ou: Vector3) -> void: bulle_eclatee.emit(par_lui)
+			)
 		"croquettes", "patee", "eau":
 			var couleur := Color("4a97bd") if nom == "eau" else Color("d8432f")
 			_dedans = Formes.bol(_objet, couleur, nom)
@@ -84,12 +97,19 @@ func sort(nom: String) -> void:
 			_objet.add_child(_dedans)
 			Formes.poisson(_dedans)
 			_sert(nom)
+		"herbe":
+			_brins = Formes.herbe(_objet).multimesh
+			_pos = POSTE
+			niveau = 1.0
+			_t_appel = 0.6
+			partie.ajoute(nom, -1)
 		"musique":
 			_manivelle = Formes.boite_a_musique(_objet)
 			_pos = chat.lieux.accessible(Vector3(0.22, 0, 0.25))
 			_objet.rotation.y = -0.4
 			_joue_la_musique()
-	_objet.position = _pos
+	if _reflet == null and _bulles == null:
+		_objet.position = _pos
 
 
 func range_tout() -> void:
@@ -102,6 +122,9 @@ func range_tout() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_objet = null
+	_reflet = null
+	_brins = null
+	_bulles = null
 	_ombre = null
 	_dedans = null
 	_manivelle = null
@@ -122,8 +145,10 @@ func _joue_la_musique() -> void:
 ## Le doigt se pose ; vrai si c'est pour l'objet.
 func prend(o: Vector3, d: Vector3) -> bool:
 	match sorti:
-		"plumeau":
+		"plumeau", "reflet":
 			_tenu = true
+		"bulles":  # on souffle à côté de lui ; sur lui, c'est une caresse
+			_tenu = chat.touche(o, d).is_empty()
 		"balle":
 			var pres := Geometry3D.get_closest_point_to_segment(_pos, o, o + d * 6.0)
 			_tenu = pres.distance_to(_pos) < 0.10
@@ -139,6 +164,9 @@ func prend(o: Vector3, d: Vector3) -> bool:
 
 
 func suit(o: Vector3, d: Vector3) -> void:
+	if sorti == "reflet":
+		_reflet.vise(o, d)
+		return
 	if sorti == "souris":
 		var s := Lieux.touche(o, d)
 		if not s.is_empty() and s.etage == Lieux.SOL:
@@ -177,10 +205,18 @@ func milieu() -> Vector3:
 			return _pos - Vector3(0, 0.07, 0)
 		"souris":
 			return _pos + Vector3(0, 0.020, 0)
+		"reflet":
+			return _reflet.ou + _reflet.dessus * 0.012
+		"bulles":
+			var ici := _bulles.ou()
+			if ici.is_finite():
+				_pos = ici  # quand elle éclate, il regarde encore là où elle était
 	return _pos
 
 
 func rayon() -> float:
+	if sorti == "bulles":
+		return _bulles.rayon()
 	return {balle = BALLE, souris = 0.019}.get(sorti, 0.008)
 
 
@@ -198,6 +234,10 @@ func va_en(p: Vector3) -> void:
 
 
 func saisit(comment: String) -> void:
+	if insaisissable():
+		if _bulles:
+			_bulles.attrape()
+		return
 	if dans == "":
 		Bruitages.joue("tape", 0.45, 0.9)
 		if sorti == "souris":
@@ -221,8 +261,20 @@ func ne_le_touche_pas() -> void:
 	_t_coup = maxf(_t_coup, 0.12)
 
 
+## Il croit l'avoir, et il n'a rien : la lumière lui passe sur la patte, la bulle éclate.
+func insaisissable() -> bool:
+	return sorti in ["reflet", "bulles"]
+
+
 ## Un coup de patte.
 func pousse(elan: Vector3) -> void:
+	if insaisissable():
+		_interet = maxf(_interet, 8.0)
+		if _bulles:
+			_bulles.attrape()
+		else:
+			Bruitages.joue("tape", 0.4, 1.0)
+		return
 	_t_coup = 0.25
 	_interet = maxf(_interet, 8.0)
 	if _tenu and sorti == "balle":
@@ -264,10 +316,19 @@ func _process(delta: float) -> void:
 			_bouge_balle(d)
 		"souris":
 			_bouge_souris(d)
+		"reflet":
+			_reflet.maj(d, _tenu)
+			var hier := _pos
+			_pos = _reflet.ou
+			_amuse(d, hier.distance_to(_pos) / d)
+		"bulles":
+			_souffle_des_bulles(d)
 		"musique":
 			_manivelle.rotation.x += delta * 2.2
 		"croquettes", "patee", "eau", "friandise":
 			_nourrit(delta)
+		"herbe":
+			_se_roule_dedans(delta)
 
 
 func _bouge_plumeau(d: float) -> void:
@@ -284,6 +345,22 @@ func _bouge_plumeau(d: float) -> void:
 	var droit := Basis(Quaternion(Vector3.UP, (haut + incline).normalized()))
 	_objet.basis = droit * Basis(Vector3.UP, _t * 0.8 if dans == "" else 0.0)
 	_amuse(d, _vit.length())
+
+
+func _souffle_des_bulles(d: float) -> void:
+	if _tenu:
+		var vers := (Vector3(0, 0.25, 0) + chat.position - _but) * Vector3(1, 0.4, 1)
+		_bulles.souffle(_but, vers.normalized(), d)
+	_bulles.maj(d, chat)
+	_amuse(d, 1.0)
+	if not _bulles.ou().is_finite():
+		chat.plumeau = Vector3.INF
+		var loin := _bulles.a_regarder(chat.visage())
+		if loin.is_finite():  # trop haute : il la suit des yeux
+			chat._regard_libre = loin
+			chat._t_regard = 0.5
+			chat._curieux = loin
+			chat._t_curieux = 0.3
 
 
 ## Il joue tant que ça l'amuse ; un jouet immobile finit par l'ennuyer. Plus tard, l'envie revient.
@@ -470,6 +547,48 @@ func _nourrit(delta: float) -> void:
 		partie.repas += 1
 		chat.affection = minf(chat.affection + (1.5 if sorti == "friandise" else 0.8), 100.0)
 		vide.emit(sorti)
+
+
+## Il la sent de loin. Quand il se roule dessus, les brins s'éparpillent.
+func _se_roule_dedans(delta: float) -> void:
+	_t_appel -= delta
+	var y_va := chat._plan.any(func(e: Dictionary) -> bool: return e.has("ratages"))
+	if _t_appel < 0.0 and not y_va and niveau > 0.98 and chat.allure.saut <= 0.0:
+		_t_appel = 6.0
+		if chat._attendu or chat.cascade.actif() or chat.porter.actif:
+			return
+		chat.oublie()
+		if chat.etage != Lieux.SOL:
+			chat._descend()
+		if chat.etat in Chat.PAR_COUCHE:
+			chat._plan.append(Envies.pose("couche", 1.1, 0.2))
+		chat._plan.append_array(Envies.herbe(_pos, CAP_REPAS))
+		return
+	var dessus := chat.position.distance_to(_pos) < 0.5 and chat.etat in ["ventre", "renifle"]
+	if dessus and niveau > 0.0:
+		niveau = maxf(niveau - delta * (0.12 if chat.etat == "ventre" else 0.02), 0.0)
+		_eparpille(delta)
+		if chat.etat == "ventre" and chat.allure.progres >= 1.0:  # il se tortille de bonheur
+			chat.allure.cap += cos(_t * 3.1) * 0.55 * delta
+			chat.allure.prise.pedale = 0.35 + 0.35 * sin(_t * 1.3)
+	else:
+		chat.allure.prise.pedale = 0.0
+	if niveau < 0.98 and not y_va:
+		niveau = 0.0
+		vide.emit(sorti)
+
+
+func _eparpille(delta: float) -> void:
+	for i in 10:
+		var k := randi() % _brins.instance_count
+		var t := _brins.get_instance_transform(k)
+		var plat := Vector3(t.origin.x, 0, t.origin.z)
+		var va := plat.normalized() * randf_range(0.2, 0.9) + Vector3(randf(), 0, randf()) * 0.4
+		if plat.length() < 0.34:
+			t.origin += va * delta * 1.6
+			t.origin.y = maxf(t.origin.y - delta * 0.05, 0.003)
+			t.basis = Basis(Vector3.UP, randf_range(-1.0, 1.0) * delta * 9.0) * t.basis
+			_brins.set_instance_transform(k, t)
 
 
 func _montre_niveau() -> void:

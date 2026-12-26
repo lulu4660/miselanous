@@ -20,7 +20,6 @@ const TETE := [[Vector3(0, -0.004, 0.045), 0.078], [Vector3(0, -0.034, 0.105), 0
 var force := PackedFloat32Array([0.0, 0.0])  ## 0 : la patte fait sa vie, 1 : elle est sur sa cible
 var pedale := 0.0  ## sur le dos : 1, il donne des coups de pattes arrière
 var pli := 26.0  ## les doigts se referment sur ce qu'ils touchent (degrés)
-var balance := Vector3.ZERO  ## porté : ses pattes et sa queue traînent derrière le mouvement (m)
 var gigote := 0.0  ## porté : 1, il en a assez, il remue
 var fretille := 0.0  ## à l'affût, il tortille des fesses
 var resiste := 0.0  ## tu tires sur ce qu'il tient : il s'arc-boute
@@ -105,8 +104,8 @@ func applique(al: Allure, dt: float) -> void:
 		al.f[Corps.TETE + 1] += 5.0 * resiste * sin(_t * 13.0)
 	if pedale > 0.0:
 		_pedale(al)
-	if balance.length_squared() > 1e-8 or gigote > 0.0:
-		_pend(al)
+	if gigote > 0.0:
+		_gigote(al)
 
 
 ## Jusqu'où une patte avant peut aller, comptée depuis l'épaule : pas par-dessus le dos (au pire,
@@ -196,18 +195,16 @@ func _pedale(al: Allure) -> void:
 	al.f[Corps.B] += 3.0 * pedale * rafale * sin(TAU * 4.6 * _t)
 
 
-## Porté : tout ce qui pend traîne un peu derrière la main qui le tient.
-func _pend(al: Allure) -> void:
+## Porté, il en a assez : il pédale et se tortille.
+func _gigote(al: Allure) -> void:
 	for k in 2:
 		var c := Corps.COTE * k
 		var s := 1.0 - 2.0 * k
 		var rue := gigote * sin(_t * 9.5 + PI * k)
-		var bouge := balance + Vector3(0, 0.030 * maxf(rue, 0.0), 0.034 * rue)
+		var bouge := Vector3(0, 0.030 * maxf(rue, 0.0), 0.034 * rue)
 		al.v[c + Corps.JARRET] += bouge * 0.6
 		al.v[c + Corps.PIED] += bouge
-		al.v[c + Corps.PAUME] += balance * 0.22 + Vector3(s * 0.006, 0.014, 0) * gigote * rue
+		al.v[c + Corps.PAUME] += Vector3(s * 0.006, 0.014, 0) * gigote * rue
 	al.f[Corps.SR + 1] += 5.0 * gigote * sin(_t * 4.7)
 	al.f[Corps.SY + 1] += 6.0 * gigote * sin(_t * 4.7 + 0.8)
 	al.f[Corps.BY] += 6.0 * gigote * sin(_t * 4.7 + 1.6)
-	for i in 7:
-		al.v[Corps.QUEUE + i] += balance * (0.8 * i)

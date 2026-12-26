@@ -39,6 +39,10 @@ var partie := Partie.new()
 var ui: Interface
 var objets: Objets
 var bruitages: Bruitages
+var effets: Effets
+var betises: Betises
+var carton: Carton
+var gobelet: Gobelet
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
@@ -65,7 +69,6 @@ var _plafond := 6
 var _cadence := 60.0  ## images par seconde visées
 var _calme := 0.0  ## depuis quand tu ne touches à rien
 var _sieste := false
-var _etincelles: CPUParticles3D
 var _appui := 0.0  ## depuis quand le doigt est posé
 var _patients := {}  ## les doigts posés trop tôt, qui attendent que l'image soit prête
 var _depart := Vector2.ZERO  ## où il s'est posé, sur l'écran
@@ -80,7 +83,6 @@ var _vit_vise := Vector3.ZERO
 var _vit_large := Vector3.ZERO
 var _large := 0.0  ## elle prend un peu de recul quand il se déplace
 var _endroit := ""
-var _marque: MeshInstance3D
 var _parti := 0.0  ## quand tu es sorti du jeu
 
 
@@ -101,14 +103,24 @@ func _ready() -> void:
 	camera.far = 14.0
 	ui.vue.add_child(camera)
 	chat.camera = camera
-	chat.content.connect(_sur_content)
+	chat.content.connect(func(p: Vector3) -> void: effets.brille(p + camera.global_basis.z * 0.05))
 	objets = Objets.new(chat, partie, camera)
 	add_child(objets)
 	bruitages = Bruitages.new(self)
 	add_child(bruitages)
 	add_child(Musique.new(self))
-	_fait_etincelles()
-	_fait_marque()
+	effets = Effets.new()
+	add_child(effets)
+	betises = Betises.new(self)
+	add_child(betises)
+	carton = Carton.new(self)
+	add_child(carton)
+	if partie.carton:
+		carton.deja_la()
+	gobelet = Gobelet.new(chat)
+	add_child(gobelet)
+	gobelet.tombe.connect(betises.note.bind("gobelet"))
+	chat.farce = gobelet.pousse
 	applique()
 	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
 	chat.affection = partie.affection
@@ -201,6 +213,10 @@ func _bonjour(connu: bool) -> void:
 
 ## On sort un objet : on va le lui montrer.
 func sort_objet(nom: String) -> void:
+	if nom == "carton":  # un meuble : on le pose, ou on l'enlève
+		carton.bascule()
+		ui.avec_wisti()
+		return
 	objets.sort(nom)
 	ui.outils.montre_objet(nom)
 	ui.guide.objet(nom)
@@ -216,7 +232,9 @@ func range_objet() -> void:
 ## Tu viens le voir : il lève la tête, et vient à ta rencontre.
 func appelle_toi() -> void:
 	gros_plan(false)
-	if chat._attendu or chat.allure.saut > 0.0 or objets.sorti != "":
+	if chat._attendu or chat.allure.saut > 0.0 or objets.sorti != "" or chat.cascade.actif():
+		return
+	if chat.etage == Lieux.CARTON:  # il est très bien là
 		return
 	var tout_pres := chat.position.distance_to(Vector3(0, 0, 0.3)) < 0.45
 	if chat.etage == Lieux.SOL and (tout_pres or chat.etat in Chat.DORMEUSES):
@@ -297,65 +315,6 @@ func _change_de_finesse(niveau: int) -> void:
 	_t_images = 0.0
 	_images = 0
 	regle_qualite(niveau)
-
-
-# ---------------------------------------------------------------- décor
-
-
-## Le rond qui s'ouvre au sol là où tu l'appelles.
-func _fait_marque() -> void:
-	var anneau := TorusMesh.new()
-	anneau.inner_radius = 0.075
-	anneau.outer_radius = 0.085
-	anneau.rings = 40
-	anneau.ring_segments = 6
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1.0, 0.96, 0.86, 0.85)
-	_marque = MeshInstance3D.new()
-	_marque.mesh = anneau
-	_marque.material_override = m
-	_marque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_marque.visible = false
-	add_child(_marque)
-
-
-func _fait_etincelles() -> void:
-	_etincelles = CPUParticles3D.new()
-	_etincelles.emitting = false
-	_etincelles.one_shot = true
-	_etincelles.amount = 6
-	_etincelles.lifetime = 1.4
-	_etincelles.explosiveness = 0.7
-	_etincelles.direction = Vector3.UP
-	_etincelles.spread = 55.0
-	_etincelles.initial_velocity_min = 0.05
-	_etincelles.initial_velocity_max = 0.13
-	_etincelles.gravity = Vector3(0, 0.03, 0)
-	_etincelles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_etincelles.emission_sphere_radius = 0.04
-	var q := QuadMesh.new()
-	q.size = Vector2(0.018, 0.018)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	var im := Image.create(32, 32, true, Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 32:
-			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
-			im.set_pixel(x, y, Color(1.0, 0.90, 0.66, pow(maxf(0.0, 1.0 - r), 1.6)))
-	im.generate_mipmaps()
-	m.albedo_texture = ImageTexture.create_from_image(im)
-	q.material = m
-	_etincelles.mesh = q
-	var fondu := Gradient.new()
-	fondu.set_color(0, Color(1, 1, 1, 0.9))
-	fondu.set_color(1, Color(1, 1, 1, 0))
-	_etincelles.color_ramp = fondu
-	add_child(_etincelles)
 
 
 # ---------------------------------------------------------------- gestes
@@ -481,7 +440,7 @@ func _leve(p: Vector2) -> void:
 	elif _mode == "porte":
 		chat.porter.pose()
 	if _mode == "porte":
-		_marque.hide()
+		effets.marque.hide()
 	_mode = ""
 	_dernier_point = Vector3.INF
 
@@ -500,7 +459,14 @@ func _debut(p: Vector2) -> void:
 	_immobile = 0.0
 	_elan = Vector2.ZERO
 	_dernier_point = Vector3.INF
+	if chat.ralenti.actif:  # on touche : le film s'arrête
+		chat.ralenti.arrete()
+		return
 	_sur_lui = _est_sur_lui(p)
+	if ui.avec and chat.porter.rattrape() and _est_sur_lui(p, Porter.LARGE):
+		_le_prend()  # il tombait : tu le rattrapes
+		betises.note("rattrape")
+		return
 	if not ui.avec:
 		_mode = "tourne"
 	elif objets.prend(camera.project_ray_origin(p), camera.project_ray_normal(p)):
@@ -542,24 +508,18 @@ func _une_paume(p: Vector2) -> bool:
 
 
 func _appelle(p: Vector2) -> void:
+	if gobelet.par_terre():
+		var la := camera.unproject_position(gobelet.ou())
+		if la.distance_to(p) < 70.0 and not camera.is_position_behind(gobelet.ou()):
+			gobelet.ramasse()
+			return
 	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
 	if ou.is_empty():
 		return
 	chat.appelle(ou.etage, ou.point)
 	ui.guide.fait("appelle")
-	var cible: Vector3 = ou.point
 	if ou.etage == Lieux.SOL:
-		cible = chat.lieux.accessible(ou.point)
-		_marque.position = cible + Vector3(0, 0.012, 0)
-		var t := create_tween()
-		_marque.visible = true
-		_marque.scale = Vector3.ONE * 0.4
-		_marque.transparency = 0.0
-		t.set_parallel().tween_property(_marque, "scale", Vector3.ONE, 0.55).set_ease(
-			Tween.EASE_OUT
-		)
-		t.tween_property(_marque, "transparency", 1.0, 0.55)
-		t.chain().tween_callback(_marque.hide)
+		effets.appelle(chat.lieux.accessible(ou.point))
 
 
 func _process(delta: float) -> void:
@@ -638,7 +598,8 @@ func _le_prend() -> void:
 		if objets.sorti == "plumeau":
 			range_objet()
 	_mode = "porte"
-	chat.porter.prend()
+	var t := chat.touche(camera.project_ray_origin(_ecran), camera.project_ray_normal(_ecran))
+	chat.porter.prend(chat.porter.sous_le_ventre(t.get("point", Vector3.INF)))
 	Bruitages.joue("prend", 0.5, 1.0)
 	_t_vue = 0.0
 	if partie.vibrations:
@@ -707,11 +668,8 @@ func _montre_la_main() -> void:
 
 ## Un anneau, là où il se poserait si tu ouvrais les mains.
 func _montre_ou_il_se_pose() -> void:
-	var haut := chat.porter.hauteur()
-	_marque.visible = haut > 0.08 and chat.porter.tendre < 0.5
-	_marque.position = chat.porter.dessous().ou + Vector3(0, 0.014, 0)
-	_marque.scale = Vector3.ONE * (1.25 + 0.08 * sin(chat._t * 5.0))
-	_marque.transparency = lerpf(0.9, 0.25, smoothstep(0.08, 0.25, haut))
+	var q := chat.porter
+	effets.dessous(q.dessous().ou, q.hauteur(), sin(chat._t * 5.0), q.tendre < 0.5)
 
 
 ## On le porte : la vue recule, et ne tourne que doucement avec la main.
@@ -760,6 +718,9 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
 	if objets.sorti in Objets.JOUETS and objets.sorti != "plumeau":  # le jouet roule devant lui
 		but.y -= 0.07
+	var tombe := gobelet.a_voir()
+	if tombe:
+		but = but.lerp(gobelet.ou(), 0.58)
 	# de loin, on voit un peu plus la pièce et un peu moins le parquet
 	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage
@@ -776,6 +737,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	var veut := maxf(_pour_tout_voir(tete + avant * 0.135, croupe - avant * 0.07) - _recul, 0.0)
 	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
 		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
+	veut = maxf(veut, 0.55 if tombe else 0.0)
 	veut *= 1.0 - pres * float(chat.etat not in Allure.DEBOUTS)
 	veut = clampf(maxf(veut, 0.42 if objets.sorti in Objets.JOUETS else 0.0), 0.0, 1.7)
 	# elle prend du recul sans tarder, et revient sans se presser
@@ -866,12 +828,6 @@ func _voit(oeil: Vector3) -> bool:
 		if Geometry3D.get_closest_point_to_segment(c, oeil, _vise).distance_to(c) < o.w:
 			return false
 	return true
-
-
-func _sur_content(p: Vector3) -> void:
-	if not _etincelles.emitting:
-		_etincelles.position = p + camera.global_basis.z * 0.05
-		_etincelles.restart()
 
 
 ## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.

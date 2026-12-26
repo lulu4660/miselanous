@@ -74,7 +74,11 @@ var endroit := ""  ## l'endroit où il est venu exprès
 var energie := 0.8
 var jeu := Jeu.new(self)  ## comment il joue
 var porter := Porter.new(self)  ## dans tes mains
+var cascade := Cascade.new(self)  ## quand il tombe, glisse ou culbute
+var folie := Folie.new(self)  ## son quart d'heure de folie, et ses ratés
+var ralenti := Ralenti.new(self)  ## sa dernière chute, à revoir
 var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
+var farce := Callable()  ## une bêtise à portée de patte, sur le buffet (Gobelet)
 var main_dessus := false  ## une main posée sur lui : il ne s'élance pas
 
 var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
@@ -235,6 +239,12 @@ func _applique() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if ralenti.actif:
+		ralenti.maj(delta)
+		_applique()
+		_chair()
+		_visage(delta)
+		return
 	_depuis_caresse += delta
 	if _depuis_caresse > 0.25:
 		_caresse = move_toward(_caresse, 0.0, delta * 1.6)
@@ -247,14 +257,16 @@ func _process(delta: float) -> void:
 	joie = move_toward(joie, emu, delta * (0.9 if emu > joie else 0.18))
 	allure.dos_rond = smoothstep(0.0, 1.0, joie)
 	porter.maj(delta)
-	if automatique and not porter.actif:
+	folie.maj(delta)
+	cascade.maj(delta)
+	if automatique and not porter.actif and not cascade.actif():
 		_decide(delta)
 	allure.affut = move_toward(allure.affut, jeu.rampe, delta * 2.2)
 	allure.maj(delta)
+	ralenti.note(delta)
 	_applique()
 	_chair()
 	_au_sol(delta)
-	porter.incline()
 	_parle(delta)
 	_visage(delta)
 	var force := _caresse
@@ -287,7 +299,7 @@ func _au_sol(delta: float) -> void:
 
 ## La forme de la peau suit la posture : ventre qui s'étale, cuisse qui se plie.
 func _chair() -> void:
-	var chair := allure.chair()
+	var chair := ralenti.chair() if ralenti.actif else allure.chair()
 	for i in FORMES.size():
 		var but := snappedf(chair[i], 0.004)
 		if _poids[i] != but:
@@ -351,6 +363,13 @@ func occupe() -> bool:
 	return not _plan.is_empty() or not _etape.is_empty()
 
 
+func _va_sauter() -> bool:
+	return (
+		_plan.any(func(e: Dictionary) -> bool: return e.fais == "saute")
+		or _etape.get("fais", "") == "saute"
+	)
+
+
 func oublie() -> void:
 	_plan.clear()
 	_etape = {}
@@ -368,7 +387,7 @@ func _decide(delta: float) -> void:
 		jeu.arrete()
 	if _joue() and allure.saut <= 0.0:
 		if etage != Lieux.SOL:
-			if not occupe():
+			if not occupe() or (etage == Lieux.CARTON and not _va_sauter()):
 				_descend()
 		else:
 			if _etape.get("fais", "") != "saute":
@@ -436,6 +455,7 @@ func _choisit() -> void:
 		"fauteuil": 0.7 + 2.0 * (1.0 - energie),
 		"buffet": 1.0 * energie,
 		"folie": 1.0 if energie > 0.55 else 0.0,
+		"carton": 2.4 if Lieux.carton and etage != Lieux.CARTON else 0.0,
 		"toilette": 1.6 if etage == Lieux.SOL else 0.0,
 	}
 	envies.erase(_dernier)
@@ -467,14 +487,8 @@ func _entreprend(quoi: String, vitesse: float) -> void:
 		"toilette":
 			_plan.append(Envies.pose("assis", 1.3, 0.8))
 			_plan.append_array(Envies.toilette())
-		"folie":  # le petit quart d'heure de folie
-			for i in randi_range(3, 5):
-				var p := lieux.accessible(
-					Vector3(randf_range(-1.5, 0.9), 0, randf_range(-0.9, 1.0))
-				)
-				_plan.append({fais = "va", vers = p, allure = COURSE if i > 0 else TROT})
-			_plan.append(Envies.pose("tapi", 0.35, 0.9))
-			_plan.append_array(Envies.vers_toi(self, MARCHE))
+		"folie":
+			folie.commence()
 		"toi":
 			_plan.append_array(Envies.vers_toi(self, vitesse))
 		_:
@@ -492,11 +506,13 @@ func _descend() -> void:
 		_plan.append(Envies.pose("couche", 1.0, 0.1))
 	_plan.append({fais = "va", vers = s[0], allure = 0.3, cap = _cap(s[0], s[1])})
 	_plan.append({fais = "saute", vers = s[1], etage = Lieux.SOL})
+	if Lieux.SAUTS[etage].has("sommet"):
+		_plan[-1].merge({sommet = Lieux.SAUTS[etage].sommet, vite = true})
 
 
 ## Tu l'appelles : tu as touché le sol ou un meuble.
 func appelle(ou: int, point: Vector3) -> void:
-	if allure.saut > 0.0 or _joue():
+	if allure.saut > 0.0 or _joue() or cascade.actif():
 		return
 	oublie()
 	energie = maxf(energie, 0.6)
@@ -513,12 +529,12 @@ func appelle(ou: int, point: Vector3) -> void:
 		_plan.append({fais = "va", vers = p, allure = vite, cap = "toi", queue = 1.0})
 		_plan.append(Envies.pose("assis", 1.3, randf_range(7, 11)))
 	else:
-		_plan.append_array(Envies.vers(self, "fauteuil" if ou == Lieux.FAUTEUIL else "buffet", 0.8))
+		_plan.append_array(Envies.vers(self, Envies.OU[ou], 0.8))
 
 
 ## On lui a servi quelque chose. dure : ce qu'il lui faut pour finir ; 0 s'il n'a pas faim.
 func va_manger(ou: Vector3, cap: float, quoi: String, dure: float) -> void:
-	if _joue() or _attendu:
+	if _joue() or _attendu or cascade.actif():
 		return
 	oublie()
 	if etage != Lieux.SOL:
@@ -577,7 +593,7 @@ func _commence() -> void:
 	elif nom in PAR_COUCHE and etat not in ["couche", nom]:
 		_plan.push_front(_etape)
 		_etape = Envies.pose("couche", 1.3, 0.6)
-	elif _etape.fais == "va" and etage != Lieux.SOL and _etape.vers.y < 0.1:
+	elif _etape.fais == "va" and etage != Lieux.SOL and _etape.vers.y < 0.005:
 		# il descend d'abord, si c'est ailleurs
 		var suite := _plan.duplicate()
 		suite.push_front(_etape)
@@ -587,6 +603,8 @@ func _commence() -> void:
 	if _etape.has("emoi"):
 		_emoi = _etape.emoi
 		_t_emoi = _etape.get("dure", 12.0) + 1.0
+	if _etape.has("ratages"):
+		folie.commence(_etape.ratages, _etape.cause)
 	if _etape.has("voix"):
 		miaule(_etape.voix == "douce")
 	if _etape.fais == "pose":
@@ -621,6 +639,10 @@ func _poursuit(delta: float) -> bool:
 			return allure.progres >= 1.0 and _t_etape > _etape.fondu + _etape.dure
 		"tourne", "va":
 			return _chemine(delta)
+		"queue":
+			return folie.chasse_sa_queue(_etape, delta)
+		"farce":
+			return not farce.is_valid() or farce.call(delta)
 		"saute":
 			if not _etape.has("parti"):
 				if main_dessus:
@@ -630,7 +652,10 @@ func _poursuit(delta: float) -> bool:
 				_t_regard = 1.2
 				etat = "saut"
 				endroit = _etape.get("lieu", "")
-				allure.saute(_etape.vers, _cap(position, _etape.vers), _etape.get("vite", false))
+				var cap: float = _etape.get("cap", _cap(position, _etape.vers))
+				allure.saute(_etape.vers, cap, _etape.get("vite", false), _etape.get("sommet", 0.0))
+				if _etape.has("sommet"):  # par-dessus un bord : il s'allonge au lieu de se dresser
+					allure._saut.pente = 26.0
 				return false
 			# en l'air, il change d'étage
 			if allure.saut > 0.0:
@@ -744,13 +769,6 @@ func bondit(vers: Vector3, cap: float, sommet := 0.0) -> void:
 	allure.saute(vers, cap, true, sommet)
 
 
-## Il t'échappe des mains, ou tu le lâches : il retombe sur ses pattes.
-func tombe(vers: Vector3, cap: float) -> void:
-	etat = "saut"
-	_etape = {fais = "saute", vers = vers, etage = etage, parti = true}
-	allure.tombe(vers, cap)
-
-
 # ---------------------------------------------------------------- expression
 
 
@@ -781,6 +799,8 @@ func _visage(delta: float) -> void:
 	if porter.actif:
 		vise = camera.global_position if camera else vise
 		att = 0.85 if etat == "pendu" else 0.7
+	elif etat == "chute":  # il ne regarde rien : il cherche le sol
+		att = 0.0
 	elif etat == "saut" and not _joue():
 		vise = allure.cible_du_saut() + Vector3(0, 0.05, 0)
 		att = 0.55

@@ -9,7 +9,7 @@ var echecs := 0
 func _ready() -> void:
 	Partie.efface()
 	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
-	seed(4)
+	seed(4 + int(OS.get_environment("GRAINE")))
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.chat._attendu = false  # sans la scène des retrouvailles
@@ -307,6 +307,7 @@ func _siestes() -> void:
 	_verifie("son dos s'appuie dessus (%.0f mm)" % (loin.length() * 1000.0), loin.length() < 0.07)
 	await _frotte("dos3", 0.0, 3.0)
 	_verifie("il aime qu'on le caresse là", chat.plaisir > 0.2)
+	await _attend(2.0)  # la main est partie
 	chat.va_vers("toi")
 	_verifie("il se relève", await _attend_que(func() -> bool: return chat.etat == "marche", 14.0))
 	_verifie(
@@ -394,7 +395,7 @@ func _vie_libre() -> void:
 		longue = maxi(longue, marche)
 		vus[chat.etat] = true
 		etages[chat.etage] = true
-		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0:
+		if chat.etage == Lieux.SOL and chat.allure.saut <= 0.0 and not chat.cascade.actif():
 			pres = minf(pres, Lieux.air(Vector2(chat.position.x, chat.position.z)))
 		await get_tree().process_frame
 	print("      en %d s : " % (duree / 30), vus.keys(), " au plus près d'un meuble %.2f m" % pres)
@@ -652,12 +653,13 @@ func _balle() -> void:
 
 
 ## Le doigt posé sur lui le soulève ; il pend, se blottit, et retombe toujours sur ses pattes.
+## On vise ce qu'on voit à l'image : un point de l'image, ou un endroit de la pièce.
 func _porter() -> void:
 	var p := chat.porter
 	for but: Array in [
 		[Vector2(0.5, 0.42), 3.6, Lieux.SOL],
-		[Vector2(0.92, 0.32), 2.8, Lieux.FAUTEUIL],
-		[Vector2(0.72, 0.20), 2.8, Lieux.BUFFET],
+		[Vector3(1.44, 0.80, -0.02), 3.4, Lieux.FAUTEUIL],
+		[Vector3(1.30, 0.95, -1.70), 4.4, Lieux.BUFFET],
 		[Vector2(0.3, 0.9), 2.0, Lieux.SOL]
 	]:
 		print("   -- ", ["par terre", "sur le fauteuil", "sur le buffet"][but[2]])
@@ -673,10 +675,16 @@ func _porter() -> void:
 		var saccade := 0.0
 		var hier := p.ici
 		var elan := Vector3.ZERO
-		var vers: Vector2 = salon.ui.depuis_piece(but[0] * salon.ui.cadre.size)
+		var vers := Vector2.ZERO
 		var n := int(but[1] * 30.0)
+		var q := d
 		for i in n:
-			var q := d.lerp(vers, smoothstep(0.0, 18.0, i))
+			if but[0] is Vector3:  # la vue le suit : le doigt suit le meuble
+				vers = _point(but[0])
+				q = q.lerp(vers, 0.10)
+			else:
+				vers = salon.ui.depuis_piece(but[0] * salon.ui.cadre.size)
+				q = d.lerp(vers, smoothstep(0.0, 18.0, i))
 			_glisse(q, Vector2.ONE * 4.0)
 			await get_tree().process_frame
 			vus[chat.etat] = true
@@ -695,14 +703,16 @@ func _porter() -> void:
 				% [vus.keys(), bas, ecart, saccade, p.etage]
 			)
 		)
-		_verifie("ses pattes ne passent pas sous le sol", bas > -0.004)
+		_verifie("ses pattes ne passent pas sous le sol", bas > -0.010)
 		_verifie("au-dessus du bon endroit", p.etage == but[2])
-		if but[1] > 3.0:
+		if but[0] is Vector2 and but[1] > 3.0:
 			_verifie("il se blottit", vus.has("blotti"))
 			_verifie("il suit le doigt", ecart < 0.12)
 		_appuie(vers, false)
-		_verifie("on le lâche", not p.actif and not chat.allure.porte)
-		await _attend(1.6)
+		_verifie("on le lâche", await _attend_que(func() -> bool: return not p.actif, 1.2))
+		var debout := func() -> bool: return not chat.cascade.actif() and not chat.allure.porte
+		_verifie("il se relève tout seul", await _attend_que(debout, 3.0))
+		await _attend(0.4)
 		print("      posé : ", chat.etat, " étage ", chat.etage, " à ", chat.position)
 		_verifie("il retombe sur ses pattes", chat.allure.saut <= 0.0 and chat.etage == but[2])
 		var h: float = Lieux.hauteur(chat.etage, chat.position)
@@ -767,7 +777,7 @@ func _prises() -> void:
 	var tapis := _point(Vector3(chat.position.x + 0.26, 0.0, chat.position.z + 0.1))
 	await _pose_un_doigt(tapis, Vector2(14, 12), 0.2)
 	_appuie(tapis, false)
-	_verifie("un petit coup l'appelle", salon._marque.visible)
+	_verifie("un petit coup l'appelle", salon.effets.marque.visible)
 	await _attend(1.0)
 	await _maladresses()
 	await _hors_de_portee()

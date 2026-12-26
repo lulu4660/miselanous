@@ -11,6 +11,13 @@ const IDEES := [
 	"Porte-le au-dessus du fauteuil ou du buffet, et lâche-le : il retombe sur ses pattes.",
 	"Sors son plumeau et agite-le doucement : il guette, il bondit, il s'y accroche.",
 	"Lance-lui sa balle : il court après, la fait rouler, et parfois il te la rapporte.",
+	"Pose un carton vide sur le tapis : Affaires, puis Jouets. Il ne résistera pas longtemps.",
+	"Avec le petit miroir, fais courir la lumière, puis change de côté d'un coup !",
+	"L'appareil photo est juste sous moi. Tes photos t'attendent dans Affaires, puis Souvenirs.",
+	"Ses bêtises sont notées dans un carnet : Affaires, puis Souvenirs. Il y en a douze à voir.",
+	"Il vient de tomber ? Touche « revoir » : tu verras sa chute au ralenti.",
+	"S'il tombe, touche-le avant qu'il n'arrive par terre : tu le rattrapes au vol.",
+	"Prends-le par le ventre, ou par les épaules : il ne pend pas de la même façon.",
 	"Emmène-le en balade : Sortir, puis Balade. Tu traces le chemin, et il te suit en laisse.",
 	"Touche son portrait : la vue s'approche tout près de lui.",
 ]

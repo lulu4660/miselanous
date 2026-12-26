@@ -17,6 +17,8 @@ const OBJETS := {
 	plumeau = "Fais danser les plumes avec ton doigt : il va bondir !",
 	balle = "Attrape la balle, puis lance-la d'un coup de doigt.",
 	souris = "Pose ton doigt au sol : la souris file jusque-là.",
+	reflet = "Promène la lumière avec ton doigt : il va lui courir après !",
+	bulles = "Garde ton doigt posé à côté de lui : les bulles s'envolent.",
 	brosse = "Passe la brosse sur son dos, dans le sens du poil.",
 }
 const ATTEND := 1.6  ## tout doit être calme avant de montrer

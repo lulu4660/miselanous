@@ -3,7 +3,7 @@ extends RefCounted
 ## Le salon vu par Wisti : par où passer, où monter, et ce qu'il y a d'intéressant à chaque endroit.
 ## Mesuré sur decor/decor.glb.
 
-enum { SOL, FAUTEUIL, BUFFET }
+enum { SOL, FAUTEUIL, BUFFET, CARTON }
 
 const PAS := 0.05  ## taille d'une case de la carte
 const COIN := Vector2(-2.4, -2.0)
@@ -36,6 +36,9 @@ const ASSISE := [
 	[0.56, 0.52, 0.50, 0.48, 0.47, 0.47, 0.50],
 ]
 const PLATEAU := 0.557  ## dessus du buffet
+## Le carton, quand on l'a sorti : son tour (x, z), et la hauteur de ses bords.
+const BOITE := Rect2(-0.98, -0.12, 0.48, 0.58)
+const CARTON_HAUT := 0.20
 
 ## Les endroits qu'il aime. ou : milieu du corps ; cap : vers où il regarde ;
 ## vue : d'où la caméra le voit bien (tour, hauteur).
@@ -67,6 +70,8 @@ const ENDROITS := {
 	{ou = Vector3(1.440, 0.45, -0.004), cap = -1.003, etage = FAUTEUIL, vue = Vector2(-0.72, 0.36)},
 	"buffet":
 	{ou = Vector3(1.74, 0.557, -1.69), cap = -0.42, etage = BUFFET, vue = Vector2(-0.62, 0.10)},
+	"carton":
+	{ou = Vector3(-0.74, 0.012, 0.07), cap = 0.0, etage = CARTON, vue = Vector2(0.12, 0.27)},
 }
 ## Pour monter : d'où il saute, où il retombe. Pour descendre : pareil dans l'autre sens.
 const SAUTS := {
@@ -80,8 +85,15 @@ const SAUTS := {
 		monte = [Vector3(1.05, 0, -1.20), Vector3(1.60, 0.557, -1.665)],
 		descend = [Vector3(1.55, 0.557, -1.62), Vector3(1.06, 0, -1.12)],
 	},
+	CARTON:  # par-dessus le bord ; il arrive par derrière, et ressort vers toi
+	{
+		monte = [Vector3(-0.74, 0, -0.47), Vector3(-0.74, 0.012, 0.16)],
+		descend = [Vector3(-0.74, 0.012, 0.07), Vector3(-0.66, 0, 0.90)],
+		sommet = 0.30,
+	},
 }
 
+static var carton := false  ## il est là
 static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
 
 var _carte := AStarGrid2D.new()
@@ -92,7 +104,13 @@ func _init() -> void:
 	_carte.cell_size = Vector2(PAS, PAS)
 	_carte.offset = COIN + Vector2(PAS, PAS) * 0.5
 	_carte.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	releve()
+
+
+## Refait la carte : un meuble vient d'arriver, ou de partir.
+func releve() -> void:
 	_carte.update()
+	_carte.fill_solid_region(_carte.region, false)
 	for y in CASES.y:
 		for x in CASES.x:
 			var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
@@ -114,6 +132,8 @@ static func air(p: Vector2) -> float:
 	for r in CARRES:
 		var q := p.clamp(r.position, r.end)
 		d = minf(d, p.distance_to(q))
+	if carton:
+		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
 	for o in RONDS:
 		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
 	return d
@@ -126,6 +146,8 @@ static func dur(p: Vector2) -> float:
 	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
 	for r in CARRES:
 		d = minf(d, p.distance_to(p.clamp(r.position, r.end)))
+	if carton:
+		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
 	for o: Vector3 in [RONDS[0], RONDS[4]]:
 		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
 	return d
@@ -252,6 +274,8 @@ static func voit(a: Vector2, b: Vector2) -> bool:
 static func hauteur(etage: int, p: Vector3) -> float:
 	if etage == BUFFET:
 		return PLATEAU
+	if etage == CARTON:
+		return 0.012
 	if etage == FAUTEUIL:
 		var q := Vector2(p.x, p.z) - SIEGE
 		var u := clampf((q.dot(SIEGE_AVANT) + 0.0) / 0.08, 0.0, 5.999)
@@ -281,6 +305,13 @@ static func touche(origine: Vector3, dir: Vector3) -> Dictionary:
 	if not d.is_empty() and origine.distance_to(d[0]) < pres:
 		pres = origine.distance_to(d[0])
 		mieux = {etage = FAUTEUIL, point = d[0]}
+	if carton:
+		var c := BOITE.position
+		var b := AABB(Vector3(c.x, 0, c.y), Vector3(BOITE.size.x, CARTON_HAUT, BOITE.size.y))
+		p = b.intersects_ray(origine, dir)
+		if p != null and origine.distance_to(p) < pres:
+			pres = origine.distance_to(p)
+			mieux = {etage = CARTON, point = p}
 	if dir.y < -0.01:
 		var s := origine - dir * (origine.y / dir.y)
 		if absf(s.x) < 2.4 and s.z > -2.0 and s.z < 2.6 and origine.distance_to(s) < pres:

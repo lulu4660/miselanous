@@ -194,6 +194,41 @@ static func poisson(ou: Node3D) -> void:
 	ombre(ou, 0.11)
 
 
+## Une pincée d'herbe à chat : des brins secs, en petit tas. Renvoie les brins.
+static func herbe(ou: Node3D) -> MultiMeshInstance3D:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 2.0
+	s.radial_segments = 7
+	s.rings = 3
+	m.mesh = s
+	m.instance_count = 150
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = 12
+	for i in m.instance_count:
+		var a := hasard.randf() * TAU
+		var r := 0.060 * sqrt(hasard.randf())
+		var h := 0.020 * (1.0 - r / 0.064) * hasard.randf()
+		var t := Vector3(
+			hasard.randf_range(0.004, 0.010), 0.0011, hasard.randf_range(0.0018, 0.0034)
+		)
+		var b := (
+			Basis(Vector3.UP, hasard.randf() * TAU) * Basis(Vector3.BACK, hasard.randfn(0.0, 0.35))
+		)
+		var la := Vector3(cos(a) * r, 0.003 + h, sin(a) * r)
+		m.set_instance_transform(i, Transform3D(b * Basis.from_scale(t), la))
+		m.set_instance_color(i, Color("5f8f34").lerp(Color("2f5a26"), hasard.randf()))
+	var i := MultiMeshInstance3D.new()
+	i.multimesh = m
+	i.material_override = matiere(Color.WHITE, 0.0)
+	i.custom_aabb = AABB(Vector3(-0.6, 0, -0.6), Vector3(1.2, 0.2, 1.2))
+	ou.add_child(i)
+	return i
+
+
 static func boite_a_musique(ou: Node3D) -> Node3D:
 	var bois := Color("b97c43")
 	var b := BoxMesh.new()

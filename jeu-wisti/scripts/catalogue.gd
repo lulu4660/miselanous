@@ -8,7 +8,7 @@ const RAYONS := {
 	tresors = "Trésors",
 	musique = "Musique",
 	horloge = "Horloge",
-	livres = "Livres",
+	livres = "Souvenirs",
 }
 
 ## garde : on ne l'use pas ; il en suffit d'un.
@@ -39,6 +39,38 @@ const TOUT := {
 		garde = true,
 		prix = 90,
 		dit = "Touche le sol : elle y file en zigzag. Wisti ne la quittera pas des yeux."
+	},
+	reflet =
+	{
+		nom = "Petit miroir",
+		rayon = "jouets",
+		garde = true,
+		prix = 60,
+		dit =
+		(
+			"Il attrape un rayon de soleil : promène la tache de lumière du bout du doigt, par terre, "
+			+ "sur les meubles, sur les murs. Wisti la veut. Il ne l'aura jamais."
+		)
+	},
+	bulles =
+	{
+		nom = "Bulles de savon",
+		rayon = "jouets",
+		garde = true,
+		prix = 70,
+		dit = "Garde le doigt posé à côté de lui : elles s'envolent. Lui, il les éclate."
+	},
+	carton =
+	{
+		nom = "Carton vide",
+		rayon = "jouets",
+		garde = true,
+		prix = 40,
+		dit =
+		(
+			"Le plus beau des cadeaux. Il reste sur le tapis : Wisti saute dedans, y dort, et "
+			+ "guette par-dessus le bord. Touche-le ici pour le poser, ou pour le ranger."
+		)
 	},
 	croquettes =
 	{
@@ -75,6 +107,17 @@ const TOUT := {
 		rayon = "douceurs",
 		prix = 18,
 		dit = "Sa friandise préférée. Il arrive en courant, la queue bien droite."
+	},
+	herbe =
+	{
+		nom = "Herbe à chat",
+		rayon = "douceurs",
+		prix = 35,
+		dit =
+		(
+			"Une pincée, pas plus ! Il la renifle, il se roule dedans, et après, "
+			+ "mieux vaut lui laisser la place."
+		)
 	},
 	musique =
 	{
@@ -151,8 +194,8 @@ const TRESORS := {
 }
 
 const BOUTIQUES := {
-	epicerie = {nom = "Épicerie", vend = ["croquettes", "patee", "friandise"]},
-	jouets = {nom = "Jouets", vend = ["souris"]},
+	epicerie = {nom = "Épicerie", vend = ["croquettes", "patee", "friandise", "herbe"]},
+	jouets = {nom = "Jouets", vend = ["bulles", "souris", "reflet", "carton"]},
 	chansons = {nom = "Musique", vend = ["musique"]},
 	brocante = {nom = "Brocante", vend = []},
 }

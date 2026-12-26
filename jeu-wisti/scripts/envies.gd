@@ -5,6 +5,8 @@ extends RefCounted
 ## de s'asseoir et de se laver viennent de ses propres vidéos.
 
 const AU_BOL := 0.362  ## du milieu de son corps au bol, quand il mange
+## Le nom de l'endroit, pour chaque étage qui n'est pas le sol.
+const OU := {Lieux.FAUTEUIL: "fauteuil", Lieux.BUFFET: "buffet", Lieux.CARTON: "carton"}
 
 
 static func pose(nom: String, fondu: float, dure: float) -> Dictionary:
@@ -114,6 +116,8 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 		var s: Array = Lieux.SAUTS[l.etage].monte
 		suite.append({fais = "va", vers = s[0], allure = vitesse, cap = Chat._cap(s[0], s[1])})
 		suite.append({fais = "saute", vers = s[1], etage = l.etage, lieu = lieu})
+		if lieu == "carton":
+			suite[-1].merge({sommet = Lieux.SAUTS[l.etage].sommet, vite = randf() < 0.4})
 	else:
 		suite.append({fais = "va", vers = l.ou, allure = vitesse, cap = l.cap, lieu = lieu})
 	match lieu:
@@ -150,10 +154,50 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			suite.append(pose("rond", 1.8, randf_range(18, 32)))
 		"buffet":  # il surveille son royaume
 			suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
-			suite.append(pose("assis", 1.35, randf_range(9, 15)))
+			suite.append(pose("assis", 1.35, randf_range(2.0, 5.0)))
+			if chat.farce.is_valid():  # il y a un gobelet, là, tout près du bord...
+				suite.append({fais = "farce"})
+			suite.append(pose("assis", 1.35, randf_range(7, 11)))
 			if randf() < 0.35:
 				suite.append(pose("pain", 1.4, randf_range(8, 14)))
+		"carton":
+			suite.append_array(dans_le_carton())
 	return suite
+
+
+## Dans son carton : il s'assoit et te regarde, se couche le menton sur le bord, ou il dort.
+## Et puis, d'un coup, il en jaillit.
+static func dans_le_carton() -> Array[Dictionary]:
+	var l: Dictionary = Lieux.ENDROITS.carton
+	var suite: Array[Dictionary] = [pose("assis", 0.9, randf_range(3.0, 6.0))]
+	suite[0].merge({la = l.ou, cap = l.cap})
+	suite.append(pose("couche", 1.2, randf_range(2.5, 6.0)))
+	if randf() < 0.45:
+		suite.append(pose(["rond", "pain"].pick_random(), 1.6, randf_range(14, 28)))
+		return suite
+	if randf() < 0.5:
+		var s: Dictionary = Lieux.SAUTS[Lieux.CARTON]
+		var bond := {fais = "saute", vers = s.descend[1], etage = Lieux.SOL, vite = true}
+		bond.sommet = s.sommet
+		suite.append(bond)
+		suite.append({fais = "va", vers = Vector3(0.45, 0, -0.35), allure = 2.0, fou = true})
+	else:
+		suite.append(pose("assis", 0.8, randf_range(4.0, 9.0)))
+	return suite
+
+
+## L'herbe à chat : il la renifle longuement, se couche dessus, s'y roule... et part en folie.
+static func herbe(ou: Vector3, cap: float) -> Array[Dictionary]:
+	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL
+	return [
+		{fais = "va", vers = place, allure = 1.0, cap = cap, queue = 1.0},
+		pose("renifle", 0.6, randf_range(2.4, 3.4)),
+		pose("couche", 1.0, 0.5),
+		pose("ventre", 1.2, randf_range(6.0, 9.0)),
+		pose("couche", 1.1, 0.4),
+		pose("debout", 0.8, 0.3),
+		{fais = "reste", dure = 0.3, ratages = 2, cause = "herbe"},
+	]
 
 
 ## Se lever, pour un chat, c'est toute une histoire : se redresser, puis s'étirer.

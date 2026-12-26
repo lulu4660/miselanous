@@ -20,8 +20,21 @@ var ventre := 0.62  ## 1 : repu, 0 : affamé
 var soif := 0.70  ## 1 : désaltéré
 var poil := 0.72  ## 1 : magnifique
 var pieces := 120
-var affaires := {plumeau = 1, balle = 1, brosse = 1, eau = 1, croquettes = 3, friandise = 2}
+## Ce qu'on a dès le début ; une mise à jour apporte ses cadeaux aux parties déjà commencées.
+var affaires := {
+	plumeau = 1,
+	balle = 1,
+	brosse = 1,
+	eau = 1,
+	croquettes = 3,
+	friandise = 2,
+	carton = 1,
+	reflet = 1,
+	herbe = 1,
+}
 var tresors := {}
+var betises := {}  ## combien de fois il a fait chacune (voir Betises)
+var carton := false  ## il y a un carton sur le tapis
 var son := true
 var musique := true
 var vibrations := true
@@ -58,7 +71,11 @@ func charge() -> bool:
 	poil = _borne(f, "besoins", "poil", poil)
 	pieces = clampi(_valeur(f, "affaires", "pieces", pieces), 0, PLEIN)
 	affaires = _compte(_valeur(f, "affaires", "liste", affaires))
+	if not f.has_section_key("affaires", "carton"):  # il vient d'avant la 0.25
+		affaires.merge({carton = 1, reflet = 1, herbe = 1})
 	tresors = _compte(_valeur(f, "affaires", "tresors", tresors))
+	betises = _compte(_valeur(f, "moments", "betises", betises))
+	carton = _valeur(f, "affaires", "carton", carton)
 	son = _valeur(f, "reglages", "son", son)
 	musique = _valeur(f, "reglages", "musique", musique)
 	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
@@ -89,6 +106,7 @@ func sauve() -> void:
 	f.set_value("affaires", "pieces", pieces)
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
+	f.set_value("affaires", "carton", carton)
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
@@ -97,6 +115,7 @@ func sauve() -> void:
 	f.set_value("reglages", "ronde", ronde)
 	f.set_value("moments", "sait_guider", sait_guider)
 	f.set_value("moments", "sait", sait)
+	f.set_value("moments", "betises", betises)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
 	f.set_value("moments", "balades", balades)

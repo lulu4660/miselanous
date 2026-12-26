@@ -464,7 +464,7 @@ func _guette(delta: float) -> void:
 	)
 	if reste > 0.0 and not (_dist < 0.30 and _t > 0.25):
 		return
-	if _angle > 0.75:  # il attend de l'avoir bien en face
+	if _angle > 0.75 or chat.main_dessus:  # il l'attend bien en face, et sans une main sur le dos
 		return
 	a.prise.fretille = 0.0
 	var haut := _ou.y > 0.30
@@ -581,6 +581,9 @@ func _attrape() -> void:
 	prises += 1
 	objets.saisit("pattes")
 	chat.affection = minf(chat.affection + 0.15, 100.0)
+	if objets.insaisissable():  # plus rien entre ses pattes : il n'en revient pas
+		_passe("regarde", randf_range(0.7, 1.5))
+		return
 	if randf() < 0.3:
 		chat.miaule(true)
 	_passe("tient", randf_range(0.9, 1.9))

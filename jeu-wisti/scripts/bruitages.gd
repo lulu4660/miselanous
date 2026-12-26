@@ -23,6 +23,11 @@ const VERSIONS := {
 	tape = 3,
 	rebond_bois = 2,
 	rebond_tapis = 2,
+	derape = 3,
+	pop = 3,
+	gobelet = 3,
+	racle = 2,
+	carton = 3,
 }
 
 static var _ici: Bruitages
@@ -186,9 +191,8 @@ func _bond() -> void:
 	var vole: bool = a.saut > 0.0 and a._saut.etape == 1
 	if vole and not _volait:
 		_haut = a._saut.de.y + 0.10
-		if not a._saut.get("lache", false):  # tombé des mains, il ne pousse sur rien
-			_joue("pas_" + sol(a.place), 0.55, 0.9)
-	elif _volait and not vole:
+		_joue("pas_" + sol(a.place), 0.55, 0.9)
+	elif _volait and not vole and a._saut:
 		var chute := clampf((_haut - a._saut.vers.y) / 0.6, 0.0, 1.0)
 		_joue("tombe_" + _dur(sol(a._saut.vers)), lerpf(0.34, 0.9, chute), 1.0)
 	_volait = vole

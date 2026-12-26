@@ -376,6 +376,23 @@ func ou_est(quoi: String) -> Vector2:
 	return cadre.position + Vector2(94, 300)
 
 
+## Clic ! Ce qu'on voit dans la pièce part dans l'album.
+func prend_photo() -> void:
+	var l := Album.liste()
+	if l.size() >= Album.PLEIN:
+		message("L'album est plein !\nJette quelques photos : Affaires, puis Souvenirs.")
+		return
+	outils.eclair()
+	Bruits.joue("photo")
+	var quoi := Album.legende(salon.chat)
+	await RenderingServer.frame_post_draw
+	if Album.garde(vue.get_texture().get_image(), quoi):
+		bulle("Dans l'album : « %s »" % quoi.trim_suffix("."), "objet_album", 2.6)
+		partie.sait["photo"] = true
+	else:
+		bulle("La photo n'a pas pu être gardée.", "objet_album", 2.6)
+
+
 func demande(mots: String, oui: Callable) -> void:
 	_mots.dit(mots, oui, true)
 

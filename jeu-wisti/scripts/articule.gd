@@ -94,6 +94,21 @@ func vit(corps: Corps, but: Array, gardes: Array, lance: float, libre: Array) ->
 		corps.pas_dessous[k] = bas
 
 
+## Le corps d'essai, comme neuf : pour calculer une posture sans la montrer.
+func essai() -> Corps:
+	for k in 2:
+		_essai.garde[k] = 0.0
+		_essai.souplesse[k] = 0.0
+		_essai.poignet[k] = 0.0
+		_essai.doigts[k] = 0.0
+		_essai.glisse[k] = Vector3.ZERO
+	_essai.libres.fill(1.0)
+	_essai.vrille = 0.0
+	_essai.dessous = 0.0
+	_essai.rase = 0.0
+	return _essai
+
+
 func fini(corps: Corps) -> void:
 	actives = [false, false, false, false]
 	corps.articule = [[], [], [], []]

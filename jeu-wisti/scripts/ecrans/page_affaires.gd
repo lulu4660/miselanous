@@ -9,7 +9,7 @@ const CASES := [
 	["soins", 1, 1, "croquettes", "b4c2ec"],
 	["musique", 0, 2, "musique", "cdbdeb"],
 	["horloge", 1, 2, "horloge", "f1e49c"],
-	["livres", 2, 2, "livre", "f3b795"],
+	["livres", 2, 2, "album", "f3b795"],
 ]
 
 

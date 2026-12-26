@@ -598,6 +598,44 @@ func complete(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			v[l[i][1]] = r.y
 
 
+## La physique a changé l'angle des os : chacun repart du bout de celui qui le porte.
+func deroule() -> void:
+	for i in range(2, NOMS.size()):
+		var p := _parent[i]
+		lieu[i] = lieu[p] + tour[p] * _bras[i]
+	for k in 2:
+		var c := 16 + 10 * k
+		var g := tour[5] * glisse[k]
+		for i in range(c, c + 5):
+			lieu[i] += g
+
+
+## De combien cette omoplate a coulissé, là où elle est.
+func ou_glisse(o: int) -> Vector3:
+	var p := _parent[o]
+	return tour[p].transposed() * (lieu[o] - lieu[p]) - _bras[o]
+
+
+func deplace(d: Vector3) -> void:
+	for i in range(1, NOMS.size()):
+		lieu[i] += d
+
+
+## La direction de chaque anneau de la queue, dans le repère du corps.
+func queue(sens: PackedVector3Array) -> void:
+	var avant := tour[1]
+	var bas := lieu[9]
+	for i in 7:
+		var de := avant * _repos[9 + i].y
+		var axe := de.cross(sens[i])
+		var sinus := axe.length()
+		if sinus > 1e-5:
+			avant = Basis(axe / sinus, atan2(sinus, de.dot(sens[i]))) * avant
+		_pose(9 + i, avant)
+		bas += sens[i] * (_bras[10 + i].length() if i < 6 else 0.05)
+		bouts[i] = bas
+
+
 ## Où est l'articulation i, debout au repos.
 func repos(i: int) -> Vector3:
 	return _depart[i]

@@ -2,18 +2,20 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.24.1, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.25.0, un dessin animé : tout est peint à la gouache, sous un soleil de fin d'après-midi, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
-- **Ses affaires** : jouets, soins, douceurs, trésors, musique, horloge et livres. On touche une rangée, l'objet arrive dans la pièce.
+- **Ses affaires** : jouets, soins, douceurs, trésors, musique, horloge et souvenirs (son carnet de bêtises et son album). On touche une rangée, l'objet arrive dans la pièce.
 - **Sortir** : quatre boutiques, ou la balade.
 - **La balade** : on trace le chemin sur la carte du quartier, puis on le promène soi-même, en harnais et en laisse. Il suit le chemin tout seul ; on glisse le pouce n'importe où, et il va de ce côté, d'autant plus vite qu'on s'écarte ; un toucher l'envoie quelque part, un coup sec vers le bas le rappelle, et on peut le caresser. En route : fontaine, étang, banc, herbe-aux-chats, carton, papillons, oiseaux, feuilles, coin de soleil, et des trésors. Au retour, un carnet raconte la balade. Plus on sort, plus il va loin.
 - **Caresser** : glisser le doigt sur lui. Tête, menton et cou sont ses endroits préférés.
-- **Le porter** : garder le doigt posé sur lui, depuis la maison comme de tout près, et même avec un jouet sorti : un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Il pend, se balance, puis se blottit et ronronne si on ne bouge plus. Lâché, il retombe sur ses pattes : sur le tapis, le fauteuil ou le buffet.
+- **Le porter** : garder le doigt posé sur lui, depuis la maison comme de tout près, et même avec un jouet sorti : un anneau doré se remplit et il se laisse prendre (le doigt peut trembler, et on peut s'arrêter à la fin d'une caresse). Son corps pèse vraiment : il pend, ballotte quand on bouge, puis se blottit et ronronne si on ne bouge plus ; pris par les hanches, il pend des deux côtés de la main. On le repose sur le tapis, le fauteuil, le buffet ou dans son carton ; lâché ou lancé doucement, il se retourne et retombe sur ses pattes.
+- **Ses folies** : tout fou, il file à travers la pièce, dérape dans les virages, culbute, rate le buffet, court après sa queue jusqu'à en tomber ; endormi, il peut rouler du fauteuil. Il se relève toujours, l'air de rien. On peut le rattraper au vol, revoir la scène au ralenti, et chaque bêtise a sa vignette dans son carnet.
+- **Le prendre en photo** : le bouton à côté de lui ; les photos vont dans son album, et se copient dans le téléphone si on le veut.
 - **Appeler** : toucher le sol, le fauteuil ou le buffet ; il y va, en contournant les meubles.
-- **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe, bondit et s'y accroche. La balle se lance : il la fait rouler d'une patte à l'autre, la bloque, la mord, roule sur le dos avec, et parfois la rapporte. La souris file où on touche.
+- **Jouer** : sortir le plumeau et bouger le doigt : il guette, rampe, bondit et s'y accroche. La balle se lance : il la fait rouler d'une patte à l'autre, la bloque, la mord, roule sur le dos avec, et parfois la rapporte. La souris file où on touche. Le petit miroir promène un rond de soleil qu'il n'attrapera jamais, les bulles de savon éclatent sous sa patte, l'herbe-aux-chats le met dans tous ses états, et le carton est une maison. Attention au gobelet, sur le buffet.
 - **Le retrouver** : après cinq minutes sans venir, il vient à notre rencontre, le dos rond, la crête dressée, sur la pointe des pieds.
 - **Le voir se coucher** : à sa façon, le plus souvent les pattes avant tendues devant lui, parfois étalé à plat ventre, le nez dans le tapis, ou affalé contre le coussin rayé, une patte dans le vide.
 - **Regarder** : glisser à côté de lui pour tourner, pincer pour zoomer.
@@ -22,6 +24,9 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | Dossier | Contenu |
 |---|---|
 | `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `muscles.gd` sa chair : 32 muscles placés à chaque image par le pli de ses articulations (réglages dans `muscles_regles.gd`, écrit par l'atelier), `articule.gd` ses pattes quand il roule d'une position couchée à l'autre, `detour.gd` par où passe chaque patte quand il change de posture couchée, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `bruitages.gd` tout ce qu'on entend de lui et de ses jouets, `musique.gd` quand la musique joue et à quelle force, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages ; voir « Préparer une mise à jour »), `reserve.gd` lit d'avance les trois plus gros fichiers pendant que le jeu s'ouvre, `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
+| `scripts/physique/` | son corps qui pèse : `pantin.gd` dix-sept masses reliées par des articulations qui ont leurs limites, et ses muscles qui les tirent vers une posture ; `cascade.gd` une chute du début à la fin, jusqu'à ce qu'il soit debout ; `relief.gd` ce contre quoi il bute ; `ralenti.gd` la scène qu'on revoit |
+| `scripts/folie.gd`, `scripts/betises.gd`, `scripts/album.gd` | quand et comment il fait le fou ; son carnet de bêtises ; ses photos |
+| `scripts/jouets/` | le miroir, les bulles, le carton, le gobelet |
 | `scripts/balade/` | la balade : `promenade.gd` où il va et la caméra, `manche.gd` le rond sous le pouce qui le guide, `trajet.gd` le chemin tracé, `rencontres.gd` ce qui arrive en route, `laisse.gd` et `harnais.gd` (elle glisse sur son corps, dont la forme est dans `enveloppe.gd`, écrit par l'atelier), `quartier.gd` et `herbier.gd` le décor, `dehors.gd` par où il peut passer, `bestioles.gd` papillons et oiseaux, `plan.gd` le plan (écrit par l'atelier) |
 | `scripts/ecrans/` | l'interface : `interface.gd` place les deux écrans et enchaîne les pages, `ouverture.gd` l'écran du titre, `guide.gd` les premiers pas, `rideau.gd` le passage d'un lieu à l'autre, `avance.gd` prépare les images des écrans avant qu'on les ouvre, `ui.gd` les briques communes, une page par fichier |
 | `shaders/` | `lumiere_piece` et `chat_peint` : la lumière commune à tout ; pelage peint, mèches du contour, moustaches, yeux dessinés, langue, tapis, parquet et ses reflets, murs, meubles, feuilles et rideaux, jardin, rayons, poussière, grain du papier |
@@ -50,8 +55,9 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
 | `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
 | `essais/` | test automatique, captures et film ; non inclus dans l'APK |
-| `essais/complet.sh` | tout vérifier en une commande : code, sauvegardes, jeu, balade, calculs, triangles |
+| `essais/complet.sh` | tout vérifier en une commande : code, sauvegardes, jeu, chutes, balade, calculs, triangles |
 | `essais/test_mains` | une vraie main, maladroite, sur l'écran du téléphone : on doit pouvoir le prendre partout, et jamais sans le vouloir |
+| `essais/test_folies.tscn` | son corps quand il pèse : porté, secoué, lâché, lancé, toutes ses chutes, trois quarts d'heure de folie de suite ; ses os restent joints, ne plient pas trop, et rien ne passe sous le sol |
 | `essais/test_base.tscn` | les sauvegardes (coupées, abîmées, venues d'une autre version), les ombreurs préparés, le repos de la batterie |
 | `essais/budget.tscn`, `essais/calculs.tscn` | ce que coûte chaque moment, avec une limite à ne pas dépasser |
 | `essais/exporte.sh` | fabrique l'application à envoyer et refuse de la rendre si quelque chose manque (il faut un Vulkan, même simulé, pour préparer les ombreurs) |
@@ -61,7 +67,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
-essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, mains, balade, mesures
+essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, folies, mains, balade, mesures
 PARTIES="pages caresses" essais/complet.sh jeu   # seulement ce qu'on vient de toucher
 essais/exporte.sh /dossier/wisti.apk   # l'application, avec le moteur rapide ; vérifie la version, la clé et les ombreurs
 ```
@@ -103,6 +109,13 @@ Rien n'est joué d'avance : à chaque image, `allure.gd` décide où va chaque p
 - Il se frotte la joue au coin de la petite table, la queue haute, et se lave parfois la cuisse.
 - Il coupe ses virages : s'il rate un point de son chemin, il file vers le suivant au lieu d'y revenir.
 - Pour sauter, il se ramasse, pousse sur ses pattes arrière, puis suit la trajectoire d'un corps qui vole.
+
+Porté, ou quand il tombe, ce n'est plus lui qui décide : `pantin.gd` calcule son poids.
+
+- Dix-sept morceaux, chacun avec sa masse, tenus par des articulations qui butent où celles d'un vrai chat s'arrêtent ; sept anneaux de plus pour la queue.
+- Ses muscles tirent vers une posture, plus ou moins fort : mou quand il dort, ferme quand il se reçoit.
+- En l'air, il se retourne ventre en bas comme un vrai chat, tend les pattes, puis plie tout en touchant le sol.
+- Ses pattes sont dessinées exactement là où le calcul les pose ; l'omoplate glisse un peu, comme chez le chat.
 
 ## Crédits
 

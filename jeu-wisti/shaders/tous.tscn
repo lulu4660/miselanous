@@ -1,33 +1,35 @@
 [gd_scene format=3]
 
-[ext_resource type="Shader" path="res://shaders/cadre.gdshader" id="0"]
-[ext_resource type="Shader" path="res://shaders/decor.gdshader" id="1"]
-[ext_resource type="Shader" path="res://shaders/dehors/ciel.gdshader" id="2"]
-[ext_resource type="Shader" path="res://shaders/dehors/dur.gdshader" id="3"]
-[ext_resource type="Shader" path="res://shaders/dehors/eau.gdshader" id="4"]
-[ext_resource type="Shader" path="res://shaders/dehors/feuillage.gdshader" id="5"]
-[ext_resource type="Shader" path="res://shaders/dehors/harnais.gdshader" id="6"]
-[ext_resource type="Shader" path="res://shaders/dehors/herbe.gdshader" id="7"]
-[ext_resource type="Shader" path="res://shaders/dehors/jet.gdshader" id="8"]
-[ext_resource type="Shader" path="res://shaders/dehors/sol.gdshader" id="9"]
-[ext_resource type="Shader" path="res://shaders/dehors/vitre.gdshader" id="10"]
-[ext_resource type="Shader" path="res://shaders/franges.gdshader" id="11"]
-[ext_resource type="Shader" path="res://shaders/jardin.gdshader" id="12"]
-[ext_resource type="Shader" path="res://shaders/langue.gdshader" id="13"]
-[ext_resource type="Shader" path="res://shaders/meubles.gdshader" id="14"]
-[ext_resource type="Shader" path="res://shaders/moustaches.gdshader" id="15"]
-[ext_resource type="Shader" path="res://shaders/objet.gdshader" id="16"]
-[ext_resource type="Shader" path="res://shaders/oeil.gdshader" id="17"]
-[ext_resource type="Shader" path="res://shaders/ombre.gdshader" id="18"]
-[ext_resource type="Shader" path="res://shaders/pelage.gdshader" id="19"]
-[ext_resource type="Shader" path="res://shaders/poils.gdshader" id="20"]
-[ext_resource type="Shader" path="res://shaders/poussiere.gdshader" id="21"]
-[ext_resource type="Shader" path="res://shaders/rayons.gdshader" id="22"]
-[ext_resource type="Shader" path="res://shaders/rideau.gdshader" id="23"]
-[ext_resource type="Shader" path="res://shaders/sol.gdshader" id="24"]
-[ext_resource type="Shader" path="res://shaders/tapis.gdshader" id="25"]
-[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="26"]
-[ext_resource type="Shader" path="res://shaders/vives.gdshader" id="27"]
+[ext_resource type="Shader" path="res://shaders/bulle.gdshader" id="0"]
+[ext_resource type="Shader" path="res://shaders/cadre.gdshader" id="1"]
+[ext_resource type="Shader" path="res://shaders/decor.gdshader" id="2"]
+[ext_resource type="Shader" path="res://shaders/dehors/ciel.gdshader" id="3"]
+[ext_resource type="Shader" path="res://shaders/dehors/dur.gdshader" id="4"]
+[ext_resource type="Shader" path="res://shaders/dehors/eau.gdshader" id="5"]
+[ext_resource type="Shader" path="res://shaders/dehors/feuillage.gdshader" id="6"]
+[ext_resource type="Shader" path="res://shaders/dehors/harnais.gdshader" id="7"]
+[ext_resource type="Shader" path="res://shaders/dehors/herbe.gdshader" id="8"]
+[ext_resource type="Shader" path="res://shaders/dehors/jet.gdshader" id="9"]
+[ext_resource type="Shader" path="res://shaders/dehors/sol.gdshader" id="10"]
+[ext_resource type="Shader" path="res://shaders/dehors/vitre.gdshader" id="11"]
+[ext_resource type="Shader" path="res://shaders/franges.gdshader" id="12"]
+[ext_resource type="Shader" path="res://shaders/jardin.gdshader" id="13"]
+[ext_resource type="Shader" path="res://shaders/langue.gdshader" id="14"]
+[ext_resource type="Shader" path="res://shaders/meubles.gdshader" id="15"]
+[ext_resource type="Shader" path="res://shaders/moustaches.gdshader" id="16"]
+[ext_resource type="Shader" path="res://shaders/objet.gdshader" id="17"]
+[ext_resource type="Shader" path="res://shaders/oeil.gdshader" id="18"]
+[ext_resource type="Shader" path="res://shaders/ombre.gdshader" id="19"]
+[ext_resource type="Shader" path="res://shaders/pelage.gdshader" id="20"]
+[ext_resource type="Shader" path="res://shaders/poils.gdshader" id="21"]
+[ext_resource type="Shader" path="res://shaders/poussiere.gdshader" id="22"]
+[ext_resource type="Shader" path="res://shaders/rayons.gdshader" id="23"]
+[ext_resource type="Shader" path="res://shaders/reflet.gdshader" id="24"]
+[ext_resource type="Shader" path="res://shaders/rideau.gdshader" id="25"]
+[ext_resource type="Shader" path="res://shaders/sol.gdshader" id="26"]
+[ext_resource type="Shader" path="res://shaders/tapis.gdshader" id="27"]
+[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="28"]
+[ext_resource type="Shader" path="res://shaders/vives.gdshader" id="29"]
 
 [sub_resource type="ShaderMaterial" id="m0"]
 shader = ExtResource("0")
@@ -113,88 +115,100 @@ shader = ExtResource("26")
 [sub_resource type="ShaderMaterial" id="m27"]
 shader = ExtResource("27")
 
+[sub_resource type="ShaderMaterial" id="m28"]
+shader = ExtResource("28")
+
+[sub_resource type="ShaderMaterial" id="m29"]
+shader = ExtResource("29")
+
 [node name="Tous" type="Node3D"]
 
+[node name="bulle" type="MeshInstance3D" parent="."]
+material_override = SubResource("m0")
+
 [node name="cadre" type="ColorRect" parent="."]
-material = SubResource("m0")
+material = SubResource("m1")
 
 [node name="decor" type="MeshInstance3D" parent="."]
-material_override = SubResource("m1")
-
-[node name="dehors_ciel" type="MeshInstance3D" parent="."]
 material_override = SubResource("m2")
 
-[node name="dehors_dur" type="MeshInstance3D" parent="."]
+[node name="dehors_ciel" type="MeshInstance3D" parent="."]
 material_override = SubResource("m3")
 
-[node name="dehors_eau" type="MeshInstance3D" parent="."]
+[node name="dehors_dur" type="MeshInstance3D" parent="."]
 material_override = SubResource("m4")
 
-[node name="dehors_feuillage" type="MeshInstance3D" parent="."]
+[node name="dehors_eau" type="MeshInstance3D" parent="."]
 material_override = SubResource("m5")
 
-[node name="dehors_harnais" type="MeshInstance3D" parent="."]
+[node name="dehors_feuillage" type="MeshInstance3D" parent="."]
 material_override = SubResource("m6")
 
-[node name="dehors_herbe" type="MeshInstance3D" parent="."]
+[node name="dehors_harnais" type="MeshInstance3D" parent="."]
 material_override = SubResource("m7")
 
-[node name="dehors_jet" type="MeshInstance3D" parent="."]
+[node name="dehors_herbe" type="MeshInstance3D" parent="."]
 material_override = SubResource("m8")
 
-[node name="dehors_sol" type="MeshInstance3D" parent="."]
+[node name="dehors_jet" type="MeshInstance3D" parent="."]
 material_override = SubResource("m9")
 
-[node name="dehors_vitre" type="MeshInstance3D" parent="."]
+[node name="dehors_sol" type="MeshInstance3D" parent="."]
 material_override = SubResource("m10")
 
-[node name="franges" type="MeshInstance3D" parent="."]
+[node name="dehors_vitre" type="MeshInstance3D" parent="."]
 material_override = SubResource("m11")
 
-[node name="jardin" type="MeshInstance3D" parent="."]
+[node name="franges" type="MeshInstance3D" parent="."]
 material_override = SubResource("m12")
 
-[node name="langue" type="MeshInstance3D" parent="."]
+[node name="jardin" type="MeshInstance3D" parent="."]
 material_override = SubResource("m13")
 
-[node name="meubles" type="MeshInstance3D" parent="."]
+[node name="langue" type="MeshInstance3D" parent="."]
 material_override = SubResource("m14")
 
-[node name="moustaches" type="MeshInstance3D" parent="."]
+[node name="meubles" type="MeshInstance3D" parent="."]
 material_override = SubResource("m15")
 
-[node name="objet" type="MeshInstance3D" parent="."]
+[node name="moustaches" type="MeshInstance3D" parent="."]
 material_override = SubResource("m16")
 
-[node name="oeil" type="MeshInstance3D" parent="."]
+[node name="objet" type="MeshInstance3D" parent="."]
 material_override = SubResource("m17")
 
-[node name="ombre" type="MeshInstance3D" parent="."]
+[node name="oeil" type="MeshInstance3D" parent="."]
 material_override = SubResource("m18")
 
-[node name="pelage" type="MeshInstance3D" parent="."]
+[node name="ombre" type="MeshInstance3D" parent="."]
 material_override = SubResource("m19")
 
-[node name="poils" type="MeshInstance3D" parent="."]
+[node name="pelage" type="MeshInstance3D" parent="."]
 material_override = SubResource("m20")
 
-[node name="poussiere" type="MeshInstance3D" parent="."]
+[node name="poils" type="MeshInstance3D" parent="."]
 material_override = SubResource("m21")
 
-[node name="rayons" type="MeshInstance3D" parent="."]
+[node name="poussiere" type="MeshInstance3D" parent="."]
 material_override = SubResource("m22")
 
-[node name="rideau" type="ColorRect" parent="."]
-material = SubResource("m23")
+[node name="rayons" type="MeshInstance3D" parent="."]
+material_override = SubResource("m23")
 
-[node name="sol" type="MeshInstance3D" parent="."]
+[node name="reflet" type="MeshInstance3D" parent="."]
 material_override = SubResource("m24")
 
-[node name="tapis" type="MeshInstance3D" parent="."]
-material_override = SubResource("m25")
+[node name="rideau" type="ColorRect" parent="."]
+material = SubResource("m25")
 
-[node name="terrasse" type="MeshInstance3D" parent="."]
+[node name="sol" type="MeshInstance3D" parent="."]
 material_override = SubResource("m26")
 
-[node name="vives" type="MeshInstance3D" parent="."]
+[node name="tapis" type="MeshInstance3D" parent="."]
 material_override = SubResource("m27")
+
+[node name="terrasse" type="MeshInstance3D" parent="."]
+material_override = SubResource("m28")
+
+[node name="vives" type="MeshInstance3D" parent="."]
+material_override = SubResource("m29")

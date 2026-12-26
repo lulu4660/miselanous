@@ -12,6 +12,9 @@ var _objet: Touche
 var _nom := ""
 var _main: TextureRect
 var _main_nom := ""
+var _revoir: Touche  ## sa dernière chute, au ralenti
+var _film: Control  ## ce qui s'affiche pendant le ralenti
+var _bobine: Panel
 var _prise := 0.0  ## l'anneau qui se remplit pendant qu'on garde le doigt sur lui
 var _ou := Vector2.ZERO
 
@@ -26,6 +29,8 @@ func pose() -> void:
 	for c in get_children():
 		c.free()
 	_objet = null
+	_revoir = null
+	_film = null
 	_nom = ""
 	_main_nom = ""
 	manche = Manche.new()
@@ -43,6 +48,8 @@ func pose() -> void:
 		_icone("retour", "maison", 14.0, ui.maison).bruit = "ouvre"
 		_icone("affaires", "affaires", 200.0, ui.ouvre_affaires)
 	_ampoule = Ui.touche(_avec, "ampoule", Rect2(size.x - 172, 18, 150, 150), ui.conseil)
+	var photo := Rect2(size.x - 170, 200, 146, 146)
+	Ui.touche(_avec, "appareil", photo, ui.prend_photo).bruit = ""
 	_heure = Ui.etiquette(
 		self, "", Rect2(size.x - 210, size.y - 84, 186, 60), HORIZONTAL_ALIGNMENT_RIGHT
 	)
@@ -96,6 +103,66 @@ func montre_objet(nom: String) -> void:
 		t.tween_property(_objet, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(
 			Tween.EASE_OUT
 		)
+
+
+## Il vient de tomber : on peut le revoir au ralenti.
+func montre_revoir(oui: bool) -> void:
+	if oui == (_revoir != null) or _avec == null:
+		return
+	if not oui:
+		_revoir.queue_free()
+		_revoir = null
+		return
+	_revoir = Ui.touche(_avec, "", Rect2(size.x - 196, 382, 196, 176), ui.salon.betises.rejoue)
+	Ui.image(_revoir, "revoir", Rect2(26, 0, 146, 146))
+	Ui.etiquette(_revoir, "revoir", Rect2(26, 138, 146, 40), HORIZONTAL_ALIGNMENT_CENTER)
+	_revoir.pivot_offset = Vector2(98, 80)
+	_revoir.scale = Vector2.ONE * 0.4
+	var t := _revoir.create_tween()
+	t.tween_property(_revoir, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(
+		Tween.EASE_OUT
+	)
+
+
+## Le ralenti : deux bandes sombres, comme au cinéma, et le film qui avance. On touche pour finir.
+func au_ralenti(oui: bool) -> void:
+	_avec.visible = not oui
+	if _film:
+		_film.queue_free()
+		_film = null
+	if not oui:
+		return
+	ui.efface_bulle()
+	_film = Control.new()
+	_film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_film.size = size
+	add_child(_film)
+	var noir := Ui.boite(Color(0.06, 0.05, 0.08, 0.86))
+	noir.set_corner_radius_all(0)
+	const BANDE := 118.0
+	Ui.plaque(_film, Rect2(0, 0, size.x, BANDE), noir)
+	Ui.plaque(_film, Rect2(0, size.y - BANDE, size.x, BANDE), noir)
+	Ui.texte(_film, "Au ralenti", Rect2(0, 0, size.x, BANDE), 46, Color("ffe9b8"), Ui.ROND)
+	var fond := Rect2(120, size.y - BANDE * 0.5 - 6, size.x - 240, 12)
+	Ui.plaque(_film, fond, Ui.boite(Color(1, 1, 1, 0.22), 6))
+	_bobine = Ui.plaque(_film, Rect2(fond.position, Vector2(12, 12)), Ui.boite(Color("ffd874"), 6))
+
+
+func avance_du_film(k: float) -> void:
+	if _film:
+		_bobine.size.x = maxf((size.x - 240.0) * k, 12.0)
+
+
+## Clic ! Tout devient blanc un instant.
+func eclair() -> void:
+	var b := ColorRect.new()
+	b.color = Color(1, 1, 1, 0.92)
+	b.size = size
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(b)
+	var t := b.create_tween()
+	t.tween_property(b, "color:a", 0.0, 0.38).set_ease(Tween.EASE_OUT)
+	t.tween_callback(b.queue_free)
 
 
 ## On va le prendre : l'anneau se remplit autour du doigt (k de 0 à 1) ; p dans la pièce.
