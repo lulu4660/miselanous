@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.25.1"
+config/version="0.26.0"
 run/main_scene="res://salon.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.086, 0.078, 0.102, 1)
@@ -69,4 +69,48 @@ sol_dehors={
 dehors={
 "type": "float",
 "value": 0.0
+}
+vers_soleil={
+"type": "vec3",
+"value": Vector3(-0.40723, 0.46988, -0.78314)
+}
+or_soleil={
+"type": "vec3",
+"value": Vector3(1, 0.74, 0.42)
+}
+melange={
+"type": "float",
+"value": 0.0
+}
+source={
+"type": "vec4",
+"value": Vector4(-0.88, 1, -2, 0.62)
+}
+ciel_vu={
+"type": "vec3",
+"value": Vector3(6.6, 7, 7.4)
+}
+lampe_ou={
+"type": "vec3",
+"value": Vector3(2.05, 1.37, -0.86)
+}
+jour_dehors={
+"type": "vec3",
+"value": Vector3(1.62, 1.66, 1.86)
+}
+or_dehors={
+"type": "vec3",
+"value": Vector3(0.92, 0.736, 0.46)
+}
+air_dehors={
+"type": "vec4",
+"value": Vector4(0.92, 0.84, 0.72, 0.46)
+}
+reverberes={
+"type": "float",
+"value": 0.0
+}
+lampe={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }

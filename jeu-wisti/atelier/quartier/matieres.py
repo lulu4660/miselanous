@@ -134,11 +134,12 @@ elif q=="plantes":      # huit cases en haut (brins et fleurs des prés), huit e
             for i in range(9): x,y=rng.uniform(.2,.8)*w,rng.uniform(.42,.75)*hh; [petales(im,x+rng.normal(0,18),y+rng.normal(0,13),5,17,9,h(("#E5483C","#F0705A","#D93A4C")[rng.integers(3)]),h("#F9D08A"),3) for _ in range(9)]
         out[(k//8)*hh:(k//8+1)*hh,(k%8)*w:(k%8+1)*w]=im
     al=out[...,3]; plein=al>.5; from scipy.ndimage import distance_transform_edt as dist; i=dist(~plein,return_distances=False,return_indices=True); c=out[i[0],i[1],:3]; ray=cv2.GaussianBlur(rng.normal(size=al.shape).astype(np.float32),(0,0),sigmaX=2.,sigmaY=9.); c=c*(1+.05*ray/ray.std())[...,None]; range_("plantes.png",cv2.resize(np.dstack([c,al]).astype(np.float32),(2048,1024),interpolation=cv2.INTER_AREA))
-elif q=="ciel":      # tout l'horizon : 360° sur 5120 points, de 6° sous l'horizon à 56° au-dessus
-    L,H=5120,1024; P=512; y,x=np.mgrid[0:H,0:L+2*P].astype(np.float32); x-=P; EL=lambda e:(56-e)/62*H; HOR=EL(0); im=fondu(h("#4FA3D8"),h("#BFE0DC"),np.clip(y/HOR,0,1)**.95); az=x/L*360-180; s=np.exp(-((az+27.5+360)%360/70)**2)+np.exp(-((360-(az+27.5+360)%360)/70)**2); s=np.clip(s,0,1)      # azimut 0 = nord (-z), positif vers l'est ; soleil à 27,5° vers l'ouest
-    im=fondu(im,h("#FFE4AE"),np.clip((y/HOR-.35)/.65,0,1)**1.2*(.45+.5*s)); im=fondu(im,h("#F6C9B8"),np.clip((y/HOR-.62)/.38,0,1)**1.5*(1-s)*.55); sx,sy=(180-27.5)/360*L,EL(28); d=np.hypot(x-sx,(y-sy)*.86); im=fondu(im,h("#FFF3CC"),np.exp(-(d/210)**1.1)*.95)
+elif q=="ciel":      # tout l'horizon : 360° sur 5120 points, de 6° sous l'horizon à 56° au-dessus ; ciel matin|jour|soir|nuit : la même vue à un autre moment, en plus petit
+    from jardin import HEURES; M=sys.argv[2] if len(sys.argv)>2 else "or"; tt=HEURES[M]["ton"]; c_={"or":("#4FA3D8","#BFE0DC","#FFE4AE","#F6C9B8","#FFF3CC"),"matin":("#86BFE2","#D3E8E6","#FFDCC4","#F9D2CE","#FFF2DE"),"jour":("#3A96D8","#A4D9EE","#E6F4EE","#DDEFF2","#FFFFF2"),"soir":("#2C3A86","#9A80C0","#FF9E78","#E597A8","#FFB884"),"nuit":("#0B1638","#22376C","#3F5A90","#34508A","#7F9AD2")}[M]
+    L,H=5120,1024; P=512; y,x=np.mgrid[0:H,0:L+2*P].astype(np.float32); x-=P; EL=lambda e:(56-e)/62*H; HOR=EL(0); im=fondu(h(c_[0]),h(c_[1]),np.clip(y/HOR,0,1)**.95); az=x/L*360-180; s=np.exp(-((az+27.5+360)%360/70)**2)+np.exp(-((360-(az+27.5+360)%360)/70)**2); s=np.clip(s,0,1)      # azimut 0 = nord (-z), positif vers l'est ; soleil à 27,5° vers l'ouest
+    im=fondu(im,h(c_[2]),np.clip((y/HOR-.35)/.65,0,1)**1.2*(.45+.5*s)); im=fondu(im,h(c_[3]),np.clip((y/HOR-.62)/.38,0,1)**1.5*(1-s)*.55); sx,sy=(180-27.5)/360*L,EL(28); d=np.hypot(x-sx,(y-sy)*.86); im=fondu(im,h(c_[4]),np.exp(-(d/210)**1.1)*.95)
     xi=lambda a:P+a*L
-    N_=[h(c) for c in("#C9A9BE","#E3B9B4","#F2CDB6","#FBE3C6","#FFF3DC","#FFFAEE")]; pris_=[]
+    N_=[h(c) for c in("#C9A9BE","#E3B9B4","#F2CDB6","#FBE3C6","#FFF3DC","#FFFAEE")] if M=="or" else [h(HEURES[M]["nues"][0])*(1-t)*(.86+.14*min(t*3,1))+h(HEURES[M]["nues"][1])*t for t in(0,.2,.42,.64,.84,1.)]; pris_=[]
     for i in range(200):      # nuages : des lobes ronds, le ventre plat et rosé, la joue claire tournée vers le soleil
         cx,cy=rng.random(),EL(rng.uniform(8,46)); e=(1.55-1.05*cy/HOR)*rng.uniform(.75,1.35)
         if any(abs((cx-u+.5)%1-.5)*L<150*(e+w) and abs(cy-v)<62*(e+w) for u,v,w in pris_) or len(pris_)>19: continue
@@ -148,13 +149,22 @@ elif q=="ciel":      # tout l'horizon : 360° sur 5120 points, de 6° sous l'hor
                 px=xi(cx)+u*150*e+o; r=t*62*e*math.exp(-u*u*.7)
                 if -200<px<L+2*P+200: houppe(im,np.random.default_rng(int(u*1e6)%9999),px,cy-r*.62,r*1.25,r*.8,N_,int(26+r*.4),(.24,.46),(vers*.45,-.85))
     X=np.arange(L+2*P)-P; tour=lambda amp,k0:sum(amp/(k+1)*np.sin(X/L*2*np.pi*(k0*(k+1)+k)+rng.uniform(0,6)) for k in range(4))
-    for base,amp,k0,c1,c2 in((EL(5.6),26,3,"#8FB4CC","#C3D6CC"),(EL(3.8),20,5,"#7DAAA0","#BACB92"),(EL(2.0),14,7,"#6F9F5E","#C3CC68")): l=base+tour(amp,k0); m=np.clip(y-l[None],0,1); im=fondu(im,fondu(h(c2),h(c1),np.clip((y-l[None])/70,0,1)),m)
+    for base,amp,k0,c1,c2 in((EL(5.6),26,3,"#8FB4CC","#C3D6CC"),(EL(3.8),20,5,"#7DAAA0","#BACB92"),(EL(2.0),14,7,"#6F9F5E","#C3CC68")): l=base+tour(amp,k0); m=np.clip(y-l[None],0,1); im=fondu(im,fondu(tt(h(c2)),tt(h(c1)),np.clip((y-l[None])/70,0,1)),m)
     for i in range(40):      # au loin : des toits, un clocher, des bosquets
-        a=rng.random(); px,py=int(xi(a)),int(EL(rng.uniform(.4,2.2))); w=int(rng.uniform(20,42)); hh=int(w*.55); cv2.rectangle(im,(px,py-hh),(px+w,py+14),h(("#F7E3C0","#EFC9A8","#F2D9B0")[i%3]).tolist(),-1); cv2.fillPoly(im,[np.array(((px-4,py-hh),(px+w*.5,py-hh-w*.42),(px+w+4,py-hh)),np.int32)],h(("#D9694A","#C75B45")[i%2]).tolist(),cv2.LINE_AA)
-    px,py=int(xi(.71)),int(EL(1)); cv2.rectangle(im,(px,py-92),(px+26,py),h("#F3DDB6").tolist(),-1); cv2.fillPoly(im,[np.array(((px-5,py-92),(px+13,py-150),(px+31,py-92)),np.int32)],h("#6E7FA8").tolist(),cv2.LINE_AA)
-    V=[[h(c) for c in t] for t in(("#24504F","#3A7552","#5E9A4C","#97BB50","#D8D660","#FBEE92"),("#2C5E58","#4A8558","#7BAA54","#B4C75C","#EBD96A","#FFF2A6"))]
+        a=rng.random(); px,py=int(xi(a)),int(EL(rng.uniform(.4,2.2))); w=int(rng.uniform(20,42)); hh=int(w*.55); cv2.rectangle(im,(px,py-hh),(px+w,py+14),tt(h(("#F7E3C0","#EFC9A8","#F2D9B0")[i%3])).tolist(),-1); cv2.fillPoly(im,[np.array(((px-4,py-hh),(px+w*.5,py-hh-w*.42),(px+w+4,py-hh)),np.int32)],tt(h(("#D9694A","#C75B45")[i%2])).tolist(),cv2.LINE_AA)
+    px,py=int(xi(.71)),int(EL(1)); cv2.rectangle(im,(px,py-92),(px+26,py),tt(h("#F3DDB6")).tolist(),-1); cv2.fillPoly(im,[np.array(((px-5,py-92),(px+13,py-150),(px+31,py-92)),np.int32)],tt(h("#6E7FA8")).tolist(),cv2.LINE_AA)
+    V=[[tt(h(c)) for c in t] for t in(("#24504F","#3A7552","#5E9A4C","#97BB50","#D8D660","#FBEE92"),("#2C5E58","#4A8558","#7BAA54","#B4C75C","#EBD96A","#FFF2A6"))]
     for i in range(150): px,py=xi(rng.random()),EL(rng.uniform(-.8,1.6)); r=rng.uniform(26,64); houppe(im,rng,px,py-r*.35,r,r*rng.uniform(.6,.95),V[i%2],int(22+r*.35),(.22,.42))
-    im[int(EL(-1.6)):]=fondu(im[int(EL(-1.6)):],h("#7FA64C"),np.clip((y[int(EL(-1.6)):]-EL(-1.6))/30,0,1)); im=np.clip(im,0,1); a=im[:,:P]; im[:,L:L+P]=fondu(im[:,L:L+P],a,((np.arange(P)/P)[None]*np.ones((H,1))).astype(np.float32)); im=im[:,P-0:P+L] if False else im
-    p=peint(im,np.zeros(im.shape[:2],np.int32),[(26,3.2,1,0,.03,.03,.03),(13,3.4,.95,.04,.045,.04,.035),(6.5,3.2,.95,.08,.05,.04,.035),(3.4,3.,.95,.15,.05,.03,.03)],np.full(im.shape[:2],.06,np.float32),graine=11,vague=.5); range_("ciel.jpg",p[:,P:P+L])
+    im[int(EL(-1.6)):]=fondu(im[int(EL(-1.6)):],tt(h("#7FA64C")),np.clip((y[int(EL(-1.6)):]-EL(-1.6))/30,0,1)); im=np.clip(im,0,1); a=im[:,:P]; im[:,L:L+P]=fondu(im[:,L:L+P],a,((np.arange(P)/P)[None]*np.ones((H,1))).astype(np.float32)); im=im[:,P-0:P+L] if False else im
+    p=peint(im,np.zeros(im.shape[:2],np.int32),[(26,3.2,1,0,.03,.03,.03),(13,3.4,.95,.04,.045,.04,.035),(6.5,3.2,.95,.08,.05,.04,.035),(3.4,3.,.95,.15,.05,.03,.03)],np.full(im.shape[:2],.06,np.float32),graine=11,vague=.5); 
+    if M in("soir","nuit"):      # les étoiles, la lune à la place du soleil, et au loin des fenêtres allumées
+        e=np.random.default_rng(5); net=np.abs(p-cv2.GaussianBlur(p,(0,0),9)).max(-1)<.05
+        def point(px,py,r,c,f): u,v=np.mgrid[max(0,int(py-r-2)):int(py+r+3),max(0,int(px-r-2)):int(px+r+3)]; k=(slice(u[0,0],u[-1,0]+1),slice(v[0,0],v[0,-1]+1)); g=p[k]; w=np.clip((r+.8-np.hypot(v[:g.shape[0],:g.shape[1]]-px,u[:g.shape[0],:g.shape[1]]-py))/1.4,0,1)*f; p[k]=g+(c-g)*w[...,None]
+        for i in range(620 if M=="nuit" else 70):
+            px,py=e.uniform(P+4,P+L-4),EL(e.uniform(7,56) if M=="nuit" else e.uniform(30,56)); f=e.uniform(.5,1.); r=float(e.choice((1.9,2.7,3.9),p=(.55,.33,.12))); g=p[int(py),int(px)]
+            if net[int(py),int(px)] and g[2]>g[1]*1.15 and not(M=="nuit" and np.hypot(px-P-sx,py-sy)<170): point(px,py,r,h("#F4F6FF"),f)
+        if M=="nuit": point(P+sx,sy,52,h("#FFF6DE"),1.); [point(P+sx+u,sy+v,r,h("#E4DAC2"),.8) for u,v,r in((-16,-9,10),(13,15,13),(18,-18,7),(-6,22,6))]
+        for i in range(34): point(xi(e.random()),EL(e.uniform(.7,2.0)),float(e.uniform(2.6,3.8)),h("#FFC766"),.95)
+    p=p[:,P:P+L]; range_("ciel.jpg",p) if M=="or" else range_("heures/ciel_%s.jpg"%M,cv2.resize(p,(3072,614),interpolation=cv2.INTER_AREA))
 elif q=="eau":      # 2 m de côté : des rides peintes (rouge : clair, vert : sombre), le reste se calcule dans le jeu
     a,b=bruit(rng,S,S,30),bruit(rng,S,S,14); im=np.dstack([np.clip(1-abs(a)*3.2,0,1),np.clip(1-abs(b)*2.6,0,1),np.clip(.5+.2*bruit(rng,S,S,60),0,1)]); range_("eau.png",boucle(im,np.zeros((S,S),np.int32),[(8,3.6,1,0,.02,.02,.03),(4,3.4,.95,.06,.02,.02,.03)],np.zeros((S,S),np.float32),graine=12,vague=.3))

@@ -2,6 +2,7 @@ shader_type spatial;
 // Les fenêtres : un peu de rideau, la pièce sombre derrière, et le ciel peint qui s'y reflète.
 render_mode unshaded, cull_back, shadows_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
+uniform float clair = 1.2; // le ciel, vu dans la vitre
 uniform sampler2D ciel : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 v_monde;
 varying vec3 v_n;
@@ -18,5 +19,7 @@ void fragment() {
 	vec3 dedans = mix(vec3(0.055, 0.060, 0.080), vec3(0.62, 0.50, 0.38) * (0.75 + 0.25 * sin(x * 42.0)), rideau * 0.8);
 	float f = 0.24 + 0.55 * pow(1.0 - abs(dot(v, v_n)), 3.0);
 	vec3 l = jour(v_jour.rgb) + plein_soleil(v_jour.a) * 0.5;
-	ALBEDO = dans_l_air(dedans * l * (0.9 + 0.2 * g) + c * f * 1.2, distance(v_monde, CAMERA_POSITION_WORLD));
+	// la nuit, deux fenêtres sur trois sont allumées (COLOR.r) : on y voit le rideau et la lumière chaude de la pièce
+	vec3 chez_eux = FLAMME * mix(1.9, 1.15, rideau) * (0.86 + 0.14 * sin(x * 42.0) * rideau) * mix(1.12, 0.72, UV.y) * step(0.5, COLOR.r) * reverberes;
+	ALBEDO = dans_l_air(dedans * l * (0.9 + 0.2 * g) + chez_eux + c * f * clair, distance(v_monde, CAMERA_POSITION_WORLD));
 }

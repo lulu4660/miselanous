@@ -57,6 +57,6 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float eclat = pow(max(dot(normalize(LIGHT + VIEW), NORMAL), 0.0), mix(24.0, 70.0, step(0.5, v_genre))) * mix(0.12, 1.6, step(0.5, v_genre));
-		DIFFUSE_LIGHT += OR * 2.9 * v_jour.x * ATTENUATION * (smoothstep(-0.05, 0.85, dot(NORMAL, LIGHT)) + eclat);
+		DIFFUSE_LIGHT += or_soleil * 2.9 * v_jour.x * ATTENUATION * (smoothstep(-0.05, 0.85, dot(NORMAL, LIGHT)) + eclat);
 	}
 }

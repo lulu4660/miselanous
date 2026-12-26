@@ -1,7 +1,7 @@
 #!/bin/bash
 # Le contrôle complet avant chaque mise à jour, en une commande. Finit par « TOUT VA BIEN », ou dit ce qui cloche.
 #   essais/complet.sh                  tout (sept à huit minutes sur quatre cœurs)
-#   essais/complet.sh code jeu         seulement ces morceaux : code, jeu, folies, mains, balade, mesures
+#   essais/complet.sh code jeu         seulement ces morceaux : code, jeu, folies, farces, mains, balade, mesures
 #   PARTIES="pages caresses" essais/complet.sh jeu      seulement ces parties d'un morceau
 # Les relevés restent dans le dossier affiché au début. Rien ne touche à la partie du joueur.
 cd "$(dirname "$0")/.." || exit 2
@@ -37,9 +37,11 @@ code() {
 	fi
 	echo "base test_base" | lance
 }
-jeu() { for q in ${PARTIES:-vie siestes poses ouverture pages caresses appel jeu porter prises pattes}; do echo "$q test_jeu $q"; done | lance; }
+jeu() { for q in ${PARTIES:-vie siestes poses ouverture pages caresses appel jeu porter prises pattes doux}; do echo "$q test_jeu $q"; done | lance; }
 # son corps qui pèse et qui tombe, le carton, le gobelet, le miroir, les bulles, le carnet, l'album
 folies() { for q in ${PARTIES:-plis porte lache chutes folie jouets carton gobelet souvenirs souris balle partout}; do echo "folies_$q test_folies $q 60"; done | lance; }
+# la lumière selon l'heure, et les bêtises qui vont avec
+farces() { for q in ${PARTIES:-rouleau lumiere rideau papillon ecran heures reglage minuit}; do echo "farces_$q test_farces $q 60"; done | lance; }
 # une vraie main, maladroite, n'importe où sur lui : on le prend, et jamais sans le vouloir
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
@@ -53,5 +55,5 @@ mesures() {
 		else echec "budget $q : $(grep "ECHEC \|ERROR" "$D/budget_$q.txt" | head -3)"; fi
 	done
 }
-for m in ${@:-code jeu folies mains balade mesures}; do echo "== $m"; "$m"; done
+for m in ${@:-code jeu folies farces mains balade mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

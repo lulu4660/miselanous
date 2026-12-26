@@ -4,7 +4,8 @@ render_mode cull_back, ambient_light_disabled, specular_disabled;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
-uniform sampler2D reflet : filter_linear_mipmap, repeat_enable;
+uniform sampler2D lumiere2 : filter_linear_mipmap, repeat_disable;
+uniform sampler2D reflet : filter_linear_mipmap, repeat_enable; // 256 x 128 : lumieres.gd le refait quand la lumière change
 uniform vec3 pattes[13]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
 varying vec3 v_monde;
 varying vec3 v_soleil;
@@ -22,7 +23,7 @@ vec3 piece_vers(vec3 p, vec3 r, float flou) {
 
 void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	NORMAL = VERS_SOLEIL; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
+	NORMAL = vers_soleil; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
 }
 
 void fragment() {
@@ -40,7 +41,9 @@ void fragment() {
 	pose *= mix(0.45, 1.0, smoothstep(-0.004, 0.030 + 0.010 * g.r, bord));
 	// sous les plinthes il fait noir : on ne va jamais lire là, et on y pose une ombre fine
 	vec2 ou = clamp(m + d * 0.0140, vec2(0.034, 0.0), vec2(4.766, 4.556));
-	vec4 l = texture(lumiere, vec2(ou.x / 4.8, 1.0 - ou.y / 4.6));
+	ou = vec2(ou.x / 4.8, 1.0 - ou.y / 4.6);
+	vec4 l = texture(lumiere, ou);
+	if (melange > 0.0) l = entre_deux(l, texture(lumiere2, ou));
 	float plinthe = min(min(m.x, 4.8 - m.x) - 0.014, 4.6 - m.y - 0.030);
 	pose *= mix(0.50, 1.0, smoothstep(-0.002, 0.026 + 0.012 * g.r, plinthe));
 	ALBEDO = bois;
@@ -50,9 +53,9 @@ void fragment() {
 	float fresnel = 0.045 + 0.70 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 4.0);
 	vec3 r = reflect(-vers, normalize(vec3(d.x * 0.014, 1.0, d.y * 0.014)));
 	r.y = max(r.y, 0.01);
-	vec3 c = piece_vers(v_monde, r, 2.2) * 0.45;
-	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.03, 0.0)), 2.8) * 0.33;
-	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.08, 0.0)), 3.6) * 0.22;
+	vec3 c = piece_vers(v_monde, r, 0.2) * 0.45;
+	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.03, 0.0)), 0.8) * 0.33;
+	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.08, 0.0)), 1.6) * 0.22;
 	// Wisti s'y reflète en sombre
 	bool la = peut_le_toucher(v_monde, r, 0.10, 0.024);
 	for (int i = 0; i < 5 && la; i++) {

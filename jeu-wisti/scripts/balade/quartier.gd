@@ -1,10 +1,11 @@
 class_name Quartier
 extends Node3D
-## Le quartier de Wisti, dehors, en fin d'après-midi. Le plan est dans atelier/quartier/plan.py,
-## la lumière est lancée par rayons dans Blender puis repeinte (atelier/quartier).
+## Le quartier de Wisti, dehors. Le plan est dans atelier/quartier/plan.py, la lumière est lancée
+## par rayons dans Blender puis repeinte (atelier/quartier) ; heure_dehors.gd la met à l'heure.
 
 const D := "res://decor/quartier/"
 const ETANG := Vector4(-10.4, -9.4, 2.9, 2.0)
+const VERS := Vector3(0.52, -0.60, 1.0)  ## où va le soleil
 const FONTAINE := Vector2(9.6, 1.5)
 const MAISON := Vector3(-3.0, 0.0, 13.2)
 ## image, ombreur, mousse au pied
@@ -21,8 +22,10 @@ const POLLEN: Array[int] = [0, 16, 30, 40, 60, 60, 60]  ## selon la finesse
 
 static var _demandes: Array[String] = []
 
+var heure := HeureDehors.new()
 var curieux := Vector2.INF  ## quelqu'un se penche au bord : un poisson vient voir
 
+var _lucioles: Lueurs
 var _au_sol: ShaderMaterial
 var _herbe: ShaderMaterial
 var _eau: ShaderMaterial
@@ -45,9 +48,10 @@ static func prepare() -> void:
 		return
 	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes", "eau"]:
 		_demandes.append(D + f + ".png")
+	_demandes.append_array(HeureDehors.new().images())
 	for f in ["paves", "dalles", "terre", "terreau", "herbe", "crepi", "pierre", "tuiles", "bois"]:
 		_demandes.append(D + f + ".png")
-	_demandes.append_array([D + "ecorce.png", D + "ciel.jpg", D + "autour.hdr"])
+	_demandes.append_array([D + "ecorce.png", D + "autour.hdr"])
 	for f in ["sol", "herbes", "sondes_r", "sondes_v", "sondes_b", "harnais"]:
 		_demandes.append(D + f + ".res")
 	for i in 8:
@@ -74,8 +78,10 @@ static func oublie() -> void:
 
 func _ready() -> void:
 	var soleil := DirectionalLight3D.new()
-	soleil.light_color = Color(1.0, 0.74, 0.42).linear_to_srgb()
-	soleil.light_energy = 9.0 / PI
+	var lueur: Vector3 = heure.globales().or_soleil
+	var fort := maxf(lueur.x, maxf(lueur.y, lueur.z))
+	soleil.light_color = Color(lueur.x / fort, lueur.y / fort, lueur.z / fort).linear_to_srgb()
+	soleil.light_energy = 9.0 / PI * fort
 	soleil.shadow_enabled = true
 	soleil.shadow_bias = 0.03  # l'ombre part de la patte, pas à côté
 	soleil.shadow_normal_bias = 1.0
@@ -83,7 +89,7 @@ func _ready() -> void:
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	soleil.directional_shadow_max_distance = 5.0
 	add_child(soleil)
-	soleil.look_at_from_position(-Lumieres.SOLEIL, Vector3.ZERO)
+	soleil.look_at_from_position(-VERS, Vector3.ZERO)
 	_libre = (load(D + "libre.png") as Texture2D).get_image()
 	_pas = (load(D + "pas.png") as Texture2D).get_image()
 	_ciel()
@@ -91,13 +97,18 @@ func _ready() -> void:
 	_verdure()
 	_eaux()
 	_fait_pollen()
+	_allume()
 	_globales()
 
 
 ## Les ombreurs de Wisti lisent la lumière de dehors tant qu'il est dehors.
 func _globales() -> void:
-	for c: String in ["r", "v", "b"]:
-		RenderingServer.global_shader_parameter_set("sondes_" + c, load(D + "sondes_%s.res" % c))
+	var g := heure.globales()
+	var sondes := heure.sondes()
+	for c in 3:
+		g["sondes_" + "rvb"[c]] = sondes[c]
+	for nom: String in g:
+		RenderingServer.global_shader_parameter_set(nom, g[nom])
 	RenderingServer.global_shader_parameter_set("sol_dehors", load(D + "sol_lumiere.png"))
 	RenderingServer.global_shader_parameter_set("dehors", 1.0)
 	Lieux.dehors = air
@@ -108,10 +119,8 @@ func _exit_tree() -> void:
 	Lieux.dehors = Callable()
 	Lumieres.dehors = Callable()
 	RenderingServer.global_shader_parameter_set("dehors", 0.0)
-	for c: String in ["r", "v", "b"]:
-		RenderingServer.global_shader_parameter_set(
-			"sondes_" + c, load("res://decor/sondes_%s.res" % c)
-		)
+	RenderingServer.global_shader_parameter_set("lampe_ou", Lumieres.LAMPADAIRE_ICI)
+	# le reste, c'est la pièce qui le remet (Piece.reprend)
 
 
 func _matiere(ombreur: String, images: Dictionary) -> ShaderMaterial:
@@ -138,13 +147,18 @@ func _ciel() -> void:
 	boule.height = 120.0
 	boule.radial_segments = 48
 	boule.rings = 24
-	_pose(boule, _matiere("ciel", {"image": "ciel.jpg"}))
+	var ciel := _matiere("ciel", {"image": heure.ciel()})
+	ciel.set_shader_parameter("clair", heure.vaut("ciel"))
+	_pose(boule, ciel)
 
 
 func _bati() -> void:
 	var sols := {"zones": "zones.png", "lumiere": "sol_lumiere.png"}
 	for s: String in ["paves", "dalles", "terre", "terreau", "herbe"]:
 		sols[s] = s + ".png"
+	var la_nuit: bool = heure.vaut("reverberes") > 0.0
+	if la_nuit:
+		sols["lampes"] = "heures/sol_lampes.png"
 	_au_sol = _matiere("sol", sols)
 	_pose(load(D + "sol.res"), _au_sol)
 	var faites := {}
@@ -152,8 +166,11 @@ func _bati() -> void:
 		var image := "crepi.png" if nom == "uni" else nom + ".png"
 		var m := _matiere("dur", {"image": image, "lumiere": "murs_lumiere.png"})
 		m.set_shader_parameter("mousse", MATIERES[nom])
+		if la_nuit:
+			m.set_shader_parameter("lampes", load(D + "heures/murs_lampes.png"))
 		faites[nom] = m
-	faites["vitre"] = _matiere("vitre", {"ciel": "ciel.jpg"})
+	faites["vitre"] = _matiere("vitre", {"ciel": heure.ciel()})
+	faites["vitre"].set_shader_parameter("clair", 0.78 * heure.vaut("ciel"))
 	for i in 8:
 		var maille: ArrayMesh = load(D + "dur_%d.res" % i)
 		var mi := _pose(maille, null)
@@ -205,13 +222,15 @@ func _touffe() -> ArrayMesh:
 
 
 func _eaux() -> void:
-	var images := {"rides": "eau.png", "ciel": "ciel.jpg", "lumiere": "sol_lumiere.png"}
+	var images := {"rides": "eau.png", "ciel": heure.ciel(), "lumiere": "sol_lumiere.png"}
 	_eau = _matiere("eau", images)
+	_eau.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	for i in 3:
 		_poissons.append(Vector4(ETANG.x + i * 0.8 - 0.8, ETANG.y, i * 2.0, 1.0))
 	_pose(_disque(ETANG.z + 0.05, ETANG.w + 0.05), _eau, Vector3(ETANG.x, -0.10, ETANG.y))
 	var bassin := _matiere("eau", images)
 	var loin: Array[Vector4] = [Vector4(99, 99, 0, 0), Vector4(99, 99, 0, 0), Vector4(99, 99, 0, 0)]
+	bassin.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	bassin.set_shader_parameter("poissons", loin)
 	bassin.set_shader_parameter("remous", 1.7)
 	bassin.set_shader_parameter("fond", Color(0.36, 0.56, 0.56))
@@ -276,6 +295,23 @@ func _jets() -> void:
 	_pose(m, _matiere("jet", {"rides": "eau.png"}), Vector3(FONTAINE.x, 0, FONTAINE.y))
 
 
+## Le soir, les réverbères s'allument ; la nuit, plus de pollen : des lucioles.
+func _allume() -> void:
+	var fort: float = heure.vaut("reverberes")
+	if fort > 0.0:
+		var halos := Lueurs.reverberes()
+		halos.force = fort
+		add_child(halos)
+	if il_fait_nuit():
+		_pollen.visible = false
+		_lucioles = Lueurs.lucioles(34, Vector3(0, 0.55, 0), Vector3(1, 0.8, 1) * Lueurs.AUTOUR)
+		add_child(_lucioles)
+
+
+func il_fait_nuit() -> bool:
+	return heure.etat() in ["soir", "nuit"]
+
+
 ## Du pollen et des graines de pissenlit, dans l'air doré, autour de nous.
 func _fait_pollen() -> void:
 	_pollen = CPUParticles3D.new()
@@ -335,14 +371,11 @@ func _process(delta: float) -> void:
 	_eau.set_shader_parameter("poissons", _poissons)
 
 
-## Le poil et les yeux de Wisti reflètent la pièce, ou le ciel.
-static func reflets(chat: Chat, dehors: bool) -> void:
-	var murs: Texture2D = load(D + "autour.hdr" if dehors else "res://decor/murs.hdr")
-	var loin: Texture2D = load(D + "autour.hdr" if dehors else "res://decor/salon.hdr")
-	for m in chat._robe:
-		m.set_shader_parameter("murs", murs)
-	for m in chat._oeil:
-		m.set_shader_parameter("piece_autour", loin)
+## Le poil et les yeux de Wisti reflètent le ciel et les façades.
+func reflets(chat: Chat) -> void:
+	var autour: Texture2D = load(D + "autour.hdr")
+	Robe.reflete(chat, autour, autour, heure.teinte())
+	Robe.adapte(chat, Heure.selon(Heure.ADAPTE))
 
 
 func poisson(i: int) -> Vector3:
@@ -358,6 +391,9 @@ func eclaire(chat: Chat) -> void:
 	_au_sol.set_shader_parameter("sa_boule", Toucher.autour(boules, pattes))
 	_herbe.set_shader_parameter("boules", boules)
 	_pollen.position = chat.global_position + Vector3(0, 0.75, 0)
+	if _lucioles:
+		_lucioles.suivent(chat.global_position, Vector3(1, 1, 1) * Lueurs.AUTOUR)
+	heure.pres_de(chat.visage())
 
 
 func qualite(niveau: int) -> void:
@@ -405,7 +441,9 @@ func vue(p: Vector2) -> float:
 
 ## Part de soleil en ce point : on suit le rayon jusqu'au sol.
 func au_soleil(p: Vector3) -> float:
-	var s := Lumieres.SOLEIL
+	if il_fait_nuit():
+		return 0.0
+	var s := VERS
 	return _lit(Vector2(p.x, p.z) + Vector2(s.x, s.z) * (maxf(p.y, 0.0) / -s.y)).g
 
 

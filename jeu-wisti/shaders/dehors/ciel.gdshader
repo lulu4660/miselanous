@@ -2,6 +2,7 @@ shader_type spatial;
 // Le ciel peint, tout autour.
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
+uniform float clair = 1.55;
 uniform sampler2D image : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 v_d;
 void vertex() { v_d = VERTEX; }
@@ -13,6 +14,6 @@ void fragment() {
 	vec2 dy = dFdy(uv);
 	dy.x -= round(dy.x);
 	vec3 c = textureGrad(image, uv, dx, dy).rgb;
-	float s = max(dot(d, VERS_SOLEIL), 0.0);
-	ALBEDO = c * 1.55 + OR_CLAIR * (pow(s, 40.0) * 0.55 + pow(s, 900.0) * 3.0);
+	float s = max(dot(d, vers_soleil), 0.0);
+	ALBEDO = c * clair + or_dehors * (1.0 - 0.8 * reverberes) * (pow(s, 40.0) * 0.60 + pow(s, 900.0) * 3.2);
 }

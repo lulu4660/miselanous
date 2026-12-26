@@ -1,10 +1,21 @@
-# Repeint la lumière à la gouache et range tout pour le jeu : python3 range.py lumiere|mailles   (puis range.gd, dans Godot)
+# Repeint la lumière à la gouache et range tout pour le jeu : python3 range.py lumiere|lampes|mailles   (puis range.gd, dans Godot)
 import sys,os,json,numpy as np,cv2; W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W+"../piece"); O=W+"../out/quartier/"; D=W+"../../decor/quartier/"
 from scipy.ndimage import distance_transform_edt as dist,gaussian_filter as flou
 def humeur(L):      # l'ombre glisse vers le bleu-violet, la clarté vers le miel
     l=(L@np.array((.3,.59,.11),np.float32))[...,None]; t=np.clip(np.log2(np.maximum(l,.01)/.20)/3.+.5,0,1); teinte=np.array((.94,.92,1.16),np.float32)*(1-t)+np.array((1.04,1.0,.94),np.float32)*t; return (l*.15+L*.85)*teinte
 rac=lambda a:np.sqrt(np.clip(a,0,1)); SM=2.9
-if sys.argv[1]=="lumiere":
+def douces():      # les sondes : une moyenne et une pente par couleur, sans fuite des endroits clos
+    z=np.load(O+"sondes_lum.npz"); cl=z["clos"]; cl[:,3]=cl[:,2]; i=dist(cl,return_distances=False,return_indices=True,sampling=(1,3,1))
+    def pentes(L): L=np.stack([l[i[0],i[1],i[2]] for l in L]); L=flou(L,(0,.6,.3,.6,0)); moy=L.mean(0); pe=np.stack([(L[2*k]-L[2*k+1])/2 for k in range(3)],-1); return np.stack([np.concatenate([pe[...,c,:],moy[...,c:c+1]],-1) for c in range(L.shape[-1])]).transpose(0,2,1,3,4)
+    return z,pentes
+if sys.argv[1]=="lampes":      # la nuit : ce que donnent les réverbères et les fenêtres allumées, en blanc
+    from pinceau import peint
+    for nom,vers,T in(("sol","sol",(1000,800)),("grands","murs",(1024,1024))):
+        q=cv2.medianBlur(np.nan_to_num(np.load(O+nom+"_lampes.npy").astype(np.float32)),5); H,L=q.shape
+        if nom=="grands": n=cv2.dilate((cv2.blur(q,(9,9))<1e-5).astype(np.uint8),np.ones((3,3)))>0; i=dist(n,return_distances=False,return_indices=True); q=q[i[0],i[1]]
+        q=np.sqrt(np.clip(cv2.GaussianBlur(q,(0,0),1.6)/2.4,0,1)); p=peint(np.dstack([q]*3),np.zeros((H,L),np.int32),[(10,3.4,1,0,.02,.02,.02),(5,3.4,.9,.02,.02,.02,.02)],np.full((H,L),.5,np.float32),graine=5,vague=.6)[...,0]; p=cv2.resize(np.clip(p,0,1),T,interpolation=cv2.INTER_AREA); os.makedirs(D+"heures",exist_ok=True); cv2.imwrite(D+"heures/%s_lampes.png"%vers,(p*255+.5).astype(np.uint8)); print(nom,p.shape,p.mean().round(3),p.max().round(2))
+    z,pentes=douces(); a=pentes(np.load(O+"sondes_lampes.npz")["jour"].astype(np.float32).mean(-1,keepdims=True)); a.astype(np.float32).tofile(O+"sondes_lampes.bin"); print("sondes",a.shape,a[...,3].mean().round(4),a[...,3].max().round(3))
+elif sys.argv[1]=="lumiere":
     from pinceau import peint
     for nom,T in(("sol",(2000,1600)),("grands",(2048,2048))):
         z=np.load(O+nom+"_lum.npz"); J=np.nan_to_num(z["jour"].astype(np.float32)); S=np.nan_to_num(z["soleil"].astype(np.float32)); J=np.dstack([cv2.medianBlur(J[...,k],5) for k in range(3)]); H,L=J.shape[:2]; num=np.zeros((H,L),np.int32)
@@ -23,6 +34,7 @@ else:
         sortie.append(e)
     # ---- le dur : une surface par matière et par quartier de la carte
     z=np.load(O+"dur.npz"); P,N,U,T,M,L=[z[k] for k in "PNUTML"]; J=np.zeros((len(P),3,4),np.float32); q=np.load(O+"petits_lum.npz"); J[q["k"],:,:3]=rac(humeur(q["jour"].astype(np.float32))); J[q["k"],:,3]=rac(q["soleil"]/SM); g=P.mean(1); case=np.clip(((g[:,0]+20)/10).astype(int),0,3)+4*np.clip(((g[:,2]+16)/16).astype(int),0,1)
+    v=M=="vitre"; m=P[v].reshape(-1,6,3).mean(1); T=T.copy(); T[v]=np.repeat((((np.sin(m[:,0]*12.9898+m[:,1]*78.233+m[:,2]*37.719)*43758.5453)%1<.66).astype(np.float32)),2)[:,None] if T.ndim==2 else 0      # COLOR d'une vitre : 1 si la pièce est allumée la nuit
     s=lambda c:np.where(c<.0031308,c*12.92,1.055*np.power(np.maximum(c,1e-9),1/2.4)-.055)
     for c in range(8):
         for m in sorted(set(M)):
@@ -43,5 +55,4 @@ else:
         if not len(i): continue
         i=i[np.argsort((X[i,5]<3).astype(float)+r.random(len(i))*.9)]; x=X[i]; c_,s_=np.cos(x[:,3])*x[:,4],np.sin(x[:,3])*x[:,4]; o=np.zeros(len(i)); T_=np.stack([c_,o,s_,x[:,0], o,x[:,4],o,x[:,1], -s_,o,c_,x[:,2]],1); ecrit("plantes","plantes_%d"%c,b=np.concatenate([T_,j[i],np.stack([x[:,5],x[:,8],x[:,4],(x[:,1]>.2).astype(float)],1)],1))
     f.close(); json.dump(sortie,open(O+"mailles.json","w"))
-    # ---- les sondes : une moyenne et une pente par couleur
-    z=np.load(O+"sondes_lum.npz"); L=humeur(z["jour"].astype(np.float32)); cl=z["clos"]; cl[:,3]=cl[:,2]; i=dist(cl,return_distances=False,return_indices=True,sampling=(1,3,1)); L=np.stack([l[i[0],i[1],i[2]] for l in L]); L=flou(L,(0,.6,.3,.6,0)); moy=L.mean(0); pe=np.stack([(L[2*k]-L[2*k+1])/2 for k in range(3)],-1); a=np.stack([np.concatenate([pe[...,c,:],moy[...,c:c+1]],-1) for c in range(3)]).transpose(0,2,1,3,4).astype(np.float16); a.tofile(O+"sondes.bin"); print("mailles",len(sortie),os.path.getsize(O+"mailles.bin")//1024,"Ko ; sondes",a.shape,moy.mean((0,1,2)))
+    z,pentes=douces(); a=pentes(humeur(z["jour"].astype(np.float32))).astype(np.float16); a.tofile(O+"sondes.bin"); print("mailles",len(sortie),os.path.getsize(O+"mailles.bin")//1024,"Ko ; sondes",a.shape)

@@ -55,6 +55,8 @@ const MARCHE := 0.62
 const TROT := 1.25
 const COURSE := 2.3
 
+const MONTE := 0.16  ## en roulant, son corps ne se soulève pas plus vite (m/s)
+
 var modele: Node3D
 var squelette: Skeleton3D
 var allure: Allure
@@ -78,6 +80,7 @@ var cascade := Cascade.new(self)  ## quand il tombe, glisse ou culbute
 var folie := Folie.new(self)  ## son quart d'heure de folie, et ses ratés
 var ralenti := Ralenti.new(self)  ## sa dernière chute, à revoir
 var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
+var farces: Farces  ## toutes les autres
 var farce := Callable()  ## une bêtise à portée de patte, sur le buffet (Gobelet)
 var main_dessus := false  ## une main posée sur lui : il ne s'élance pas
 
@@ -89,6 +92,7 @@ var _poids: Array[float] = []
 var _duree := 6.0
 var _cligne := 2.0
 var _roule := 0.0  ## 1 -> 0 pendant qu'il roule sur le dos ou se remet sur ses pattes
+var _souleve := 0.0  ## de combien son corps est soulevé, pendant qu'il roule (m)
 var _roule_duree := 1.0
 var _fondu := 0.5
 var _respire := 0.0
@@ -131,7 +135,7 @@ func _ready() -> void:
 	allure.pose_net("assis", position, rotation.y)
 	vivant = Vivant.new()
 	squelette.add_child(vivant)
-	_habille()
+	Robe.habille(self)
 	_son = AudioStreamPlayer.new()
 	if ResourceLoader.exists("res://sons/ronron.wav"):
 		_son.stream = load("res://sons/ronron.wav")
@@ -150,53 +154,6 @@ func _ready() -> void:
 	for m in _souples:
 		for k in FORMES.size():
 			m.set_blend_shape_value(k, _poids[k])
-
-
-func _habille() -> void:
-	for nom: String in ["pelage", "poils"]:
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/%s.gdshader" % nom)
-		_photo(m, "peau_photo", _prive("visage.png"))
-		m.set_shader_parameter("murs", load("res://decor/murs.hdr"))
-		_robe.append(m)
-	_robe[0].set_shader_parameter("coups", load("res://textures/coups_poil.png"))
-	var iris: Texture2D = _prive("iris.png")
-	for mi: MeshInstance3D in squelette.find_children("*", "MeshInstance3D", true, false):
-		mi.extra_cull_margin = 0.3
-		if mi.name.begins_with("Wisti"):
-			_maille = mi
-			_souples.append(mi)
-			mi.material_override = _robe[0]
-		elif mi.name.begins_with("Poils"):
-			mi.material_override = _robe[1]
-			_souples.append(mi)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif mi.name.begins_with("Oeil"):
-			var o := ShaderMaterial.new()
-			o.shader = load("res://shaders/oeil.gdshader")
-			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
-			mi.material_override = o
-			_photo(o, "iris_photo", iris)
-			o.set_shader_parameter("piece_autour", load("res://decor/salon.hdr"))
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_oeil.append(o)
-		else:
-			var w := ShaderMaterial.new()
-			w.shader = load("res://shaders/moustaches.gdshader")
-			mi.material_override = w
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## Textures tirées des vraies photos de Wisti : hors du dépôt, et le jeu marche sans elles.
-func _prive(nom: String) -> Texture2D:
-	var chemin := "res://prive/" + nom
-	return load(chemin) if ResourceLoader.exists(chemin) else null
-
-
-func _photo(m: ShaderMaterial, nom: String, image: Texture2D) -> void:
-	if image:
-		m.set_shader_parameter(nom, image)
-		m.set_shader_parameter("photo", 1.0)
 
 
 ## Change de posture ; fondu négatif : tout de suite.
@@ -280,12 +237,10 @@ func _process(delta: float) -> void:
 
 ## Quand il roule, c'est ce qui touche le tapis qui le porte : le corps se soulève d'autant.
 func _au_sol(delta: float) -> void:
-	if _roule <= 0.0:
+	if _roule <= 0.0 and _souleve <= 0.0:
 		return
 	_roule = maxf(0.0, _roule - delta / _roule_duree)
 	modele.position.y = 0.0
-	if _roule <= 0.0:
-		return
 	var bas := INF
 	for p: Array in CONTACTS:
 		var os := squelette.get_bone_global_pose(squelette.find_bone(p[0]))
@@ -294,7 +249,13 @@ func _au_sol(delta: float) -> void:
 	var creux := maxf(0.0, global_position.y - 0.006 - bas)
 	# à plat ventre, il s'enfonce un peu dans le tapis : cela part et revient en douceur
 	var pris := smoothstep(0.0, 0.25, _roule) * smoothstep(1.0, 0.85, _roule)
-	modele.position.y = creux * creux / (creux + 0.004) * pris
+	var veut := creux * creux / (creux + 0.004) * pris
+	# un coude qui passe dessous un instant ne soulève pas tout son corps d'un coup
+	var doux := lerpf(_souleve, veut, 1.0 - exp(-delta * 16.0))
+	_souleve = move_toward(_souleve, doux, delta * MONTE)
+	if _roule <= 0.0 and _souleve < 0.0004:
+		_souleve = 0.0
+	modele.position.y = _souleve
 
 
 ## La forme de la peau suit la posture : ventre qui s'étale, cuisse qui se plie.
@@ -458,6 +419,9 @@ func _choisit() -> void:
 		"carton": 2.4 if Lieux.carton and etage != Lieux.CARTON else 0.0,
 		"toilette": 1.6 if etage == Lieux.SOL else 0.0,
 	}
+	Heure.penche(envies)
+	if farces:
+		farces.tente(envies)
 	envies.erase(_dernier)
 	var total := 0.0
 	for e: String in envies:
@@ -491,6 +455,8 @@ func _entreprend(quoi: String, vitesse: float) -> void:
 			folie.commence()
 		"toi":
 			_plan.append_array(Envies.vers_toi(self, vitesse))
+		_ when farces and farces.sait(quoi):
+			_plan.append_array(farces.plan(quoi, vitesse))
 		_:
 			_plan.append_array(Envies.vers(self, quoi, vitesse))
 
@@ -642,7 +608,8 @@ func _poursuit(delta: float) -> bool:
 		"queue":
 			return folie.chasse_sa_queue(_etape, delta)
 		"farce":
-			return not farce.is_valid() or farce.call(delta)
+			var de: Callable = _etape.get("de", farce)
+			return not de.is_valid() or de.call(delta)
 		"saute":
 			if not _etape.has("parti"):
 				if main_dessus:

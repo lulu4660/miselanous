@@ -4,13 +4,22 @@ render_mode cull_back, ambient_light_disabled, specular_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
 uniform sampler2D image : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
+uniform sampler2D lampes : filter_linear, repeat_disable;
 uniform float mousse = 0.0; // l'humidité monte au pied des murs
 varying vec3 v_monde;
 varying vec4 v_jour;
 varying vec3 v_soleil;
+varying vec3 v_lampes;
+// Le verre des réverbères brille lui-même.
+vec3 verre_allume(vec3 p) {
+	float s = 0.0;
+	for (int i = 0; i < 5; i++) s = max(s, smoothstep(0.170, 0.145, distance(p.xz, REVERBERES[i].xz)) * smoothstep(2.31, 2.33, p.y) * smoothstep(2.635, 2.62, p.y));
+	return FLAMME * reverberes * s * 7.0;
+}
 void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_jour = CUSTOM0;
+	v_lampes = UV2.x < 0.0 ? pres_des_lampes(v_monde) : vec3(0.0);
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 }
 void fragment() {
@@ -23,6 +32,9 @@ void fragment() {
 	float voile = voile_d_air(distance(v_monde, CAMERA_POSITION_WORLD));
 	ALBEDO = c * (1.0 - voile);
 	v_soleil = plein_soleil(l.a);
-	EMISSION = c * jour(l.rgb) * (1.0 - voile) + AIR * voile;
+	vec3 nuit = v_lampes;
+	if (reverberes > 0.0 && UV2.x >= 0.0) nuit = sous_les_lampes(texture(lampes, UV2).r);
+	if (v_monde.y > 2.30 && reverberes > 0.0) nuit += verre_allume(v_monde);
+	EMISSION = c * (jour(l.rgb) + nuit) * (1.0 - voile) + air_dehors.rgb * voile;
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += v_soleil * ATTENUATION; }

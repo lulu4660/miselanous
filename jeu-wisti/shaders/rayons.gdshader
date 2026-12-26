@@ -4,6 +4,8 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform float force = 0.040;
+uniform vec2 trou = vec2(0.03, 2.09); // la vitre par où il entre : son bas, sa hauteur
+uniform vec3 bois = vec3(0.62, 1.13, 1.64); // et ses petits bois
 uniform vec3 tete = vec3(0.0, 0.3, 0.0);
 uniform vec3 chat = vec3(0.0); // le voile s'ouvre autour de Wisti, sinon il le couperait net
 varying vec3 v_monde;
@@ -24,13 +26,13 @@ void vertex() {
 	v_air = fume * pow(1.0 - UV.x, 1.2);
 }
 void fragment() {
-	float h = 0.03 + UV.y * 2.09;
+	float h = trou.x + UV.y * trou.y;
 	float ici = v_air * smoothstep(0.0, 0.08, UV.x) * smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.92, UV.y) * smoothstep(0.02, 0.12, v_monde.y)
 			* smoothstep(0.20, 0.62, distance(v_monde, chat));
 	ici *= ici > 0.004 ? devant_lui(v_monde, CAMERA_POSITION_WORLD) : 0.0;
 	if (ici > 0.004) { // ailleurs, pas de rayon : les feuilles qui le découpent ne se calculent pas
-		float bois = smoothstep(0.0, 0.05, min(min(abs(h - 0.62), abs(h - 1.13)), abs(h - 1.64)));
-		ici *= mix(0.25, 1.0, bois) * entre_les_feuilles(v_monde, TIME);
+		float entre = smoothstep(0.0, 0.05, min(min(abs(h - bois.x), abs(h - bois.y)), abs(h - bois.z)));
+		ici *= mix(0.25, 1.0, entre) * entre_les_feuilles(v_monde, TIME);
 	}
-	ALBEDO = OR * force * ici;
+	ALBEDO = or_soleil * force * ici;
 }

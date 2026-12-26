@@ -12,11 +12,12 @@ uniform vec3 dessus = vec3(0.0, 1.0, 0.0); // haut de l'œil, monde
 uniform vec2 angle = vec2(0.0); // rotation de l'œil dans son orbite
 uniform sampler2D iris_photo : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent; // vrais iris : gauche | droit
 uniform float photo = 0.0;
+uniform float brille = 0.0; // dans le noir, le fond de l'œil renvoie la lumière de l'écran
 uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // la pièce entière, lancée dans Blender (decor/salon.hdr)
 
 // Ce que l'on voit de la pièce depuis p en regardant vers d. Dehors, le ciel est bien plus clair que les murs.
 vec3 vu_de_la_piece(vec3 p, vec3 d) {
-	vec3 c = textureLod(piece_autour, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 1.5).rgb * 1.5;
+	vec3 c = textureLod(piece_autour, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), dehors > 0.5 ? 1.5 : 0.5).rgb * teinte_autour * 1.5;
 	if (dehors > 0.5) return c;
 	vec3 a = p + d * ((-2.0 - p.z) / min(d.z, -0.001));
 	vec3 b = p + d * ((-2.4 - p.x) / min(d.x, -0.001));
@@ -33,7 +34,7 @@ vec3 vu_de_la_piece(vec3 p, vec3 d) {
 	vec2 bw = smoothstep(vec2(0.5) + fw * 0.3 + 0.005, vec2(0.5) - fw * 0.3 - 0.005, abs(w - 0.5));
 	float porte = step(d.z, -0.001) * bq.x * bq.y * mix(smoothstep(0.47 + flou_q, 0.41 - flou_q, max(cq.x, cq.y)), 0.75, smoothstep(0.15, 0.5, flou_q)) * smoothstep(3.0, 0.8, flou_q);
 	float fenetre = step(d.x, -0.001) * bw.x * bw.y * mix(smoothstep(0.48 + flou_w, 0.43 - flou_w, max(cw.x, cw.y)), 0.8, smoothstep(0.15, 0.5, flou_w)) * smoothstep(3.0, 0.8, flou_w);
-	return mix(c, CIEL * 4.0, max(porte, fenetre));
+	return mix(c, ciel_vu * mix(4.0, 1.6, lampe.w), max(porte, fenetre));
 }
 
 // longueurs en rayons de l'œil
@@ -174,7 +175,13 @@ void fragment() {
 	float fresnel = 0.030 + 0.97 * k * k * k * k * k;
 	fresnel *= smoothstep(-0.05, 0.40, dot(rv, axe)); // plus bas ou plus de côté, il ne verrait que son propre poil
 	float ouvert = smoothstep(0.0, 0.07, bord_haut) * smoothstep(0.0, 0.05, bord_bas) * (1.0 - coin);
-	EMISSION = avant_ecran(vu_dans * fresnel * ouvert * v_ombre + vu);
+	EMISSION = avant_ecran(vu_dans * fresnel * ouvert * v_ombre + vu * mix(voit_dans_le_noir(), 1.0, trou));
+	// derrière la pupille, son miroir : vert d'eau au milieu, or au bord
+	if (brille > 0.0) {
+		vec3 miroir = mix(vec3(0.34, 1.0, 0.36), vec3(1.0, 0.80, 0.14), smoothstep(0.05, 0.55, r + (textureLod(coup, p * 0.21, 1.0).g - 0.5) * 0.25));
+		float en_face = smoothstep(0.35, 0.95, dot(normalize(axe), normalize(mat3(INV_VIEW_MATRIX) * VIEW)));
+		EMISSION += avant_ecran(miroir * trou * en_face * ouvert * mix(0.55, 1.0, v_ombre) * brille * 0.42);
+	}
 	// filet de larme sur la paupière du bas
 	EMISSION += jour * 0.15 * smoothstep(0.045, 0.026, bord_bas) * smoothstep(0.0, 0.014, bord_bas) * (1.0 - coin);
 	// tout à fait fermé, plus une seule fente claire au coin de l'œil

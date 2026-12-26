@@ -24,6 +24,7 @@ func _ready() -> void:
 	seed(3)
 	Engine.max_fps = 0
 	Partie.efface()
+	Heure.choix = OS.get_environment("HEURE")  # sans rien : la fin d'après-midi
 	var t := Time.get_ticks_usec()
 	var scene: PackedScene = load("res://salon.tscn")
 	var lu := Time.get_ticks_usec()

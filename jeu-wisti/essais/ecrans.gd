@@ -44,6 +44,20 @@ func _ready() -> void:
 				s.ui.va(PageMagasin.new.bind(s.ui))
 			"infos":
 				s.ui.va(PageInfos.new.bind(s.ui))
+			"betises":  # le carnet ; un numéro : cette page-là
+				for b: String in Betises.TOUTES.keys().slice(0, 13):
+					s.partie.betises[b] = 1
+				s.ui.va(PageBetises.new.bind(s.ui))
+				if q.size() > 1:
+					await get_tree().process_frame
+					s.ui._page._tourne(int(q[1]))
+			"heure":  # la lumière qu'il est, puis la page où on la choisit
+				if q.size() > 1:
+					Heure.choix = q[1]
+					s.partie.heure = q[1]
+					s.piece.reprend()
+				if q.size() < 3:
+					s.ui.va(PageHeure.new.bind(s.ui))
 			"merci":
 				s.ui._page._merci()
 			"moments":

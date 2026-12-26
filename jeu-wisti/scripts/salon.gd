@@ -43,6 +43,7 @@ var effets: Effets
 var betises: Betises
 var carton: Carton
 var gobelet: Gobelet
+var farces: Farces
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
@@ -89,11 +90,17 @@ var _parti := 0.0  ## quand tu es sorti du jeu
 func _ready() -> void:
 	_regle_cadence()
 	var connu := partie.charge()
+	if get_tree().current_scene == self:
+		Heure.choix = partie.heure
+	elif Heure.choix == "" and Heure.forcee < 0.0:
+		Heure.choix = "or"  # les essais voient toujours la même lumière
 	piece = Piece.new()
 	add_child(piece)
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
+	piece.lumiere_changee.connect(_il_reflete)
+	_il_reflete()
 	chat.vivant.modification_processed.connect(_colle_a_lui)
 	ui = Interface.new(self, partie)
 	add_child(ui)
@@ -121,6 +128,9 @@ func _ready() -> void:
 	add_child(gobelet)
 	gobelet.tombe.connect(betises.note.bind("gobelet"))
 	chat.farce = gobelet.pousse
+	farces = Farces.new(self)
+	add_child(farces)
+	farces.raconte.connect(betises.note)
 	applique()
 	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
 	chat.affection = partie.affection
@@ -142,7 +152,7 @@ func ouvre(parti: bool, connu: bool) -> void:
 	chat.oublie()
 	chat.automatique = false
 	chat.etat = "assis"
-	chat.place(Lieux.ENDROITS.soleil.ou, 0.30)
+	chat.place(Lieux.au_chaud, 0.30)
 	chat._regard_libre = Vector3.INF
 	chat._t_regard = 8.0  # d'abord, c'est toi qu'il regarde
 	_place_camera(1.0)
@@ -254,6 +264,7 @@ func gros_plan(oui: bool) -> void:
 ## On sort tous les deux : le rideau se ferme sur la pièce, et se rouvre dans le quartier.
 func part_en_balade(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	range_objet()
+	farces.range_tout()
 	ui.rideau.change("On y va, Wisti ?", Quartier.pret, _sort.bind(chemin, prevues))
 
 
@@ -262,6 +273,7 @@ func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	sauve()
 	_oublie_les_doigts()
 	gros_plan(false)
+	piece.allume(true)
 	piece.visible = false
 	piece.process_mode = Node.PROCESS_MODE_DISABLED
 	promenade = Promenade.new(self, chemin, prevues)
@@ -286,6 +298,7 @@ func _rentre() -> void:
 	_oublie_les_doigts()
 	piece.visible = true
 	piece.process_mode = Node.PROCESS_MODE_INHERIT
+	piece.reprend()
 	chat.va("debout")
 	chat.place(Vector3(-0.10, 0, -0.10), 0.45)
 	chat.energie = 0.35
@@ -433,7 +446,7 @@ func _leve(p: Vector2) -> void:
 	if _mode == "tourne" and _appui < bref and _ecart < Porter.TENU * 1.5:
 		if ui.avec:
 			_appelle(p)
-		else:
+		elif not farces.touche_une_lampe(p):
 			ui.avec_wisti()
 	elif _mode == "objet":
 		objets.lache()
@@ -513,6 +526,8 @@ func _appelle(p: Vector2) -> void:
 		if la.distance_to(p) < 70.0 and not camera.is_position_behind(gobelet.ou()):
 			gobelet.ramasse()
 			return
+	if farces.touche(p):
+		return
 	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
 	if ou.is_empty():
 		return
@@ -718,9 +733,9 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
 	if objets.sorti in Objets.JOUETS and objets.sorti != "plumeau":  # le jouet roule devant lui
 		but.y -= 0.07
-	var tombe := gobelet.a_voir()
+	var tombe := gobelet.a_voir() or farces.rouleau.a_voir()
 	if tombe:
-		but = but.lerp(gobelet.ou(), 0.58)
+		but = but.lerp(gobelet.ou() if gobelet.a_voir() else farces.rouleau.ou(), 0.58)
 	# de loin, on voit un peu plus la pièce et un peu moins le parquet
 	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage
@@ -751,6 +766,16 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	var recul := _recul + _large
 	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
+
+
+## La pièce qu'on voit dans son poil et dans ses yeux.
+func _il_reflete() -> void:
+	var e: String = "noire" if piece.eteint else Heure.etat()
+	chat.penombre = Heure.PUPILLES.noire if piece.eteint else Heure.selon(Heure.PUPILLES)
+	Lieux.au_chaud = Heure.AU_CHAUD.get(e, Heure.AU_CHAUD.nuit)
+	Robe.brille(chat, 1.0 if piece.eteint else 0.0)
+	Robe.reflete(chat, piece.autour.murs, piece.autour.tour)
+	Robe.adapte(chat, Heure.ADAPTE.noire if piece.eteint else Heure.selon(Heure.ADAPTE))
 
 
 ## Ses os sont à leur place pour cette image : les ombres s'y posent, sans retard sur ses pattes.

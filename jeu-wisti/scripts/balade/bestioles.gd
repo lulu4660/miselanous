@@ -2,7 +2,13 @@ class_name Bestioles
 ## Ce qui vit dans le quartier : papillons, petits oiseaux, une feuille au vent,
 ## une lueur dans l'herbe.
 
-const AILES := [Color("f2a53a"), Color("7fb8e6"), Color("f7f0dc")]
+## Trois papillons de jour, et le papillon de nuit du salon.
+const AILES := [Color("f2a53a"), Color("7fb8e6"), Color("f7f0dc"), Color("f3e2b8")]
+
+
+## Lequel volerait à cette heure-ci ?
+static func sorte() -> int:
+	return 3 if Heure.nuit() > 0.5 else randi() % 3
 
 
 ## Un petit papillon. Ses deux ailes sont ses deux premiers enfants.
@@ -17,19 +23,54 @@ static func papillon(ou: Node3D, sorte: int) -> Node3D:
 		bas.append_array([Vector2(0.012, -0.021), Vector2(0.004, -0.010)])
 		var a := SurfaceTool.new()
 		a.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for bord: Array in [haut, bas]:
-			for k in range(1, bord.size() - 1):
-				for q: int in [0, k, k + 1]:
-					var p: Vector2 = bord[q]
-					a.set_color(c if q == 0 else c.darkened(0.45 if q > 1 else 0.15))
-					a.set_normal(Vector3.UP)
-					a.add_vertex(Vector3(p.x * s, 0, -p.y))
-		Formes.pose(n, a.commit(), Formes.matiere(Color.WHITE, 0.1))
+		_lobe(a, haut, s, c, Vector2(0.0205, 0.0145))
+		_lobe(a, bas, s, c, Vector2(0.0165, -0.0095))
+		var m := Formes.matiere(Color.WHITE, 0.1)
+		m.set_shader_parameter("lueur", 0.32 if sorte == 3 else 0.0)
+		Formes.pose(n, a.commit(), m)
 	var corps := CapsuleMesh.new()
 	corps.radius = 0.0018
 	corps.height = 0.026
 	Formes.pose(n, corps, Formes.matiere(Color("4a352a"), 0.1)).rotation.x = PI * 0.5
 	return n
+
+
+## Une aile toute ronde : le clair au milieu, un liseré sombre, et un petit œil dessiné dessus.
+static func _lobe(a: SurfaceTool, bord: Array, s: float, c: Color, oeil: Vector2) -> void:
+	var tour: Array[Vector2] = []
+	var n := bord.size()
+	for k in n:
+		for i in 4:
+			var avant: Vector2 = bord[(k - 1 + n) % n]
+			var apres: Vector2 = bord[(k + 1) % n]
+			var loin: Vector2 = bord[(k + 2) % n]
+			tour.append((bord[k] as Vector2).cubic_interpolate(apres, avant, loin, i / 4.0))
+	var milieu := Vector2.ZERO
+	for p in tour:
+		milieu += p / tour.size()
+	var pose := func(p: Vector2, teinte: Color, haut: float) -> void:
+		a.set_color(teinte)
+		a.set_normal(Vector3.UP)
+		a.add_vertex(Vector3(p.x * s, haut, -p.y))
+	var fonce := c.darkened(0.5)
+	for k in tour.size():
+		var p := tour[k]
+		var q := tour[(k + 1) % tour.size()]
+		var pp := milieu.lerp(p, 0.80)
+		var qq := milieu.lerp(q, 0.80)
+		for t: Array in [[milieu, c], [pp, c.darkened(0.12)], [qq, c.darkened(0.12)]]:
+			pose.call(t[0], t[1], 0.0)
+		for t: Array in [[pp, c.darkened(0.18)], [p, fonce], [q, fonce]]:
+			pose.call(t[0], t[1], 0.0)
+		for t: Array in [[pp, c.darkened(0.18)], [q, fonce], [qq, c.darkened(0.18)]]:
+			pose.call(t[0], t[1], 0.0)
+	for k in 6:
+		var b := Vector2.from_angle(k * TAU / 6.0) * 0.0024
+		var d := Vector2.from_angle((k + 1) * TAU / 6.0) * 0.0024
+		for cote: float in [0.0004, -0.0004]:
+			pose.call(oeil, c.darkened(0.70), cote)
+			pose.call(oeil + b, fonce, cote)
+			pose.call(oeil + d, fonce, cote)
 
 
 static func bat_des_ailes(n: Node3D, t: float, vite := 1.0) -> void:

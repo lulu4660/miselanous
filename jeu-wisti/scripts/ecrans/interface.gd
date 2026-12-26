@@ -18,6 +18,7 @@ var outils: Outils
 var rideau: Rideau
 var ouverture: Ouverture  ## l'écran du titre, tant qu'on n'a pas touché
 var guide: Guide
+var traces := Traces.new()  ## ses pattes, sur la vitre
 
 var _k := 0.0  ## 0 : à la maison, 1 : avec Wisti
 var _taille := Vector2.ZERO
@@ -64,6 +65,7 @@ func _ready() -> void:
 	cadre.material = ShaderMaterial.new()
 	cadre.material.shader = load("res://shaders/cadre.gdshader")
 	add_child(cadre)
+	add_child(traces)
 	outils = Outils.new(self)
 	add_child(outils)
 	_bas = Control.new()
@@ -118,6 +120,7 @@ func _place() -> void:
 	if ouverture:
 		ouverture.pose(_taille, marge)
 	outils.size = cadre.size
+	traces.size = cadre.size
 	outils.pose()
 	_pile.resize(mini(_pile.size(), 1))
 	if _pile.is_empty():
@@ -179,6 +182,7 @@ func _pose_le_haut() -> void:
 
 ## Dehors, on est toujours avec lui ; au retour, on retrouve la maison. Le rideau cache le tour.
 func en_balade(oui: bool) -> void:
+	traces.efface()
 	outils.ferme()
 	_bulle.ferme()
 	_mots.passe()
@@ -208,6 +212,7 @@ func _range() -> void:
 	_haut.position = Vector2(0, (k - 1.0) * pas)
 	cadre.position = Vector2(0, k * pas)
 	outils.position = cadre.position
+	traces.position = cadre.position
 	_bulle.position = cadre.position + Vector2((cadre.size.x - Bulle.TAILLE.x) * 0.5, 22)
 	_bas.position = Vector2(0, k * pas + cadre.size.y + ECART)
 	outils.visible = ouverture == null

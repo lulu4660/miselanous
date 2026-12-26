@@ -536,7 +536,8 @@ func _tenu(p: Dictionary, h: float) -> void:
 	var m: int = p.m
 	var r: Vector3 = tour[m] * p.p
 	# des bras, pas un étau : coincé contre un meuble, il leur résiste
-	_tire(m, r, ((p.la - lieu[m] - r) * (p.force as float)).limit_length(FORCE * h * h))
+	var fort: float = p.get("fort", FORCE)
+	_tire(m, r, ((p.la - lieu[m] - r) * (p.force as float)).limit_length(fort * h * h))
 
 
 func _contacts(h: float, dernier: bool) -> void:

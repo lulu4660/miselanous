@@ -31,6 +31,7 @@ func _ready() -> void:
 			"prises",
 			"poses",
 			"pattes",
+			"doux",
 			"siestes",
 			"vie"
 		]
@@ -69,6 +70,8 @@ func _ready() -> void:
 			"pattes":
 				await _va_le_voir()
 				await _poignets()
+			"doux":
+				_en_douceur()
 			"siestes":
 				await _va_le_voir()
 				await _siestes()
@@ -317,6 +320,45 @@ func _siestes() -> void:
 	)
 
 
+## D'une position couchée à l'autre, en tournant ou non : son corps glisse, il ne saute jamais.
+func _en_douceur() -> void:
+	const DT := 1.0 / 30
+	for n: Node in [chat, salon, salon.objets, salon.betises, salon.farces]:
+		n.set_process(false)
+	chat.automatique = false
+	var noms := ["rond", "couche", "allonge", "pacha", "etale", "pain", "assis"]
+	var ou := Vector3(0, 0, 0.1)
+	for de: String in noms:
+		var pire := 0.0
+		var lequel := ""
+		for vers: String in noms:
+			for tour: float in [0.0, 1.2, -1.2]:
+				if vers == de:
+					continue
+				chat.oublie()
+				chat.va(de)
+				chat.place(ou, -0.8)
+				for i in 40:
+					chat._process(DT)
+				chat.va(vers, 1.5)
+				if tour != 0.0:
+					chat.allure.pivote(-0.8 + tour)
+				var hier := chat._os("bassin")
+				var allait := Vector3.ZERO
+				for i in 60:
+					chat._process(DT)
+					var va := (chat._os("bassin") - hier) / DT
+					if i > 0 and (va - allait).length() > pire:
+						pire = (va - allait).length()
+						lequel = vers
+					allait = va
+					hier = chat._os("bassin")
+		_verifie("de %s, rien ne saute (%.2f m/s, vers %s)" % [de, pire, lequel], pire < 0.36)
+	for n: Node in [chat, salon, salon.objets, salon.betises, salon.farces]:
+		n.set_process(true)
+	chat.automatique = true
+
+
 ## Quand on revient, il fait le gros dos, le poil dressé, puis tout se calme.
 func _retrouvailles() -> void:
 	chat.plaisir = 0.0
@@ -405,6 +447,8 @@ func _vie_libre() -> void:
 			libre = false
 		var ici: Vector3 = chat._os("bassin")
 		depuis = depuis + 1 if libre and not chat.etat in ["marche", "debout"] else 0
+		if chat.allure._d_change < 0.5 and chat.allure.progres < 1.0:
+			depuis = 0  # il se tapit d'un coup, exprès
 		if depuis > 6:  # un bond qui finit n'est pas un vol
 			vole = maxf(vole, ici.distance_to(hier) * 30.0)
 		hier = ici

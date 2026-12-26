@@ -31,9 +31,9 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.5);
 	vec3 v = normalize(p - CAMERA_POSITION_WORLD);
-	float contre = pow(clamp(dot(v, VERS_SOLEIL), 0.0, 1.0), 2.0);
-	v_jour = jour(COLOR.rgb) * 1.05;
-	v_soleil = OR_CLAIR * 2.9 * PLEIN * COLOR.a * COLOR.a * (0.40 + 0.38 * contre);
+	float contre = pow(clamp(dot(v, vers_soleil), 0.0, 1.0), 2.0);
+	v_jour = jour(COLOR.rgb) * 1.05 + pres_des_lampes(pied) * 0.8;
+	v_soleil = or_dehors * 2.9 * COLOR.a * COLOR.a * (0.40 + 0.38 * contre);
 	v_c = vec4(h, step(k, 2.5) + step(6.5, k) * step(k, 7.5), d, textureLod(coup, pied.xz * 0.075, 1.0).b);
 }
 void fragment() {

@@ -110,7 +110,7 @@ static func retrouvailles(chat: Chat) -> Array[Dictionary]:
 
 ## Tout ce qu'il fait en allant quelque part : le trajet, puis ce qui l'intéresse là-bas.
 static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
-	var l: Dictionary = Lieux.ENDROITS[lieu]
+	var l := Lieux.endroit(lieu)
 	var suite: Array[Dictionary] = []
 	if l.etage != Lieux.SOL:
 		var s: Array = Lieux.SAUTS[l.etage].monte
@@ -130,7 +130,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			var dort: String = ["rond", "etale", "pain"].pick_random()
 			if chat.energie < 0.4:
 				dort = ["rond", "etale"].pick_random()
-			suite.append(pose(dort, 1.6, randf_range(12, 22)))
+			suite.append(pose(dort, 1.6, randf_range(12, 22) * Heure.sommeil()))
 		"coin":  # il frotte sa joue contre le coin du meuble, la queue dressée
 			suite[0].queue = 1.0
 			var par := {fais = "va", vers = l.par, allure = vitesse, cap = Chat._cap(l.par, l.ou)}
@@ -140,7 +140,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			suite.append(campe(randf_range(0.8, 1.6)))
 		"coussin":  # il se couche à côté, puis se laisse aller contre lui, le ventre à l'air
 			suite.append(pose("couche", 1.3, randf_range(0.7, 1.4)))
-			suite.append(pose("pacha", 1.7, randf_range(14, 26)))
+			suite.append(pose("pacha", 1.7, randf_range(14, 26) * Heure.sommeil()))
 		"plante", "feuillage":
 			suite.append(pose("renifle", 0.7, randf_range(2, 3.5)))
 			suite.append(pose("debout", 0.6, randf_range(0.8, 1.6)))
@@ -151,7 +151,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 		"fauteuil":  # il se tourne, se couche, puis s'endort en rond
 			suite.append({fais = "tourne", cap = l.cap})
 			suite.append(pose("couche", 1.4, randf_range(4, 7)))
-			suite.append(pose("rond", 1.8, randf_range(18, 32)))
+			suite.append(pose("rond", 1.8, randf_range(18, 32) * Heure.sommeil()))
 		"buffet":  # il surveille son royaume
 			suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
 			suite.append(pose("assis", 1.35, randf_range(2.0, 5.0)))

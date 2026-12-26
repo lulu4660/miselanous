@@ -12,6 +12,7 @@ const HAUT := 0.060
 const LARGE := 0.030
 const VERS := Vector3(-0.22, 0, 0.975)  ## vers le bord
 const COUPS := 3
+const AU_LARGE := 0.054  ## du milieu du gobelet à ses coussinets, au plus près (m)
 const MASSE := 1.0
 const INERTIE := 0.00062
 
@@ -169,6 +170,8 @@ func laisse() -> void:
 func _process(delta: float) -> void:
 	_t_bruit -= delta
 	match etat:
+		RANGE:
+			_s_ecarte(delta)
 		POUSSE:
 			if chat._etape.get("fais", "") != "farce":
 				laisse()
@@ -198,6 +201,37 @@ func _pose_l_ombre() -> void:
 	var sol := Lieux.PLATEAU if p.z < -1.48 and p.x > 0.45 and p.y > 0.5 else 0.0
 	_ombre.position = Vector3(p.x, sol + 0.008, p.z)
 	_ombre.visible = p.y - sol < 0.25
+
+
+## Il passe tout contre, sur le buffet : le gobelet glisse un peu, sans jamais tomber. Quand Wisti
+## est redescendu, il reprend sa place, si lentement qu'on ne le voit pas.
+func _s_ecarte(delta: float) -> void:
+	var p := _corps.position
+	if chat.etage != Lieux.BUFFET:
+		var la := CHEZ_LUI + Vector3(0, HAUT * 0.5, 0)
+		if p != la and chat.position.y < 0.3:
+			_corps.position = p.move_toward(la, delta * 0.02)
+		return
+	var os := ["doigts.L", "doigts.R", "pied.L", "pied.R"]
+	for o: String in os + os:  # deux fois : une patte peut le pousser vers l'autre
+		var ici := chat._pres(o, Toucher.PATTE)
+		if absf(ici.y - Lieux.PLATEAU) > HAUT:
+			continue
+		var d := Vector2(p.x - ici.x, p.z - ici.z)
+		var trop := AU_LARGE - d.length()
+		if trop <= 0.0:
+			continue
+		var n := d.normalized() if d.length() > 0.001 else Vector2(1, 0)
+		p.x += n.x * trop
+		p.z += n.y * trop
+		var bord := Relief.BUFFET_BORD - LARGE * 0.8
+		if p.z > bord:  # au ras du bord, il file de côté
+			p.x += (1.0 if n.x >= 0.0 else -1.0) * (p.z - bord)
+			p.z = bord
+		p.x = clampf(p.x, 1.30, 1.86)
+		if trop > 0.001:
+			_tinte(0.4)
+	_corps.position = p
 
 
 ## Ses pattes l'envoient rouler quand il passe.

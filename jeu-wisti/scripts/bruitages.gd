@@ -28,6 +28,8 @@ const VERSIONS := {
 	gobelet = 3,
 	racle = 2,
 	carton = 3,
+	papier = 3,
+	toc = 2,
 }
 
 static var _ici: Bruitages
@@ -50,6 +52,7 @@ var _tire := [0, 0]
 var _ficelle := Vector3.ZERO  ## l'élan du plumeau, un instant plus tôt
 var _t_grelot := 0.0
 var _air: AudioStreamPlayer
+var _nuit: AudioStreamPlayer
 
 
 func _init(s: Node3D) -> void:
@@ -67,6 +70,7 @@ func _init(s: Node3D) -> void:
 		_fils[nom] = _fil("v_" + nom, &"Vie")
 		_voulu[nom] = 0.0
 	_air = _fil("dedans", &"Air")
+	_nuit = _fil("nuit", &"Air")
 
 
 ## Trois canaux : sa vie, l'air de la pièce, et la musique, qui peut s'étouffer.
@@ -153,7 +157,9 @@ func _process(delta: float) -> void:
 	_griffes()
 	_jouets(delta)
 	var dedans := 0.0 if salon.promenade else 1.0
-	_monte(_air, dedans * 0.13, delta, 1.2)
+	var nuit := Heure.nuit()
+	_monte(_air, dedans * 0.13 * (1.0 - 0.8 * nuit), delta, 1.2)
+	_monte(_nuit, dedans * 0.10 * nuit, delta, 1.2)  # les grillons, derrière la vitre
 	for nom: String in FILS:
 		_monte(_fils[nom], _voulu[nom] * (0.5 if nom != "mecanique" else 0.32), delta, 11.0)
 		_voulu[nom] = move_toward(_voulu[nom], 0.0, delta * 7.0)

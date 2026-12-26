@@ -3,17 +3,23 @@
 const vec3 REBONDS = vec3(1.42, 1.56, 1.86);
 vec3 decode(vec3 c) { return c * c * 4.0 * REBONDS; }
 
-// Le soleil de fin d'après-midi. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
-const vec3 VERS_SOLEIL = vec3(-0.40723, 0.46988, -0.78314);
-const vec3 OR = vec3(1.0, 0.74, 0.42);
-vec3 soleil(float a) { return OR * a * a * 2.9; }
+// Le soleil (ou la lune) du moment, réglé par lumieres.gd. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
+global uniform vec3 vers_soleil; // vers lui, longueur 1
+global uniform vec3 or_soleil; // sa couleur et sa force : (1, 0.74, 0.42) en fin d'après-midi
+vec3 soleil(float a) { return or_soleil * a * a * 2.9; }
+
+// D'un moment de la journée au suivant, deux peintures de la lumière se fondent l'une dans l'autre. Le soleil, lui, change de fenêtre :
+// au milieu du passage il est éteint (lumieres.gd), et l'on change d'image à cet instant.
+global uniform float melange;
+vec4 entre_deux(vec4 a, vec4 b) { return vec4(mix(a.rgb, b.rgb, melange), melange < 0.5 ? a.a : b.a); }
 
 global uniform sampler2D feuillage : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D coup : filter_linear_mipmap_anisotropic, repeat_enable;
 
 // On remonte le rayon jusqu'à la vitre : la branche du dehors le coupe-t-elle ?
 float entre_les_feuilles(vec3 p, float t) {
-	vec3 q = p + VERS_SOLEIL * ((-2.0 - p.z) / VERS_SOLEIL.z);
+	// le matin il vient de la fenêtre de gauche, ensuite de la porte
+	vec3 q = vers_soleil.x < -0.7 ? (p + vers_soleil * ((-2.4 - p.x) / vers_soleil.x)).zyx : p + vers_soleil * ((-2.0 - p.z) / vers_soleil.z);
 	float vent = sin(t * 0.7 + q.x * 1.3) + 0.5 * sin(t * 1.9 + q.y * 3.0);
 	vec2 uv = vec2(q.x + 2.0, 2.25 - q.y) / 2.4 + vec2(vent * 0.0042, sin(t * 1.1 + q.x * 5.0) * 0.0025);
 	return textureLod(feuillage, vec2(uv.x, clamp(uv.y, 0.002, 0.998)), 0.0).r;
@@ -21,11 +27,11 @@ float entre_les_feuilles(vec3 p, float t) {
 
 // Le rayon passe-t-il par la porte ou par la fenêtre de gauche ? (0 : il tape dans un mur)
 float par_les_vitres(vec3 p) {
-	vec3 a = p + VERS_SOLEIL * ((-2.0 - p.z) / VERS_SOLEIL.z);
-	vec3 b = p + VERS_SOLEIL * ((-2.4 - p.x) / VERS_SOLEIL.x);
+	vec3 a = p + vers_soleil * ((-2.0 - p.z) / vers_soleil.z);
+	vec3 b = p + vers_soleil * ((-2.4 - p.x) / vers_soleil.x);
 	vec2 porte = smoothstep(vec2(0.76, 1.10), vec2(0.70, 1.03), abs(a.xy - vec2(-0.88, 1.09)));
 	vec2 fenetre = smoothstep(vec2(0.79, 0.74), vec2(0.73, 0.67), abs(b.zy - vec2(1.0, 1.45)));
-	return max(porte.x * porte.y, fenetre.x * fenetre.y);
+	return max(porte.x * porte.y * step(vers_soleil.z, -0.02), fenetre.x * fenetre.y);
 }
 
 // Dehors (scripts/balade/quartier.gd), le soleil passe entre les maisons et les branches : l'image du sol sait où (atelier/quartier).
@@ -34,7 +40,7 @@ global uniform sampler2D sol_dehors : filter_linear_mipmap, repeat_disable;
 // Part du soleil qui arrive en ce point. On suit le rayon jusqu'au sol, on regarde s'il y est éclairé.
 float soleil_ici(vec3 p, float t) {
 	if (dehors < 0.5) return entre_les_feuilles(p, t) * par_les_vitres(p);
-	vec2 q = p.xz - VERS_SOLEIL.xz * (max(p.y, 0.0) / VERS_SOLEIL.y);
+	vec2 q = p.xz - vers_soleil.xz * (max(p.y, 0.0) / vers_soleil.y);
 	float a = textureLod(sol_dehors, (q + vec2(20.0, 16.0)) / vec2(40.0, 32.0) + vec2(sin(t * 0.9 + q.x), cos(t * 0.75 + q.y)) * 0.00016, 0.6).a;
 	return min(a * a * 2.155, 1.1);
 }
@@ -65,13 +71,15 @@ float ombre_douce(vec3 p) {
 	return mix(o * o * mix(o, 1.0, 0.4), 1.0, smoothstep(0.9, 1.3, loin));
 }
 
+// La source la plus forte de la pièce : la porte vitrée le jour, le lampadaire le soir (xyz, w = sa demi-largeur).
+global uniform vec4 source;
 // La fenêtre est grande : vue du sol, son corps et ses pattes en cachent un morceau. On lance un cône vers elle.
 // (pattes : le pied puis le haut des quatre pattes)
 float ombre_fenetre(vec3 p, vec3 pattes[13]) {
-	vec3 vers = vec3(-0.88, 1.00, -2.0) - p;
+	vec3 vers = source.xyz - p;
 	float loin = length(vers);
 	vers /= loin;
-	float large = 0.62 / loin;
+	float large = source.w / loin;
 	if (!peut_le_toucher(p, vers, large, 0.024)) return 1.0;
 	float o = 1.0;
 	for (int i = 0; i < 5; i++) {

@@ -42,7 +42,7 @@ void vertex() {
 	v_etat.y = mix(v_etat.y, 0.95, v_etat.z * step(0.9, UV2.x));
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
 	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, UV2.y); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
-	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, VERS_SOLEIL), vitres_vues(monde));
+	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, vers_soleil), vitres_vues(monde));
 	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	vec3 sonde = place_sonde(monde);
 	v_sr = textureLod(sondes_r, sonde, 0.0);
@@ -101,7 +101,7 @@ void fragment() {
 	nu += clarte(reflect(-v, n)) * vec3(0.050, 0.047, 0.045) * mouille * smoothstep(0.30, 1.0, dot(reflect(-v, n), normalize(vec3(-0.3, 0.9, 0.2))) * 0.5 + 0.5);
 	nu = mix(nu, vec3(1.03, 1.0, 0.98) * dot(nu, vec3(0.3, 0.5, 0.2)), 0.80 * mouille); // noire, sans violet
 	// à contre-jour, le soleil traverse ses oreilles
-	nu += vec3(0.040, 0.0185, 0.0130) * oreille * soleil_tete * v_jour.x * smoothstep(0.15, 0.75, dot(-v, VERS_SOLEIL)) * (0.6 + 0.5 * k.b);
+	nu += vec3(0.040, 0.0185, 0.0130) * oreille * soleil_tete * v_jour.x * smoothstep(0.15, 0.75, dot(-v, vers_soleil)) * (0.6 + 0.5 * k.b);
 	f_piece = mix(poil, nu, f_fil.x) * o * mix(1.0, 1.0 - 0.92 * v_etat.z, smoothstep(0.25, 0.75, v_genre.x)) * v_etat.w;
 	ALBEDO = vec3(1.0);
 	EMISSION = avant_ecran(f_piece);

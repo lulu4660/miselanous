@@ -40,6 +40,8 @@ func _init(p: Promenade, prevues: Array[Dictionary]) -> void:
 ## Tire au sort ce qui arrivera aujourd'hui. a : ce que Wisti a déjà trouvé.
 static func tire() -> Array[Dictionary]:
 	var lieux := PlanQuartier.LIEUX.duplicate()
+	if Heure.nuit() > 0.5:  # le soleil est couché, et les oiseaux dorment
+		lieux = lieux.filter(func(e: Array) -> bool: return e[0] not in ["soleil", "oiseaux"])
 	lieux.shuffle()
 	var pris := {}
 	var l: Array[Dictionary] = []
@@ -96,7 +98,7 @@ func installe(r: Dictionary) -> void:
 	var ou := Vector3(r.ou.x, 0, r.ou.y)
 	match r.quoi:
 		"papillon":
-			r.corps = Bestioles.papillon(self, randi() % 3)
+			r.corps = Bestioles.papillon(self, Bestioles.sorte())
 			r.corps.scale = Vector3.ONE * 1.55
 			r.vit = Vector3.ZERO
 			r.corps.position = ou + Vector3(0, 0.45, 0)

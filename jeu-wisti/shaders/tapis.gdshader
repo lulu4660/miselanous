@@ -4,12 +4,13 @@ render_mode cull_back, ambient_light_disabled, specular_disabled;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D lumiere : filter_linear, repeat_disable;
+uniform sampler2D lumiere2 : filter_linear, repeat_disable;
 uniform vec3 pattes[13];
 varying vec3 v_monde;
 varying vec3 v_soleil;
 void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	NORMAL = VERS_SOLEIL; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
+	NORMAL = vers_soleil; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
 }
 void fragment() {
 	vec3 g = texture(coup, v_monde.xz * 2.6).rgb;
@@ -18,6 +19,7 @@ void fragment() {
 	float o = ombre_douce(v_monde) * mix(1.0, ombre_fenetre(v_monde, pattes), 0.90);
 	float pose = contact(v_monde, pattes);
 	vec4 l = texture(lumiere, UV + d * 0.011);
+	if (melange > 0.0) l = entre_deux(l, texture(lumiere2, UV + d * 0.011));
 	ALBEDO = c;
 	v_soleil = l.a < 0.004 ? vec3(0.0) : soleil(l.a) * entre_les_feuilles(v_monde, TIME) * mix(0.75, 1.0, o) * mix(0.3, 1.0, pose);
 	EMISSION = c * decode(l.rgb) * ombre_peinte(o) * creux(pose);

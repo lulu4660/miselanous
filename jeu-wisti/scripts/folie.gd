@@ -48,6 +48,8 @@ func commence(ratages := -1, cause := "") -> void:
 		ratages = [0, 1, 1, 2].pick_random()
 	chat._plan.append_array(_crise(ratages))
 	raconte.emit("folie")
+	if Heure.nuit() > 0.9:
+		raconte.emit("minuit")
 	if cause != "":
 		raconte.emit(cause)
 

@@ -31,11 +31,12 @@ void vertex() {
 	vec2 o = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * UV2 * smoothstep(0.30, 0.75, d);
 	VERTEX = c + INV_VIEW_MATRIX[0].xyz * o.x + INV_VIEW_MATRIX[1].xyz * o.y;
 	vec3 v = normalize(c - CAMERA_POSITION_WORLD);
-	float nl = dot(n, VERS_SOLEIL);
-	float contre = pow(clamp(dot(v, VERS_SOLEIL), 0.0, 1.0), 2.0);
+	float nl = dot(n, vers_soleil);
+	float contre = pow(clamp(dot(v, vers_soleil), 0.0, 1.0), 2.0);
 	v_face = nl;
-	v_jour = (jour(CUSTOM0.rgb) * 0.9 + vec3(0.10, 0.13, 0.17)) * mix(0.55, 1.15, COLOR.r);
-	v_soleil = OR_CLAIR * 2.9 * PLEIN * CUSTOM0.a * CUSTOM0.a * (0.30 + 0.50 * clamp(nl * 0.7 + 0.3, 0.0, 1.0) + 0.42 * contre) * mix(0.6, 1.0, COLOR.r);
+	v_jour = (jour(CUSTOM0.rgb) * 0.9 + vec3(0.10, 0.13, 0.17) * jour_dehors / vec3(1.62, 1.66, 1.86)) * mix(0.55, 1.15, COLOR.r);
+	v_jour += pres_des_lampes(c) * 0.7;
+	v_soleil = or_dehors * 2.9 * CUSTOM0.a * CUSTOM0.a * (0.30 + 0.50 * clamp(nl * 0.7 + 0.3, 0.0, 1.0) + 0.42 * contre) * mix(0.6, 1.0, COLOR.r);
 	v_loin = d;
 }
 void fragment() {

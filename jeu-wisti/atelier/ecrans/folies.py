@@ -29,3 +29,10 @@ for i in range(3):      # le carton : un coup mat et creux, puis il craque
     t=T(.32); L=[(g.uniform(.02,.26),bande(.012,900,5200)*np.exp(-T(.012)*300)*g.uniform(.15,.5)) for _ in range(9)]
     ecrit("v_carton%d"%i,np.sin(2*np.pi*(g.uniform(95,125)*t+.9*(1-np.exp(-50*t))))*np.exp(-t*24)+.55*bande(.32,180,900)*np.exp(-t*26)+colle(L,.32),.55)
 t=T(.20); ecrit("ui_photo",colle([(0,bande(.03,1500,7000)*np.exp(-T(.03)*170)+.5*np.sin(2*np.pi*420*T(.03))*np.exp(-T(.03)*140)),(.062,.8*bande(.04,900,6000)*np.exp(-T(.04)*130)),(.078,.45*bande(.05,2500,9000)*np.exp(-T(.05)*90))],.20),.40)
+t=T(.11); ecrit("v_clic",colle([(0,bande(.02,1800,9000)*np.exp(-T(.02)*420)+.7*np.sin(2*np.pi*1150*T(.02))*np.exp(-T(.02)*260)),(.036,.65*bande(.03,1200,6000)*np.exp(-T(.03)*330)+.5*np.sin(2*np.pi*760*T(.03))*np.exp(-T(.03)*210))],.11),.45)      # l'interrupteur
+for i in range(3):      # le papier qui se déroule : un froissement sec, plein de petits plis
+    d=.30+.06*i; t=T(d); L=[(g.uniform(0,d-.02),bande(.014,2200,11000)*np.exp(-T(.014)*g.uniform(200,420))*g.uniform(.2,.9)) for _ in range(26)]
+    ecrit("v_papier%d"%i,.45*bande(d,1500,7500)*np.sin(np.pi*t/d)**1.3*(.7+.3*np.abs(np.sin(2*np.pi*19*t)))+colle(L,d),.30)
+for i in range(2):      # un coussinet contre la vitre : mat, tout près
+    t=T(.16); h=g.uniform(205,235); ecrit("v_toc%d"%i,np.sin(2*np.pi*(h*t+1.1*(1-np.exp(-60*t))))*np.exp(-t*46)+.30*np.sin(2*np.pi*h*3.4*t)*np.exp(-t*80)+.25*bande(.16,900,3800)*np.exp(-t*190),.62)
+d=.34; t=T(d); ecrit("v_eternue",colle([(0,.28*bande(.12,2500,9000)*np.sin(np.pi*T(.12)/.12)**2),(.13,bande(.19,1800,8000)*np.minimum(T(.19)/.004,1)*np.exp(-T(.19)*24)+.35*np.sin(2*np.pi*np.cumsum(620*np.exp(-T(.19)*7))/F)*np.exp(-T(.19)*30))],d),.42)      # atchi

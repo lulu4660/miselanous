@@ -15,7 +15,8 @@ const CREDITS := (
 func _init(i: Interface) -> void:
 	super(i, "fond_liste")
 	bandeau("brun", "Infos", Color("6d4620"))
-	_barre(0, "Nos moments", Color("a9d3ea"), _moments)
+	_demi(0, 0, "Nos moments", Color("a9d3ea"), _moments)
+	_demi(0, 1, Heure.NOMS[partie.heure], Color("f6cf8a"), _heure)
 	_demi(1, 0, "Son : %s" % ("oui" if partie.son else "non"), Color("b9dfa0"), _son)
 	_demi(1, 1, "Musique : %s" % ("oui" if partie.musique else "non"), Color("d3c3ea"), _musique)
 	_demi(
@@ -63,6 +64,11 @@ func _vibre() -> void:
 	partie.vibrations = not partie.vibrations
 	ui.salon.applique()
 	ui.refait()
+
+
+## La lumière chez lui : la vraie heure, ou celle qu'on préfère.
+func _heure() -> void:
+	ui.va(PageHeure.new.bind(ui))
 
 
 ## Revoir les premiers pas : la main montre à nouveau chaque geste.

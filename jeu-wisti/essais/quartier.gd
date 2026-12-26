@@ -20,6 +20,7 @@ const VUES := {
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
+	Heure.choix = OS.get_environment("HEURE")  # matin, jour, or, soir ou nuit
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	var l := Lumieres.new()
 	add_child(l)
@@ -42,7 +43,7 @@ func _ready() -> void:
 				add_child(wisti)
 				wisti.automatique = false
 				wisti.camera = c
-				Quartier.reflets(wisti, true)
+				q.reflets(wisti)
 				var h := Harnais.new(wisti)
 				wisti.squelette.add_child(h)
 				h.porte(true)

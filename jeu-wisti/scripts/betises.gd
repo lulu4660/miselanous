@@ -64,6 +64,42 @@ const TOUTES := {
 		dit = "Il la tenait. Mais où est-elle passée ?",
 		aide = "Souffle-lui des bulles de savon.",
 	},
+	rouleau =
+	{
+		nom = "Le rouleau",
+		dit = "Il voulait juste savoir où ça finissait. Au milieu du tapis.",
+		aide = "Un rouleau de papier, au bord du buffet. Mauvaise idée.",
+	},
+	lumiere =
+	{
+		nom = "Extinction des feux",
+		dit = "Clic. On ne voyait plus que deux yeux.",
+		aide = "La nuit, la lampe du buffet est à portée de patte.",
+	},
+	papillon =
+	{
+		nom = "Sur le nez",
+		dit = "Il l'a chassé partout. Il était sur son nez.",
+		aide = "Parfois, un papillon entre par la fenêtre.",
+	},
+	rideau =
+	{
+		nom = "Le rideau",
+		dit = "Monter, c'est facile. Redescendre, ça fait des bruits de griffes.",
+		aide = "En pleine forme, il regarde le rideau d'un drôle d'air.",
+	},
+	ecran =
+	{
+		nom = "Toc, toc",
+		dit = "Tu ne bougeais plus. Il est venu taper à la vitre.",
+		aide = "Va le voir, et ne touche à rien. Attends un peu.",
+	},
+	minuit =
+	{
+		nom = "Folie de minuit",
+		dit = "Toute la maison dort. Sauf lui, et au galop.",
+		aide = "Même la nuit, ça peut lui prendre d'un coup.",
+	},
 	carton =
 	{
 		nom = "Dans le carton",
@@ -77,6 +113,11 @@ const TOUTES := {
 		aide = "L'épicerie en vend, en petits pots.",
 	},
 }
+## Et ensuite, si ça peut servir : ce qu'on peut faire du bout du doigt.
+const ASTUCES := {
+	lumiere = "Touche une lampe pour rallumer.",
+	rouleau = "Touche le papier : il se rembobine.",
+}
 const PRIME := 15  ## des pièces, la première fois
 const REVOIR := 14.0  ## combien de temps on propose de revoir la chute (s)
 
@@ -85,6 +126,7 @@ var revoir := 0.0  ## temps qu'il reste pour la revoir
 
 var _a_dire: Array[String] = []
 var _t_dit := 0.0
+var _astuce := ""
 var _dedans := false  ## il est dans le carton
 var _vue := Vector3.ZERO  ## comment était la vue avant le ralenti
 
@@ -156,10 +198,19 @@ func _process(delta: float) -> void:
 func _annonce(delta: float) -> void:
 	_t_dit = maxf(_t_dit - delta, 0.0)
 	var libre: bool = salon.ui.avec and not salon.ui.occupe() and not salon.promenade
-	if _a_dire.is_empty() or _t_dit > 0.0 or not libre or salon.chat.cascade.actif():
+	if _t_dit > 0.0 or not libre or salon.chat.cascade.actif():
+		return
+	if _astuce != "":
+		if salon.piece.eteint if _astuce == "lumiere" else salon.farces.rouleau.en_vrac():
+			salon.ui.bulle(ASTUCES[_astuce], "betise_" + _astuce, 4.6)
+			_t_dit = 5.5
+		_astuce = ""
+		return
+	if _a_dire.is_empty():
 		return
 	var nom: String = _a_dire.pop_front()
 	_t_dit = 5.5
+	_astuce = nom if ASTUCES.has(nom) else ""
 	Bruits.joue("gagne")
 	salon.ui.bulle("Nouvelle bêtise : %s !" % TOUTES[nom].nom, "betise_" + nom, 4.6)
 

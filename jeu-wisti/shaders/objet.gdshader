@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 uniform vec3 teinte : source_color = vec3(1.0);
 uniform float brille = 0.25;
 uniform float eau = 0.0;
+uniform float lueur = 0.0; // la lumière passe au travers : les ailes du papillon de nuit
 varying vec3 v_monde;
 varying vec3 v_n;
 void vertex() {
@@ -26,12 +27,12 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - v_monde);
 	vec3 r = reflect(-v, n);
 	// le reflet de la fenêtre, d'une touche de pinceau
-	float f = smoothstep(0.80, 0.97, dot(r, normalize(vec3(-0.35, 0.55, -0.75)) + vec3(0.0)) + (g.g - 0.5) * 0.06);
+	float f = smoothstep(0.80, 0.97, dot(r, normalize(mix(vec3(-0.35, 0.55, -0.75), lampe_ou - v_monde, step(0.5, lampe.w)))) + (g.g - 0.5) * 0.06);
 	float tour = pow(1.0 - max(dot(n, v), 0.0), 3.0);
 	ALBEDO = c;
-	EMISSION = c * clarte(n) * sol + vec3(0.95, 0.98, 1.0) * clarte(r) * (f * brille + tour * brille * 0.5);
-	EMISSION += eau * (0.25 + 0.75 * smoothstep(0.35, 0.95, dot(r, normalize(vec3(-0.3, 0.6, -0.8))))) * vec3(0.55, 0.75, 0.85) * clarte(vec3(0.0, 1.0, 0.0)) * 0.45;
+	EMISSION = c * clarte(n) * sol + mix(vec3(0.95, 0.98, 1.0), vec3(1.0, 0.86, 0.66), lampe.w) * clarte(r) * (f * brille + tour * brille * 0.5);
+	EMISSION += c * lueur + eau * (0.25 + 0.75 * smoothstep(0.35, 0.95, dot(r, normalize(vec3(-0.3, 0.6, -0.8))))) * vec3(0.55, 0.75, 0.85) * clarte(vec3(0.0, 1.0, 0.0)) * 0.45;
 }
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += OR * 2.9 * v_jour.x * smoothstep(-0.05, 0.75, dot(NORMAL, LIGHT)) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += or_soleil * 2.9 * v_jour.x * smoothstep(-0.05, 0.75, dot(NORMAL, LIGHT)) * ATTENUATION;
 }

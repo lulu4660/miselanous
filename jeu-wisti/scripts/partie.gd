@@ -38,6 +38,7 @@ var carton := false  ## il y a un carton sur le tapis
 var son := true
 var musique := true
 var vibrations := true
+var heure := ""  ## la lumière qu'on a choisie ; vide : la vraie heure (Heure.NOMS)
 var sait_guider := false  ## on lui a déjà montré comment mener Wisti dehors
 var sait := {}  ## les gestes qu'on a déjà faits, qu'il n'est plus utile de montrer
 var nettete := 4
@@ -79,6 +80,9 @@ func charge() -> bool:
 	son = _valeur(f, "reglages", "son", son)
 	musique = _valeur(f, "reglages", "musique", musique)
 	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
+	heure = _valeur(f, "reglages", "heure", heure)
+	if not Heure.NOMS.has(heure):
+		heure = ""
 	sait_guider = _valeur(f, "moments", "sait_guider", false)
 	# avant la 0.22, on ne notait pas encore les gestes : qui a déjà joué les connaît
 	sait = _valeur(f, "moments", "sait", _tout_su())
@@ -110,6 +114,7 @@ func sauve() -> void:
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
+	f.set_value("reglages", "heure", heure)
 	f.set_value("reglages", "nettete", nettete)
 	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)

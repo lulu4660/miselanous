@@ -800,7 +800,8 @@ func maj(delta: float) -> void:
 	if saut <= 0.0:
 		_tasse = lerpf(_tasse, 0.0, 1.0 - exp(-delta * 3.0))
 		if corps.tension > 0.985 and _etat.count(LIBRE) == 0:
-			_tasse = minf(_tasse + (corps.tension - 0.985) * delta * 6.0, 0.02)
+			# une patte tirée fort un instant ne le fait pas s'affaisser d'un coup
+			_tasse = minf(_tasse + minf((corps.tension - 0.985) * 6.0, 0.10) * delta, 0.02)
 	corps.applique()
 
 

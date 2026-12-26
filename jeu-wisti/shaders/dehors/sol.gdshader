@@ -9,12 +9,13 @@ uniform sampler2D terre : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D terreau : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D herbe : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
+uniform sampler2D lampes : filter_linear, repeat_disable;
 uniform vec3 pattes[13]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
 varying vec3 v_monde;
 varying vec3 v_soleil;
 void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	NORMAL = VERS_SOLEIL; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
+	NORMAL = vers_soleil; // ainsi le moteur ne décale pas l'ombre : elle part de la patte
 }
 void fragment() {
 	vec2 m = v_monde.xz;
@@ -46,6 +47,8 @@ void fragment() {
 	float voile = voile_d_air(distance(v_monde, CAMERA_POSITION_WORLD));
 	ALBEDO = col * (1.0 - voile);
 	v_soleil = plein_soleil(l.a) * mix(0.25, 1.0, pose);
-	EMISSION = col * jour(l.rgb) * ombre_peinte(o) * creux(pose) * (1.0 - voile) + AIR * voile;
+	vec3 eclaire = jour(l.rgb);
+	if (reverberes > 0.0) eclaire += sous_les_lampes(texture(lampes, uv + d * 0.0005).r);
+	EMISSION = col * eclaire * ombre_peinte(o) * creux(pose) * (1.0 - voile) + air_dehors.rgb * voile;
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += v_soleil * ATTENUATION; }

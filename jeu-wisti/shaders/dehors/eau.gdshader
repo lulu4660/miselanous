@@ -6,6 +6,7 @@ uniform sampler2D rides : filter_linear_mipmap, repeat_enable;
 uniform sampler2D ciel : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform vec4 poissons[3]; // x, z, cap, vitesse de nage ; hors de l'étang : aucun
+uniform float clair = 1.05; // le ciel, vu dans l'eau
 uniform float remous = 1.0;
 uniform vec3 fond : source_color = vec3(0.10, 0.27, 0.27);
 varying vec3 v_monde;
@@ -32,9 +33,15 @@ void fragment() {
 		vec3 robe = mix(vec3(0.92, 0.30, 0.07), vec3(0.95, 0.86, 0.74), smoothstep(0.45, 0.55, textureLod(coup, u * 2.6 + float(i) * 0.37, 2.0).g));
 		c = mix(c, robe * 0.8, dedans * 0.85);
 	}
-	c *= jour(l.rgb) * 1.6 + plein_soleil(l.a) * 0.45 + 0.12;
+	c *= jour(l.rgb) * 1.6 + plein_soleil(l.a) * 0.45 + 0.074 * jour_dehors + pres_des_lampes(v_monde);
 	float f = 0.07 + 0.70 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 3.2);
-	c = mix(c, textureLod(ciel, place_ciel(normalize(r)), 1.0).rgb * 1.05, f);
+	c = mix(c, textureLod(ciel, place_ciel(normalize(r)), 1.0).rgb * clair, f);
+	if (reverberes > 0.0) { // chaque réverbère se reflète en longue traînée
+		for (int i = 0; i < 5; i++) {
+			vec3 q = REVERBERES[i] - v_monde;
+			c += FLAMME * reverberes * 2.2 * pow(max(dot(r, normalize(q)), 0.0), 260.0);
+		}
+	}
 	float eclat = smoothstep(0.62, 0.95, a.r * 0.6 + b.r * 0.6) * (0.25 + 0.75 * l.a);
-	ALBEDO = c + OR_CLAIR * eclat * 0.55 * remous;
+	ALBEDO = c + or_dehors * eclat * 0.60 * remous;
 }

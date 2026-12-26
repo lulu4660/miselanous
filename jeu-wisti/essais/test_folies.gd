@@ -38,6 +38,7 @@ var _sous := 0.0
 var _vite := 0.0
 var _pese := 0  ## combien d'images la physique a tenu son corps
 var _raconte: Array[String] = []
+var _au_nez := 0.0  ## du papillon à sa truffe (m)
 
 
 func _ready() -> void:
@@ -48,6 +49,8 @@ func _ready() -> void:
 	chat = salon.chat
 	# c'est nous qui avançons le temps : rien ne dépend de la vitesse de la machine
 	for n: Node in [chat, salon, salon.objets, salon.betises, salon.gobelet, salon.carton]:
+		n.set_process(false)
+	for n: Node in [salon.farces, salon.farces.rouleau, salon.farces.papillon]:
 		n.set_process(false)
 	salon.partie.sait = Partie._tout_su()
 	salon.ui._mots.passe()
@@ -75,8 +78,11 @@ func _verifie(nom: String, ok: bool) -> void:
 		echecs += 1
 
 
-## Il est là, debout, et n'a rien d'autre en tête.
+## Il est là, debout, et n'a rien d'autre en tête. Il ne viendra pas toquer tout seul.
 func _repart(ou := Vector3(-0.3, 0, 0.1)) -> void:
+	salon.farces.range_tout()
+	salon.farces._t_toque = 9999.0
+	salon.farces._repos = 9999.0
 	if _pose:
 		_touche(_doigt, false)
 	chat.cascade.arrete()
@@ -100,6 +106,9 @@ func _pas() -> void:
 	salon.betises._process(DT)
 	salon.gobelet._process(DT)
 	salon.carton._process(DT)
+	salon.farces._process(DT)
+	salon.farces.rouleau._process(DT)
+	salon.farces.papillon._process(DT)
 	chat._process(DT)
 	_tete()
 	var tout_juste := not chat.allure.pantin.actif
@@ -133,6 +142,8 @@ func _tete() -> void:
 		garde.append(q.get_bone_pose(i))
 	chat.vivant._process_modification_with_delta(DT)
 	salon.objets._suit_sa_gueule()
+	salon.farces.papillon._colle()
+	_au_nez = salon.farces.papillon.ou().distance_to(chat._pres("tete", Papillon.NEZ_OU))
 	for i in q.get_bone_count():
 		q.set_bone_pose(i, garde[i])
 

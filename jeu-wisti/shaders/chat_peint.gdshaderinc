@@ -38,8 +38,10 @@ vec3 avant_ecran(vec3 c) {
 // premier reflet). Tout ce qui brille vient donc d'une source de la pièce, et glisse sur lui dès qu'il bouge ou que l'on tourne autour.
 const vec3 NOIR = vec3(0.0034, 0.0031, 0.0029); // ce que le poil diffuse lui-même
 const float GAIN_PIECE = 0.70; // les poils voisins se font de l'ombre
-const vec3 CIEL = vec3(6.6, 7.0, 7.4); // le ciel vu par les vitres
-const vec3 SOLEIL_DIRECT = vec3(8.985) * OR; // ce que le soleil envoie, face à lui
+global uniform vec3 ciel_vu; // le ciel vu par les vitres : (6.6, 7.0, 7.4) en fin d'après-midi
+global uniform vec4 lampe; // ce que le lampadaire envoie vers lui (rvb) ; w : 1 quand c'est lui qui éclaire la pièce
+global uniform vec3 lampe_ou; // où elle est : le lampadaire du salon, ou dehors le réverbère le plus proche
+#define SOLEIL_DIRECT (or_soleil * 8.985) // ce que le soleil envoie, face à lui
 
 // Part de la lumière venue de l que des poils de sens t, plantés dans une peau de normale n, renvoient vers v.
 // ecart : les écailles du poil décalent le reflet vers la racine ; b : largeur du reflet (poils plus ou moins bien rangés).
@@ -89,7 +91,8 @@ float cache(vec3 l) { return 1.0 - 0.92 * clamp(v_cache.w * 2.2, 0.0, 1.0) * smo
 // vu : ce que son propre corps en laisse voir (vitres_vues, aux points de la maille : cela varie doucement).
 const vec3 COTE_CLAIR = vec3(-0.396, 0.660, -0.638);
 vec2 vitres_vues(vec3 p) {
-	if (dehors > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), 1.0);
+	if (dehors > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), lampe.w > 0.5 ? ombre_du_corps(p, normalize(lampe_ou - p)) : 1.0);
+	if (lampe.w > 0.5) return vec2(ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p)), ombre_du_corps(p, normalize(lampe_ou - p)));
 	return vec2(ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p)), ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p)));
 }
 vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b, vec2 vu) {
@@ -97,14 +100,27 @@ vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b, vec2 vu
 		float ouvert = smoothstep(0.04, 0.42, v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2);
 		vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, COTE_CLAIR, ecart, b * 1.5) * vu.x;
 		vec3 bleu = vec3(1.25, 1.5, 1.8) * (reflet_poil(t, n, v, vec3(0.640, 0.704, -0.307), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(-0.707, 0.606, 0.364), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(0.305, 0.711, 0.634), ecart, b * 1.7));
-		return (clair + bleu) * ouvert;
+		vec3 ciel = (clair + bleu) * ouvert * ciel_vu / vec3(6.6, 7.0, 7.4);
+		if (lampe.w > 0.5) {
+			vec3 d = lampe_ou - p;
+			float k = inversesqrt(dot(d, d));
+			ciel += lampe.rgb * eclat_poil(dot(t, v), dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * k * k * vu.y;
+		}
+		return ciel;
 	}
 	float somme = 0.0;
+	float tv = dot(t, v);
+	vec3 chaud = vec3(0.0);
+	if (lampe.w > 0.5) { // le lampadaire : une seule source, chaude, que chaque poil renvoie dans son sens
+		vec3 d = lampe_ou - p;
+		float k = inversesqrt(dot(d, d));
+		chaud = lampe.rgb * eclat_poil(tv, dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * k * k * cache(d * k) * vu.y;
+		if (ciel_vu.y < 0.7) return chaud + ciel_vu * 0.10 * reflet_poil(t, n, v, normalize(vec3(-0.88, 1.10, -2.0) - p), ecart, b * 1.3) * vu.x;
+	}
 	vec3 lp = normalize(vec3(-0.88, 1.10, -2.0) - p);
 	vec3 lf = normalize(vec3(-2.4, 1.45, 1.0) - p);
 	float porte = vu.x * cache(lp);
-	float fenetre = vu.y * cache(lf);
-	float tv = dot(t, v);
+	float fenetre = (lampe.w > 0.5 ? vu.x : vu.y) * cache(lf);
 	for (int i = 0; i < 6; i++) {
 		vec3 d = vec3(i < 3 ? -1.26 : -0.50, 0.45 + 0.65 * float(i % 3), -2.0) - p;
 		float k = inversesqrt(dot(d, d));
@@ -115,13 +131,17 @@ vec3 reflet_vitres(vec3 p, vec3 t, vec3 n, vec3 v, float ecart, float b, vec2 vu
 		float k = inversesqrt(dot(d, d));
 		somme += fenetre * eclat_poil(tv, dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * 0.49 * max(-d.x, 0.0) * k * k * k;
 	}
-	return CIEL * somme;
+	return ciel_vu * somme + chaud;
 }
 // Les murs, le plafond, le tapis au soleil, la lampe : la pièce entière vue par ce poil (decor/murs.hdr, lancée dans Blender, sans ses vitres).
 // Un poil renvoie un cône : on suit trois de ses rayons.
+uniform vec3 teinte_autour = vec3(1.0); // dehors, l'heure qu'il est
+uniform float adapte = 1.0; // la nuit, celui qui regarde s'habitue au peu de lumière : plus de 1
+// Tout contre une lampe, l'œil n'a plus besoin de s'habituer.
+float voit_dans_le_noir() { return 1.0 + (adapte - 1.0) * (1.0 - smoothstep(0.08, 0.40, v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2)); }
 uniform sampler2D murs : filter_linear_mipmap, repeat_enable;
 vec3 mur(vec3 d) {
-	return textureLod(murs, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 3.6).rgb;
+	return textureLod(murs, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), 3.6).rgb * teinte_autour;
 }
 vec3 reflet_piece(vec3 t, vec3 n, vec3 v, float ecart) {
 	float tl = clamp(ecart - dot(t, v), -0.97, 0.97);
@@ -148,7 +168,9 @@ float grand_jour(float k) { return mix(1.0, k, dehors); }
 // h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
 vec3 poil_dans_la_piece(vec3 n, vec3 v, vec3 t, float h, vec3 teinte, float ecart, vec3 vitres) {
 	float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
-	return (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50);
+	vec3 c = (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50) * voit_dans_le_noir();
+	// sous une lampe toute proche, le reflet s'arrondit au lieu de percer
+	return c / (1.0 + 5.0 * lampe.w * (1.0 - dehors) * dot(c, vec3(0.3, 0.5, 0.2)));
 }
 vec3 poil_au_soleil(vec3 n, vec3 v, vec3 l, vec3 t, float h, vec3 teinte, float ecart, float b) {
 	float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes

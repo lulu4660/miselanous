@@ -1,15 +1,38 @@
 class_name Piece
 extends Node3D
-## Le salon peint à la gouache, en fin d'après-midi. La lumière (soleil, ciel, tous les rebonds) est
-## lancée par rayons dans Blender (atelier/piece) ; ce qui bouge avec Wisti est dans lumieres.gd.
+## Le salon peint à la gouache. La lumière (soleil, ciel, lampes, tous les rebonds) est lancée par
+## rayons dans Blender (atelier/piece), pour cinq moments de la journée ; elle passe doucement de
+## l'un à l'autre. Ce qui bouge avec Wisti est dans lumieres.gd.
+
+signal lumiere_changee  ## ce que son poil et ses yeux reflètent vient de changer
 
 const POUSSIERE: Array[int] = [0, 20, 40, 60, 90, 90, 90]  ## selon la finesse
 const TAPIS := Vector2(1.8, 1.52)
+const VEILLE := 20.0  ## on regarde l'heure de temps en temps (s)
+const GLISSE := 2.6  ## d'un moment à un autre qu'on vient de choisir (s)
+
+var eteint := false  ## la nuit, quelqu'un a éteint les lampes
+var autour := {}  ## ce que son poil (murs) et ses yeux (tour) reflètent
 
 var _au_sol: Array[ShaderMaterial] = []
 var _pattes: Array[ShaderMaterial] = []
 var _poussiere: CPUParticles3D
 var _lumieres: Lumieres
+var _peints := {}  ## nom de l'image de lumière -> les matières qui s'en servent
+var _vues: Array[ShaderMaterial] = []  ## le jardin, par la porte puis par la fenêtre
+var _dalles: Array[ShaderMaterial] = []
+var _vives: Array[ShaderMaterial] = []
+var _t_heure := 0.0
+var _voulu := {}  ## le moment demandé
+var _glisse := {}  ## un passage en cours : de, vers, avance
+var _calcul := -1  ## le mélange qui se prépare à côté
+var _pret := {}  ## ce qu'il a donné
+var _attend := {}  ## le moment qu'il prépare
+var _toutes_pretes := {}  ## la nuit : lampes allumées, et éteintes
+var _taches: Array[Array] = []  ## ce qui se calcule à côté : [moment, tâche, résultat]
+var _a_garder: Array[String] = []  ## les images qui arrivent
+var _gardees: Array[Texture2D] = []
+var _garde: Array[Texture2D] = []  ## les images du moment affiché
 
 
 func _ready() -> void:
@@ -21,6 +44,223 @@ func _ready() -> void:
 	_fait_poussiere()
 	_jardin()
 	qualite(POUSSIERE.size() - 1)
+	_voulu = _l_heure()
+	_affiche(_voulu, _melange_ici(_voulu))
+	_t_heure = VEILLE
+
+
+func _exit_tree() -> void:
+	if _calcul >= 0:
+		WorkerThreadPool.wait_for_task_completion(_calcul)
+		_calcul = -1
+
+
+# ---------------------------------------------------------------- l'heure qu'il est
+
+
+func _process(delta: float) -> void:
+	_t_heure -= delta
+	if _t_heure <= 0.0:
+		_t_heure = VEILLE
+		change_d_heure(_l_heure())
+	if not _taches.is_empty() or not _a_garder.is_empty():
+		_range_ce_qui_est_pret()
+	if not _glisse.is_empty():
+		_glisse.avance = minf(_glisse.avance + delta / GLISSE, 1.0)
+	if _calcul >= 0:
+		if not WorkerThreadPool.is_task_completed(_calcul):
+			return
+		WorkerThreadPool.wait_for_task_completion(_calcul)
+		_calcul = -1
+		_affiche(_attend, Melange.textures(_pret))
+	var m := _maintenant_voulu()
+	if m != _lumieres.maintenant:
+		_prepare(m)
+
+
+## Le moment qu'il est, ou la nuit noire si les lampes sont éteintes.
+func _l_heure() -> Dictionary:
+	if eteint and il_fait_nuit():
+		return {de = "noire", vers = "noire", k = 0.0}
+	return Heure.moment()
+
+
+## Les lampes sont allumées, et il fait vraiment nuit : on peut les éteindre.
+static func il_fait_nuit() -> bool:
+	return Heure.etat() == "nuit"
+
+
+## Clic. Tout ou rien, comme un vrai interrupteur. Faux si ce n'est pas l'heure.
+func allume(oui: bool) -> bool:
+	if eteint != oui or not il_fait_nuit():
+		return false
+	eteint = not oui
+	_glisse = {}
+	_voulu = _l_heure()
+	if _calcul >= 0:
+		WorkerThreadPool.wait_for_task_completion(_calcul)
+		_calcul = -1
+	_affiche(_voulu, _toutes_pretes.get(_voulu.de, _melange_ici(_voulu)))
+	return true
+
+
+## Il s'approche de l'interrupteur : l'autre lumière se prépare, pour que le clic soit net.
+func prepare_le_noir() -> void:
+	if _taches.is_empty() and _toutes_pretes.is_empty():
+		for e: String in ["nuit", "noire"]:
+			var fait := {}
+			var calcule := func() -> void:
+				fait.images = Melange.images(Melange.lit(e), Melange.lit(e), 0.0)
+			_taches.append([e, WorkerThreadPool.add_task(calcule), fait])
+			for f in _images_de(e):
+				if not ResourceLoader.has_cached(f):
+					ResourceLoader.load_threaded_request(f)
+				_a_garder.append(f)
+
+
+## Ce qui est prêt se range, sans jamais faire attendre l'image.
+func _range_ce_qui_est_pret() -> void:
+	for t: Array in _taches.duplicate():
+		if WorkerThreadPool.is_task_completed(t[1]):
+			WorkerThreadPool.wait_for_task_completion(t[1])
+			_toutes_pretes[t[0]] = Melange.textures(t[2].images)
+			_taches.erase(t)
+	for f in _a_garder.duplicate():
+		var ou := ResourceLoader.load_threaded_get_status(f)
+		if ou == ResourceLoader.THREAD_LOAD_LOADED or ResourceLoader.has_cached(f):
+			_gardees.append(load(f))
+			_a_garder.erase(f)
+
+
+## Un autre moment de la journée. S'il est loin de celui qu'on voit, la lumière y glisse.
+func change_d_heure(m: Dictionary) -> void:
+	if m == _voulu:
+		return
+	var vu: Dictionary = _glisse if not _glisse.is_empty() else _lumieres.maintenant
+	var proche: bool = m.de == _voulu.de and m.vers == _voulu.vers or m.de == _voulu.vers
+	_voulu = m
+	if not proche:
+		var de: String = vu.vers if vu.get("k", 1.0) >= 0.5 else vu.de
+		var a: String = m.vers if m.k >= 0.5 else m.de
+		_glisse = {de = de, vers = a, avance = 0.0} if de != a else {}
+
+
+## On vient de choisir une autre lumière : elle y glisse tout de suite.
+func regarde_l_heure() -> void:
+	eteint = false
+	_t_heure = 0.0
+
+
+## On rentre de promenade : la lumière de la maison, à l'heure qu'il est maintenant.
+func reprend() -> void:
+	_t_heure = VEILLE
+	_glisse = {}
+	_voulu = _l_heure()
+	_affiche(_voulu, _melange_ici(_voulu))
+
+
+func _maintenant_voulu() -> Dictionary:
+	if _glisse.is_empty():
+		return _voulu
+	if _glisse.avance >= 1.0:
+		_glisse = {}
+		return _voulu
+	var k := snappedf(smoothstep(0.0, 1.0, _glisse.avance), 1.0 / 64.0)
+	return {de = _glisse.de, vers = _glisse.vers, k = k}
+
+
+func _melange_ici(m: Dictionary) -> Dictionary:
+	return Melange.textures(Melange.images(Melange.lit(m.de), Melange.lit(m.vers), m.k))
+
+
+func _prepare(m: Dictionary) -> void:
+	var attendu := false
+	for e: String in [m.de, m.vers]:
+		for f in _images_de(e):
+			if ResourceLoader.has_cached(f):
+				continue
+			if (
+				ResourceLoader.load_threaded_get_status(f)
+				== ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+			):
+				ResourceLoader.load_threaded_request(f)
+			if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				attendu = true
+			else:
+				_garde.append(ResourceLoader.load_threaded_get(f))
+	if attendu:
+		return
+	_attend = m
+	var a := Melange.lit(m.de)
+	var b := Melange.lit(m.vers)
+	_calcul = WorkerThreadPool.add_task(func() -> void: _pret = Melange.images(a, b, m.k))
+
+
+static func _image(nom: String, etat: String) -> String:
+	if etat == "or":
+		return "res://decor/" + nom
+	if etat == "noire" and nom in ["jardin.jpg", "terrasse.jpg"]:
+		etat = "nuit"
+	return "res://decor/heures/%s_%s.%s" % [nom.get_basename(), etat, nom.get_extension()]
+
+
+func _images_de(etat: String) -> Array[String]:
+	var r: Array[String] = [_image("jardin.jpg", etat), _image("terrasse.jpg", etat)]
+	for nom: String in _peints:
+		r.append(_image(nom, etat))
+	return r
+
+
+func _affiche(m: Dictionary, t: Dictionary) -> void:
+	var avant := _garde
+	_garde = []
+	var seconde: bool = m.k > 0.0
+	for nom: String in _peints:
+		_met(_peints[nom], "lumiere", nom, m, seconde)
+	_met(_vues, "image", "jardin.jpg", m, seconde)
+	_met(_dalles, "image", "terrasse.jpg", m, seconde)
+	avant.clear()
+	for x in _vues:
+		x.set_shader_parameter("eclat", Lumieres.entre(m, "jardin"))
+	for x in _dalles:
+		x.set_shader_parameter("ombre", Lumieres.entre(m, "ombre"))
+		x.set_shader_parameter("plein", Lumieres.entre(m, "plein"))
+	for x in _vives:
+		x.set_shader_parameter("teintes", t.teintes)
+	_pattes[0].set_shader_parameter("reflet", t.reflet)
+	autour = t
+	_lumieres.eclaire(m, t)
+	if not m.de in Lumieres.NUITS:
+		eteint = false
+		for tache in _taches:
+			WorkerThreadPool.wait_for_task_completion(tache[1])
+		_taches.clear()
+		_a_garder.clear()
+		_toutes_pretes.clear()
+		_gardees.clear()
+		Melange.garde([m.de, m.vers] as Array[String])
+	lumiere_changee.emit()
+
+
+func _met(
+	matieres: Array[ShaderMaterial], place: String, nom: String, m: Dictionary, seconde: bool
+) -> void:
+	var a: Texture2D = load(_image(nom, m.de))
+	var b: Texture2D = load(_image(nom, m.vers)) if seconde else null
+	_garde.append(a)
+	if b:
+		_garde.append(b)
+	for x in matieres:
+		x.set_shader_parameter(place, a)
+		x.set_shader_parameter(place + "2", b)
+
+
+## Ses griffes sont plantées là : les plis du rideau y convergent. force : 0 à 1.
+func tire_le_rideau(ou: Vector3, force: float) -> void:
+	_vives[1].set_shader_parameter("tire", Vector4(ou.x, ou.y, ou.z, force))
+
+
+# ---------------------------------------------------------------- Wisti
 
 
 ## Des boules (centre monde, rayon) assombrissent le sol autour de Wisti, et le parquet le reflète.
@@ -44,6 +284,15 @@ func _matiere(ombreur: String, textures: Dictionary) -> ShaderMaterial:
 	return m
 
 
+## Une matière éclairée par une image de lumière, qui change avec l'heure.
+func _peinte(ombreur: String, textures: Dictionary, lumiere: String) -> ShaderMaterial:
+	var m := _matiere(ombreur, textures)
+	if not _peints.has(lumiere):
+		_peints[lumiere] = [] as Array[ShaderMaterial]
+	_peints[lumiere].append(m)
+	return m
+
+
 func _pieces(chemin: String) -> Array[Node]:
 	var n: Node = load(chemin).instantiate()
 	add_child(n)
@@ -51,19 +300,20 @@ func _pieces(chemin: String) -> Array[Node]:
 
 
 func _decor() -> void:
-	var murs := _matiere("decor", {"image": "murs.png", "lumiere": "murs_lumiere.png"})
+	var murs := _peinte("decor", {"image": "murs.png"}, "murs_lumiere.png")
 	murs.set_shader_parameter("metres", Vector2(4.8, 7.8))
 	murs.set_shader_parameter("derive", 0.35)
 	murs.set_shader_parameter("eclat", Vector3(1.50, 1.62, 1.78))
-	var meubles := _matiere("meubles", {"image": "meubles.png", "lumiere": "meubles_lumiere.png"})
+	var meubles := _peinte("meubles", {"image": "meubles.png"}, "meubles_lumiere.png")
 	meubles.set_shader_parameter("derive", 0.28)
 	_au_sol.append(meubles)
 	var rideaux := _matiere("vives", {})
 	rideaux.set_shader_parameter("rideau", true)
+	_vives = [_matiere("vives", {"image": "feuilles.png"}), rideaux]
 	var m := {
 		"Murs": murs,
 		"Meubles": meubles,
-		"Feuilles": _matiere("vives", {"image": "feuilles.png"}),
+		"Feuilles": _vives[0],
 		"Rideaux": rideaux,
 	}
 	for f: String in ["murs", "meubles", "vives"]:
@@ -97,9 +347,10 @@ func _ajoute(maille: Mesh, pos: Vector3, m: Material) -> MeshInstance3D:
 
 
 func _sol() -> void:
-	var sol := {"couleur": "parquet.jpg", "lumiere": "sol_lumiere.png", "reflet": "reflet.png"}
-	var tapis := {"couleur": "tapis.png", "lumiere": "tapis_lumiere.png"}
-	_pattes = [_matiere("sol", sol), _matiere("tapis", tapis)]
+	_pattes = [
+		_peinte("sol", {"couleur": "parquet.jpg"}, "sol_lumiere.png"),
+		_peinte("tapis", {"couleur": "tapis.png"}, "tapis_lumiere.png")
+	]
 	_au_sol.append_array(_pattes)
 	_plan(Vector2(4.8, 4.6), Vector3(0, 0, 0.3), _pattes[0])
 	_plan(TAPIS, Vector3(0, 0.003, -0.02), _pattes[1])
@@ -139,7 +390,7 @@ func _franges() -> void:
 	t[Mesh.ARRAY_INDEX] = i
 	var brins := ArrayMesh.new()
 	brins.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-	var m := _matiere("franges", {"lumiere": "sol_lumiere.png"})
+	var m := _peinte("franges", {}, "sol_lumiere.png")
 	_au_sol.append(m)
 	_ajoute(brins, Vector3(0, 0, -0.02), m)
 
@@ -177,7 +428,8 @@ func qualite(niveau: int) -> void:
 
 func _jardin() -> void:
 	for i in 2:
-		var m := _matiere("jardin", {"image": "jardin.jpg"})
+		var m := _matiere("jardin", {})
+		_vues.append(m)
 		m.set_shader_parameter("moitie", float(i))
 		var q := QuadMesh.new()
 		q.size = Vector2(6.4, 4.2)
@@ -185,7 +437,8 @@ func _jardin() -> void:
 		_ajoute(q, ou, m).rotation.y = 0.0 if i == 0 else PI / 2.0
 	# en bas : la terrasse et l'herbe, jusqu'au pied du tableau
 	for i in 2:
-		var sol := _matiere("terrasse", {"image": "terrasse.jpg"})
+		var sol := _matiere("terrasse", {})
+		_dalles.append(sol)
 		sol.set_shader_parameter("zone", Vector2(1.0, 0.0) if i == 0 else Vector2(0.45, 0.0))
 		var plan := PlaneMesh.new()
 		plan.size = Vector2(6.6, 2.7) if i == 0 else Vector2(2.3, 6.6)

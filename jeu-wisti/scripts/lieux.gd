@@ -78,6 +78,11 @@ const ENDROITS := {
 	},
 	"buffet":
 	{ou = Vector3(1.74, 0.557, -1.69), cap = -0.42, etage = BUFFET, vue = Vector2(-0.62, 0.10)},
+	"lampe":  # tout au bout du buffet, le nez contre le globe
+	{ou = Vector3(1.90, 0.557, -1.70), cap = 0.70, etage = BUFFET, vue = Vector2(-0.46, 0.20)},
+	"rouleau":
+	{ou = Vector3(1.305, 0.557, -1.70), cap = -0.42, etage = BUFFET, vue = Vector2(-0.35, 0.18)},
+	"rideau": {ou = Vector3(0.06, 0, -1.30), cap = PI, etage = SOL, vue = Vector2(-0.34, 0.12)},
 	"carton":
 	{ou = Vector3(-0.74, 0.012, 0.07), cap = 0.0, etage = CARTON, vue = Vector2(0.12, 0.27)},
 }
@@ -91,7 +96,7 @@ const SAUTS := {
 	BUFFET:
 	{
 		monte = [Vector3(1.05, 0, -1.20), Vector3(1.60, 0.557, -1.665)],
-		descend = [Vector3(1.55, 0.557, -1.62), Vector3(1.06, 0, -1.12)],
+		descend = [Vector3(1.45, 0.557, -1.64), Vector3(1.03, 0, -1.12)],
 	},
 	CARTON:  # par-dessus le bord ; il arrive par derrière, et ressort vers toi
 	{
@@ -101,10 +106,21 @@ const SAUTS := {
 	},
 }
 
+## La place au chaud change avec l'heure (Heure.AU_CHAUD).
+static var au_chaud: Vector3 = ENDROITS.soleil.ou
 static var carton := false  ## il est là
 static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
 
 var _carte := AStarGrid2D.new()
+
+
+## Un de ses endroits, tel qu'il est en ce moment.
+static func endroit(nom: String) -> Dictionary:
+	if nom != "soleil":
+		return ENDROITS[nom]
+	var l: Dictionary = ENDROITS.soleil.duplicate()
+	l.ou = au_chaud
+	return l
 
 
 func _init() -> void:

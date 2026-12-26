@@ -13,6 +13,10 @@ func _init() -> void:
 	if "harnais" in OS.get_cmdline_user_args():
 		quit()
 		return
+	_sondes_lampes()
+	if "lampes" in OS.get_cmdline_user_args():
+		quit()
+		return
 	_octets = FileAccess.get_file_as_bytes(DE + "mailles.bin")
 	var liste: Array = JSON.parse_string(FileAccess.get_file_as_string(DE + "mailles.json"))
 	var dur: Array[ArrayMesh] = []
@@ -134,6 +138,13 @@ func _sondes() -> void:
 		var tex := ImageTexture3D.new()
 		tex.create(Image.FORMAT_RGBAH, t.x, t.y, t.z, false, images)
 		print(ResourceSaver.save(tex, VERS + "sondes_%s.res" % "rvb"[c]))
+
+
+## La nuit, ce que les réverbères envoient autour d'eux : quatre nombres par sonde, sans couleur.
+func _sondes_lampes() -> void:
+	var r := Resource.new()
+	r.set_meta("lampes", FileAccess.get_file_as_bytes(DE + "sondes_lampes.bin").to_float32_array())
+	print(ResourceSaver.save(r, VERS + "heures/sondes_lampes.res", ResourceSaver.FLAG_COMPRESS))
 
 
 ## Le harnais de Wisti : le même squelette que lui, les mêmes changements de forme.

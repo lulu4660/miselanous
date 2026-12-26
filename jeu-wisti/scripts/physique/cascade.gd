@@ -12,6 +12,7 @@ enum { RIEN, VOL, RECOIT, ROULE, RETOURNE, REJOINT, ACCROCHE }
 ## Ces chutes-là commencent par terre : il ne peut pas se retourner en l'air. Il y reste (s).
 const PAR_TERRE := {glissade = 0.35, culbute = 0.30, tournis = 1.3, dort = 0.9}
 const DERAPE := 0.27  ## l'adhérence de son flanc quand il file en glissade
+const GRIFFES := 900.0  ## plantées dans le tissu, elles portent tout son poids (m/s²)
 const DEBOUT := 0.62  ## plus droit que ça, il se reçoit sur ses pattes
 const MOU := {tonus = 1.5, pattes = 1.0, nuque = 2.2}
 const EVEILLE := {tonus = 3.2, pattes = 2.4, nuque = 4.0}
@@ -37,6 +38,7 @@ var _duree := 0.35
 var _t_heurt := 0.0
 var _affole := 0.0
 var _tient_bon := 0.0
+var _file := 0.0  ## au rideau : de combien il a glissé
 
 
 func _init(c: Chat) -> void:
@@ -98,6 +100,47 @@ func accroche(bord: float, haut: float, elan: float) -> void:
 	_tient_bon = randf_range(0.7, 1.4)
 	Bruitages.joue("griffe", 0.8, 0.9)
 	_passe(ACCROCHE)
+
+
+## Au rideau : les griffes tiennent, le tissu file, et lui descend, très digne, jusqu'en bas.
+func grimpe_au_rideau(ou: Vector3) -> void:
+	part("rideau")
+	var a := chat.allure
+	for m in Pantin.N:
+		a.pantin.vit[m] *= 0.15
+	for k in 2:
+		var main := a.corps.repos(20 + 10 * k)
+		var la := ou + Vector3(-0.045 + 0.09 * k, 0.035 * k, 0.0)
+		a.pantin.tient(Pantin.MAIN + Pantin.COTE * k, main, la, 0.30).fort = GRIFFES
+	a.pantin.allege = 0.55  # ses pattes de derrière s'agrippent aussi
+	_tient_bon = randf_range(0.9, 1.5)
+	_file = 0.0
+	Bruitages.joue("griffe", 0.9, 0.85)
+	_passe(ACCROCHE)
+
+
+## Il descend par à-coups, au rythme des griffes qui lâchent et se raccrochent.
+func _glisse_au_rideau(p: Pantin, dt: float) -> void:
+	chat.allure.nom = "dresse"
+	_muscles(p, {tonus = 4.0, pattes = 3.0, nuque = 9.0}, 12.0, dt)
+	p.affole = 0.30 if _t < _tient_bon else 0.0
+	p.redresse = 0.0
+	if _t < _tient_bon:
+		return
+	var u := _t - _tient_bon
+	var v := 0.46 * maxf(0.0, sin(u * 7.0)) * smoothstep(0.0, 0.5, u)
+	_file += v * dt
+	for q in p.prises:
+		q.la.y -= v * dt
+	if sin(u * 7.0) > 0.0 and sin((u - dt) * 7.0) <= 0.0:
+		Bruitages.joue("griffe", 0.55, randf_range(0.8, 1.0))
+	if p.prises[0].la.y - _sol < 0.69 or u > 5.0:  # ses pattes de derrière sont par terre
+		p.prises.clear()
+		p.allege = 0.0
+		doux = true
+		reflexe = 1.0
+		_depuis = 0.0
+		_passe(VOL)
 
 
 ## Ses pattes courent sans avancer, le temps de reprendre pied (s).
@@ -193,6 +236,9 @@ func _hauteur_du_sol(m: Vector3) -> float:
 
 ## Il lâche une patte, puis l'autre.
 func _pend_au_bord(p: Pantin, dt: float) -> void:
+	if sorte == "rideau":
+		_glisse_au_rideau(p, dt)
+		return
 	chat.allure.nom = "dresse"
 	_muscles(p, {tonus = 2.2, pattes = 1.8, nuque = 5.0}, 12.0, dt)
 	p.affole = 0.75

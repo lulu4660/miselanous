@@ -95,7 +95,7 @@ func _ready() -> void:
 	chat._t_flane = 6.0  # il est content de sortir : il part d'un bon pas
 	chat.va("debout")
 	chat.place(DEPART, PI)
-	Quartier.reflets(chat, true)
+	quartier.reflets(chat)
 	_harnais = Harnais.new(chat)
 	chat.squelette.add_child(_harnais)
 	_harnais.porte(true)
@@ -110,7 +110,7 @@ func _ready() -> void:
 	_vise = DEPART + Vector3(0, 0.25, -0.3)
 	_filme(0.0)
 	quartier.montre_l_herbe(camera.global_position)
-	for s: String in ["dehors", "fontaine"]:
+	for s: String in ["nuit" if quartier.il_fait_nuit() else "dehors", "fontaine"]:
 		var ou := "res://sons/%s.wav" % s
 		var v := AudioStreamPlayer.new()
 		v.volume_db = -60.0
@@ -131,7 +131,6 @@ func _exit_tree() -> void:
 	chat.allure.vif = 1.0
 	_harnais.porte(false)
 	_harnais.queue_free()
-	Quartier.reflets(chat, false)
 	camera.fov = 30.0
 	camera.far = 14.0
 
