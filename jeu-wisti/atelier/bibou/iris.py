@@ -18,11 +18,11 @@ ok=pw>0; prof=np.stack([np.interp(np.arange(101),np.flatnonzero(ok),N.gaussian_f
 A_=np.arctan2(v,u); R=RR*256; out=[]
 def fibres(n,lon,g):
     b=np.random.default_rng(g).normal(0,1,(int(256/lon)+3,n)); b=N.gaussian_filter1d(b,.8,axis=1,mode="wrap"); b/=b.std(); to=A_+.03*np.sin(R/23.+g)+.008*np.sin(R/9+2.*g); return N.map_coordinates(b,[R/lon,(to/(2*np.pi)%1)*n],order=3,mode="grid-wrap")
-CIB=np.array(json.loads(sys.argv[1])) if len(sys.argv)>1 else np.array([.335,.330,.088])
+CIB=np.array(json.loads(sys.argv[1])) if len(sys.argv)>1 else np.array([.295,.258,.050])
 for j in(0,1):
     base=np.stack([np.interp(RR/BORD*100,np.arange(101),prof[:,i]) for i in range(3)],-1); q=tot[j]/np.maximum(w[j],1e-3)[...,None]
     e=np.stack([G((q[...,i]/base[...,i])*w[j],26) for i in range(3)],-1)/np.maximum(G(w[j],26),1e-3)[...,None]; a=np.clip(G(w[j],26)*4,0,1)[...,None]; e=1+(np.clip(e,.70,1.40)-1)*.55*a      # ses vrais dégradés : plus vert près de la pupille, doré en bas et au bord
     f=.50*fibres(150,60,53+j)+.42*fibres(300,42,63+j)+.30*fibres(520,30,73+j); f*=np.interp(R,[20,55,90,190,215],[.3,1.,1.15,.9,.5]); cr=np.clip(fibres(46,46,83+j)-1.05,0,1.2)*np.interp(R,[70,95,150,185],[0,1,.8,0])
-    n=base*e*(1+.075*f-.17*cr)[...,None]; vert=np.exp(-((R-88-5*fibres(26,400,93+j))/15)**2)[...,None]; n=n*(1+vert*np.array([-.06,.03,.0])); n/=np.median(n[(RR<BORD*.9)&(RR>.4)],0); n*=CIB; n*=1-.42*np.clip((RR/BORD-.93)/.09,0,1)[...,None]
+    n=base*e*(1+.12*f-.17*cr)[...,None]; vert=np.exp(-((R-88-5*fibres(26,400,93+j))/15)**2)[...,None]; n=n*(1+vert*np.array([-.06,.03,.0])); n/=np.median(n[(RR<BORD*.9)&(RR>.4)],0); n*=CIB; n*=1-.72*(np.clip((RR/BORD-.80)/.20,0,1)**1.6)[...,None]
     out.append(srgb(np.clip(n/np.array([.87,1.13,1.40]),0,1))[:,::-1])      # l'ombreur teinte l'iris au dernier moment : on l'a retiré d'avance
 im=np.concatenate([out[1],out[0]],1); Image.fromarray((im*255).clip(0,255).astype(np.uint8)).save("../bibou_iris.png")

@@ -42,6 +42,10 @@ static func habille(c: Chat) -> void:
 			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
 			mi.material_override = o
 			_photo(o, "iris_photo", iris)
+			if bibou:  # ses pupilles sont toutes noires
+				o.set_shader_parameter("fond_pupille", Vector3(0.0012, 0.0013, 0.0014))
+				o.set_shader_parameter("murs_vus", 0.30)
+				o.set_shader_parameter("larme", 0.05)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			c._oeil.append(o)
 		else:

@@ -12,7 +12,7 @@ set -e; ICI="$(cd "$(dirname "$0")" && pwd)"; JEU="$ICI/../.."; : "${BIBOU:?doss
 mkdir -p "$BIBOU/py" "$BIBOU/poses"; cp -n "$ICI/"{assis,debout}.json "$BIBOU/poses/" || true; cd "$BIBOU/py"; export PYTHONPATH="$ICI"
 case "$1" in
 	place) python3 "$ICI/cale.py";;
-	forme) for k in forme forme2 forme3 forme4 forme5 forme6 pose_forme; do python3 "$ICI/$k.py"; done; cd "$ICI/.."; python3 13_bibou.py;;
+	forme) for k in forme forme2 forme3 forme4 forme5 forme6 forme7 pose_forme; do python3 "$ICI/$k.py"; done; cd "$ICI/.."; python3 13_bibou.py;;
 	lampe) python3 "$ICI/lampe.py";;
 	robe) python3 "$ICI/pose_robe.py" "${N:-4096}"; python3 "$ICI/couleur.py" "${N:-4096}" "$JEU/prive/bibou_robe.png";;
 	iris) python3 "$ICI/iris.py"; cp ../bibou_iris.png "$JEU/prive/";;

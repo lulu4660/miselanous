@@ -211,7 +211,7 @@ mediump float blancheur(mediump vec3 robe) { return smoothstep(0.015, 0.30, dot(
 mediump vec3 poil_colore(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 robe, mediump vec3 vitres) {
 	mediump float w = blancheur(robe);
 	mediump float dessus = exp((h - 0.5) * mix(1.25, 0.42, w));
-	mediump vec3 eclat = (reflet_piece(t, n, v, 0.0) + vitres * dessus) * dessus * mix(vec3(1.05, 1.0, 0.92), vec3(0.45), w);
+	mediump vec3 eclat = (reflet_piece(t, n, v, 0.0) + vitres * dessus) * dessus * mix(vec3(0.76, 0.72, 0.66), vec3(0.45), w); // contre du blanc, son noir paraît plus noir
 	eclat /= 1.0 + 5.0 * lampe.w * (1.0 - dehors) * dot(eclat, vec3(0.3, 0.5, 0.2));
 	mediump vec3 fond = (NOIR * BRUN + robe) * clarte(n) * cache(n) * dessus;
 	return (eclat + fond) * grand_jour(mix(0.50, 0.92, w)) * mix(voit_dans_le_noir(), 1.0, w);

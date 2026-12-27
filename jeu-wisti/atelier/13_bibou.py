@@ -18,6 +18,8 @@ GLB = ICI / "../modeles/wisti.glb"
 NOM = "bibou"
 COLLERETTE = 1.30  # poil du cou et du poitrail
 MOUSTACHES = 1.18
+YEUX = 1.13  # les siens sont plus grands, et un peu plus bas (forme7.py)
+PLUS_BAS = np.array([0.0, -0.0009, -0.0008])
 
 
 def lisse(x, a, b):
@@ -85,6 +87,10 @@ def main():
     for nom, plus_long in (("Poils1", dans_la_collerette), ("Moustaches", lambda q: np.full(len(q), MOUSTACHES))):
         a, fa = lit[nom]
         neuf[nom] = suit_son_pied(peau, a["POSITION"].astype(float), a["TEXCOORD_0"][:, 1].astype(float), fa, plus_long)
+    for nom in ("Oeil_L", "Oeil_R"):
+        q = lit[nom][0]["POSITION"].astype(float)
+        centre = np.array([0.0249 if nom.endswith("L") else -0.0249, 0.3951, 0.3735])
+        neuf[nom] = (q - centre) * (YEUX - 1) + PLUS_BAS, np.zeros_like(q)
     decrit = {"componentType": 5126, "type": "VEC3"}
     for maille in j["meshes"]:
         nom, prim = maille["name"], maille["primitives"][0]

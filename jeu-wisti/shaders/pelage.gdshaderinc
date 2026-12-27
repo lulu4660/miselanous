@@ -49,7 +49,12 @@ void vertex() {
 	v_etat.z = 1.0 - smoothstep(0.20, 0.42, COLOR.r); // paupières, fond des narines
 	v_etat.y = mix(v_etat.y, 0.95, v_etat.z * step(0.9, UV2.x));
 	VERTEX += (NORMAL * souffle + ballant) * smoothstep(0.45, 0.65, COLOR.b);
-	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, UV2.y); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
+#ifdef COULEURS
+	float ras = 1.0 - smoothstep(0.55, 0.72, COLOR.b); // sur sa tête et ses pattes, le poil est court : pas de grosses touffes
+#else
+	float ras = UV2.y;
+#endif
+	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, ras); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
 	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, vers_soleil), vitres_vues(monde));
 	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	vec3 sonde = place_sonde(monde);
@@ -75,13 +80,16 @@ void fragment() {
 	f_fil.x = smoothstep(0.25, 0.75, v_etat.x) * mix(1.0, clamp(v_genre.x + v_genre.y + v_genre.z + v_genre.w, 0.0, 1.0), f_robe.a);
 	f_fil.y = mix(clamp(0.5 + (k.b - 0.5) * 1.3 - (k.a - 0.5) * 0.10, 0.0, 1.0), 0.5, loin);
 #ifdef COULEURS
-	f_fil.y = mix(clamp(f_fil.y + (ph.a - 0.5) * 0.9, 0.0, 1.0), 0.5, loin * 0.6);
+	f_fil.y = mix(clamp(mix(f_fil.y, 0.5, 0.75 * v_sens.w) + (ph.a - 0.5) * (0.9 + 0.5 * v_sens.w), 0.0, 1.0), 0.5, loin * 0.6);
 #else
 	f_fil.y = mix(f_fil.y, ph.b, f_robe.a); // sur sa tête, ses vrais poils
 #endif
 	// chaque touffe est un petit volume rond, tourné un peu à sa façon
 	n = normalize(n + v * 0.7 * v_etat.z * (1.0 - v_genre.x)); // le poil de la paupière prolonge celui de la joue
 	mediump float relief = (1.0 - f_fil.x) * (1.0 - loin) * (1.0 - f_robe.a);
+#ifdef COULEURS
+	relief *= 1.0 - 0.72 * v_sens.w;
+#endif
 	n = normalize(n + (cross(n, t) * (k.r - 0.5) * 0.85 + t * (k.g - 0.5) * 0.14) * relief);
 	// la peau nue a son relief fin, elle aussi
 	vec3 px = dFdx(v_monde);
@@ -137,7 +145,7 @@ void fragment() {
 	nu += vec3(0.040, 0.0185, 0.0130) * oreille * soleil_tete * v_jour.x * smoothstep(0.15, 0.75, dot(-v, vers_soleil)) * (0.6 + 0.5 * k.b);
 	mediump float narine = v_etat.z;
 #ifdef COULEURS
-	narine = smoothstep(0.55, 1.0, narine); // une fente, dans le rose
+	narine = 0.68 * smoothstep(0.35, 1.0, narine); // une fente douce, dans le rose
 #endif
 	f_piece = mix(poil, nu, f_fil.x) * o * mix(1.0, 1.0 - 0.92 * narine, smoothstep(0.25, 0.75, v_genre.x)) * machoire;
 	ALBEDO = vec3(1.0);

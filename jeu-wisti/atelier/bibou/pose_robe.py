@@ -1,12 +1,12 @@
 # la robe de Bibou posée sur la peau : ce que disent les photos (tête), ce que l'on voit de son corps, complété là où rien ne le montre
 import sys; from cale import *; from PIL import Image; from numba import njit,prange; from scipy import ndimage as nd
 N=int(sys.argv[1]) if len(sys.argv)>1 else 2048
-f=np.load("forme6.npz",allow_pickle=True); U=f["U"]; to=f["tourne"].item(); z_=np.load("cale.npz"); cam=dict(zip(z_["vues"],z_["cam"])); NO=g.os(); Wp,Jp=g.poids("Wisti"); w_={c:(Wp*(Jp==NO.index("oreille."+c))).sum(1) for c in"LR"}; B0=np.linalg.inv(g.binds()); OR={c:B0[NO.index("oreille."+c)][:3,3] for c in"LR"}
+f=np.load("forme7.npz",allow_pickle=True); U=f["U"]; to=f["tourne"].item(); z_=np.load("cale.npz"); cam=dict(zip(z_["vues"],z_["cam"])); NO=g.os(); Wp,Jp=g.poids("Wisti"); w_={c:(Wp*(Jp==NO.index("oreille."+c))).sum(1) for c in"LR"}; B0=np.linalg.inv(g.binds()); OR={c:B0[NO.index("oreille."+c)][:3,3] for c in"LR"}
 lisse=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 Q=P+U; NQ=normales(Q,I); NP=normales(P,I); T4=g.at("Wisti","TANGENT").astype(float)[:,:3]; UV=g.at("Wisti","TEXCOORD_0").astype(float); G2=g.at("Wisti","TEXCOORD_1").astype(float)[:,0]; COL=g.at("Wisti","COLOR_0").astype(float); COL/=65535 if COL.max()>255 else 255
 zb,t,b=raster(UV*N,np.ones(len(UV)),I,N,N); ok=t>=0; ti=I[t[ok]]; bb=b[ok].astype(np.float32); del zb,b
 ip=lambda A:(A[ti]*bb.reshape(len(ti),3,*([1]*(A.ndim-1)))).sum(1).astype(np.float32)
-p=ip(P); q=ip(Q); n=ip(NQ); n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; tg=ip(T4); tg/=np.linalg.norm(tg,axis=1)[:,None]+1e-9; ore=ip(np.where(abs(G2-.7)<.1,1.,0.)); truf=ip(np.where(abs(G2)<.1,1.,0.)*(P[:,1]>.33)); cous=ip(np.where(abs(G2-.35)<.1,1.,0.)); bou=ip(np.where(G2<-.5,1.,0.)); nue=ip(COL[:,3]); wo=ip(w_["L"]+w_["R"]); print("texels",len(p),"nue",nue.max())
+p=ip(P); q=ip(Q); n=ip(NQ); n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; tg=ip(T4); tg/=np.linalg.norm(tg,axis=1)[:,None]+1e-9; ore=ip(np.where(abs(G2-.7)<.1,1.,0.)); truf=ip(np.where(abs(G2)<.1,1.,0.)*(P[:,1]>.33)); cous=ip(np.where(abs(G2-.35)<.1,1.,0.)); bou=ip(np.where(G2<-.5,1.,0.)); nue=ip(COL[:,3]); wo=ip(w_["L"]+w_["R"]); pau=ip((Wp*np.isin(Jp,[NO.index(a+c) for a in("paupH.","paupB.") for c in"LR"])).sum(1)); print("texels",len(p),"nue",nue.max())
 @njit(parallel=True,cache=True)
 def fils(p,t,cell,lon,ns,seed):      # un hasard par poil : bruit étiré dans le sens du poil
     r=np.empty(len(p),np.float32)
@@ -61,11 +61,18 @@ def corps_blanc(p,s):
     w=np.where((z<-.21)|((y>.232)&(z<-.10)),-1,w)
     # la tête : noire au-dessus de la joue, blanche dessous ; le bouc sous sa lèvre
     yl=np.where(x<0,.357,.367)-.15*np.maximum(.300-z,0); w=np.where(z>.235,np.minimum(w,yl-y),w)
-    bouc=(1-np.sqrt(((x+.004)/.046)**2+((z-.394)/.044)**2))*.042; w=np.where((mach>.25)|((y<.342)&(z>.325)),np.minimum(w,-bouc),w)
-    xs=abs(x+.002); sourire=np.minimum(np.minimum(y-(.3265+.0150*(xs/.036)**3),.0355-xs),z-.330); w=np.where((mach>.2)&(z>.325),np.minimum(w,-sourire),w); return w
+    # le bouc : toute la lèvre du bas et le menton, jusqu'à cette ligne relevée sur ses photos ; en haut, c'est la lèvre blanche qui le coupe
+    # (il descend plus loin sur sa joue droite que sur la gauche) ; le dessous de la lèvre blanche est noir aussi
+    yq=y+DQ[:,1]; 
+    # ses poils rayonnent sous le menton : des pointes fines, jamais des miettes
+    x0,y0=p0_[:,0],p0_[:,1]+DQ[:,1]; bas=np.interp(x0,XB,YB); an=np.arctan2(x0,.356-y0); pointe=np.zeros(len(x),np.float32)
+    for pas,lon,g_ in((.030,.0034,1),(.021,.0028,2),(.044,.0040,3)): c_=an/pas+.37*g_; i_=np.floor(c_); u_=abs(c_-i_-.5)*2; h_=np.sin(i_*127.1+g_*311.7)*43758.5453; h_-=np.floor(h_); pointe=np.maximum(pointe,lon*(.25+.75*h_)*(1-u_**1.5))
+    bouc=np.minimum(np.minimum(y0-bas+pointe-.0010,z-.316),np.where(mach>.98,1.,np.where(x<-.026,.3464,.3440)-yq)); w=np.where((mach>.2)&(z>.310),np.minimum(w,-bouc),w)
+    levre=np.interp(abs(x),[0,.004,.0075,.011,.0145,.018,.024,.030,.034],[.3459,.3459,.3451,.3444,.3442,.3438,.3428,.3438,.3450]); ici_=p0_[:,1]; dessous=np.minimum(np.maximum(levre+.0007-.0010*moy-ici_,np.minimum(-.55-n[:,1],.3464-ici_)),np.minimum(.026-x,x+.034)); w=np.where((mach<=.2)&(z>.350)&(y<.350),np.minimum(w,-dessous),w); return np.where((bou>.01)&(z>.335)&(x<.027),-.004,w)
+DQ=q-p; p0_=p; XB=[-.041,-.037,-.034,-.028,-.020,-.010,0,.008,.016,.022,.027,.030]; YB=[.3500,.3400,.3325,.3232,.3168,.3120,.3098,.3110,.3160,.3230,.3335,.3480]
 LP=np.where(p[:,1]<.17,.006,np.where(p[:,2]>.15,.016,.011)).astype(np.float32)
 GU=g.forme("Wisti",g.noms_formes("Wisti").index("gueule")).astype(float); mach=ip(np.clip(np.linalg.norm(GU,axis=1)/.006,0,1)*(P[:,2]>.3))
-LP=np.where((mach>.15)|((p[:,1]<.345)&(p[:,2]>.325)),.0055,LP)      # sous le menton, le poil est court
+LP=np.where((mach>.15)|((p[:,1]<.345)&(p[:,2]>.325)),.0042,LP)      # sous le menton, le poil est court
 racine=p-tg*(LP*(.70*moy+.30*fin)*(.45+1.1*gros))[:,None]; D=corps_blanc(racine,As+np.einsum('nij,nj->ni',Ma,racine-p))*1000; bl=np.clip(D/.9*.5+.5,0,1).astype(np.float32)
 # pas d'éclats perdus loin de leur tache
 IM=np.zeros((N,N),np.float32); IM[ok]=bl; TE=np.zeros((N,N),np.float32); TE[ok]=(p[:,2]>.335)&(p[:,1]<.365); bord=nd.binary_dilation(~ok,iterations=3)
@@ -92,11 +99,11 @@ for v in NET:
     if v=="loin": gy,gx=np.mgrid[:1000,:1000]; mk=(gx>150)&(gx<860)&(gy>430)&(gy<985)
     ms=nd.gaussian_filter(nd.binary_erosion(mk,iterations=6).astype(np.float32),3)[xi[:,1],xi[:,0]]; k=W/1000; co=[nd.map_coordinates(R_[...,j],[xt[:,1]*k-.5,xt[:,0]*k-.5],order=1,mode="nearest") for j in range(3)]; S=np.stack(co,1)
     if v=="loin": continue
-    jl=np.interp(p[it,2],[.27,.30,.33,.36,.385,.41],[.352,.349,.345,.340,.334,.331]); vu=vu*lisse(p[it,1]-jl,-.001,.005)*(1-lisse(mach[it],.05,.2))*(1-.92*(v=="haut")*lisse(wo[it],.1,.5))
+    jl=np.interp(p[it,2],[.27,.30,.33,.36,.385,.41],[.352,.349,.3465,.3450,.3440,.3436]); vu=vu*lisse(p[it,1]-jl,-.001,.005)*(1-lisse(mach[it],.05,.2))*(1-.92*(v=="haut")*lisse(wo[it],.1,.5))
     if v=="jour": vu=vu*(q[it,0]<.02)*.6
     w=NET[v]*lisse(cs,.16,.62)**2*vu*ms; VUES[v]=(S,w,cs); print(v,"vus",(w>.01).mean().round(2),flush=True)
 np.savez(f"tete_{N}.npz",it=it); L_=np.array([.25,.6,.15],np.float32)
 # les grandes masses viennent de toutes les photos, le détail des poils d'une seule : la plus nette ici
 NET=[v for v in NET if v in VUES]; Wt=np.stack([VUES[v][1] for v in NET],1); Wd=Wt**4/( (Wt**4).sum(1)[:,None]+1e-12); S=sum(VUES[v][0]*Wd[:,j:j+1] for j,v in enumerate(NET)); conf=lisse(Wt.max(1),.006,.05)
 lum=S@L_; al=lisse(lum,.10,.62)
-np.savez(f"pose_{N}.npz",ok=ok,p=p,q=q,n=n,tg=tg,bl=bl,D=D.astype(np.float32),ore=ore,truf=truf,cous=cous,bou=bou,nue=nue,wo=wo,mach=mach,fin=fin,moy=moy,gros=gros,it=it,S=S,al=al,conf=conf)
+np.savez(f"pose_{N}.npz",ok=ok,p=p,q=q,n=n,tg=tg,bl=bl,D=D.astype(np.float32),ore=ore,truf=truf,cous=cous,bou=bou,nue=nue,wo=wo,pau=pau,mach=mach,fin=fin,moy=moy,gros=gros,it=it,S=S,al=al,conf=conf)
