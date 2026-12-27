@@ -28,7 +28,7 @@ var _pas_faits := 0
 var _fond := Ui.image_de("carte_quartier")
 var _patte := Ui.image_de("empreinte")
 var _question := Ui.image_de("question")
-var _tete := Ui.image_de("humeur_dehors")
+var _tete := Ui.image_de("humeur_%sdehors" % ("bibou_" if Duo.nom == "Bibou" else ""))
 var _point := _fait_point()
 var _images := {}
 var _t := 0.0

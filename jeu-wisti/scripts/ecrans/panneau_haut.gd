@@ -1,6 +1,6 @@
 class_name PanneauHaut
 extends Page
-## L'écran du haut quand on est avec Wisti : la date, l'heure, et comment il va.
+## L'écran du haut quand on est avec lui : la date, l'heure, et comment il va.
 
 const JOURS := ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
 
@@ -17,11 +17,12 @@ func _init(i: Interface) -> void:
 	_jour = c.get_node("Nom")
 	_date = Ui.texte(c, "", Ui.r(6, 17, 62, 23), 66, Ui.OR)
 	_an = Ui.texte(c, "", Ui.r(6, 38, 62, 23), 66, Ui.OR)
-	c = carte(1, "Wisti")
+	c = carte(1, Duo.nom)
 	portrait(c, 1)
 	_etat = Etat.new(self, carte(2, ""), carte(3, ""))
 	disque(49)
 	corps.add_child(Horloge.new(partie, Ui.r(83, 67, 90, 90)))
+	voisin(Ui.r(158, 57, 32, 32))
 	rafraichit()
 
 

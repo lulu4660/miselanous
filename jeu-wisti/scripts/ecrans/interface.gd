@@ -82,6 +82,7 @@ func _ready() -> void:
 	rideau = Rideau.new()
 	add_child(rideau)
 	add_child(Avance.new())
+	salon.duo.change.connect(_autre_chat)
 	racine.size_changed.connect(_place)
 	_place()
 
@@ -282,7 +283,8 @@ func maison() -> void:
 ## Écourter la balade.
 func rentrer() -> void:
 	demande(
-		"On rentre à la maison ?\nWisti prendra le chemin le plus court.", salon.promenade.rentre
+		Duo.dit("On rentre à la maison ?\nWisti prendra le chemin le plus court."),
+		salon.promenade.rentre
 	)
 
 
@@ -340,6 +342,22 @@ func ouvre_fiche() -> void:
 	va(PageFiche.new.bind(self))
 
 
+## Le petit rond de l'autre : c'est de lui qu'on s'occupe maintenant.
+func change_de_chat() -> void:
+	salon.occupe_toi_de(salon.duo.autre())
+	if avec:
+		salon.appelle_toi()
+
+
+## Son nom, sa tête, ses besoins : tout ce qui parle du chat change avec lui.
+func _autre_chat() -> void:
+	_pile.resize(maxi(_pile.size(), 1))
+	_montre(0)
+	_pose_le_haut()
+	_range()
+	bulle(Duo.dit("Tu es avec Wisti") if avec else Duo.nom, Duo.portrait(salon.chat), 1.3)
+
+
 # ---------------------------------------------------------------- actions
 
 
@@ -390,7 +408,7 @@ func prend_photo() -> void:
 		return
 	outils.eclair()
 	Bruits.joue("photo")
-	var quoi := Album.legende(salon.chat)
+	var quoi: String = salon.duo.legende()
 	await RenderingServer.frame_post_draw
 	if Album.garde(vue.get_texture().get_image(), quoi):
 		bulle("Dans l'album : « %s »" % quoi.trim_suffix("."), "objet_album", 2.6)
@@ -436,14 +454,18 @@ func humeur() -> Array[String]:
 ## L'ampoule : ce qui lui ferait plaisir.
 func conseil() -> void:
 	if salon.promenade:
-		message(Conseils.dehors())
+		message(Duo.dit(Conseils.dehors()))
 	else:
 		message(Conseils.donne(partie, salon.chat, avec))
 
 
 ## Vrai si l'ampoule doit s'allumer.
 func veut_quelque_chose() -> bool:
-	return minf(minf(partie.ventre, partie.soif), partie.poil) < 0.30
+	return salon.duo.chats.any(
+		func(c: Chat) -> bool:
+			var b: Dictionary = partie.besoins[c.qui]
+			return minf(minf(b.ventre, b.soif), b.poil) < 0.30
+	)
 
 
 ## Les coins arrondis des panneaux : quatre petits morceaux de nuit.

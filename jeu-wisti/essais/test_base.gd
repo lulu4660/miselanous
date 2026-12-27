@@ -180,13 +180,18 @@ func _sieste() -> void:
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.chat._attendu = false
-	salon.chat.automatique = false
+	for c: Chat in salon.duo.chats:
+		c.automatique = false
 	var plein := Engine.max_fps
 	salon.chat.va("rond")
 	await _passe(40.0)
 	_verifie("il dort, mais tu viens de toucher : image fluide", Engine.max_fps == plein)
 	await _passe(8.0)
-	_verifie("il dort depuis un moment : la batterie se repose", Engine.max_fps == 30)
+	if salon.duo.deux():
+		_verifie("l'autre est encore réveillé : image fluide", Engine.max_fps == plein)
+		salon.duo.autre().va("rond")
+		await _passe(2.0)
+	_verifie("ils dorment depuis un moment : la batterie se repose", Engine.max_fps == 30)
 	var e := InputEventScreenTouch.new()
 	e.position = Vector2(500, 900)
 	e.pressed = true

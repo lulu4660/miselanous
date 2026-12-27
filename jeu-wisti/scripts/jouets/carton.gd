@@ -53,8 +53,9 @@ func _process(delta: float) -> void:
 	_patience -= delta
 	match ou_en_est:
 		ATTEND:  # on attend qu'il ne soit plus dessous
-			if _gene(0.30):
-				return
+			for c: Chat in salon.duo.chats:
+				if _gene(c, 0.30):
+					return
 			_solide(true)
 			position.y = 0.62
 			_vit = 0.0
@@ -68,14 +69,16 @@ func _process(delta: float) -> void:
 				Bruitages.joue("carton", clampf(-_vit * 0.28, 0.15, 0.9), randf_range(0.92, 1.06))
 				if _vit < -1.2:
 					salon.effets.poussiere(Vector3(Lieux.BOITE.get_center().x, 0.01, 0.46), 0.5)
-					salon.chat.folie.surprend(centre())
+					for c: Chat in salon.duo.chats:
+						c.folie.surprend(centre())
 				_vit = -_vit * 0.22 if _vit < -0.5 else 0.0
 				if _vit == 0.0:
 					ou_en_est = POSE
 		S_EN_VA:
-			if salon.chat.etage == Lieux.CARTON or not visible:
-				if visible and _patience < 0.0 and salon.chat.allure.saut <= 0.0:
-					salon.chat.va_vers("toi", 0.95)
+			var dedans := _qui_est_dedans()
+			if dedans or not visible:
+				if visible and _patience < 0.0 and dedans.allure.saut <= 0.0:
+					dedans.va_vers("toi", 0.95)
 					_patience = 5.0
 				elif not visible:
 					ou_en_est = PARTI
@@ -92,9 +95,15 @@ static func centre() -> Vector3:
 	return Vector3(c.x, Lieux.CARTON_HAUT * 0.5, c.y)
 
 
+func _qui_est_dedans() -> Chat:
+	for c: Chat in salon.duo.chats:
+		if c.etage == Lieux.CARTON:
+			return c
+	return null
+
+
 ## Il est là où l'on veut le poser : on l'appelle un peu plus loin.
-func _gene(marge: float) -> bool:
-	var c: Chat = salon.chat
+func _gene(c: Chat, marge: float) -> bool:
 	if (
 		c.etage != Lieux.SOL
 		or not Lieux.BOITE.grow(marge).has_point(Vector2(c.position.x, c.position.z))

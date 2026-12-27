@@ -15,10 +15,33 @@ const POIL := 60.0
 const PLEIN := 100000
 
 var vu := 0.0  ## la dernière fois que tu es venu
-var affection := 0.0
-var ventre := 0.62  ## 1 : repu, 0 : affamé
-var soif := 0.70  ## 1 : désaltéré
-var poil := 0.72  ## 1 : magnifique
+var qui := "wisti"  ## celui dont on s'occupe
+## Chacun ses besoins, de 0 à 1 (repu, désaltéré, le poil magnifique), et son amitié, de 0 à 100.
+var besoins := {
+	wisti = {affection = 0.0, ventre = 0.62, soif = 0.70, poil = 0.72},
+	bibou = {affection = 0.0, ventre = 0.66, soif = 0.74, poil = 0.80},
+}
+## Ceux de celui dont on s'occupe.
+var affection: float:
+	get:
+		return besoins[qui].affection
+	set(v):
+		besoins[qui].affection = v
+var ventre: float:
+	get:
+		return besoins[qui].ventre
+	set(v):
+		besoins[qui].ventre = v
+var soif: float:
+	get:
+		return besoins[qui].soif
+	set(v):
+		besoins[qui].soif = v
+var poil: float:
+	get:
+		return besoins[qui].poil
+	set(v):
+		besoins[qui].poil = v
 var pieces := 120
 ## Ce qu'on a dès le début ; une mise à jour apporte ses cadeaux aux parties déjà commencées.
 var affaires := {
@@ -66,10 +89,15 @@ func charge() -> bool:
 	_lu = f
 	_remonte(f, int(_valeur(f, "fin", "version", 0)))
 	vu = _valeur(f, "wisti", "vu", 0.0)
-	affection = _borne(f, "wisti", "affection", affection, 100.0)
-	ventre = _borne(f, "besoins", "ventre", ventre)
-	soif = _borne(f, "besoins", "soif", soif)
-	poil = _borne(f, "besoins", "poil", poil)
+	for c: String in besoins:
+		var b: Dictionary = besoins[c]
+		var ou := "besoins" if c == "wisti" else c  # Bibou n'est arrivé qu'à la 0.28
+		b.affection = _borne(f, c, "affection", b.affection, 100.0)
+		for quoi: String in ["ventre", "soif", "poil"]:
+			b[quoi] = _borne(f, ou, quoi, b[quoi])
+	qui = _valeur(f, "reglages", "qui", qui)
+	if not besoins.has(qui):
+		qui = "wisti"
 	pieces = clampi(_valeur(f, "affaires", "pieces", pieces), 0, PLEIN)
 	affaires = _compte(_valeur(f, "affaires", "liste", affaires))
 	if not f.has_section_key("affaires", "carton"):  # il vient d'avant la 0.25
@@ -102,11 +130,12 @@ func charge() -> bool:
 func sauve() -> void:
 	vu = Time.get_unix_time_from_system()
 	var f := _lu
-	f.set_value("wisti", "affection", affection)
 	f.set_value("wisti", "vu", vu)
-	f.set_value("besoins", "ventre", ventre)
-	f.set_value("besoins", "soif", soif)
-	f.set_value("besoins", "poil", poil)
+	for c: String in besoins:
+		f.set_value(c, "affection", besoins[c].affection)
+		for quoi: String in ["ventre", "soif", "poil"]:
+			f.set_value("besoins" if c == "wisti" else c, quoi, besoins[c][quoi])
+	f.set_value("reglages", "qui", qui)
 	f.set_value("affaires", "pieces", pieces)
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
@@ -198,9 +227,10 @@ static func _tout_su() -> Dictionary:
 
 func passe(secondes: float, fond := 0.0) -> void:
 	var h := secondes / HEURE
-	ventre = maxf(ventre - h / FAIM, minf(ventre, fond))
-	soif = maxf(soif - h / SOIF, minf(soif, fond))
-	poil = maxf(poil - h / POIL, minf(poil, fond))
+	for b: Dictionary in besoins.values():
+		b.ventre = maxf(b.ventre - h / FAIM, minf(b.ventre, fond))
+		b.soif = maxf(b.soif - h / SOIF, minf(b.soif, fond))
+		b.poil = maxf(b.poil - h / POIL, minf(b.poil, fond))
 
 
 ## Vrai si c'est un nouveau jour ensemble.

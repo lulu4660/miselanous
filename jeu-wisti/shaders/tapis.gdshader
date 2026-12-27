@@ -1,11 +1,12 @@
 shader_type spatial;
 // Le tapis aux poissons : une peinture posée par terre, avec ses franges.
 render_mode cull_back, ambient_light_disabled, specular_disabled;
+#define DEUX_CHATS
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D lumiere : filter_linear, repeat_disable;
 uniform sampler2D lumiere2 : filter_linear, repeat_disable;
-uniform vec3 pattes[13];
+uniform vec3 pattes[PATTES];
 varying vec3 v_monde;
 varying mediump vec3 v_soleil;
 void vertex() {

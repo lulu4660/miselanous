@@ -16,7 +16,7 @@ const TOC := [0.95, 1.35, 2.75, 3.05]  ## quand sa patte tape la vitre
 const PRES := 0.54
 
 var salon: Node3D
-var chat: Chat
+var chat: Chat  ## celui qui les fait en ce moment
 var rouleau: Rouleau
 var papillon: Papillon
 
@@ -35,7 +35,8 @@ var _jeux := 0  ## une seule poursuite par rouleau
 func _init(s: Node3D) -> void:
 	salon = s
 	chat = s.chat
-	chat.farces = self
+	for c: Chat in s.duo.chats:
+		c.farces = self
 	rouleau = Rouleau.new(chat)
 	papillon = Papillon.new(chat)
 	s.add_child(rouleau)
@@ -52,16 +53,37 @@ func _init(s: Node3D) -> void:
 # ---------------------------------------------------------------- il en a l'idée
 
 
-## Ce qu'il pourrait bien faire comme bêtise, là, maintenant.
-func tente(envies: Dictionary) -> void:
-	if _repos > 0.0 or salon.promenade or chat.energie < 0.35:
+## Aucune n'est en cours : l'un ou l'autre peut s'y mettre.
+func libre() -> bool:
+	var farce := func(e: Dictionary) -> bool: return e.get("fais", "") == "farce"
+	if farce.call(chat._etape) or chat._plan.any(farce) or _court_apres or _au_rideau:
+		return false
+	var file := rouleau.amuse() and _jeux < 1 and rouleau._chute < 8.0
+	return not (papillon.la() or file or _recul > 0.0)
+
+
+func _lie(c: Chat) -> void:
+	chat = c
+	rouleau.chat = c
+	papillon.chat = c
+
+
+## On s'occupe d'un autre chat : c'est lui qui viendra toquer à la vitre.
+func reprend() -> void:
+	if chat != salon.chat and libre():
+		_lie(salon.chat)
+
+
+## Ce que ce chat pourrait bien faire comme bêtise, là, maintenant.
+func tente(c: Chat, envies: Dictionary) -> void:
+	if _repos > 0.0 or salon.promenade or c.energie < 0.35 or (c != chat and not libre()):
 		return
 	for quoi: String in IDEES:
-		if peut(quoi):
+		if peut(quoi, c):
 			envies[quoi] = IDEES[quoi]
 
 
-func peut(quoi: String) -> bool:
+func peut(quoi: String, c := chat) -> bool:
 	match quoi:
 		"rouleau":
 			return rouleau.etat == Rouleau.RANGE
@@ -70,7 +92,7 @@ func peut(quoi: String) -> bool:
 		"lumiere":
 			return Piece.il_fait_nuit()
 		"rideau":
-			return chat.energie > 0.5
+			return c.energie > 0.5
 	return false
 
 
@@ -79,7 +101,8 @@ func sait(quoi: String) -> bool:
 
 
 ## Les étapes d'une bêtise.
-func plan(quoi: String, vitesse: float) -> Array[Dictionary]:
+func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
+	_lie(c)
 	_repos = REPOS
 	match quoi:
 		"rouleau":
@@ -307,6 +330,7 @@ func _process(delta: float) -> void:
 		return
 	_repos -= delta
 	_t_toque -= delta
+	reprend()
 	_suit_le_rouleau()
 	_suit_le_rideau(delta)
 	if papillon.la() and salon.objets.sorti in Objets.JOUETS:
@@ -320,6 +344,7 @@ func _process(delta: float) -> void:
 	if (
 		_t_toque < 0.0
 		and salon._calme > PATIENCE
+		and chat == salon.chat
 		and _il_s_ennuie()
 		and salon.ui.avec
 		and not salon.ui.occupe()

@@ -1,6 +1,6 @@
 class_name Ouverture
 extends Control
-## L'écran du titre : la pièce en plein écran, Wisti au soleil, son nom peint dessus.
+## L'écran du titre : la pièce en plein écran, eux deux au soleil, leurs noms peints dessus.
 ## On touche : l'image se range à sa place et les menus montent, sans jamais couper.
 
 signal fini
@@ -20,8 +20,9 @@ var _arrive: Tween
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_titre = Ui.image(self, "titre", Rect2(0, 0, 820, 352))
-	_titre.pivot_offset = Vector2(410, 176)
+	_titre = Ui.image(self, "titre_deux" if Duo.possible() else "titre", Rect2())
+	_titre.size = Vector2(760, 554) if Duo.possible() else Vector2(820, 352)
+	_titre.pivot_offset = _titre.size * 0.5
 	_titre.modulate.a = 0.0
 	_mots = Ui.texte(self, "Touche l'écran", Rect2(0, 0, 900, 90), 58, Color("fff6df"))
 	_mots.add_theme_color_override("font_outline_color", Color("3a2529"))
@@ -31,7 +32,7 @@ func _init() -> void:
 
 func pose(taille: Vector2, marge: float) -> void:
 	size = taille
-	_titre.position = Vector2((size.x - 820.0) * 0.5, size.y * 0.09 + marge)
+	_titre.position = Vector2((size.x - _titre.size.x) * 0.5, size.y * 0.07 + marge)
 	_mots.position = Vector2((size.x - 900.0) * 0.5, size.y * 0.88 - marge)
 
 

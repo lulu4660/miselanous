@@ -10,6 +10,7 @@ const POUSSIERE: Array[int] = [0, 20, 40, 60, 90, 90, 90]  ## selon la finesse
 const TAPIS := Vector2(1.8, 1.52)
 const VEILLE := 20.0  ## on regarde l'heure de temps en temps (s)
 const GLISSE := 2.6  ## d'un moment à un autre qu'on vient de choisir (s)
+const AILLEURS := Vector3(0, -99, 0)  ## la place d'un chat qui n'est pas là
 
 var eteint := false  ## la nuit, quelqu'un a éteint les lampes
 var autour := {}  ## ce que son poil (murs) et ses yeux (tour) reflètent
@@ -34,9 +35,18 @@ var _taches: Array[Array] = []  ## ce qui se calcule à côté : [moment, tâche
 var _a_garder: Array[String] = []  ## les images qui arrivent
 var _gardees: Array[Texture2D] = []
 var _garde: Array[Texture2D] = []  ## les images du moment affiché
+var _les_boules := PackedVector4Array()  ## l'ombre des deux chats : cinq boules chacun
+var _les_pattes := PackedVector3Array()  ## et leurs pattes : treize points chacun
+var _autour_d_eux := PackedVector4Array()
 
 
 func _ready() -> void:
+	var loin := Vector4(AILLEURS.x, AILLEURS.y, AILLEURS.z, 0.0)
+	_les_boules.resize(10)
+	_les_boules.fill(loin)
+	_les_pattes.resize(26)
+	_les_pattes.fill(AILLEURS)
+	_autour_d_eux = PackedVector4Array([loin, loin])
 	_lumieres = Lumieres.new()
 	add_child(_lumieres)
 	_decor()
@@ -262,20 +272,25 @@ func tire_le_rideau(ou: Vector3, force: float) -> void:
 	_vives[1].set_shader_parameter("tire", Vector4(ou.x, ou.y, ou.z, force))
 
 
-# ---------------------------------------------------------------- Wisti
+# ---------------------------------------------------------------- les chats
 
 
-## Des boules (centre monde, rayon) assombrissent le sol autour de Wisti, et le parquet le reflète.
-func eclaire(chat: Chat) -> void:
-	_lumieres.suit(chat.global_position, chat.visage())
+## Des boules (centre monde, rayon) assombrissent le sol autour de lui, et le parquet le reflète.
+## lequel : 0 ou 1, la place de ce chat-là dans les ombreurs (DEUX_CHATS).
+func eclaire(chat: Chat, lequel := 0) -> void:
+	_lumieres.suit(lequel, chat.global_position, chat.visage())
 	var boules := chat.boules()
 	var pattes := Toucher.pattes(chat)
-	var autour := Toucher.autour(boules, pattes)
+	for i in boules.size():
+		_les_boules[lequel * boules.size() + i] = boules[i]
+	for i in pattes.size():
+		_les_pattes[lequel * pattes.size() + i] = pattes[i]
+	_autour_d_eux[lequel] = Toucher.autour(boules, pattes)
 	for m in _au_sol:
-		m.set_shader_parameter("boules", boules)
-		m.set_shader_parameter("sa_boule", autour)
+		m.set_shader_parameter("boules", _les_boules)
+		m.set_shader_parameter("sa_boule", _autour_d_eux)
 	for m in _pattes:
-		m.set_shader_parameter("pattes", pattes)
+		m.set_shader_parameter("pattes", _les_pattes)
 
 
 func _matiere(ombreur: String, textures: Dictionary) -> ShaderMaterial:

@@ -22,6 +22,11 @@ const IDEES := [
 	"Touche son portrait : la vue s'approche tout près de lui.",
 ]
 
+const A_DEUX := [
+	"Touche l'autre chat, ou son petit portrait rond : c'est de lui que tu t'occupes.",
+	"Laisse-les vivre : ils se saluent, se courent après, et parfois ils dorment ensemble.",
+]
+
 const DEHORS := [
 	"Pose le doigt n'importe où et glisse : Wisti va par là. Plus tu t'écartes, plus il va vite.",
 	"Lève le doigt : il reprend tout seul le chemin de la carte.",
@@ -43,14 +48,21 @@ static func dehors() -> String:
 
 static func donne(p: Partie, c: Chat, avec: bool) -> String:
 	if p.ventre < 0.30:
-		return "Wisti a faim ! Sors ses croquettes : Affaires, puis Soins."
+		return Duo.dit("Wisti a faim ! Sors ses croquettes : Affaires, puis Soins.")
 	if p.soif < 0.30:
-		return "Wisti a soif. Pose-lui un bol d'eau : Affaires, puis Soins."
+		return Duo.dit("Wisti a soif. Pose-lui un bol d'eau : Affaires, puis Soins.")
 	if p.poil < 0.30:
 		return "Son poil est tout en bataille. Un coup de brosse lui ferait du bien."
+	if c.compagnon:  # et l'autre, comment va-t-il ?
+		var b: Dictionary = p.besoins[c.compagnon.qui]
+		var son_nom: String = Duo.NOMS[c.compagnon.qui]
+		if minf(b.ventre, b.soif) < 0.30:
+			var mal := "faim" if b.ventre < 0.30 else "soif"
+			return "%s a %s ! Touche-le, puis ouvre Affaires et Soins." % [son_nom, mal]
 	if avec and c.etat == "rond":
 		return "Chut… il dort. Une caresse douce le réveillera sans le fâcher."
 	if avec and c.excitation > 0.5:
 		return "Regarde ses pupilles toutes rondes : il a très envie de jouer !"
-	_i = (_i + 1) % IDEES.size()
-	return IDEES[_i]
+	var toutes := IDEES + (A_DEUX if c.compagnon else [])
+	_i = (_i + 1) % toutes.size()
+	return toutes[_i]

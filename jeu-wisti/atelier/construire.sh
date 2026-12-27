@@ -17,3 +17,4 @@ python3 10_retouches.py      # assis, la silhouette d'un vrai chat
 cp ../modeles/wisti.glb out/avant_anatomie.glb
 python3 11_anatomie.py simule      # la vraie anatomie : la chair suit les os dans toutes les positions
 python3 12_allege.py      # moins de points, la même image
+python3 13_bibou.py      # la forme de Bibou, dans le même modèle

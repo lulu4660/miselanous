@@ -29,6 +29,11 @@ func _ready() -> void:
 				s.ui.avec_wisti()
 			"maison":
 				s.ui.maison()
+			"autre":  # le petit rond : on passe à l'autre chat
+				s.ui.change_de_chat()
+			"faim":  # l'autre a faim
+				s.partie.besoins[s.duo.autre().qui].ventre = 0.1
+				continue
 			"affaires":
 				s.ui.ouvre_affaires()
 			"liste":

@@ -12,7 +12,7 @@ func _init(i: Interface) -> void:
 	Ui.touche(corps, "ampoule", Ui.r(227, 0, 28, 29), ui.conseil)
 	_ligne("affaires", "Affaires", 36, ui.ouvre_affaires)
 	_ligne("sortir", "Sortir", 61, ui.ouvre_sortir)
-	var c := carte(1, "Wisti")
+	var c := carte(1, Duo.nom)
 	portrait(c, 1)
 	badge(c, 1, ui.ouvre_fiche)
 	_etat = Etat.new(self, carte(2, ""), carte(3, ""))
@@ -20,6 +20,7 @@ func _init(i: Interface) -> void:
 	badge(_etat.lien, 3, ui.ouvre_fiche)
 	disque(50)
 	Ui.touche(corps, "rond_caresser", Ui.r(82, 66, 92, 92), ui.avec_wisti).bruit = "ouvre"
+	voisin(Ui.r(158, 57, 32, 32))
 	rafraichit()
 
 

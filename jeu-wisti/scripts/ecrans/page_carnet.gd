@@ -43,7 +43,7 @@ func _vu(place: Rect2) -> void:
 
 
 func _trouve(place: Rect2) -> void:
-	var p := _cadre("Trouvé par Wisti", place)
+	var p := _cadre(Duo.dit("Trouvé par Wisti"), place)
 	var y := 66.0
 	for nom: String in _bilan.tresors.slice(0, 3):
 		_ligne(p, "objet_" + nom, Catalogue.TRESORS[nom].nom, y)

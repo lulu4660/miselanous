@@ -78,6 +78,16 @@ func _prepare() -> void:
 	chat.vivant.modification_processed.connect(_releve)
 
 
+## Le doigt a pu passer à l'autre chat : à partir de maintenant, c'est lui qu'on vise.
+func _suis() -> void:
+	if chat != salon.chat:
+		chat.vivant.modification_processed.disconnect(_releve)
+		chat = salon.chat
+		_peau = chat._maille
+		chat.vivant.modification_processed.connect(_releve)
+	await _images(1)
+
+
 ## Ses os tels qu'on les voit : après le regard, la queue et les muscles.
 func _releve() -> void:
 	var sk := _peau.skin
@@ -151,7 +161,7 @@ func _garde(d: Vector2, dure: float) -> float:
 		var veut := d + ecrase * smoothstep(0.0, 0.3, t) + derive * t + tremble
 		_glisse(ici, veut)
 		ici = veut
-		if chat.porter.actif:
+		if salon.chat.porter.actif:  # le doigt prend celui qu'il touche, même si l'autre était visé
 			return t
 	return -1.0
 
@@ -162,6 +172,7 @@ func _prises(q: String) -> void:
 	var lent := 0.0
 	var rates: Array[String] = []
 	for tour in TOURS:
+		await _suis()
 		if q == "maison":
 			salon.ui.maison()
 		else:
@@ -180,7 +191,7 @@ func _prises(q: String) -> void:
 			pris += 1
 			lent = maxf(lent, t)
 			await _images(24)  # il reste dans les mains tant qu'on ne lâche pas
-			tenus += int(chat.porter.actif)
+			tenus += int(salon.chat.porter.actif)
 		else:
 			rates.append("%s (mode « %s »)" % [etat, salon._mode])
 			print(
@@ -209,6 +220,7 @@ func _erreurs() -> void:
 		else:
 			salon.ui.avec_wisti()
 		await _images(randi_range(40, 90))
+		await _suis()
 		var d := _sur_lui()
 		if d == Vector2.INF:
 			continue
@@ -221,7 +233,7 @@ func _erreurs() -> void:
 			for i in 40:
 				_glisse(d, d + pas * (i if i < 20 else 40 - i))
 				await get_tree().process_frame
-		if chat.porter.actif:
+		if salon.chat.porter.actif:
 			fautes.append("%s, %s" % ["petit coup" if coup else "caresse", chat.etat])
 		_touche(d, false)
 		await _images(4)
@@ -242,6 +254,7 @@ func _mains_du_telephone() -> void:
 		var bord: Vector2 = salon.ui.cadre.position + Vector2(10, 500)
 		if sens % 2:
 			bord.x = salon.ui.cadre.size.x - 8.0
+		await _suis()
 		while not chat.porter.peut():
 			await _images(1)
 		var d := _sur_lui()
@@ -249,14 +262,14 @@ func _mains_du_telephone() -> void:
 		await _images(3)
 		_touche(bord, true, 1)
 		await _images(24)
-		if not chat.porter.actif:
+		if not salon.chat.porter.actif:
 			print("      %s mode « %s » sur lui %s" % [chat.etat, salon._mode, salon._sur_lui])
-		_verifie("un doigt au bord ne gêne pas (%d)" % sens, chat.porter.actif)
+		_verifie("un doigt au bord ne gêne pas (%d)" % sens, salon.chat.porter.actif)
 		_touche(bord, false, 1)
 		await _images(3)
-		_verifie("il se lève : on le tient toujours", chat.porter.actif)
+		_verifie("il se lève : on le tient toujours", salon.chat.porter.actif)
 		_touche(d, false)
-		_verifie("le doigt se lève : on le pose", not chat.porter.actif)
+		_verifie("le doigt se lève : on le pose", not salon.chat.porter.actif)
 		await _images(50)
 
 
@@ -264,6 +277,7 @@ func _mains_du_telephone() -> void:
 func _lache_sur_le_panneau() -> void:
 	salon.ui.maison()
 	await _images(50)
+	await _suis()
 	while not chat.porter.peut():
 		await _images(1)
 	var d := _sur_lui()
@@ -274,11 +288,11 @@ func _lache_sur_le_panneau() -> void:
 	for i in 25:
 		_glisse(d.lerp(bas, i / 25.0), d.lerp(bas, (i + 1) / 25.0))
 		await _images(1)
-	_verifie("au-dessus des boutons, on le porte encore", chat.porter.actif)
+	_verifie("au-dessus des boutons, on le porte encore", salon.chat.porter.actif)
 	_touche(bas, false)
 	await _images(2)
 	var rien: bool = salon._doigts.is_empty() and salon.ui.a_la_maison()
-	_verifie("lâché là, il retombe et rien ne s'ouvre", not chat.porter.actif and rien)
+	_verifie("lâché là, il retombe et rien ne s'ouvre", not salon.chat.porter.actif and rien)
 	await _images(50)
 
 
@@ -291,11 +305,23 @@ func _loin_de_lui() -> void:
 		else:
 			salon.ui.avec_wisti()
 		await _images(50)
-		var c := _sur_lui()
+		await _suis()
 		var cadre := Rect2(salon.ui.cadre.position, salon.ui.cadre.size).grow(-80.0)
-		var d := Vector2(cadre.position.x, cadre.end.y)
-		if c.distance_to(d) < 400.0:
-			d = cadre.position
+		var d := Vector2.ZERO
+		var mieux := -1.0
+		for coin: Vector2 in [Vector2(0, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
+			var p := cadre.position + cadre.size * coin
+			var loin := INF
+			for c: Chat in salon.duo.chats:
+				for os in c.squelette.get_bone_count():
+					var o: Vector3 = c._os(c.squelette.get_bone_name(os))
+					loin = minf(
+						loin,
+						salon.ui.depuis_piece(salon.camera.unproject_position(o)).distance_to(p)
+					)
+			if loin > mieux:
+				mieux = loin
+				d = p
 		chat._plan.clear()
 		fautes += int(await _garde(d, 1.2) >= 0.0)
 		_touche(d, false)

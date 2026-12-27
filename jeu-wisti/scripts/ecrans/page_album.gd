@@ -25,7 +25,7 @@ func _remplit() -> void:
 	var l := Album.liste()
 	if l.is_empty():
 		var vide := "Pas encore de photo.\nVa voir Wisti, et touche l'appareil : clic !"
-		var t := Ui.recit(_photos, vide, Ui.r(24, 74, 208, 60), 46, Ui.GRIS)
+		var t := Ui.recit(_photos, Duo.dit(vide), Ui.r(24, 74, 208, 60), 46, Ui.GRIS)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
 	_debut = clampi(_debut, 0, (l.size() - 1) / PAR_PAGE * PAR_PAGE)

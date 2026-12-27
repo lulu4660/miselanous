@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#define DEUX_CHATS
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D lumiere : filter_linear, repeat_disable;
 uniform sampler2D lumiere2 : filter_linear, repeat_disable;

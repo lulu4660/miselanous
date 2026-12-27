@@ -43,7 +43,7 @@ func _remplit() -> void:
 			vide = "Pas encore de musique.\nIl y a une jolie boîte au magasin."
 		elif _rayon == "douceurs":
 			vide = "Plus de friandises !\nL'épicerie en a toujours."
-		var l := Ui.recit(_liste, vide, Ui.r(24, 70, 208, 60), 46, Ui.GRIS)
+		var l := Ui.recit(_liste, Duo.dit(vide), Ui.r(24, 70, 208, 60), 46, Ui.GRIS)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
 	for k in mini(PAR_PAGE, _noms.size() - _debut):
@@ -92,7 +92,7 @@ func _rangee(nom: String, y: float) -> void:
 func fiche(nom: String) -> Dictionary:
 	if nom == "album":
 		var n := Album.liste().size()
-		var dit := "Les photos que tu prends de lui. L'appareil est à côté de Wisti, sous l'ampoule."
+		var dit := "Les photos que tu prends de lui. L'appareil est à droite de l'image, sous l'ampoule."
 		return {nom = "Album photo", image = nom, dit = dit, droite = str(n) if n > 0 else ""}
 	if nom == "betises":
 		var n := "%d/%d" % [Betises.vues(partie), Betises.TOUTES.size()]

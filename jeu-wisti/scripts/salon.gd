@@ -1,5 +1,5 @@
 extends Node3D
-## La pièce de Wisti : décor, lumière, caméra et gestes du joueur.
+## La pièce de Wisti et de Bibou : décor, lumière, caméra et gestes du joueur.
 
 const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
 ## Du téléphone modeste au plus puissant :
@@ -32,7 +32,8 @@ const LOIN := 2.75
 const AVEC := 1.72
 const VISAGE := 0.62
 
-var chat: Chat
+var chat: Chat  ## celui dont on s'occupe
+var duo: Duo  ## eux deux
 var piece: Piece
 var camera: Camera3D
 var partie := Partie.new()
@@ -99,9 +100,12 @@ func _ready() -> void:
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
+	duo = Duo.new(self)
+	duo.installe(partie.qui)
 	piece.lumiere_changee.connect(_il_reflete)
 	_il_reflete()
-	chat.vivant.modification_processed.connect(_colle_a_lui)
+	for i in duo.chats.size():
+		duo.chats[i].vivant.modification_processed.connect(_colle_a_lui.bind(i))
 	ui = Interface.new(self, partie)
 	add_child(ui)
 	camera = Camera3D.new()
@@ -109,8 +113,10 @@ func _ready() -> void:
 	camera.near = 0.05
 	camera.far = 14.0
 	ui.vue.add_child(camera)
-	chat.camera = camera
-	chat.content.connect(func(p: Vector3) -> void: effets.brille(p + camera.global_basis.z * 0.05))
+	for c in duo.chats:
+		c.camera = camera
+		c.affection = partie.besoins[c.qui].affection
+		c.content.connect(func(p: Vector3) -> void: effets.brille(p + camera.global_basis.z * 0.05))
 	objets = Objets.new(chat, partie, camera)
 	add_child(objets)
 	bruitages = Bruitages.new(self)
@@ -127,19 +133,20 @@ func _ready() -> void:
 	gobelet = Gobelet.new(chat)
 	add_child(gobelet)
 	gobelet.tombe.connect(betises.note.bind("gobelet"))
-	chat.farce = gobelet.pousse
+	for c in duo.chats:
+		c.farce = gobelet.pousse
 	farces = Farces.new(self)
 	add_child(farces)
 	farces.raconte.connect(betises.note)
 	applique()
 	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
-	chat.affection = partie.affection
 	var parti := _absence(partie.vu)
 	if get_tree().current_scene == self:  # le vrai jeu, pas un essai
 		ouvre(parti, connu)
 	else:
 		if parti:
 			chat.retrouve(true)
+		duo.commence()
 		_place_camera(1.0)
 		_bonjour(connu)
 	RenderingServer.viewport_set_measure_render_time(ui.vue.get_viewport_rid(), true)
@@ -155,6 +162,7 @@ func ouvre(parti: bool, connu: bool) -> void:
 	chat.place(Lieux.au_chaud, 0.30)
 	chat._regard_libre = Vector3.INF
 	chat._t_regard = 8.0  # d'abord, c'est toi qu'il regarde
+	duo.pose_pour_le_titre(chat.position, chat.rotation.y)
 	_place_camera(1.0)
 	ui.ouvre_le_titre(
 		func() -> void:
@@ -162,6 +170,7 @@ func ouvre(parti: bool, connu: bool) -> void:
 			chat.automatique = true
 			chat.oublie()
 			chat._attendu = parti
+			duo.commence()
 			_bonjour(connu)
 	)
 
@@ -194,12 +203,17 @@ static func _absence(depuis: float) -> bool:
 func sauve() -> void:
 	if chat == null:
 		return
-	partie.affection = chat.affection
+	_note_l_amitie()
 	if promenade:
 		partie.nettete_dehors = _finesse
 	else:
 		partie.nettete = _finesse
 	partie.sauve()
+
+
+func _note_l_amitie() -> void:
+	for c in duo.chats:
+		partie.besoins[c.qui].affection = c.affection
 
 
 ## Le son et les vibrations, comme tu les as réglés.
@@ -211,11 +225,15 @@ func applique() -> void:
 
 ## Le premier mot du jour.
 func _bonjour(connu: bool) -> void:
-	if partie.nouveau_jour():
+	var eux := "Wisti et Bibou" if duo.deux() else "Wisti"
+	if duo.deux() and connu and not partie.sait.has("bibou"):  # il vient d'arriver
+		ui.message("Voici Bibou ! Il vient vivre avec Wisti.\nTouche-le pour t'occuper de lui.")
+	elif partie.nouveau_jour():
 		partie.pieces += 30
-		ui.message("Un nouveau jour avec Wisti !\nTu trouves 30 pièces sous le coussin.")
+		ui.message("Un nouveau jour avec %s !\nTu trouves 30 pièces sous le coussin." % eux)
 	elif not connu:
-		ui.message("Voici Wisti.\nTouche le grand rond doré pour aller le caresser.")
+		ui.message("Voici %s.\nTouche le grand rond doré pour aller les caresser." % eux)
+	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 
 
 # ---------------------------------------------------------------- les affaires
@@ -227,6 +245,8 @@ func sort_objet(nom: String) -> void:
 		carton.bascule()
 		ui.avec_wisti()
 		return
+	objets.range_tout()
+	objets.lie(chat)
 	objets.sort(nom)
 	ui.outils.montre_objet(nom)
 	ui.guide.objet(nom)
@@ -265,7 +285,7 @@ func gros_plan(oui: bool) -> void:
 func part_en_balade(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	range_objet()
 	farces.range_tout()
-	ui.rideau.change("On y va, Wisti ?", Quartier.pret, _sort.bind(chemin, prevues))
+	ui.rideau.change("On y va, %s ?" % Duo.nom, Quartier.pret, _sort.bind(chemin, prevues))
 
 
 func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
@@ -276,6 +296,7 @@ func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	piece.allume(true)
 	piece.visible = false
 	piece.process_mode = Node.PROCESS_MODE_DISABLED
+	duo.garde_la_maison(true)
 	promenade = Promenade.new(self, chemin, prevues)
 	add_child(promenade)
 	Quartier.oublie()
@@ -302,6 +323,7 @@ func _rentre() -> void:
 	chat.va("debout")
 	chat.place(Vector3(-0.10, 0, -0.10), 0.45)
 	chat.energie = 0.35
+	duo.garde_la_maison(false)
 	_change_de_finesse(partie.nettete)
 	_place_camera(1.0)
 	ui.en_balade(false)
@@ -475,6 +497,8 @@ func _debut(p: Vector2) -> void:
 	if chat.ralenti.actif:  # on touche : le film s'arrête
 		chat.ralenti.arrete()
 		return
+	if objets.sorti not in ["plumeau", "reflet"]:  # ceux-là, on les tient déjà
+		_change_de_chat(p)
 	_sur_lui = _est_sur_lui(p)
 	if ui.avec and chat.porter.rattrape() and _est_sur_lui(p, Porter.LARGE):
 		_le_prend()  # il tombait : tu le rattrapes
@@ -488,6 +512,20 @@ func _debut(p: Vector2) -> void:
 		_mode = "caresse"
 	else:
 		_mode = "tourne"
+
+
+## Le doigt se pose sur l'autre chat : on s'occupe de lui.
+func _change_de_chat(p: Vector2) -> void:
+	var o := camera.project_ray_origin(p)
+	var d := camera.project_ray_normal(p)
+	if not objets.sous_le_doigt(o, d) and duo.vise(o, d):
+		occupe_toi_de(duo.autre())
+
+
+func occupe_toi_de(c: Chat) -> void:
+	duo.prend(c)
+	_t_vue = maxf(_t_vue, 3.0)
+	_endroit = chat.endroit
 
 
 ## De deux doigts, il n'en reste qu'un : il reprend la main, sans compter comme un petit coup.
@@ -565,9 +603,11 @@ func _process(delta: float) -> void:
 ## Le temps passe : la faim, la soif, et le poil qu'il soigne.
 func _vit(delta: float) -> void:
 	partie.passe(delta)
-	if chat.etat in ["toilette", "soin"]:
-		partie.poil = minf(partie.poil + delta * 0.0012, 1.0)
-	partie.affection = chat.affection
+	for c in duo.chats:
+		if c.etat in ["toilette", "soin"]:
+			var b: Dictionary = partie.besoins[c.qui]
+			b.poil = minf(b.poil + delta * 0.0012, 1.0)
+	_note_l_amitie()
 
 
 ## Le doigt reste posé au même endroit : de 0 à 1, jusqu'à ce qu'on prenne Wisti. Il peut trembler,
@@ -733,9 +773,11 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
 	if objets.sorti in Objets.JOUETS and objets.sorti != "plumeau":  # le jouet roule devant lui
 		but.y -= 0.07
-	var tombe := gobelet.a_voir() or farces.rouleau.a_voir()
+	var tombe := gobelet.a_voir() and gobelet.chat == chat
+	tombe = tombe or farces.rouleau.a_voir() and farces.chat == chat
 	if tombe:
 		but = but.lerp(gobelet.ou() if gobelet.a_voir() else farces.rouleau.ou(), 0.58)
+	but = duo.cadre(but, smoothstep(AVEC, LOIN, _recul))
 	# de loin, on voit un peu plus la pièce et un peu moins le parquet
 	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage
@@ -753,6 +795,9 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
 		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
 	veut = maxf(veut, 0.55 if tombe else 0.0)
+	var loin := smoothstep(AVEC, LOIN, _recul) * duo.avec_lui()
+	for p in duo.points_a_voir():
+		veut = maxf(veut, (_pour_tout_voir(p, p) + 0.15 - _recul) * loin)
 	veut *= 1.0 - pres * float(chat.etat not in Allure.DEBOUTS)
 	veut = clampf(maxf(veut, 0.42 if objets.sorti in Objets.JOUETS else 0.0), 0.0, 1.7)
 	# elle prend du recul sans tarder, et revient sans se presser
@@ -771,17 +816,14 @@ func _place_camera(k: float, delta := 0.0) -> void:
 ## La pièce qu'on voit dans son poil et dans ses yeux.
 func _il_reflete() -> void:
 	var e: String = "noire" if piece.eteint else Heure.etat()
-	chat.penombre = Heure.PUPILLES.noire if piece.eteint else Heure.selon(Heure.PUPILLES)
 	Lieux.au_chaud = Heure.AU_CHAUD.get(e, Heure.AU_CHAUD.nuit)
-	Robe.brille(chat, 1.0 if piece.eteint else 0.0)
-	Robe.reflete(chat, piece.autour.murs, piece.autour.tour)
-	Robe.adapte(chat, Heure.ADAPTE.noire if piece.eteint else Heure.selon(Heure.ADAPTE))
+	duo.reflete(piece)
 
 
 ## Ses os sont à leur place pour cette image : les ombres s'y posent, sans retard sur ses pattes.
-func _colle_a_lui() -> void:
+func _colle_a_lui(lequel: int) -> void:
 	if piece.visible:
-		piece.eclaire(chat)
+		piece.eclaire(duo.chats[lequel], lequel)
 
 
 ## Un ressort bien amorti : ni à-coup au départ, ni dépassement à l'arrivée.
@@ -855,15 +897,16 @@ func _voit(oeil: Vector3) -> bool:
 	return true
 
 
+## Tout le monde dort et tu ne touches à rien : le téléphone peut souffler.
+func _dort() -> bool:
+	if _calme < SIESTE or promenade or ui.ouverture:
+		return false
+	return duo.chats.all(func(c: Chat) -> bool: return c.etat in Chat.DORMEUSES)
+
+
 ## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.
 ## Une image par battement de l'écran, ou une sur deux s'il est très rapide : c'est la régularité
 ## qui rend le mouvement fluide.
-func _dort() -> bool:
-	return (
-		_calme > SIESTE and chat.etat in Chat.DORMEUSES and promenade == null and not ui.ouverture
-	)
-
-
 func _regle_cadence(sieste := false) -> void:
 	_sieste = sieste
 	_t_images = 0.0

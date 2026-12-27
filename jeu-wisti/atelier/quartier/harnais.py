@@ -1,6 +1,6 @@
-# Le harnais de promenade de Wisti : deux sangles qui font vraiment le tour de son corps, une sur le dos, une sous le poitrail.
-# python3 harnais.py   lit modeles/wisti.glb (maillage, os, formes) et écrit out/quartier/harnais.json, que range.gd transforme en ressource.
-import os,json,struct,numpy as np
+# Le harnais de promenade : deux sangles qui font vraiment le tour de son corps, une sur le dos, une sous le poitrail.
+# python3 harnais.py [bibou]   lit modeles/wisti.glb (maillage, os, formes) et écrit out/quartier/harnais[_bibou].json, que range.gd transforme en ressource.
+import os,sys,json,struct,numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d as doux
 W=os.path.dirname(os.path.abspath(__file__))+"/"; f=open(W+"../../modeles/wisti.glb","rb"); f.read(12); n,_=struct.unpack("<II",f.read(8)); G=json.loads(f.read(n)); n,_=struct.unpack("<II",f.read(8)); B=f.read(n)
@@ -16,7 +16,10 @@ m=next(m for m in G["meshes"] if m["name"]=="Wisti"); pr=m["primitives"][0]; A=p
 S=G["skins"][0]; noms=[G["nodes"][k]["name"] for k in S["joints"]]; ib=lu(S["inverseBindMatrices"]).reshape(-1,4,4).transpose(0,2,1); O={k:np.linalg.inv(ib[i])[:3,3] for i,k in enumerate(noms)}
 X=np.zeros((len(P),len(noms)))
 for a in("0","1"): j=lu(A["JOINTS_"+a]).astype(int); w=lu(A["WEIGHTS_"+a]); np.add.at(X,(np.arange(len(P))[:,None],j),w)
-X/=X.sum(1,keepdims=True); F=np.stack([np.c_[lu(t["POSITION"]),lu(t["NORMAL"]) if "NORMAL" in t else np.zeros_like(P)] for t in pr["targets"]],1); C=lu(A["COLOR_0"]); nu=C[:,3]>.5
+X/=X.sum(1,keepdims=True); F=np.stack([np.c_[lu(t["POSITION"]),lu(t["NORMAL"]) if "NORMAL" in t else np.zeros_like(P)] for t in pr["targets"]],1); C=lu(A["COLOR_0"]); LUI="_bibou" if "bibou" in sys.argv else ""; kb=m["extras"]["targetNames"].index("bibou")
+if LUI: P=P+F[:,kb,:3]; N=N+F[:,kb,3:]; N/=np.linalg.norm(N,axis=1,keepdims=True)     # taillé sur Bibou, plus costaud
+F[:,kb]=0
+nu=C[:,3]>.5
 Q=np.c_[P,N,X,F.reshape(len(P),-1)]; arbre=cKDTree(P[~nu]); Pn,Nn=P[~nu],N[~nu]
 for k in("cou1","cou2","tete","dos4","dos3","dos2","epaule.L","avantbras.L","omo.L"): print(k,O[k].round(3),end="  ")
 print("\nboîte",P.min(0).round(3),P.max(0).round(3))
@@ -101,5 +104,5 @@ if __name__=="__main__":
     Z={k:np.concatenate(v) for k,v in sorties.items()}; q=Z["q"]; w=q[:,:len(noms)]; o=np.argsort(-w,axis=1)[:,:8]; ww=np.take_along_axis(w,o,1); ww/=ww.sum(1,keepdims=True); f=q[:,len(noms):].reshape(len(q),-1,6); K=f.shape[1]
     tri=Z["i"].reshape(-1,3); g=np.cross(Z["p"][tri[:,1]]-Z["p"][tri[:,0]],Z["p"][tri[:,2]]-Z["p"][tri[:,0]]); s=(g*Z["n"][tri].mean(1)).sum(1)>0; tri[s]=tri[s][:,[0,2,1]]      # Godot : sens des aiguilles
     r=lambda a,n=6:np.round(a,n).ravel().tolist()
-    json.dump(dict(p=r(Z["p"]),n=r(Z["n"],4),u=r(Z["u"],5),m=Z["m"].astype(int).tolist(),os=o.ravel().tolist(),w=r(ww,5),i=tri.ravel().tolist(),formes=[r(f[:,k,:3]) for k in range(K)],attache=attache.round(5).tolist(),attache_os=[noms[k] for k in np.argsort(-qa[:len(noms)])[:1]]),open(W+"../out/quartier/harnais.json","w"))
+    json.dump(dict(p=r(Z["p"]),n=r(Z["n"],4),u=r(Z["u"],5),m=Z["m"].astype(int).tolist(),os=o.ravel().tolist(),w=r(ww,5),i=tri.ravel().tolist(),formes=[r(f[:,k,:3]) for k in range(K)],attache=attache.round(5).tolist(),attache_os=[noms[k] for k in np.argsort(-qa[:len(noms)])[:1]]),open(W+"../out/quartier/harnais"+LUI+".json","w"))
     print("harnais",len(Z["p"]),"points",len(tri),"triangles, attache",attache.round(3),noms[int(np.argmax(qa[:len(noms)]))])

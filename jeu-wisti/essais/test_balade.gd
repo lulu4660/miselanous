@@ -14,7 +14,7 @@ var _avant := Vector3.INF
 func _ready() -> void:
 	Partie.efface()
 	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
-	seed(11)
+	seed(11 + int(OS.get_environment("GRAINE")))
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	ui = salon.ui
@@ -199,6 +199,12 @@ func _conduite() -> void:
 	for essai: Array in [[0.75, 0.55, "à droite"], [0.25, 0.55, "à gauche"], [0.5, 0.1, "au loin"]]:
 		var la: Vector2 = Vector2(essai[0], essai[1]) * ui.cadre.size
 		_doigt(ui.depuis_piece(la), true)
+		for k in 6:  # il passait juste là : c'était une caresse
+			if p._geste == "laisse":
+				break
+			_doigt(ui.depuis_piece(la), false)
+			await _attend(0.7)
+			_doigt(ui.depuis_piece(la), true)
 		await _attend(1.6)
 		var but := p._sous_le_doigt()
 		var cap := absf(angle_difference(chat.rotation.y, Chat._cap(chat.position, but)))

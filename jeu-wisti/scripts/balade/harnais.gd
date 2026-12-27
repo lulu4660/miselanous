@@ -12,7 +12,7 @@ var _formes := PackedVector3Array()  ## ce que chaque forme de la peau le dépla
 
 func _init(chat: Chat) -> void:
 	_chat = chat
-	mesh = load("res://decor/quartier/harnais.res")
+	mesh = load("res://decor/quartier/harnais%s.res" % ("_bibou" if chat.qui == "bibou" else ""))
 	var peau := chat._maille
 	skin = peau.skin
 	skeleton = NodePath("..")

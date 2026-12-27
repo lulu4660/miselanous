@@ -12,6 +12,13 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var cameras: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var chat: Chat = s.chat
+	if s.duo.deux():  # un seul à la fois devant l'appareil
+		if OS.get_environment("QUI") == "bibou":
+			s.duo.prend(s.duo.autre())
+			chat = s.chat
+		s.duo.autre().visible = false
+		s.duo.autre().process_mode = PROCESS_MODE_DISABLED
+		s.duo.process_mode = PROCESS_MODE_DISABLED
 	chat.automatique = false
 	PleinEcran.montre(s)
 	for n in s.get_children():

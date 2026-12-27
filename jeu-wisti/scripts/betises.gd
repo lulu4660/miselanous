@@ -136,16 +136,21 @@ func _init(s: Node3D) -> void:
 
 
 func _ready() -> void:
-	var c: Chat = salon.chat
-	c.folie.raconte.connect(note)
-	c.cascade.heurt.connect(_heurt)
+	for c: Chat in salon.duo.chats:
+		c.folie.raconte.connect(note)
+		c.cascade.heurt.connect(_heurt.bind(c))
+		c.ralenti.pret.connect(
+			func() -> void:
+				if c == salon.chat:
+					revoir = REVOIR
+		)
+		c.ralenti.fini.connect(_fin_du_film)
+	salon.duo.change.connect(func() -> void: revoir = 0.0)
 	salon.objets.bulle_eclatee.connect(
 		func(par_lui: bool) -> void:
 			if par_lui:
 				note("bulle")
 	)
-	c.ralenti.pret.connect(func() -> void: revoir = REVOIR)
-	c.ralenti.fini.connect(_fin_du_film)
 
 
 ## Une bêtise de plus dans le carnet.
@@ -167,10 +172,10 @@ static func vues(p: Partie) -> int:
 	return n
 
 
-func _heurt(force: float, ou: Vector3) -> void:
+func _heurt(force: float, ou: Vector3, c: Chat) -> void:
 	if force > 0.2:
 		salon.effets.poussiere(ou, force)
-	if salon.partie.vibrations and salon.ui.avec:
+	if salon.partie.vibrations and salon.ui.avec and c == salon.chat:
 		Input.vibrate_handheld(int(lerpf(14.0, 46.0, force)), lerpf(0.15, 0.8, force))
 
 
@@ -188,7 +193,9 @@ func _process(delta: float) -> void:
 		revoir = 0.0 if c.cascade.actif() else revoir
 	salon.ui.outils.montre_revoir(revoir > 0.0 and not salon.promenade)
 	_annonce(delta)
-	var dedans: bool = c.etage == Lieux.CARTON and c.allure.saut <= 0.0 and not c.porter.actif
+	var dedans := false
+	for l: Chat in salon.duo.chats:
+		dedans = dedans or l.etage == Lieux.CARTON and l.allure.saut <= 0.0 and not l.porter.actif
 	if dedans and not _dedans:
 		note("carton")
 	_dedans = dedans

@@ -1,11 +1,12 @@
 # Wisti
 
-Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
+Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir et blanc, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.27.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.28.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.
+- **Wisti et Bibou** : ils vivent ensemble, chacun à sa façon. On touche l'un ou l'autre (ou son petit portrait) pour s'occuper de lui ; chacun a sa faim, sa soif, son pelage et son amitié. Entre eux, ils se saluent nez à nez, se courent après, s'arrêtent pour se regarder, dorment l'un contre l'autre. En balade, on emmène celui dont on s'occupe.
 - **Avec lui** : tout glisse ; la date, l'heure et ses cartes passent en haut, et il prend le reste de l'écran.
 - **Ses affaires** : jouets, soins, douceurs, trésors, musique, horloge et souvenirs (son carnet de bêtises et son album). On touche une rangée, l'objet arrive dans la pièce.
 - **Sortir** : quatre boutiques, ou la balade.
@@ -26,6 +27,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | Dossier | Contenu |
 |---|---|
 | `scripts/` | `chat.gd` humeur et décisions, `allure.gd` mouvements, `foulee.gd` le geste des pattes relevé sur de vrais chats, `souple.gd` ce qui suit avec un temps de retard (queue, ventre), `corps.gd` os calculés en direct, `muscles.gd` sa chair : 32 muscles placés à chaque image par le pli de ses articulations (réglages dans `muscles_regles.gd`, écrit par l'atelier), `articule.gd` ses pattes quand il roule d'une position couchée à l'autre, `detour.gd` par où passe chaque patte quand il change de posture couchée, `poses.gd` postures (écrit par l'atelier), `lieux.gd` meubles, chemins et endroits préférés, `gestes.gd` petits gestes et toilette, `jeu.gd` comment il joue (il tape la balle, la bloque, la mord, la rapporte, bondit sur le plumeau), `prise.gd` ses pattes qui touchent vraiment le jouet, `proie.gd` la chasse dehors, `porter.gd` quand tu le prends dans tes bras, `envies.gd` ce dont il a envie et dans quel ordre, `gueule.gd` langue et crocs, `vivant.gd` regard, paupières, oreilles, `toucher.gd` où le doigt se pose et la place de son corps, `salon.gd` caméra et gestes, `bruitages.gd` tout ce qu'on entend de lui et de ses jouets, `musique.gd` quand la musique joue et à quelle force, `piece.gd` décor, `lumieres.gd` le soleil, ses rayons dorés et les ombres à chaque moment, `heure.gd` l'heure qu'il est et ce qu'elle change pour lui, `melange.gd` passe d'un moment à l'autre, `lueurs.gd` les halos des lampes, `robe.gd` ce que son poil reflète, `partie.gd` tout ce qui est gardé (faim, soif, affaires, réglages ; voir « Préparer une mise à jour »), `reserve.gd` lit d'avance les trois plus gros fichiers pendant que le jeu s'ouvre, `catalogue.gd` les objets et les boutiques, `objets.gd` celui qu'on a sorti, `formes.gd` et `plumeau.gd` leur modèle |
+| `scripts/duo.gd`, `scripts/copains.gd`, `scripts/ses_bruits.gd` | les deux chats côte à côte et celui dont on s'occupe ; ce qu'ils font ensemble ; la voix et les pas de chacun |
 | `scripts/physique/` | son corps qui pèse : `pantin.gd` dix-sept masses reliées par des articulations qui ont leurs limites, et ses muscles qui les tirent vers une posture ; `cascade.gd` une chute du début à la fin, jusqu'à ce qu'il soit debout ; `relief.gd` ce contre quoi il bute ; `ralenti.gd` la scène qu'on revoit |
 | `scripts/farces.gd` | ses bêtises qui dépendent de l'heure et de ce qui traîne : la lampe, le rouleau, le papillon, le rideau, la vitre |
 | `scripts/folie.gd`, `scripts/betises.gd`, `scripts/album.gd` | quand et comment il fait le fou ; son carnet de bêtises ; ses photos |
@@ -54,12 +56,14 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 | `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `titre.py` le nom du jeu, `trotteur.gd` et `trotteur.py` sa silhouette qui marche devant la lune, `sons.py` les bruits des boutons, la boîte à musique, le jardin et la fontaine, `bruitages.py` ses pas, ses croquettes, ses jouets, et `musique.py` les deux musiques (tout est composé et calculé ici, sans aucun enregistrement ; demande `ffmpeg`) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |
 | `atelier/photos/robe/` | sa tête, son cou, sa nuque et le sens de ses poils, réglés sur ses deux photos de référence : `./robe.sh` donne les étapes. La robe ne contient aucune lumière peinte : tous les reflets viennent du salon |
+| `atelier/bibou/` | Bibou, d'après ses photos : `BIBOU=/dossier ./bibou.sh` donne les étapes. Il a le même squelette et les mêmes mouvements que Wisti ; sa forme est une forme de plus dans `modeles/wisti.glb` (posée par `13_bibou.py`), et sa robe a deux couleurs |
 | `atelier/tout.sh` | les deux à la suite : modèle puis vraies textures |
 | `atelier/photos/superposer.sh` | filme le chat du jeu depuis l'angle de chaque photo et les superpose (résultat dans `atelier/out/`) |
-| `prive/` | textures tirées de ses photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
+| `prive/` | textures tirées de leurs photos, ignorées par Git ; sans elles, le jeu utilise un pelage calculé |
 | `essais/` | test automatique, captures et film ; non inclus dans l'APK |
 | `essais/complet.sh` | tout vérifier en une commande : code, sauvegardes, jeu, chutes, balade, calculs, triangles |
 | `essais/test_mains` | une vraie main, maladroite, sur l'écran du téléphone : on doit pouvoir le prendre partout, et jamais sans le vouloir |
+| `essais/test_deux.tscn` | les deux chats : passer de l'un à l'autre du bout du doigt, des soins et une partie pour chacun, une balade, plusieurs minutes de vie sans se gêner |
 | `essais/test_farces.tscn` | la lumière selon l'heure, le choix du joueur, et les bêtises qui vont avec |
 | `essais/test_folies.tscn` | son corps quand il pèse : porté, secoué, lâché, lancé, toutes ses chutes, trois quarts d'heure de folie de suite ; ses os restent joints, ne plient pas trop, et rien ne passe sous le sol |
 | `essais/test_base.tscn` | les sauvegardes (coupées, abîmées, venues d'une autre version), les ombreurs préparés, le repos de la batterie |
@@ -71,7 +75,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux
 
 ```bash
 godot --headless --import   # deux fois après un premier clonage, pour que le modèle soit bien préparé
-essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, folies, mains, balade, mesures
+essais/complet.sh           # doit finir par « TOUT VA BIEN » ; ou par morceaux : code, jeu, deux, folies, farces, mains, balade, mesures
 PARTIES="pages caresses" essais/complet.sh jeu   # seulement ce qu'on vient de toucher
 essais/exporte.sh /dossier/wisti.apk   # l'application, avec le moteur rapide ; vérifie la version, la clé et les ombreurs
 ```
@@ -83,7 +87,7 @@ essais/exporte.sh /dossier/wisti.apk   # l'application, avec le moteur rapide ; 
 5. Les limites (triangles, appels de dessin, calculs) sont en haut de `essais/budget.gd` et `essais/calculs.gd`. Rien ne doit fabriquer d'image ou de forme à chaque image du jeu : `budget.tscn` le voit.
 6. Quand il dort et qu'on ne touche à rien pendant 45 secondes, le jeu passe à 30 images par seconde.
 
-Les photos du vrai Wisti, et les textures qui en sont tirées, ne sont pas dans le dépôt (il est public).
+Les photos du vrai Wisti et du vrai Bibou, et les textures qui en sont tirées, ne sont pas dans le dépôt (il est public).
 
 ## D'où vient la lumière
 

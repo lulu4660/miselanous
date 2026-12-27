@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, shadows_disabled, alpha_to_coverage, ambient_light_disabled, specular_disabled;
 #include "res://shaders/chat_peint.gdshaderinc"
 uniform vec3 couleur = vec3(0.080, 0.081, 0.083);
+uniform float duvet = 0.22; // éclat des plus sombres : les poils fins des oreilles
 varying float v_plein;
 varying float v_clair;
 varying float v_bord; // part du ruban occupée par le fondu des bords
@@ -33,7 +34,7 @@ void fragment() {
 	float d = 1.0 - abs(UV.x * 2.0 - 1.0);
 	ALPHA = clamp(d / max(v_bord, 0.001), 0.0, 1.0) * mix(0.26, 1.0, v_plein) * (1.0 - smoothstep(0.70, 1.0, UV.y)) * smoothstep(0.03, 0.26, UV.y);
 	ALPHA_SCISSOR_THRESHOLD = 0.10;
-	vec3 c = couleur * mix(0.45, 1.0, smoothstep(0.05, 0.42, UV.y)) * mix(0.22, 1.0, v_clair); // sombre à la racine, dans le poil
+	vec3 c = couleur * mix(0.45, 1.0, smoothstep(0.05, 0.42, UV.y)) * mix(duvet, 1.0, v_clair); // sombre à la racine, dans le poil
 	ALBEDO = c;
 	vec3 e = clarte(vec3(0.0, 0.6, 0.4));
 	EMISSION = c * 0.92 * mix(vec3(dot(e, vec3(0.3, 0.5, 0.2))), e, 0.12); // gris argent, pas dorées

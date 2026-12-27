@@ -7,8 +7,9 @@ extends Node
 const MOMENTS := ["maison", "avec", "visage", "porte", "menu", "balade"]
 const IMAGES := 2
 ## À ne pas dépasser : triangles vus, appels de dessin, triangles d'ombre. Une nouveauté qui dépasse
-## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.24 est à 10 ou 20 % en dessous.
-const LIMITES := {"": [225000, 34, 52000], "balade": [380000, 70, 56000]}
+## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.28 est à 10 ou 20 % en dessous ;
+## dans la pièce, il y a maintenant deux chats (un seul : 187 000 triangles, 46 000 d'ombre).
+const LIMITES := {"": [350000, 42, 104000], "balade": [380000, 70, 56000]}
 const REDESSINE := 12  ## sur 60 images où rien ne presse, combien fabriquent de quoi redessiner
 const PASSES := {
 	"vu": RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,

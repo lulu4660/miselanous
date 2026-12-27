@@ -6,6 +6,6 @@ android/
 export_credentials.cfg
 *.keystore
 
-# textures tirées des photos de Wisti : jamais sur GitHub
+# textures tirées des photos de Wisti et de Bibou : jamais sur GitHub
 prive/
 __pycache__/

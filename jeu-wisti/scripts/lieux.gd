@@ -110,6 +110,7 @@ const SAUTS := {
 static var au_chaud: Vector3 = ENDROITS.soleil.ou
 static var carton := false  ## il est là
 static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
+static var voisins := PackedVector3Array()  ## l'autre chat, par terre : des ronds (x, z, rayon)
 
 var _carte := AStarGrid2D.new()
 
@@ -138,7 +139,7 @@ func releve() -> void:
 	for y in CASES.y:
 		for x in CASES.x:
 			var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
-			var d := air(p)
+			var d := meubles(p)
 			if d < LARGEUR:
 				_carte.set_point_solid(Vector2i(x, y))
 			else:
@@ -148,8 +149,36 @@ func releve() -> void:
 				)
 
 
-## Distance au premier obstacle.
+## Et par-dessus, l'autre chat : il bouge, alors on ne le note que le temps de chercher un chemin.
+func _note_les_voisins(oui: bool) -> void:
+	for v in voisins:
+		var r := v.z + LARGEUR
+		var a := Vector2i(((Vector2(v.x - r, v.y - r) - COIN) / PAS).floor())
+		var b := Vector2i(((Vector2(v.x + r, v.y + r) - COIN) / PAS).ceil())
+		for y in range(maxi(a.y, 0), mini(b.y + 1, CASES.y)):
+			for x in range(maxi(a.x, 0), mini(b.x + 1, CASES.x)):
+				var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
+				if p.distance_to(Vector2(v.x, v.y)) < r:
+					var plein := oui or meubles(p) < LARGEUR
+					_carte.set_point_solid(Vector2i(x, y), plein)
+
+
+## Distance au premier obstacle : meuble, mur, ou l'autre chat.
 static func air(p: Vector2) -> float:
+	if dehors.is_valid():
+		return dehors.call(p)
+	return minf(meubles(p), des_voisins(p))
+
+
+static func des_voisins(p: Vector2) -> float:
+	var d := INF
+	for v in voisins:
+		d = minf(d, p.distance_to(Vector2(v.x, v.y)) - v.z)
+	return d
+
+
+## Au premier meuble ou au premier mur.
+static func meubles(p: Vector2) -> float:
 	if dehors.is_valid():
 		return dehors.call(p)
 	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
@@ -174,7 +203,7 @@ static func dur(p: Vector2) -> float:
 		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
 	for o: Vector3 in [RONDS[0], RONDS[4], RONDS[5], RONDS[6]]:
 		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
-	return d
+	return minf(d, des_voisins(p))
 
 
 static func libre(p: Vector3) -> bool:
@@ -207,7 +236,9 @@ func accessible(p: Vector3) -> Vector3:
 	var q := Vector2(p.x, p.z)
 	if air(q) >= LARGEUR:
 		return Vector3(p.x, 0, p.z)
+	_note_les_voisins(true)
 	var c := _carte.get_point_position(_case(q))
+	_note_les_voisins(false)
 	return Vector3(c.x, 0, c.y)
 
 
@@ -217,7 +248,9 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 	var b := Vector2(vers.x, vers.z)
 	var pts := PackedVector2Array()
 	if not voit(a, b):
+		_note_les_voisins(true)
 		pts = _carte.get_point_path(_case(a), _case(b))
+		_note_les_voisins(false)
 	var net := PackedVector3Array()
 	var ici := a
 	var i := 0

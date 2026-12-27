@@ -14,6 +14,6 @@ func _init(i: Interface, f: Dictionary, titre := "Affaires", couleur := "jaune")
 	var im := Ui.image(corps, nom, Ui.r(15, 70, 54, 54))
 	if f.get("cache", false):
 		im.modulate = Color(0.30, 0.24, 0.18, 0.28)
-	Ui.recit(corps, f.dit, Ui.r(74, 72, 164, 96), 42)
+	Ui.recit(corps, Duo.dit(f.dit), Ui.r(74, 72, 164, 96), 42)
 	var t := Ui.touche(corps, "continuer", Ui.r(222, 161, 18, 18), ui.retour)
 	t.bruit = "retour"

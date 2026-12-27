@@ -52,7 +52,7 @@ static func prepare() -> void:
 	for f in ["paves", "dalles", "terre", "terreau", "herbe", "crepi", "pierre", "tuiles", "bois"]:
 		_demandes.append(D + f + ".png")
 	_demandes.append_array([D + "ecorce.png", D + "autour.hdr"])
-	for f in ["sol", "herbes", "sondes_r", "sondes_v", "sondes_b", "harnais"]:
+	for f in ["sol", "herbes", "sondes_r", "sondes_v", "sondes_b", "harnais", "harnais_bibou"]:
 		_demandes.append(D + f + ".res")
 	for i in 8:
 		_demandes.append_array([D + "dur_%d.res" % i, D + "feuillage_%d.res" % i])
@@ -389,7 +389,7 @@ func eclaire(chat: Chat) -> void:
 	_au_sol.set_shader_parameter("boules", boules)
 	var pattes := Toucher.pattes(chat)
 	_au_sol.set_shader_parameter("pattes", pattes)
-	_au_sol.set_shader_parameter("sa_boule", Toucher.autour(boules, pattes))
+	_au_sol.set_shader_parameter("sa_boule", PackedVector4Array([Toucher.autour(boules, pattes)]))
 	_herbe.set_shader_parameter("boules", boules)
 	_pollen.position = chat.global_position + Vector3(0, 0.75, 0)
 	if _lucioles:

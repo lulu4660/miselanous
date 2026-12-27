@@ -74,7 +74,7 @@ func disque(rayon: float) -> void:
 func portrait(c: Control, coin: int) -> void:
 	var place := Ui.r(44 if coin % 2 == 1 else 0, 15.4 if coin < 2 else 0.0, 64, 48.6)
 	var t := Ui.touche(c, "", place, ui.gros_plan)
-	var i := Ui.image(t, "portrait", Rect2(Vector2.ZERO, place.size))
+	var i := Ui.image(t, Duo.portrait(ui.salon.chat), Rect2(Vector2.ZERO, place.size))
 	i.position.y = 5.0
 	i.size.y = place.size.y - 5.0
 	var p := Pointille.new()
@@ -83,10 +83,53 @@ func portrait(c: Control, coin: int) -> void:
 	ui.suit_la_vue(p)
 
 
+## L'autre chat de la maison, dans un petit rond : on le touche, et on s'occupe de lui.
+func voisin(place: Rect2) -> void:
+	var l: Chat = ui.salon.duo.autre()
+	if l:
+		corps.add_child(Voisin.new(l, place, ui.change_de_chat))
+
+
 ## Le petit rond « ? », au bout du nom.
 func badge(c: Control, coin: int, action: Callable) -> void:
 	var place := Ui.r(92 if coin % 2 == 1 else 1, 0.0 if coin < 2 else 48.6, 15, 15.4)
 	Ui.touche(c, "question", place, action)
+
+
+class Voisin:
+	extends Touche
+	var _chat: Chat
+	var _veut := false
+	var _tete: Texture2D
+	var _fleches := Ui.image_de("echange")
+
+	func _init(c: Chat, ou: Rect2, action: Callable) -> void:
+		super(ou, action)
+		bruit = "ouvre"
+		_chat = c
+		_tete = Ui.image_de(Duo.portrait(c))
+
+	func _process(_delta: float) -> void:
+		var b: Dictionary = _chat.duo.salon.partie.besoins[_chat.qui]
+		var veut := minf(b.ventre, b.soif) < 0.30
+		if veut != _veut:
+			_veut = veut
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := size.x * 0.5
+		draw_circle(size * 0.5, r, Ui.OR, true, -1.0, true)
+		draw_circle(size * 0.5, r - 5.0, Color("f7ead0"), true, -1.0, true)
+		# sa tête dépasse un peu du rond, ses épaules non
+		var h := size.y * 0.86
+		var part := Vector2(_tete.get_size()) * Vector2(1.0, 0.78)
+		draw_texture_rect_region(
+			_tete, Rect2((size.x - h / 0.78) * 0.5, -2.0, h / 0.78, h), Rect2(Vector2.ZERO, part)
+		)
+		draw_texture_rect(_fleches, Rect2(size * 0.60, size * 0.46), false)
+		if _veut:  # il a faim ou soif
+			draw_circle(Vector2(size.x * 0.16, size.y * 0.16), 13.0, Color.WHITE)
+			draw_circle(Vector2(size.x * 0.16, size.y * 0.16), 9.5, Color("e2573c"))
 
 
 ## Le cadre orange autour du portrait que la vue regarde de près.

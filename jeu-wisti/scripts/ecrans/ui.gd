@@ -16,8 +16,9 @@ const FIN := "res://polices/MPlusRond-Medium.woff"
 
 
 static func image_de(nom: String) -> Texture2D:
-	if nom == "portrait" and ResourceLoader.exists("res://prive/portrait.png"):
-		return load("res://prive/portrait.png")
+	if nom.begins_with("portrait"):  # leurs vraies têtes : hors du dépôt
+		var vrai := "res://prive/%s.png" % nom
+		return load(vrai if ResourceLoader.exists(vrai) else "res://textures/ui/portrait.png")
 	return load("res://textures/ui/%s.png" % nom)
 
 

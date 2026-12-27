@@ -1,0 +1,215 @@
+class_name Copains
+extends RefCounted
+## Ce que Wisti et Bibou font ensemble : ils se saluent nez à nez, se courent après, et parfois
+## ils s'endorment l'un contre l'autre. L'un en a l'idée ; l'autre suit, s'il veut bien.
+
+## Ce qui peut leur passer par la tête quand ils se voient, et combien ils en ont envie.
+const IDEES := {salue = 1.3, contre = 2.2, poursuite = 1.0}
+const REPOS := {salue = 45.0, contre = 60.0, poursuite = 110.0}  ## avant de recommencer (s)
+const NEZ := 0.30  ## du milieu de l'un au visage de l'autre, quand leurs nez se touchent
+const COTE := 0.31  ## d'un dos à l'autre, quand ils dorment côte à côte
+
+var duo: Duo
+
+var _t_idee := {salue = 20.0, contre = 20.0, poursuite = 30.0}  ## avant qu'elle puisse revenir
+var _presse := ""  ## ce qu'ils feront dès qu'ils le pourront
+
+
+func _init(d: Duo) -> void:
+	duo = d
+
+
+func maj(delta: float) -> void:
+	for quoi: String in IDEES:
+		_t_idee[quoi] -= delta
+	for c: Chat in duo.chats:
+		_guette(c, delta)
+
+
+## Il attend que l'autre ait fini sa toilette ou trouvé sa place, au lieu de faire autre chose.
+func _guette(c: Chat, delta: float) -> void:
+	var e := c._etape
+	if e.get("guette", 0.0) <= 0.0 or _presse == "":
+		return
+	e.guette -= delta
+	if not peut(c, _presse):
+		e.dure = maxf(e.dure, c._t_etape + 0.3)
+
+
+## Ce sera l'une de leurs prochaines idées.
+func bientot(quoi: String) -> void:
+	_t_idee[quoi] = 0.0
+	_presse = quoi
+
+
+## Ce qu'il voulait faire, mais l'autre est là : la place prise ne le tente plus, et l'autre, si.
+func penche(c: Chat, envies: Dictionary) -> void:
+	var l := c.compagnon
+	if duo.salon.promenade:
+		return
+	var va := Duo.cible(l)
+	for lieu: String in envies.keys():
+		var chez := lieu if Lieux.ENDROITS.has(lieu) else ""
+		if lieu in ["lumiere", "rouleau"]:
+			chez = "buffet"
+		if chez == "":
+			continue
+		var e := Lieux.endroit(chez)
+		var pris: bool = e.etage != Lieux.SOL and e.etage in [l.etage, va.etage]
+		if e.etage == Lieux.SOL:
+			for p: Vector3 in [l.position, va.ou]:
+				pris = pris or Vector2(p.x - e.ou.x, p.z - e.ou.z).length() < Duo.PRES
+		if pris:
+			envies.erase(lieu)
+	if l._caresse > 0.2 and envies.has("toi"):  # et lui, alors ?
+		envies.toi += 3.0
+	if _presse != "" and peut(c, _presse):  # ils n'attendaient que ça
+		envies.clear()
+		c._dernier = ""
+	for quoi: String in IDEES:
+		if peut(c, quoi):
+			# plus ça fait longtemps, plus ils en ont envie
+			var tarde := clampf(1.0 - _t_idee[quoi] / 25.0, 1.0, 4.0)
+			envies[quoi] = IDEES[quoi] * (1000.0 if quoi == _presse else tarde)
+	if envies.has("contre"):  # le voir dormir, ça donne sommeil
+		envies.contre *= (1.6 - c.energie) * Heure.sommeil()
+
+
+func sait(quoi: String) -> bool:
+	return IDEES.has(quoi)
+
+
+func peut(c: Chat, quoi: String) -> bool:
+	var l := c.compagnon
+	if _t_idee[quoi] > 0.0 or l.etage != Lieux.SOL or l.allure.saut > 0.0:
+		return false
+	match quoi:
+		"salue":
+			var pose := l.etat in ["assis", "debout", "campe", "couche", "allonge", "pain"]
+			return pose and not l._joue() and _devant(c).is_finite()
+		"contre":
+			return (
+				c.energie < 0.95
+				and l.etat in ["rond", "pain", "etale"]
+				and _a_cote(c).ou.is_finite()
+			)
+		"poursuite":
+			var debout := l.etat in ["assis", "debout", "campe", "marche"]
+			return debout and Duo.dispo(l) and minf(c.energie, l.energie) > 0.55
+	return false
+
+
+## Les étapes de ce qu'il fait avec l'autre.
+func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
+	_presse = "" if quoi == _presse else _presse
+	_t_idee[quoi] = REPOS[quoi]
+	match quoi:
+		"salue":
+			return _salue(c, vitesse)
+		"contre":
+			return _dort_contre(c, vitesse)
+	return _court(c)
+
+
+## Là où leurs nez se touchent, ou INF si un meuble gêne.
+func _devant(c: Chat) -> Vector3:
+	var l := c.compagnon
+	var face := l.visage() + l.global_basis.z * NEZ
+	var p := Vector3(face.x, 0, face.z)
+	return p if Lieux.meubles(Vector2(p.x, p.z)) > Lieux.LARGEUR else Vector3.INF
+
+
+## Nez à nez, la queue dressée ; puis il frotte sa joue, et s'installe à côté de lui.
+func _salue(c: Chat, vitesse: float) -> Array[Dictionary]:
+	var l := c.compagnon
+	var ou := _devant(c)
+	var cap := l.rotation.y + PI
+	var nez := Envies.pose("debout", 0.6, randf_range(1.2, 2.0))
+	nez.merge({la = ou, cap = cap})
+	var joue := Envies.campe(randf_range(2.0, 3.2), 1.0 if randf() < 0.5 else -1.0)
+	joue.voix = "douce"
+	if Duo.dispo(l):  # l'autre l'attend, et le regarde venir
+		if not l._etape.is_empty():
+			var vient := 9.0 if c.etage == Lieux.SOL else 16.0
+			l._etape.dure = maxf(l._etape.get("dure", 0.0), l._t_etape + vient)
+		duo.suit_des_yeux(l, 9.0)
+	duo.suit_des_yeux(c, 9.0)
+	var suite: Array[Dictionary] = [
+		{fais = "va", vers = ou, allure = minf(vitesse, 0.6), cap = cap, queue = 1.0, nez = true},
+		nez,
+		joue,
+	]
+	suite.append(Envies.pose("assis", 1.2, randf_range(3.0, 6.0)))
+	if randf() < 0.5:
+		suite.append_array(Envies.toilette())
+	return suite
+
+
+## Contre lui, du côté où il y a la place : {ou, cap}.
+func _a_cote(c: Chat) -> Dictionary:
+	var l := c.compagnon
+	var milieu := l.position.lerp((l.croupe() + l.visage()) * 0.5, 0.7)
+	var mieux := {ou = Vector3.INF, cap = 0.0}
+	for i in 8:
+		var a := TAU * i / 8.0
+		var p := Vector3(milieu.x + sin(a) * COTE, 0, milieu.z + cos(a) * COTE)
+		if Lieux.meubles(Vector2(p.x, p.z)) < 0.20:
+			continue
+		if not mieux.ou.is_finite() or p.distance_to(c.position) < mieux.ou.distance_to(c.position):
+			mieux = {ou = p, cap = a + PI * 0.5}
+	return mieux
+
+
+## Il se couche tout contre lui, et s'endort aussi.
+func _dort_contre(c: Chat, vitesse: float) -> Array[Dictionary]:
+	var l := c.compagnon
+	var la := _a_cote(c)
+	var cap: float = la.cap
+	if absf(angle_difference(c.rotation.y, cap)) > PI * 0.5:
+		cap += PI
+	var pose := Envies.pose("couche", 1.4, randf_range(1.5, 3.0))
+	pose.merge({la = la.ou, cap = cap})
+	if Duo.dispo(l) and not l._etape.is_empty():  # il ne se lève pas quand l'autre arrive
+		l._etape.dure = maxf(l._etape.get("dure", 0.0), l._t_etape + randf_range(24.0, 40.0))
+	return [
+		{fais = "va", vers = la.ou, allure = vitesse * 0.8, cap = cap, nez = true},
+		{fais = "reste", dure = 0.5},
+		pose,
+		Envies.pose(
+			["rond", "pain", "rond"].pick_random(), 1.7, randf_range(20, 34) * Heure.sommeil()
+		),
+	]
+
+
+## Il part en courant ; l'autre ne résiste pas, et lui court après.
+func _court(c: Chat) -> Array[Dictionary]:
+	var l := c.compagnon
+	var tour: Array[Vector3] = []
+	var ou := c.position
+	for i in randi_range(3, 4):
+		ou = c.folie._loin_de(ou)
+		tour.append(ou)
+	var fuit: Array[Dictionary] = []
+	var suit: Array[Dictionary] = [
+		Envies.pose("tapi", 0.35, 0.5),
+	]
+	for i in tour.size():
+		fuit.append({fais = "va", vers = tour[i], allure = 1.95, court = true})
+		if i < tour.size() - 1:
+			suit.append({fais = "va", vers = tour[i], allure = 1.8, court = true})
+	# il s'arrête net et se retourne ; l'autre freine devant lui
+	var fin := tour[-1].lerp(tour[-2], minf(0.62 / maxf(tour[-1].distance_to(tour[-2]), 0.7), 0.9))
+	suit.append(
+		{fais = "va", vers = fin, allure = 1.3, cap = Duo.vers(fin, tour[-1]), court = true}
+	)
+	fuit.append({fais = "tourne", cap = Duo.vers(tour[-1], tour[-2])})
+	fuit.append(Envies.pose("tapi", 0.4, 1.2))
+	fuit.append(Envies.pose("assis", 0.9, randf_range(4.0, 7.0)))
+	suit.append(Envies.pose("tapi", 0.4, 0.8))
+	suit.append(Envies.pose("assis", 0.9, randf_range(2.0, 4.0)))
+	suit.append_array(Envies.toilette())
+	l.oublie()
+	l._plan = suit
+	duo.suit_des_yeux(c, 7.0)
+	duo.suit_des_yeux(l, 7.0)
+	return fuit

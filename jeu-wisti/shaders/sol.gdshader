@@ -1,12 +1,13 @@
 shader_type spatial;
 // Parquet peint et ciré : lumière calculée, soleil et ombre de Wisti en direct, reflet lancé par rayons vers la pièce et vers lui.
 render_mode cull_back, ambient_light_disabled, specular_disabled;
+#define DEUX_CHATS
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lumiere2 : filter_linear_mipmap, repeat_disable;
 uniform sampler2D reflet : filter_linear_mipmap, repeat_enable; // 256 x 128 : lumieres.gd le refait quand la lumière change
-uniform vec3 pattes[13]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
+uniform vec3 pattes[PATTES]; // pour chacun : le pied, puis le haut, des quatre pattes ; la queue ; les poignets
 varying vec3 v_monde;
 varying mediump vec3 v_soleil;
 
@@ -55,23 +56,25 @@ void fragment() {
 	mediump vec3 c = piece_vers(v_monde, r, 0.2) * 0.45;
 	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.03, 0.0)), 0.8) * 0.33;
 	c += piece_vers(v_monde, normalize(r + vec3(0.0, 0.08, 0.0)), 1.6) * 0.22;
-	// Wisti s'y reflète en sombre
-	bool la = peut_le_toucher(v_monde, r, 0.10, 0.024);
-	for (int i = 0; i < 5 && la; i++) {
-		mediump vec3 v = boules[i].xyz - v_monde;
-		mediump float k = max(dot(v, r), 0.0);
-		mediump float w = boules[i].w;
-		c *= mix(0.10, 1.0, smoothstep(w * 0.60, w * 1.10 + k * 0.10, length(v - r * k)));
-	}
-	for (int i = 0; i < 4 && la; i++) {
-		mediump vec3 a = pattes[i] - v_monde;
-		mediump vec3 j = pattes[i + 4] - pattes[i];
-		// le point de la patte le plus proche du rayon réfléchi
-		mediump float br = dot(j, r);
-		mediump float t = clamp((dot(a, r) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-4), 0.0, 1.0);
-		mediump vec3 v = a + j * t;
-		mediump float k = max(dot(v, r), 0.0);
-		c *= mix(0.10, 1.0, smoothstep(0.008, 0.024 + k * 0.10, length(v - r * k)));
+	// les chats s'y reflètent en sombre
+	for (int chat = 0; chat < CHATS; chat++) {
+		if (!peut_le_toucher(v_monde, r, 0.10, 0.024, chat)) continue;
+		for (int i = chat * 5; i < chat * 5 + 5; i++) {
+			mediump vec3 v = boules[i].xyz - v_monde;
+			mediump float k = max(dot(v, r), 0.0);
+			mediump float w = boules[i].w;
+			c *= mix(0.10, 1.0, smoothstep(w * 0.60, w * 1.10 + k * 0.10, length(v - r * k)));
+		}
+		for (int i = chat * 13; i < chat * 13 + 4; i++) {
+			mediump vec3 a = pattes[i] - v_monde;
+			mediump vec3 j = pattes[i + 4] - pattes[i];
+			// le point de la patte le plus proche du rayon réfléchi
+			mediump float br = dot(j, r);
+			mediump float t = clamp((dot(a, r) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-4), 0.0, 1.0);
+			mediump vec3 v = a + j * t;
+			mediump float k = max(dot(v, r), 0.0);
+			c *= mix(0.10, 1.0, smoothstep(0.008, 0.024 + k * 0.10, length(v - r * k)));
+		}
 	}
 	mediump vec3 jour = decode(l.rgb);
 	jour = mix(vec3(dot(jour, vec3(0.3, 0.5, 0.2))), jour, 0.62); // le bleu du ciel sur le bois orange ferait des taches mauves

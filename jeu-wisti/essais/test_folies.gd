@@ -46,6 +46,10 @@ func _ready() -> void:
 	load("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
+	if salon.duo.deux():  # un seul chat ici ; QUI=bibou : l'autre
+		if OS.get_environment("QUI") == "bibou":
+			salon.duo.prend(salon.duo.autre())
+		salon.duo.garde_la_maison(true)
 	chat = salon.chat
 	# c'est nous qui avançons le temps : rien ne dépend de la vitesse de la machine
 	for n: Node in [chat, salon, salon.objets, salon.betises, salon.gobelet, salon.carton]:
@@ -141,7 +145,7 @@ func _tete() -> void:
 	for i in q.get_bone_count():
 		garde.append(q.get_bone_pose(i))
 	chat.vivant._process_modification_with_delta(DT)
-	salon.objets._suit_sa_gueule()
+	salon.objets._suit_sa_gueule(salon.chat)
 	salon.farces.papillon._colle()
 	_au_nez = salon.farces.papillon.ou().distance_to(chat._pres("tete", Papillon.NEZ_OU))
 	for i in q.get_bone_count():

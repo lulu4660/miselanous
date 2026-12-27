@@ -453,7 +453,7 @@ func _vie_libre() -> void:
 			vole = maxf(vole, ici.distance_to(hier) * 30.0)
 		hier = ici
 		if chat.etage == Lieux.SOL and libre:
-			pres = minf(pres, Lieux.air(Vector2(chat.position.x, chat.position.z)))
+			pres = minf(pres, Lieux.meubles(Vector2(chat.position.x, chat.position.z)))
 		await get_tree().process_frame
 	print("      en %d s : " % (duree / 30), vus.keys(), " au plus près d'un meuble %.2f m" % pres)
 	_verifie("il vit sa vie", vus.size() >= 8)
@@ -832,6 +832,9 @@ func _prises() -> void:
 	await _attend(0.6)
 	# un petit coup sur le tapis, avec un doigt qui glisse un peu : il vient quand même
 	chat._plan.clear()
+	if salon.duo.deux():  # l'autre dort au fauteuil : c'est bien le tapis qu'on touche
+		var f: Dictionary = Lieux.ENDROITS.fauteuil
+		Duo.met(salon.duo.autre(), "rond", f.contre, f.cap, Lieux.FAUTEUIL)
 	var tapis := _point(Vector3(chat.position.x + 0.26, 0.0, chat.position.z + 0.1))
 	await _pose_un_doigt(tapis, Vector2(14, 12), 0.2)
 	_appuie(tapis, false)

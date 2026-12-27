@@ -16,7 +16,7 @@ const AU_LARGE := 0.054  ## du milieu du gobelet à ses coussinets, au plus prè
 const MASSE := 1.0
 const INERTIE := 0.00062
 
-var chat: Chat
+var chat: Chat  ## celui qui est sur le buffet, ou le dernier qui y est monté
 var etat := RANGE
 
 var _vit := Vector3.ZERO
@@ -98,6 +98,8 @@ func ramasse() -> void:
 
 ## Une étape de ce que fait Wisti ; vrai quand il a fini.
 func pousse(delta: float) -> bool:
+	if chat.etage != Lieux.BUFFET and chat.compagnon:
+		chat = chat.compagnon
 	var e := chat._etape
 	if not e.has("parti"):
 		if etat != RANGE or chat.etat != "assis" or chat.position.distance_to(CHEZ_LUI) > 0.36:
@@ -171,6 +173,8 @@ func _process(delta: float) -> void:
 	_t_bruit -= delta
 	match etat:
 		RANGE:
+			if chat.compagnon and chat.compagnon.etage == Lieux.BUFFET:
+				chat = chat.compagnon
 			_s_ecarte(delta)
 		POUSSE:
 			if chat._etape.get("fais", "") != "farce":

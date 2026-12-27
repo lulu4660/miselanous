@@ -104,6 +104,8 @@ var _env: Environment
 var _vus := false
 var _lueurs: Lueurs
 var _lucioles: Lueurs
+var _tetes := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
+var _corps := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
 
 
 func _ready() -> void:
@@ -223,10 +225,12 @@ static func au_soleil(p: Vector3) -> float:
 	return x * smoothstep(2.20, 2.08, vitre.y) * smoothstep(-0.02, 0.10, vitre.y)
 
 
-## L'air doré s'ouvre autour de Wisti.
-func suit(ou: Vector3, tete: Vector3) -> void:
-	_air.set_shader_parameter("tete", tete)
-	_air.set_shader_parameter("chat", ou + Vector3(0, 0.12, 0))
+## L'air doré s'ouvre autour de chacun d'eux.
+func suit(lequel: int, ou: Vector3, tete: Vector3) -> void:
+	_tetes[lequel] = tete
+	_corps[lequel] = ou + Vector3(0, 0.12, 0)
+	_air.set_shader_parameter("tete", _tetes)
+	_air.set_shader_parameter("chat", _corps)
 
 
 ## Les rayons dans l'air : des voiles très légers, dans le sens du soleil.

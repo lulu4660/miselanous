@@ -6,20 +6,28 @@ extends RefCounted
 ## Ce qui a des trous (mèches, feuilles, herbe) se dessine après le reste : la carte graphique
 ## écarte alors d'elle-même tout ce qui est caché, sans rien calculer.
 const DERNIER := 20
+const MOUSTACHES_BLANCHES := Vector3(0.62, 0.60, 0.56)  ## celles de Bibou
 
 
 static func habille(c: Chat) -> void:
+	var bibou := c.qui == "bibou"
 	for nom: String in ["pelage", "poils"]:
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/%s.gdshader" % nom)
-		_photo(m, "peau_photo", _prive("visage.png"))
+		m.shader = load("res://shaders/%s%s.gdshader" % [nom, "_couleurs" if bibou else ""])
+		if bibou:
+			m.set_shader_parameter("robe_couleur", _prive("bibou_robe.png"))
+		else:
+			_photo(m, "peau_photo", _prive("visage.png"))
 		c._robe.append(m)
 	c._robe[0].render_priority = -DERNIER  # il cache ce qui est derrière lui
 	c._robe[1].render_priority = DERNIER
 	c._robe[0].set_shader_parameter("coups", load("res://textures/coups_poil.png"))
-	var iris: Texture2D = _prive("iris.png")
+	var iris: Texture2D = _prive("bibou_iris.png" if bibou else "iris.png")
 	for mi: MeshInstance3D in c.squelette.find_children("*", "MeshInstance3D", true, false):
 		mi.extra_cull_margin = 0.3
+		var forme := mi.find_blend_shape_by_name("bibou")
+		if forme >= 0 and bibou:  # sa forme à lui, une fois pour toutes
+			mi.set_blend_shape_value(forme, 1.0)
 		if mi.name.begins_with("Wisti"):
 			c._maille = mi
 			c._souples.append(mi)
@@ -40,8 +48,19 @@ static func habille(c: Chat) -> void:
 			var w := ShaderMaterial.new()
 			w.shader = load("res://shaders/moustaches.gdshader")
 			w.render_priority = DERNIER
+			if bibou:
+				w.set_shader_parameter("couleur", MOUSTACHES_BLANCHES)
+				w.set_shader_parameter("duvet", 0.05)
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Entre ses pattes avant, la lumière n'entre pas : noir sur noir, rien ne se voit ; sur un poitrail
+## blanc, si.
+static func ombre_le_poitrail(c: Chat) -> void:
+	if c.qui == "bibou":
+		var p := (c._os("avantbras.L") + c._os("avantbras.R")) * 0.5
+		c._robe[0].set_shader_parameter("entre_pattes", p)
 
 
 ## Ce que son poil (murs) et ses yeux (loin) reflètent autour de lui.

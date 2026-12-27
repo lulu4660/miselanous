@@ -189,4 +189,5 @@ def main():
     print(f"{avant / 1e6:.1f} -> {GLB.stat().st_size / 1e6:.1f} Mo")
 
 
-main()
+if __name__ == "__main__":
+    main()

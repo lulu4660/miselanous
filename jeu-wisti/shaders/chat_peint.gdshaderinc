@@ -203,6 +203,28 @@ mediump vec3 poil_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 l, medi
 	mediump float d = smoothstep(-0.75, 0.25, dot(l, v));
 	return c * (1.0 - 0.4 * d) / (1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 7.0 * d);
 }
+#ifdef COULEURS
+// Un poil blanc n'a presque pas de couleur à lui : la lumière y entre, passe de poil en poil et ressort de partout, douce et sans reflet net.
+// Un poil noir de la même robe fait comme ceux de Wisti. robe : ce que le poil diffuse, relevé sur ses photos.
+const vec3 BRUN = vec3(1.45, 1.05, 0.80); // son noir tire un peu sur le brun, au soleil
+mediump float blancheur(mediump vec3 robe) { return smoothstep(0.015, 0.30, dot(robe, vec3(0.3, 0.5, 0.2))); }
+mediump vec3 poil_colore(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 robe, mediump vec3 vitres) {
+	mediump float w = blancheur(robe);
+	mediump float dessus = exp((h - 0.5) * mix(1.25, 0.42, w));
+	mediump vec3 eclat = (reflet_piece(t, n, v, 0.0) + vitres * dessus) * dessus * mix(vec3(1.05, 1.0, 0.92), vec3(0.45), w);
+	eclat /= 1.0 + 5.0 * lampe.w * (1.0 - dehors) * dot(eclat, vec3(0.3, 0.5, 0.2));
+	mediump vec3 fond = (NOIR * BRUN + robe) * clarte(n) * cache(n) * dessus;
+	return (eclat + fond) * grand_jour(mix(0.50, 0.92, w)) * mix(voit_dans_le_noir(), 1.0, w);
+}
+mediump vec3 poil_colore_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump vec3 t, mediump float h, mediump vec3 robe, mediump float b) {
+	mediump float w = blancheur(robe);
+	mediump float nl = dot(n, l);
+	mediump float dessus = exp((h - 0.5) * mix(2.4, 0.8, w)) * mix(smoothstep(-0.05, 0.90, nl), 1.0, w);
+	mediump vec3 c = SOLEIL_DIRECT * ((NOIR * BRUN + robe) / PI * clamp(mix(nl, (nl + 0.25) / 1.25, w), 0.0, 1.0) + reflet_poil(t, n, v, l, 0.0, b) * mix(vec3(1.08, 1.0, 0.88), vec3(0.45), w)) * dessus * grand_jour(mix(0.72, 0.95, w));
+	mediump float d = smoothstep(-0.75, 0.25, dot(l, v)) * (1.0 - w);
+	return c * (1.0 - 0.4 * d) / (1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 7.0 * d);
+}
+#endif
 const vec3 TEINTE = vec3(1.0, 1.0, 0.99); // noir
 // Un poil n'est pas collé à la peau. pente : il se couche (moins) ou se redresse (plus) ; tour : il part de côté (radians).
 // Sur sa tête, chaque mèche a la sienne, relevée sur ses photos (atelier/photos/8_robe.py) : c'est elle qui accroche la lumière, ou non.

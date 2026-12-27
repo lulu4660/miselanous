@@ -26,6 +26,8 @@ const NUQUE := 15  ## et la suivante : tête levée, la peau de la nuque file ju
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
+const TIMBRES := {wisti = 1.0, bibou = 0.87}  ## Bibou est plus gros : sa voix est plus grave
+const PAUPIERES := {wisti = 0.17, bibou = -0.18}  ## au repos ; Bibou a les yeux ronds
 ## Les points de sa peau qui touchent le sol quand il roule sur le flanc (os, place dans l'os),
 ## choisis par atelier/contacts.py : à 1 cm près, le plus bas d'entre eux est le plus bas du corps.
 const CONTACTS := [
@@ -57,10 +59,13 @@ const COURSE := 2.3
 
 const MONTE := 0.16  ## en roulant, son corps ne se soulève pas plus vite (m/s)
 
+var qui := "wisti"  ## ou « bibou » : à dire avant de le mettre dans la pièce
 var modele: Node3D
 var squelette: Skeleton3D
 var allure: Allure
-var lieux := Lieux.new()
+var lieux: Lieux
+var compagnon: Chat  ## l'autre chat de la maison, s'il y en a un
+var duo: Duo  ## ce qu'ils font ensemble
 var vivant: Vivant
 var etat := "assis"
 var plaisir := 0.0
@@ -126,6 +131,11 @@ var _emoi := 0.0
 var _t_emoi := 0.0
 
 
+## memes : les lieux qu'il partage avec l'autre.
+func _init(memes: Lieux = null) -> void:
+	lieux = memes if memes else Lieux.new()
+
+
 func _ready() -> void:
 	modele = load("res://modeles/wisti.glb").instantiate()
 	add_child(modele)
@@ -140,6 +150,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://sons/ronron.wav"):
 		_son.stream = load("res://sons/ronron.wav")
 		_son.volume_db = -60.0
+		_son.pitch_scale = TIMBRES[qui]
 		add_child(_son)
 		_son.play()
 	_voix = AudioStreamPlayer.new()
@@ -196,6 +207,8 @@ func _applique() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if duo:
+		Lieux.voisins = duo.gene_pour(self)
 	if ralenti.actif:
 		ralenti.maj(delta)
 		_applique()
@@ -294,7 +307,7 @@ func miaule(doux := false) -> void:
 	)
 	_dernier_cri = choix.pick_random()
 	_voix.stream = load("res://sons/%s.wav" % _dernier_cri)
-	_voix.pitch_scale = randf_range(0.96, 1.07)
+	_voix.pitch_scale = randf_range(0.96, 1.07) * TIMBRES[qui]
 	_voix.play()
 	# il roucoule la bouche fermée
 	if not doux:
@@ -421,7 +434,9 @@ func _choisit() -> void:
 	}
 	Heure.penche(envies)
 	if farces:
-		farces.tente(envies)
+		farces.tente(self, envies)
+	if duo:
+		duo.copains.penche(self, envies)
 	envies.erase(_dernier)
 	var total := 0.0
 	for e: String in envies:
@@ -456,7 +471,9 @@ func _entreprend(quoi: String, vitesse: float) -> void:
 		"toi":
 			_plan.append_array(Envies.vers_toi(self, vitesse))
 		_ when farces and farces.sait(quoi):
-			_plan.append_array(farces.plan(quoi, vitesse))
+			_plan.append_array(farces.plan(self, quoi, vitesse))
+		_ when duo and duo.copains.sait(quoi):
+			_plan.append_array(duo.copains.plan(self, quoi, vitesse))
 		_:
 			_plan.append_array(Envies.vers(self, quoi, vitesse))
 
@@ -612,7 +629,7 @@ func _poursuit(delta: float) -> bool:
 			return not de.is_valid() or de.call(delta)
 		"saute":
 			if not _etape.has("parti"):
-				if main_dessus:
+				if main_dessus or (duo and not duo.peut_sauter(self)):
 					return false
 				_etape.parti = true
 				_regard_libre = _etape.vers + Vector3(0, 0.1, 0)
@@ -637,6 +654,8 @@ func _poursuit(delta: float) -> bool:
 ## Il regarde d'abord où il va, se lève, y va, puis se tourne comme il faut.
 func _chemine(_delta: float) -> bool:
 	if not _etape.has("parti"):
+		if duo and not duo.peut_aller(self):
+			return false
 		if _etape.fais == "va":
 			_regard_libre = _etape.vers + Vector3(0, 0.12, 0)
 			_t_regard = 0.8
@@ -671,15 +690,8 @@ func _chemine(_delta: float) -> bool:
 				)
 			)
 		allure.queue_haute = _etape.get("queue", 0.0)
-		# le chemin part de là où il se retrouve : en se levant, il a déjà avancé d'une longueur de patte
-		var trajet := PackedVector3Array()
-		if _etape.fais == "va":
-			trajet = (
-				lieux.courbe(allure.place, allure.cap, _etape.vers, fin)
-				if etage == Lieux.SOL
-				else PackedVector3Array([_etape.vers])
-			)
-		allure.suit(trajet, _etape.get("allure", 0.4), fin)
+		_etape.fin = fin
+		_prend_le_chemin()
 		if _etape.get("allure", 0.0) > 1.6:
 			excitation = 1.0
 		return false
@@ -691,6 +703,24 @@ func _chemine(_delta: float) -> bool:
 	if not _plan.is_empty() and _plan[0].fais != "va":
 		allure.queue_haute = 0.0
 	return true
+
+
+## Le chemin part de là où il se retrouve : en se levant, il a déjà avancé d'une longueur de patte.
+func _prend_le_chemin() -> void:
+	var trajet := PackedVector3Array()
+	if _etape.fais == "va":
+		trajet = (
+			lieux.courbe(allure.place, allure.cap, _etape.vers, _etape.fin)
+			if etage == Lieux.SOL
+			else PackedVector3Array([_etape.vers])
+		)
+	allure.suit(trajet, _etape.get("allure", 0.4), _etape.fin)
+
+
+## L'autre chat est sur son chemin : il en cherche un autre.
+func contourne() -> void:
+	if _etape.get("fais", "") == "va" and _etape.has("fin") and allure.en_route():
+		_prend_le_chemin()
 
 
 ## Ce point est plutôt devant lui, et rien ne gêne ses premiers pas.
@@ -811,7 +841,9 @@ func _visage(delta: float) -> void:
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
-		lerpf(0.17, -0.34, maxf(smoothstep(0.1, 0.6, excitation), 0.55 * vivant.attention))
+		lerpf(
+			PAUPIERES[qui], -0.34, maxf(smoothstep(0.1, 0.6, excitation), 0.55 * vivant.attention)
+		)
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat in DORMEUSES:
@@ -882,6 +914,7 @@ func _visage(delta: float) -> void:
 		m.set_shader_parameter("corps", corps)
 		m.set_shader_parameter("creux_haut", cuisses)
 		m.set_shader_parameter("creux_bas", talons)
+	Robe.ombre_le_poitrail(self)
 
 
 # ---------------------------------------------------------------- caresses

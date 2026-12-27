@@ -1,6 +1,7 @@
 shader_type spatial;
 // Comme les murs, mais l'ombre de Wisti peut tomber dessus.
 render_mode cull_back, ambient_light_disabled, specular_disabled;
+#define DEUX_CHATS
 #include "res://shaders/decor.gdshaderinc"
 varying mediump vec3 v_soleil;
 void vertex() { v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }

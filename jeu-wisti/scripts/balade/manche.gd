@@ -114,7 +114,7 @@ func enseigne() -> void:
 		_mots.queue_free()
 	var place := Rect2((size.x - 860) * 0.5, size.y - 132, 860, 92)
 	_mots = Ui.plaque(self, place, Ui.boite(Color("fffdf6"), 46, Color("e0a83a"), 5))
-	var mots := "Glisse ton doigt : Wisti va par là"
+	var mots := Duo.dit("Glisse ton doigt : Wisti va par là")
 	Ui.texte(_mots, mots, Rect2(0, 0, 860, 88), 46, Ui.GRIS, Ui.GRAS, HORIZONTAL_ALIGNMENT_CENTER)
 
 

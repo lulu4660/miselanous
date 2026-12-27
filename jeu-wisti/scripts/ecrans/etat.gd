@@ -21,7 +21,8 @@ func _init(page: Page, a_gauche: Control, a_droite: Control) -> void:
 
 func rafraichit() -> void:
 	var h := _page.ui.humeur()
-	_tete.texture = Ui.image_de("humeur_" + h[0])
+	var a_lui := "bibou_" if _page.ui.salon.chat.qui == "bibou" else ""
+	_tete.texture = Ui.image_de("humeur_" + a_lui + h[0])
 	humeur.get_node("Nom").text = h[1]
 	lien.get_node("Nom").text = _page.partie.mot_lien()
 	for k in 5:

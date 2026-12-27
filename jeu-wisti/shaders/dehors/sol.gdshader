@@ -10,7 +10,7 @@ uniform sampler2D terreau : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D herbe : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lampes : filter_linear, repeat_disable;
-uniform vec3 pattes[13]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
+uniform vec3 pattes[PATTES]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
 varying vec3 v_monde;
 varying mediump vec3 v_soleil;
 void vertex() {

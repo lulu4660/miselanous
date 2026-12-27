@@ -3,7 +3,7 @@ extends Page
 ## Vos moments ensemble, les réglages, et les remerciements.
 
 const CREDITS := (
-	"Wisti est joué par lui-même.\n"
+	"Wisti et Bibou sont joués par eux-mêmes.\n"
 	+ "Modèle 3D de départ : « 3d modelling my cat: Fripouille » de guillaume.bolis (Sketchfab), "
 	+ "licence CC BY 4.0, remodelé et animé pour ce jeu. "
 	+ "Meubles et plantes : Poly Haven (CC0), repeints pour ce jeu. "
@@ -73,7 +73,7 @@ func _heure() -> void:
 
 ## Revoir les premiers pas : la main montre à nouveau chaque geste.
 func _gestes() -> void:
-	partie.sait = {}
+	partie.sait = {bibou = partie.sait.has("bibou")}  # il a déjà été présenté
 	ui.maison()
 	ui.message("La main te remontre les gestes, un par un.\nEssaie-les quand tu veux.")
 

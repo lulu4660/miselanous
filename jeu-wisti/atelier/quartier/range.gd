@@ -9,7 +9,8 @@ var _octets: PackedByteArray
 
 
 func _init() -> void:
-	_harnais()
+	_harnais("harnais")
+	_harnais("harnais_bibou")
 	if "harnais" in OS.get_cmdline_user_args():
 		quit()
 		return
@@ -147,9 +148,9 @@ func _sondes_lampes() -> void:
 	print(ResourceSaver.save(r, VERS + "heures/sondes_lampes.res", ResourceSaver.FLAG_COMPRESS))
 
 
-## Le harnais de Wisti : le même squelette que lui, les mêmes changements de forme.
-func _harnais() -> void:
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DE + "harnais.json"))
+## Le harnais de chacun : le même squelette que lui, les mêmes changements de forme.
+func _harnais(nom: String) -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DE + nom + ".json"))
 	var points := _trois(d.p)
 	var t := []
 	t.resize(Mesh.ARRAY_MAX)
@@ -183,7 +184,7 @@ func _harnais() -> void:
 	)
 	m.set_meta("attache", Vector3(d.attache[0], d.attache[1], d.attache[2]))
 	m.set_meta("os", d.attache_os[0])
-	print(ResourceSaver.save(m, VERS + "harnais.res"))
+	print(ResourceSaver.save(m, VERS + nom + ".res"))
 
 
 func _trois(a: Array) -> PackedVector3Array:

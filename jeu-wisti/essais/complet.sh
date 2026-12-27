@@ -1,7 +1,7 @@
 #!/bin/bash
 # Le contrôle complet avant chaque mise à jour, en une commande. Finit par « TOUT VA BIEN », ou dit ce qui cloche.
 #   essais/complet.sh                  tout (sept à huit minutes sur quatre cœurs)
-#   essais/complet.sh code jeu         seulement ces morceaux : code, jeu, folies, farces, mains, balade, mesures
+#   essais/complet.sh code jeu         seulement ces morceaux : code, jeu, deux, folies, farces, mains, balade, mesures
 #   PARTIES="pages caresses" essais/complet.sh jeu      seulement ces parties d'un morceau
 # Les relevés restent dans le dossier affiché au début. Rien ne touche à la partie du joueur.
 cd "$(dirname "$0")/.." || exit 2
@@ -43,6 +43,8 @@ folies() { for q in ${PARTIES:-plis porte lache chutes folie jouets carton gobel
 # la lumière selon l'heure, et les bêtises qui vont avec
 farces() { for q in ${PARTIES:-rouleau lumiere rideau papillon ecran heures reglage minuit}; do echo "farces_$q test_farces $q 60"; done | lance; }
 # une vraie main, maladroite, n'importe où sur lui : on le prend, et jamais sans le vouloir
+# Wisti et Bibou ensemble
+deux() { for q in ${PARTIES:-doigt soins partie sortie vie jouets}; do echo "deux_$q test_deux $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
 # seules sur la machine, pour que les temps veuillent dire quelque chose
@@ -55,5 +57,5 @@ mesures() {
 		else echec "budget $q : $(grep "ECHEC \|ERROR" "$D/budget_$q.txt" | head -3)"; fi
 	done
 }
-for m in ${@:-code jeu folies farces mains balade mesures}; do echo "== $m"; "$m"; done
+for m in ${@:-code jeu deux folies farces mains balade mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

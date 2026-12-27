@@ -51,8 +51,26 @@ func _init(c: Chat, p: Partie, cam: Camera3D) -> void:
 	chat = c
 	partie = p
 	camera = cam
-	c.jeu.objets = self
-	c.vivant.modification_processed.connect(_suit_sa_gueule)
+	for lui: Chat in [c, c.compagnon]:
+		if lui:
+			lui.jeu.objets = self
+			lui.vivant.modification_processed.connect(_suit_sa_gueule.bind(lui))
+
+
+## On s'occupe de l'autre : le jouet sorti passe à lui. Un bol reste à celui qu'on a servi.
+func lie(c: Chat) -> void:
+	if c == chat or REPAS.has(sorti) or sorti == "herbe":
+		return
+	if dans != "":
+		lache_prise(Vector3.ZERO)
+	if chat.jeu.fait != "":
+		chat.jeu.arrete()
+	if sorti != "":
+		chat.plumeau = Vector3.INF
+	chat = c
+	_tenu = false
+	_interet = maxf(_interet, 12.0)
+	_pattes_avant.clear()
 
 
 func sort(nom: String) -> void:
@@ -141,6 +159,13 @@ func _joue_la_musique() -> void:
 
 
 # ---------------------------------------------------------------- le doigt
+
+
+## La balle ou la souris est juste là, sous le doigt : c'est elle qu'on veut, pas le chat derrière.
+func sous_le_doigt(o: Vector3, d: Vector3) -> bool:
+	if not sorti in ["balle", "souris"] or dans != "":
+		return false
+	return Geometry3D.get_closest_point_to_segment(_pos, o, o + d * 6.0).distance_to(_pos) < 0.10
 
 
 ## Le doigt se pose ; vrai si c'est pour l'objet.
@@ -295,8 +320,8 @@ func ecart_au_doigt() -> float:
 
 
 ## Sa tête est à sa place pour cette image : le jouet qu'il porte y reste collé.
-func _suit_sa_gueule() -> void:
-	if dans != "gueule" or not is_instance_valid(_objet):
+func _suit_sa_gueule(lui: Chat) -> void:
+	if lui != chat or dans != "gueule" or not is_instance_valid(_objet):
 		return
 	_colle = move_toward(_colle, 1.0, get_process_delta_time() * 6.0)
 	va_en(milieu().lerp(chat.jeu.bouche_de_lui(), smoothstep(0.0, 1.0, _colle)))
@@ -526,7 +551,8 @@ func _sert(nom: String) -> void:
 ## Il vient quand il a faim ou soif ; le bol se vide à mesure, et lui se remplit.
 func _nourrit(delta: float) -> void:
 	var r: Dictionary = REPAS[sorti]
-	var veut := partie.soif < 0.92 if r.has("soif") else partie.ventre < 0.90
+	var lui: Dictionary = partie.besoins[chat.qui]
+	var veut: bool = lui.soif < 0.92 if r.has("soif") else lui.ventre < 0.90
 	veut = veut or sorti == "friandise"
 	_t_appel -= delta
 	if niveau <= 0.0:
@@ -538,10 +564,10 @@ func _nourrit(delta: float) -> void:
 		return
 	var part: float = minf(delta / r.dure, niveau)
 	niveau -= part
-	partie.ventre = minf(partie.ventre + part * r.get("ventre", 0.0), 1.0)
-	partie.soif = minf(partie.soif + part * r.get("soif", 0.0), 1.0)
+	lui.ventre = minf(lui.ventre + part * r.get("ventre", 0.0), 1.0)
+	lui.soif = minf(lui.soif + part * r.get("soif", 0.0), 1.0)
 	_montre_niveau()
-	if niveau <= 0.0 or (r.has("soif") and partie.soif >= 1.0):
+	if niveau <= 0.0 or (r.has("soif") and lui.soif >= 1.0):
 		chat.a_fini()
 		if niveau <= 0.02:
 			niveau = 0.0

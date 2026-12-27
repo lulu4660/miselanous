@@ -37,7 +37,7 @@ func _fait(quoi: String, dure: float) -> bool:
 	if not salon.farces.raconte.is_connected(_dit):
 		salon.farces.raconte.connect(_dit)
 	chat.oublie()
-	chat._plan = salon.farces.plan(quoi, 0.5)
+	chat._plan = salon.farces.plan(chat, quoi, 0.5)
 	return _attend_que(func() -> bool: return quoi in _raconte, dure)
 
 
@@ -124,7 +124,7 @@ func _rideau() -> void:
 		_laisse(1.0)
 		_verifie("le rideau retombe", not salon.farces._au_rideau)
 	chat.oublie()
-	chat._plan = salon.farces.plan("rideau", 0.5)
+	chat._plan = salon.farces.plan(chat, "rideau", 0.5)
 	_attend_que(func() -> bool: return chat.cascade.actif(), 30.0)
 	_laisse(0.5)
 	chat.cascade.arrete()
@@ -152,7 +152,7 @@ func _papillon() -> void:
 	salon.piece.reprend()
 	# un jouet sort : le papillon laisse la place
 	chat.oublie()
-	chat._plan = salon.farces.plan("papillon", 0.5)
+	chat._plan = salon.farces.plan(chat, "papillon", 0.5)
 	_laisse(3.0)
 	salon.objets.sort("balle")
 	_attend_que(func() -> bool: return not salon.farces.papillon.la(), 6.0)
