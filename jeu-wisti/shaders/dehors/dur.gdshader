@@ -7,9 +7,9 @@ uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lampes : filter_linear, repeat_disable;
 uniform float mousse = 0.0; // l'humidité monte au pied des murs
 varying vec3 v_monde;
-varying vec4 v_jour;
-varying vec3 v_soleil;
-varying vec3 v_lampes;
+varying mediump vec4 v_jour;
+varying mediump vec3 v_soleil;
+varying mediump vec3 v_lampes;
 // Le verre des réverbères brille lui-même.
 vec3 verre_allume(vec3 p) {
 	float s = 0.0;
@@ -23,16 +23,16 @@ void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 }
 void fragment() {
-	vec3 g = texture(coup, UV * 1.6 + v_monde.xz * 0.3).rgb;
-	vec2 d = g.rg - 0.5;
-	vec3 c = texture(image, UV + d * 0.004).rgb * COLOR.rgb * (0.93 + 0.14 * g.b);
-	float pied = smoothstep(0.55, 0.0, v_monde.y + (g.r - 0.5) * 0.35) * mousse;
+	mediump vec3 g = texture(coup, UV * 1.6 + v_monde.xz * 0.3).rgb;
+	mediump vec2 d = g.rg - 0.5;
+	mediump vec3 c = texture(image, UV + d * 0.004).rgb * COLOR.rgb * (0.93 + 0.14 * g.b);
+	mediump float pied = smoothstep(0.55, 0.0, v_monde.y + (g.r - 0.5) * 0.35) * mousse;
 	c = mix(c, c * vec3(0.72, 0.80, 0.60), pied);
-	vec4 l = UV2.x < 0.0 ? v_jour : texture(lumiere, UV2 + d * 0.0006);
-	float voile = voile_d_air(distance(v_monde, CAMERA_POSITION_WORLD));
+	mediump vec4 l = UV2.x < 0.0 ? v_jour : texture(lumiere, UV2 + d * 0.0006);
+	mediump float voile = voile_d_air(distance(v_monde, CAMERA_POSITION_WORLD));
 	ALBEDO = c * (1.0 - voile);
 	v_soleil = plein_soleil(l.a);
-	vec3 nuit = v_lampes;
+	mediump vec3 nuit = v_lampes;
 	if (reverberes > 0.0 && UV2.x >= 0.0) nuit = sous_les_lampes(texture(lampes, UV2).r);
 	if (v_monde.y > 2.30 && reverberes > 0.0) nuit += verre_allume(v_monde);
 	EMISSION = c * (jour(l.rgb) + nuit) * (1.0 - voile) + air_dehors.rgb * voile;

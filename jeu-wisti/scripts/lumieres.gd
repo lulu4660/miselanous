@@ -97,6 +97,7 @@ var maintenant := {}  ## le moment affiché : {de, vers, k}
 
 var _soleil: DirectionalLight3D
 var _rayons: Node3D
+var _avec_rayons := true  ## ce téléphone peut les dessiner
 var _voiles: Array[MeshInstance3D] = []
 var _air: ShaderMaterial
 var _env: Environment
@@ -179,6 +180,7 @@ func eclaire(m: Dictionary, autour: Dictionary) -> void:
 		_soleil.light_energy = 9.0 / PI * fort
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air"))
+	_montre_rayons()
 	(_env.sky.sky_material as PanoramaSkyMaterial).panorama = autour.tour
 	_env.tonemap_exposure = 1.25 * MOMENTS[m.de].get("pose", 1.0)
 	var lampes: float = entre(m, "lampes")
@@ -275,4 +277,16 @@ func _tourne_rayons() -> void:
 
 ## Un téléphone modeste garde la lumière et les ombres, mais pas l'air doré.
 func qualite(niveau: int) -> void:
-	_rayons.visible = niveau >= 3
+	_avec_rayons = niveau >= 3
+	_montre_rayons()
+
+
+## Sans soleil, ou quand l'air est clair, ces neuf voiles ne montrent rien : on ne les dessine pas.
+func _montre_rayons() -> void:
+	var clair: float = 1.0 if maintenant.is_empty() else entre(maintenant, "air")
+	_rayons.visible = _avec_rayons and _soleil.visible and clair > 0.0005
+
+
+## Le soleil ou la lune entre-t-il dans la pièce ?
+func brille() -> bool:
+	return _soleil.visible

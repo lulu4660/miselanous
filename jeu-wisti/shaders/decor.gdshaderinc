@@ -9,8 +9,8 @@ uniform float derive = 1.0; // moins sur les meubles, faits de petits morceaux
 varying vec3 v_monde;
 
 // Chaque coup de pinceau décale un peu ce qu'il recouvre : de près, les bords restent peints, jamais flous.
-vec3 couleur_peinte(vec2 uv, out vec4 l) {
-	vec3 c = texture(coup, uv * metres * 2.2).rgb;
+mediump vec3 couleur_peinte(vec2 uv, out mediump vec4 l) {
+	mediump vec3 c = texture(coup, uv * metres * 2.2).rgb;
 	vec2 d = (c.rg - 0.5) / metres;
 	vec2 dx = dFdx(uv);
 	vec2 dy = dFdy(uv);

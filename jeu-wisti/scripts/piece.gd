@@ -17,6 +17,7 @@ var autour := {}  ## ce que son poil (murs) et ses yeux (tour) reflètent
 var _au_sol: Array[ShaderMaterial] = []
 var _pattes: Array[ShaderMaterial] = []
 var _poussiere: CPUParticles3D
+var _grains := 0
 var _lumieres: Lumieres
 var _peints := {}  ## nom de l'image de lumière -> les matières qui s'en servent
 var _vues: Array[ShaderMaterial] = []  ## le jardin, par la porte puis par la fenêtre
@@ -230,6 +231,7 @@ func _affiche(m: Dictionary, t: Dictionary) -> void:
 	_pattes[0].set_shader_parameter("reflet", t.reflet)
 	autour = t
 	_lumieres.eclaire(m, t)
+	_poussiere.visible = _grains > 0 and _lumieres.brille()
 	if not m.de in Lumieres.NUITS:
 		eteint = false
 		for tache in _taches:
@@ -279,6 +281,7 @@ func eclaire(chat: Chat) -> void:
 func _matiere(ombreur: String, textures: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % ombreur)
+	m.render_priority = Robe.DERNIER if ombreur == "vives" else 0
 	for nom: String in textures:
 		m.set_shader_parameter(nom, load("res://decor/%s" % textures[nom]))
 	return m
@@ -420,10 +423,10 @@ func _fait_poussiere() -> void:
 
 func qualite(niveau: int) -> void:
 	_lumieres.qualite(niveau)
-	var grains := POUSSIERE[clampi(niveau, 0, POUSSIERE.size() - 1)]
-	_poussiere.visible = grains > 0
-	if grains > 0 and _poussiere.amount != grains:
-		_poussiere.amount = grains
+	_grains = POUSSIERE[clampi(niveau, 0, POUSSIERE.size() - 1)]
+	_poussiere.visible = _grains > 0 and _lumieres.brille()  # un grain ne se voit qu'au soleil
+	if _grains > 0 and _poussiere.amount != _grains:
+		_poussiere.amount = _grains
 
 
 func _jardin() -> void:

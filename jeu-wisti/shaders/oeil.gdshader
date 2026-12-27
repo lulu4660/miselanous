@@ -17,7 +17,7 @@ uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // la piè
 
 // Ce que l'on voit de la pièce depuis p en regardant vers d. Dehors, le ciel est bien plus clair que les murs.
 vec3 vu_de_la_piece(vec3 p, vec3 d) {
-	vec3 c = textureLod(piece_autour, vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI), dehors > 0.5 ? 1.5 : 0.5).rgb * teinte_autour * 1.5;
+	vec3 c = textureLod(piece_autour, sur_le_tour(d) + vec2(0.5, 0.0), dehors > 0.5 ? 1.5 : 0.5).rgb * teinte_autour * 1.5;
 	if (dehors > 0.5) return c;
 	vec3 a = p + d * ((-2.0 - p.z) / min(d.z, -0.001));
 	vec3 b = p + d * ((-2.4 - p.x) / min(d.x, -0.001));

@@ -12,6 +12,7 @@ const MARGE := 0.0075  ## son rayon, et l'épaisseur du poil couché dessous
 const TRONC := [0, 1, 2, 3, 4, 5, 9, 10]  ## son dos et son ventre seulement
 const DOS := 12  ## les premières formes : son dos et son ventre
 const PRES := 0.05  ## d'ici une image, un point plus loin que ça ne peut pas le toucher
+const SOL := RAYON * 1.4  ## couchée par terre
 const COTES := 6
 const ANNEAUX := 141
 
@@ -40,10 +41,19 @@ var _ab := PackedVector3Array()
 var _inv := PackedFloat32Array()
 var _boules := PackedVector3Array()  ## une boule autour de chaque forme : (milieu)
 var _larges := PackedFloat32Array()  ## … et son rayon, au carré
+var _rayons := PackedVector2Array()  ## d'un bout à l'autre de chaque forme
+var _pentes := PackedFloat32Array()  ## une forme qui s'élargit se rapproche plus vite
 var _boite := AABB()  ## tout son corps
 var _voisins: Array[PackedInt32Array] = []  ## les formes proches de chaque point
 var _rien := PackedInt32Array()
 var _pres := PackedInt32Array()  ## les points qui en ont
+# Un point loin du poil ne touche rien tant qu'il n'a pas parcouru cette distance :
+var _vu_en := PackedVector3Array()  ## où il était
+var _jeu := PackedFloat32Array()  ## cette distance, au carré (-1 : à regarder)
+var _libre := 0.0  ## la distance trouvée par le dernier _hors
+# la corde ne va pas plus loin que ça de la main et de l'anneau
+var _a_main := PackedFloat64Array()
+var _a_anneau := PackedFloat64Array()
 
 
 func _init() -> void:
@@ -53,6 +63,10 @@ func _init() -> void:
 	_fil.resize(N + 2)
 	_repos.resize(N - 1)
 	_voisins.resize(N)
+	_vu_en.resize(N)
+	_jeu.resize(N)
+	_a_main.resize(N)
+	_a_anneau.resize(N)
 	mesh = _tube()
 	material_override = _cuir
 	custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 8, 80))
@@ -110,6 +124,14 @@ func _mesure() -> void:
 	var loin := (_long - pas * SERRES) / (N - 1 - SERRES)
 	for k in N - 1:
 		_repos[k] = pas if k < SERRES else loin
+	var l := 0.0
+	for k in range(N - 2, 0, -1):
+		l += _repos[k]
+		_a_main[k] = l
+	l = 0.0
+	for k in range(1, N - 1):
+		l += _repos[k - 1]
+		_a_anneau[k] = l
 
 
 func vit(delta: float, anneau: Vector3, poignet: Vector3, chat: Chat) -> void:
@@ -227,6 +249,8 @@ func _corps(chat: Chat) -> void:
 		_inv.resize(_a.size())
 		_boules.resize(_a.size())
 		_larges.resize(_a.size())
+		_rayons = PackedVector2Array(Enveloppe.RAYONS)
+		_pentes.resize(_a.size())
 	var c := PackedVector3Array()
 	var monde := s.global_transform
 	for i in _os.size():
@@ -248,17 +272,20 @@ func _corps(chat: Chat) -> void:
 		_a[i] = c[l.x]
 		_ab[i] = c[l.y] - c[l.x]
 		_inv[i] = 1.0 / maxf(_ab[i].length_squared(), 1e-6)
-		var r := Enveloppe.RAYONS[i]
-		var large := 0.5 * _ab[i].length() + maxf(r.x, r.y) + PRES
+		var r := _rayons[i]
+		var long := _ab[i].length()
+		var gros := maxf(r.x, r.y) + PRES
+		_pentes[i] = 1.0 / (1.0 + absf(r.y - r.x) / maxf(long, 1e-3))
 		_boules[i] = _a[i] + _ab[i] * 0.5
-		_larges[i] = large * large
-		var boite := AABB(_a[i], Vector3.ZERO).expand(c[l.y]).grow(maxf(r.x, r.y) + PRES)
+		_larges[i] = (0.5 * long + gros) * (0.5 * long + gros)
+		var boite := AABB(_a[i], Vector3.ZERO).expand(c[l.y]).grow(gros)
 		_boite = boite if i == 0 else _boite.merge(boite)
 
 
 ## Les formes de son corps près de chaque point : ensuite, on ne regarde qu'elles.
 func _proches() -> void:
 	_pres.clear()
+	_jeu.fill(-1.0)
 	for k in range(1, N - 1):
 		var p := _p[k]
 		if not _boite.has_point(p):
@@ -270,7 +297,7 @@ func _proches() -> void:
 				continue
 			var v := p - _a[i]
 			var t := clampf(v.dot(_ab[i]) * _inv[i], 0.0, 1.0)
-			var r := Enveloppe.RAYONS[i]
+			var r := _rayons[i]
 			var large := lerpf(r.x, r.y, t) + PRES
 			if (v - _ab[i] * t).length_squared() < large * large:
 				l.append(i)
@@ -281,14 +308,19 @@ func _proches() -> void:
 
 ## Un point entré dans son corps en ressort par le plus court.
 func _hors(k: int, p: Vector3) -> Vector3:
+	var libre := 1.0
 	for i in _voisins[k]:
+		var ab := _ab[i]
 		var v := p - _a[i]
-		var t := clampf(v.dot(_ab[i]) * _inv[i], 0.0, 1.0)
-		v -= _ab[i] * t
-		var rayons := Enveloppe.RAYONS[i]
+		var t := clampf(v.dot(ab) * _inv[i], 0.0, 1.0)
+		v -= ab * t
+		var rayons := _rayons[i]
 		var r := lerpf(rayons.x, rayons.y, t) + MARGE
-		if v.length_squared() >= r * r:
+		var loin := v.length_squared()
+		if loin >= r * r:
+			libre = minf(libre, (sqrt(loin) - r) * _pentes[i])
 			continue
+		libre = -1.0
 		var axe := p - v
 		if _dessous and k < 10:
 			var h := v.y
@@ -299,16 +331,22 @@ func _hors(k: int, p: Vector3) -> Vector3:
 		if i < DOS and v.y < 0.8 * r:  # tenue en main, elle remonte sur son dos, jamais dessous
 			v.y += (0.002 if v.y > 0.0 else 0.012) * r
 		p = axe + v * (r / maxf(v.length(), 1e-4))
-	p.y = maxf(p.y, RAYON * 1.4)
+	p.y = maxf(p.y, SOL)
+	_libre = libre - 1e-5
 	return p
 
 
 func _ecarte(k: int) -> void:
-	var p := _hors(k, _p[k])
-	if p != _p[k]:
+	var ici := _p[k]
+	if ici.y >= SOL and ici.distance_squared_to(_vu_en[k]) < _jeu[k]:
+		return
+	var p := _hors(k, ici)
+	if p != ici:
 		_p[k] = p
 		_avant[k] = p  # le poil la freine
 		_touche = maxi(_touche, k)
+	_vu_en[k] = p
+	_jeu[k] = _libre * _libre if _libre > 0.0 else -1.0
 
 
 ## Entre deux points, elle ne coupe pas à travers non plus.
@@ -321,56 +359,89 @@ func _ecarte_milieu(k: int) -> void:
 
 
 func _pas(dt: float, anneau: Vector3, main: Vector3) -> void:
+	var chute := Vector3(0, -7.0 * dt * dt, 0)
 	for k in range(1, N - 1):
 		# posée sur lui, elle n'a pas d'élan ; dans l'air, elle balance un peu
-		var v := (_p[k] - _avant[k]) * clampf((k - _touche - 2) * 0.12, 0.0, 0.92)
-		_avant[k] = _p[k]
-		v = _p[k] + v + Vector3(0, -7.0 * dt * dt, 0)
-		v.y = maxf(v.y, RAYON * 1.4)
+		var ici := _p[k]
+		var v := (ici - _avant[k]) * clampf((k - _touche - 2) * 0.12, 0.0, 0.92)
+		_avant[k] = ici
+		v = ici + v + chute
+		v.y = maxf(v.y, SOL)
 		_p[k] = v
 	# tenue en main, elle est toujours un peu tendue : chaque point va vers le milieu de ses voisins
+	var avant := _p[0]
+	var point := _p[1]
 	for k in range(1, N - 1):
 		var a := _repos[k - 1]
 		var b := _repos[k]
-		_p[k] = _p[k].lerp((_p[k - 1] * b + _p[k + 1] * a) / (a + b), 0.3)
+		var apres := _p[k + 1]
+		avant = point.lerp((avant * b + apres * a) / (a + b), 0.3)
+		_p[k] = avant
+		point = apres
+	_p[0] = anneau
+	_p[N - 1] = main
 	for tour in 5:
-		_p[0] = anneau
-		_p[N - 1] = main
-		for q in N - 1:
-			var k := q if tour % 2 == 0 else N - 2 - q  # dans un sens, puis dans l'autre
-			var d := _p[k + 1] - _p[k]
-			var e := d.length()
-			if e < 1e-5:
-				continue
-			# une corde tire, mais ne pousse presque pas
-			var pousse := d * ((0.5 if e > _repos[k] else 0.04) * (e - _repos[k]) / e)
-			if k == 0:
-				_p[1] -= pousse * 2.0
-			elif k == N - 2:
-				_p[k] += pousse * 2.0
-			else:
-				_p[k] += pousse
-				_p[k + 1] -= pousse
-		if tour % 2 == 0:
+		if tour % 2 == 0:  # dans un sens, puis dans l'autre
+			_tire_vers_la_main()
 			_retient(anneau, main)
+		else:
+			_tire_vers_lui()
 		for k in _pres:
 			_ecarte(k)
 
 
+## Chaque bout retrouve sa longueur : une corde tire, mais ne pousse presque pas.
+func _tire_vers_la_main() -> void:
+	var a := _p[0]
+	for k in N - 1:
+		var b := _p[k + 1]
+		var d := b - a
+		var e := d.length()
+		if e >= 1e-5:
+			var r := _repos[k]
+			var pousse := d * ((0.5 if e > r else 0.04) * (e - r) / e)
+			if k == 0:
+				b -= pousse * 2.0
+			elif k == N - 2:
+				a += pousse * 2.0
+			else:
+				a += pousse
+				b -= pousse
+		_p[k] = a
+		a = b
+
+
+func _tire_vers_lui() -> void:
+	var b := _p[N - 1]
+	for k in range(N - 2, -1, -1):
+		var a := _p[k]
+		var d := b - a
+		var e := d.length()
+		if e >= 1e-5:
+			var r := _repos[k]
+			var pousse := d * ((0.5 if e > r else 0.04) * (e - r) / e)
+			if k == 0:
+				b -= pousse * 2.0
+			elif k == N - 2:
+				a += pousse * 2.0
+			else:
+				a += pousse
+				b -= pousse
+		_p[k + 1] = b
+		b = a
+
+
 ## Aucun point n'est plus loin de la main, ni de l'attache, que la corde ne le permet.
 func _retient(anneau: Vector3, main: Vector3) -> void:
-	var l := 0.0
-	for k in range(N - 2, 0, -1):
-		l += _repos[k]
-		var d := _p[k] - main
-		if d.length_squared() > l * l:
-			_p[k] = main + d.normalized() * l
-	l = 0.0
 	for k in range(1, N - 1):
-		l += _repos[k - 1]
-		var d := _p[k] - anneau
-		if d.length_squared() > l * l:
-			_p[k] = anneau + d.normalized() * l
+		var p := _p[k]
+		var l := _a_main[k]
+		if p.distance_squared_to(main) > l * l:
+			p = main + (p - main).normalized() * l
+			_p[k] = p
+		l = _a_anneau[k]
+		if p.distance_squared_to(anneau) > l * l:
+			_p[k] = anneau + (p - anneau).normalized() * l
 
 
 func _dessine() -> void:

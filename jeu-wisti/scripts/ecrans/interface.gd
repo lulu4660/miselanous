@@ -64,6 +64,7 @@ func _ready() -> void:
 	cadre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cadre.material = ShaderMaterial.new()
 	cadre.material.shader = load("res://shaders/cadre.gdshader")
+	cadre.material.set_shader_parameter("grain", load("res://textures/grain.png"))
 	add_child(cadre)
 	add_child(traces)
 	outils = Outils.new(self)

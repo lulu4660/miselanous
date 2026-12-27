@@ -22,9 +22,10 @@ varying vec4 v_c; // hasard, blancheur, finesse à l'écran, creux du corps
 varying vec3 v_uv; // travers, avancée, un poil seul
 varying vec4 v_ph;
 varying vec4 v_vitres; // w : la crête reste noire à contre-jour, ses poils sont serrés
-varying vec3 f_piece;
-varying vec3 f_n;
-varying float f_valeur;
+varying mediump vec3 f_piece;
+varying mediump vec3 f_n;
+varying mediump float f_valeur;
+varying mediump vec3 f_vu;
 
 void vertex() {
 	// La plupart des mèches sont couchées sur la peinture et ne se voient pas : pour elles, on s'arrête là. La marge est plus grande
@@ -117,32 +118,41 @@ void fragment() {
 	float hasard = fract(sin(floor(fil) * 12.9898 + v_c.r * 78.233) * 43758.5453);
 	float reste = 1.0 - a / (0.30 + 0.62 * hasard);
 	float poil = (0.62 * sqrt(max(reste, 0.0)) - abs(fract(fil) - 0.5) * 2.0) / max(2.0 * fwidth(fil), 0.05);
-	float vrai = (1.0 - v_uv.z) * step(v_c.g, 0.01);
+	mediump float vrai = (1.0 - v_uv.z) * step(v_c.g, 0.01);
 	ALPHA = mix(mix(clamp(forme / net + 0.5, 0.0, 1.0), clamp(poil + 0.5, 0.0, 1.0) * step(0.0, reste), vrai), 1.0 - smoothstep(0.35, 1.0, a) * 0.8, v_uv.z) * smoothstep(0.0, 0.10, a) * v_c.z;
 	ALPHA_SCISSOR_THRESHOLD = 0.10;
-	vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
-	vec3 n = normalize(v_n);
-	if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.2);
-	n = normalize(n + v_cote * ((v_uv.x - 0.5) * 0.45 + (v_c.r - 0.5) * 0.5));
-	f_n = n;
-	f_valeur = mix(0.30, clamp(mix(v_c.r, hasard, vrai) * 0.8 + 0.25 * a, 0.0, 1.0), length(v_cote));
-	float o = mix(0.30, 1.0, v_c.w) * v_vitres.w;
-	vec3 vitres = v_vitres.rgb;
-	f_piece = poil_dans_la_piece(n, v, normalize(v_sens), f_valeur, TEINTE, 0.0, vitres);
-	// les poils clairs de l'oreille et du menton : gris, un peu translucides
-	f_piece = mix(f_piece, clarte(n) * mix(vec3(0.016, 0.0125, 0.012), vec3(0.026, 0.024, 0.023), a) * (0.7 + 0.6 * v_c.r), min(v_c.g * 2.0, 1.0)) * o;
+	f_piece = vec3(0.0);
+	f_n = vec3(0.0);
+	f_vu = vec3(0.0);
+	f_valeur = 0.0;
+	if (ALPHA > 0.099) { // entre les poils, rien à éclairer
+		mediump vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
+		mediump vec3 n = normalize(v_n);
+		if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.2);
+		n = normalize(n + v_cote * ((v_uv.x - 0.5) * 0.45 + (v_c.r - 0.5) * 0.5));
+		f_n = n;
+		f_valeur = mix(0.30, clamp(mix(v_c.r, hasard, vrai) * 0.8 + 0.25 * a, 0.0, 1.0), length(v_cote));
+		mediump float o = mix(0.30, 1.0, v_c.w) * v_vitres.w;
+		mediump vec3 vitres = v_vitres.rgb;
+		f_piece = poil_dans_la_piece(n, v, normalize(v_sens), f_valeur, TEINTE, 0.0, vitres);
+		// les poils clairs de l'oreille et du menton : gris, un peu translucides
+		f_piece = mix(f_piece, clarte(n) * mix(vec3(0.016, 0.0125, 0.012), vec3(0.026, 0.024, 0.023), a) * (0.7 + 0.6 * v_c.r), min(v_c.g * 2.0, 1.0)) * o;
+		f_vu = avant_ecran(f_piece);
+	}
 	ALBEDO = vec3(1.0);
-	EMISSION = avant_ecran(f_piece);
+	EMISSION = f_vu;
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
-		vec3 l = normalize(mat3(INV_VIEW_MATRIX) * LIGHT);
-		vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, TEINTE, 0.0, 0.24);
-		c /= 1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 1.6; // une pointe au soleil brille, elle ne devient pas blanche
-		c += SOLEIL_DIRECT * 0.004 * v_c.g;
-		c *= ATTENUATION * v_jour.x * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w)) * mix(0.40, 1.0, length(v_cote));
-		DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - avant_ecran(f_piece), vec3(0.0));
+		if (ATTENUATION * v_jour.x > 0.0 && (v_c.g > 0.0 || dot(f_n, vers_soleil) > -0.06)) {
+			mediump vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
+			mediump vec3 l = vers_soleil;
+			mediump vec3 c = poil_au_soleil(f_n, v, l, normalize(v_sens), f_valeur, TEINTE, 0.0, 0.24);
+			c /= 1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 1.6; // une pointe au soleil brille, elle ne devient pas blanche
+			c += SOLEIL_DIRECT * 0.004 * v_c.g;
+			c *= ATTENUATION * v_jour.x * v_vitres.w * mix(0.12, 1.0, smoothstep(0.55, 0.95, v_c.w)) * mix(0.40, 1.0, length(v_cote));
+			DIFFUSE_LIGHT += max(avant_ecran(f_piece + c) - f_vu, vec3(0.0));
+		}
 	}
 }

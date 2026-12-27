@@ -6,16 +6,11 @@ uniform vec2 vu = vec2(1080.0, 1400.0); // la part de l'image qui n'est pas sous
 uniform float rayon = 34.0;
 uniform float coins = 0.16;
 uniform float papier = 0.045;
-float hasard(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
+uniform sampler2D grain : filter_linear, repeat_enable; // un hasard par carreau (atelier/interface_grain.py)
 float bruit(vec2 p) {
 	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hasard(i), hasard(i + vec2(1, 0)), f.x), mix(hasard(i + vec2(0, 1)), hasard(i + vec2(1, 1)), f.x), f.y);
+	vec2 f = p - i;
+	return textureLod(grain, (i + f * f * (3.0 - 2.0 * f) + 0.5) / vec2(544.0, 800.0), 0.0).r;
 }
 void fragment() {
 	vec2 d = UV * taille / vu - vec2(0.5, 0.48);

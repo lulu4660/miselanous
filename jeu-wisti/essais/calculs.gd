@@ -1,17 +1,16 @@
 extends Node
 ## Le temps de calcul de chaque image (tout sauf le dessin), en jouant : moyenne et pire image.
-## godot --headless --fixed-fps 60 --path . res://essais/calculs.tscn
+## godot --headless --fixed-fps 60 --path . res://essais/calculs.tscn [-- balade porter…]
 ## Une image à 60 par seconde laisse 16,7 ms ; un téléphone va deux à trois fois moins vite qu'ici.
 
 const IMAGES := 900
 const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
 ## Au-delà, une nouveauté a alourdi le jeu : complet.sh le signale.
 ## En « étalons », le temps d'un petit calcul toujours pareil, refait à côté : la machine des essais
-## va plus ou moins vite d'un moment à l'autre. La 0.24 : 2 à 3 dans la pièce, 6 à 9 en balade.
-## Le porter, avec tout son corps qui pèse : 3,3 à 5 selon le lancement, pour exactement le même
-## travail (la 0.25.0 comme la 0.25.1).
-const LIMITES := {"balade": 12.0, "porter": 6.0}
-const LIMITE := 4.2
+## va plus ou moins vite d'un moment à l'autre. La 0.27, à 60 images par seconde : 1,7 à 2,1 dans
+## la pièce, 3,3 à 3,7 quand on le porte, 3,9 en balade.
+const LIMITES := {"balade": 7.0, "porter": 6.0}
+const LIMITE := 3.5
 
 var salon: Node3D
 var echecs := 0
@@ -36,12 +35,22 @@ func _ready() -> void:
 	salon.ui.avec_wisti()
 	for i in 60:
 		await get_tree().process_frame
+	var voulus := Array(OS.get_cmdline_user_args()).filter(
+		func(q: String) -> bool: return q in JEUX
+	)
+	var mesures := 0
 	for jeu: String in JEUX:
+		if voulus and not jeu in voulus:
+			continue
 		seed(5)
 		_t.clear()
 		_etalons.clear()
 		await call("_" + jeu)
 		_dit(jeu)
+		mesures += 1
+	if mesures == 0:
+		echecs += 1
+		print("ECHEC rien n'a été mesuré")
 	print("ECHECS ", echecs)
 	get_tree().quit(echecs)
 

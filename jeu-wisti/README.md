@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.26.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.27.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : le salon en haut, le menu en bas (affaires, sortir, sa fiche). Le grand rond doré mène à lui.

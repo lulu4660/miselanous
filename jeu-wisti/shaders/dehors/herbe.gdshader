@@ -5,8 +5,8 @@ render_mode unshaded, cull_disabled, alpha_to_coverage, shadows_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
 uniform sampler2D image : source_color, filter_linear_mipmap, repeat_disable;
 uniform float portee = 9.0;
-varying vec3 v_jour;
-varying vec3 v_soleil;
+varying mediump vec3 v_jour;
+varying mediump vec3 v_soleil;
 varying vec4 v_c; // hauteur dans la plante, brin (1) ou fleur (0), loin, variation du pré
 void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;
@@ -37,8 +37,8 @@ void vertex() {
 	v_c = vec4(h, step(k, 2.5) + step(6.5, k) * step(k, 7.5), d, textureLod(coup, pied.xz * 0.075, 1.0).b);
 }
 void fragment() {
-	vec4 t = texture(image, UV);
-	vec3 c = t.rgb * mix(1.0, mix(0.85, 1.12, v_c.w), v_c.y);
+	mediump vec4 t = texture(image, UV);
+	mediump vec3 c = t.rgb * mix(1.0, mix(0.85, 1.12, v_c.w), v_c.y);
 	c *= mix(0.52, 1.0, smoothstep(0.0, 0.30, v_c.x));
 	ALBEDO = dans_l_air(c * (v_jour + v_soleil), v_c.z);
 	ALPHA = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);

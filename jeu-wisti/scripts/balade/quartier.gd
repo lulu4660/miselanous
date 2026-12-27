@@ -126,6 +126,7 @@ func _exit_tree() -> void:
 func _matiere(ombreur: String, images: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/dehors/%s.gdshader" % ombreur)
+	m.render_priority = Robe.DERNIER if ombreur in ["feuillage", "herbe"] else 0
 	for nom: String in images:
 		m.set_shader_parameter(nom, load(D + images[nom]))
 	return m

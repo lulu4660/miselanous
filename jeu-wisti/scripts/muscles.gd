@@ -52,12 +52,19 @@ func _patte(
 	cote: String, noms: Dictionary, premier: int, os: int, tronc: int, droite: bool
 ) -> void:
 	var l := []
+	var regles := [MusclesRegles.TOURNE_AVANT, MusclesRegles.GLISSE_AVANT]
+	if noms != AVANT:
+		regles = [MusclesRegles.TOURNE_ARRIERE, MusclesRegles.GLISSE_ARRIERE]
 	for nom: String in noms:
 		var m: Array = noms[nom]
 		var tourne: int = premier + (m[1] if m[0] == TORD else m[2])
 		var axe := (_corps.repos(tourne + 1) - _corps.repos(tourne)).normalized()
-		l.append([_s.find_bone(nom + cote), m[0], m[1] + 1, m[2] + 1, premier + m[3], m[4], axe])
-	var avant := noms == AVANT
+		var os_ici := _s.find_bone(nom + cote)
+		var porte := premier + (m[3] as int)
+		var muscle := [os_ici, m[0], m[1] + 1, m[2] + 1, porte, m[4], axe]
+		muscle.append(_par_trois(regles[0], l.size(), os * 4))
+		muscle.append(_par_trois(regles[1], l.size(), os * 4))
+		l.append(muscle)
 	(
 		_pattes
 		. append(
@@ -67,11 +74,20 @@ func _patte(
 				os = os,
 				tronc = tronc,
 				droite = droite,
-				tourne = MusclesRegles.TOURNE_AVANT if avant else MusclesRegles.TOURNE_ARRIERE,
-				glisse = MusclesRegles.GLISSE_AVANT if avant else MusclesRegles.GLISSE_ARRIERE,
 			}
 		)
 	)
+
+
+## Les règles d'un muscle, trois plis à la fois : une seule multiplication au lieu de trois.
+static func _par_trois(regles: PackedVector3Array, muscle: int, plis: int) -> Array[Basis]:
+	var l: Array[Basis] = []
+	for f in range(0, plis, 3):
+		var b := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+		for k in mini(3, plis - f):
+			b[k] = regles[muscle * plis + f + k]
+		l.append(b)
+	return l
 
 
 ## À appeler quand les vrais os sont en place.
@@ -79,10 +95,7 @@ func applique() -> void:
 	var base := _racine.basis.get_rotation_quaternion()
 	for p in _pattes:
 		var plis := _plis(p.premier, p.os, p.tronc, p.droite)
-		var tourne: PackedVector3Array = p.tourne
-		var glisse: PackedVector3Array = p.glisse
 		var n := plis.size()
-		var i := 0
 		for m: Array in p.muscles:
 			var part: float = m[5]
 			var q := _tour[m[2]].inverse() * _tour[m[3]]
@@ -101,10 +114,11 @@ func applique() -> void:
 				ou = (_corps.lieu[t] + _corps.tour[t] * la).lerp(ou, part)
 			var r := Vector3.ZERO
 			var g := Vector3.ZERO
+			var tourne: Array[Basis] = m[7]
+			var glisse: Array[Basis] = m[8]
 			for f in n:
-				r += tourne[i + f] * plis[f]
-				g += glisse[i + f] * plis[f]
-			i += n
+				r += tourne[f] * plis[f]
+				g += glisse[f] * plis[f]
 			if p.droite:
 				r = Vector3(r.x, -r.y, -r.z)
 				g.x = -g.x
@@ -117,8 +131,9 @@ func applique() -> void:
 			_s.set_bone_pose_position(m[0], _racine * ou)
 
 
-## De combien chaque articulation de la patte est pliée (rien : debout), la droite vue en miroir.
-func _plis(premier: int, os: int, tronc: int, droite: bool) -> PackedFloat32Array:
+## De combien chaque articulation de la patte est pliée (rien : debout), la droite vue en miroir ;
+## trois nombres par trois.
+func _plis(premier: int, os: int, tronc: int, droite: bool) -> PackedVector3Array:
 	var plis := PackedFloat32Array()
 	_tour.clear()
 	_tour.append(_corps.tour[tronc].get_rotation_quaternion())
@@ -128,8 +143,15 @@ func _plis(premier: int, os: int, tronc: int, droite: bool) -> PackedFloat32Arra
 		q = q if q.w >= 0.0 else -q
 		if droite:
 			q = Quaternion(q.x, -q.y, -q.z, q.w)
-		plis.append_array([q.x, q.y, q.z, 1.0 - q.w])
-	return plis
+		plis.append(q.x)
+		plis.append(q.y)
+		plis.append(q.z)
+		plis.append(1.0 - q.w)
+	var l := PackedVector3Array()
+	plis.resize((plis.size() + 2) / 3 * 3)
+	for i in range(0, plis.size(), 3):
+		l.append(Vector3(plis[i], plis[i + 1], plis[i + 2]))
+	return l
 
 
 static func _part(q: Quaternion, part: float) -> Quaternion:

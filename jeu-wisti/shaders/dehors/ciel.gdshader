@@ -13,7 +13,7 @@ void fragment() {
 	dx.x -= round(dx.x); // pas de couture au sud
 	vec2 dy = dFdy(uv);
 	dy.x -= round(dy.x);
-	vec3 c = textureGrad(image, uv, dx, dy).rgb;
+	mediump vec3 c = textureGrad(image, uv, dx, dy).rgb;
 	float s = max(dot(d, vers_soleil), 0.0);
 	ALBEDO = c * clair + or_dehors * (1.0 - 0.8 * reverberes) * (pow(s, 40.0) * 0.60 + pow(s, 900.0) * 3.2);
 }

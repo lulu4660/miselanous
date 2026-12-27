@@ -4,13 +4,13 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, alpha_to_coverage, shadows_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
 uniform sampler2D image : filter_linear_mipmap, repeat_disable;
-varying vec3 v_sombre;
-varying vec3 v_moyen;
-varying vec3 v_clair;
-varying vec3 v_fleur;
-varying vec3 v_jour;
-varying vec3 v_soleil;
-varying float v_face;
+varying mediump vec3 v_sombre;
+varying mediump vec3 v_moyen;
+varying mediump vec3 v_clair;
+varying mediump vec3 v_fleur;
+varying mediump vec3 v_jour;
+varying mediump vec3 v_soleil;
+varying mediump float v_face;
 varying float v_loin;
 const vec3 SOMBRE[8] = vec3[](vec3(0.020, 0.072, 0.048), vec3(0.020, 0.085, 0.045), vec3(0.055, 0.090, 0.030), vec3(0.022, 0.085, 0.036), vec3(0.200, 0.075, 0.110), vec3(0.014, 0.062, 0.046), vec3(0.060, 0.070, 0.110), vec3(0.018, 0.070, 0.036));
 const vec3 MOYEN[8] = vec3[](vec3(0.085, 0.235, 0.052), vec3(0.105, 0.285, 0.055), vec3(0.330, 0.300, 0.045), vec3(0.120, 0.300, 0.060), vec3(0.560, 0.250, 0.290), vec3(0.055, 0.195, 0.066), vec3(0.150, 0.270, 0.080), vec3(0.090, 0.250, 0.060));
@@ -40,11 +40,11 @@ void vertex() {
 	v_loin = d;
 }
 void fragment() {
-	vec4 t = texture(image, UV);
-	float ton = t.r;
-	vec3 vert = mix(mix(v_sombre, v_moyen, smoothstep(0.05, 0.50, ton)), v_clair, smoothstep(0.45, 0.95, ton) * 0.85);
-	vec3 fleur = v_fleur * (0.55 + 0.55 * ton);
-	vec3 c = mix(vert, fleur, smoothstep(0.3, 0.7, t.g));
+	mediump vec4 t = texture(image, UV);
+	mediump float ton = t.r;
+	mediump vec3 vert = mix(mix(v_sombre, v_moyen, smoothstep(0.05, 0.50, ton)), v_clair, smoothstep(0.45, 0.95, ton) * 0.85);
+	mediump vec3 fleur = v_fleur * (0.55 + 0.55 * ton);
+	mediump vec3 c = mix(vert, fleur, smoothstep(0.3, 0.7, t.g));
 	c *= v_jour + v_soleil * smoothstep(0.02, 0.55, ton + 0.22 * v_face);
 	ALBEDO = dans_l_air(c, v_loin);
 	ALPHA = clamp((t.a - 0.45) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);

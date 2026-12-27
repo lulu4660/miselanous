@@ -37,12 +37,12 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(image, UV);
-	vec3 c = texture(coup, rideau ? v_monde.xy * vec2(1.4, 0.8) : UV * 2.0).rgb;
+	mediump vec3 c = texture(coup, rideau ? v_monde.xy * vec2(1.4, 0.8) : UV * 2.0).rgb;
 	if (rideau) {
 		t = vec4(vec3(0.95, 0.88, 0.76) * (0.92 + 0.16 * c.b), 1.0);
 		t.rgb *= mix(vec3(1.0), vec3(1.02, 0.985, 0.93), c.r);
 	}
-	vec3 lum = v_lum;
+	mediump vec3 lum = v_lum;
 	if (rideau) { // le voile garde ses plis, même en plein soleil
 		float f = max(lum.r, max(lum.g, lum.b));
 		lum *= min(1.0, (0.55 + 0.62 * (1.0 - exp(-max(f - 0.55, 0.0) * 0.9))) / max(f, 0.001));

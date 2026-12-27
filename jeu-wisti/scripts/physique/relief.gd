@@ -38,6 +38,7 @@ const HAUTS := [
 ]
 const CASE := 0.08
 const MURS := Rect2(-2.40, -1.98, 4.80, 4.53)
+const DEDANS := Rect2(-2.39, -1.97, 4.78, 4.51)  ## … un doigt plus petit : là, aucun mur
 
 ## Le parquet ciré glisse, le tapis accroche, et les coussins retiennent.
 const PARQUET := 0.24
@@ -53,15 +54,17 @@ static func obstacle(p: Vector3, r: float) -> Vector4:
 	var mieux := Vector4.ZERO
 	if Lieux.dehors.is_valid() or p.y < r - 0.12:  # sous le sol, c'est lui qui la remonte d'abord
 		return mieux
-	mieux = _garde(mieux, Vector4(1, 0, 0, MURS.position.x + r - p.x))
-	mieux = _garde(mieux, Vector4(-1, 0, 0, p.x + r - MURS.end.x))
-	mieux = _garde(mieux, Vector4(0, 0, 1, MURS.position.y + r - p.z))
-	mieux = _garde(mieux, Vector4(0, 0, -1, p.z + r - MURS.end.y))
+	var q := Vector2(p.x, p.z)
+	if not DEDANS.grow(-r).has_point(q):  # près d'un mur
+		mieux = _garde(mieux, Vector4(1, 0, 0, MURS.position.x + r - p.x))
+		mieux = _garde(mieux, Vector4(-1, 0, 0, p.x + r - MURS.end.x))
+		mieux = _garde(mieux, Vector4(0, 0, 1, MURS.position.y + r - p.z))
+		mieux = _garde(mieux, Vector4(0, 0, -1, p.z + r - MURS.end.y))
 	if p.y > 1.12 + r:
 		return mieux
-	var q := Vector2(p.x, p.z)
 	for b: Array in BOITES:
-		mieux = _garde(mieux, _boite(q, p.y, r, b[0], b[1]))
+		if p.y <= b[1] + r:
+			mieux = _garde(mieux, _boite(q, p.y, r, b[0], b[1]))
 	for t: Array in TUBES:
 		var d := q - (t[0] as Vector2)
 		var l := d.length()

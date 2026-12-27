@@ -1,23 +1,23 @@
 // Lumière lancée par rayons dans Blender (atelier/piece), tous rebonds compris, gardée en racine de (valeur / 4).
 // Les rebonds, un peu plus forts et plus bleus que nature : à la gouache, une ombre est une couleur, jamais du noir.
 const vec3 REBONDS = vec3(1.42, 1.56, 1.86);
-vec3 decode(vec3 c) { return c * c * 4.0 * REBONDS; }
+mediump vec3 decode(mediump vec3 c) { return c * c * 4.0 * REBONDS; }
 
 // Le soleil (ou la lune) du moment, réglé par lumieres.gd. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
 global uniform vec3 vers_soleil; // vers lui, longueur 1
 global uniform vec3 or_soleil; // sa couleur et sa force : (1, 0.74, 0.42) en fin d'après-midi
-vec3 soleil(float a) { return or_soleil * a * a * 2.9; }
+mediump vec3 soleil(mediump float a) { return or_soleil * a * a * 2.9; }
 
 // D'un moment de la journée au suivant, deux peintures de la lumière se fondent l'une dans l'autre. Le soleil, lui, change de fenêtre :
 // au milieu du passage il est éteint (lumieres.gd), et l'on change d'image à cet instant.
 global uniform float melange;
-vec4 entre_deux(vec4 a, vec4 b) { return vec4(mix(a.rgb, b.rgb, melange), melange < 0.5 ? a.a : b.a); }
+mediump vec4 entre_deux(mediump vec4 a, mediump vec4 b) { return vec4(mix(a.rgb, b.rgb, melange), melange < 0.5 ? a.a : b.a); }
 
 global uniform sampler2D feuillage : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D coup : filter_linear_mipmap_anisotropic, repeat_enable;
 
 // On remonte le rayon jusqu'à la vitre : la branche du dehors le coupe-t-elle ?
-float entre_les_feuilles(vec3 p, float t) {
+mediump float entre_les_feuilles(vec3 p, float t) {
 	// le matin il vient de la fenêtre de gauche, ensuite de la porte
 	vec3 q = vers_soleil.x < -0.7 ? (p + vers_soleil * ((-2.4 - p.x) / vers_soleil.x)).zyx : p + vers_soleil * ((-2.0 - p.z) / vers_soleil.z);
 	float vent = sin(t * 0.7 + q.x * 1.3) + 0.5 * sin(t * 1.9 + q.y * 3.0);
@@ -45,6 +45,20 @@ float soleil_ici(vec3 p, float t) {
 	return min(a * a * 2.155, 1.1);
 }
 
+// Où lire, sur une image du tour complet, ce qu'il y a dans la direction d (longueur 1) : le tour, et la hauteur.
+// Les angles sont calculés au plus court ; l'erreur ne dépasse pas un centième de point de l'image.
+vec2 sur_le_tour(vec3 d) {
+	vec2 a = abs(d.xz);
+	float k = min(a.x, a.y) / max(max(a.x, a.y), 1e-9);
+	float s = k * k;
+	float t = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * k + k;
+	if (a.x > a.y) t = 0.5 * PI - t;
+	if (d.z > 0.0) t = PI - t;
+	float y = min(abs(d.y), 1.0);
+	float h = sqrt(1.0 - y) * (1.5707288 + y * (-0.2121144 + y * (0.0742610 - 0.0187293 * y)));
+	return vec2((d.x < 0.0 ? -t : t) / TAU, (d.y < 0.0 ? PI - h : h) / PI);
+}
+
 // Le corps de Wisti bouche la lumière autour de lui : quelques boules suffisent (xyz monde, w = rayon).
 uniform vec4 boules[5];
 // Une grande boule qui le contient tout entier : loin d'elle, rien de ce qui suit ne se calcule (l'image reste la même).
@@ -58,15 +72,15 @@ bool peut_le_toucher(vec3 p, vec3 vers, float large, float plus) {
 	float d = sa_boule.w * 1.1 + (k + sa_boule.w) * large + plus;
 	return dot(e, e) < d * d;
 }
-float ombre_douce(vec3 p) {
-	float loin = loin_de_lui(p);
+mediump float ombre_douce(vec3 p) {
+	mediump float loin = loin_de_lui(p);
 	if (loin > 1.3) return 1.0;
-	float o = 1.0;
+	mediump float o = 1.0;
 	for (int i = 0; i < 5; i++) {
-		vec3 d = boules[i].xyz - p;
-		float l = length(d) + 0.0001;
-		float r = boules[i].w;
-		o *= 1.0 - clamp(d.y / l, 0.0, 1.0) * clamp(r * r / (l * l), 0.0, 1.0) * 0.85;
+		mediump vec3 d = boules[i].xyz - p;
+		mediump float l = inversesqrt(max(dot(d, d), 1e-4));
+		mediump float r = boules[i].w * l;
+		o *= 1.0 - clamp(d.y * l, 0.0, 1.0) * min(r * r, 1.0) * 0.85;
 	}
 	return mix(o * o * mix(o, 1.0, 0.4), 1.0, smoothstep(0.9, 1.3, loin));
 }
@@ -75,57 +89,57 @@ float ombre_douce(vec3 p) {
 global uniform vec4 source;
 // La fenêtre est grande : vue du sol, son corps et ses pattes en cachent un morceau. On lance un cône vers elle.
 // (pattes : le pied puis le haut des quatre pattes)
-float ombre_fenetre(vec3 p, vec3 pattes[13]) {
+mediump float ombre_fenetre(vec3 p, vec3 pattes[13]) {
 	vec3 vers = source.xyz - p;
 	float loin = length(vers);
 	vers /= loin;
-	float large = source.w / loin;
+	mediump float large = source.w / loin;
 	if (!peut_le_toucher(p, vers, large, 0.024)) return 1.0;
-	float o = 1.0;
+	mediump float o = 1.0;
 	for (int i = 0; i < 5; i++) {
-		vec3 v = boules[i].xyz - p;
-		float k = max(dot(v, vers), 0.0);
-		float r = boules[i].w;
-		float flou = k * large + 0.004;
+		mediump vec3 v = boules[i].xyz - p;
+		mediump float k = max(dot(v, vers), 0.0);
+		mediump float r = boules[i].w;
+		mediump float flou = k * large + 0.004;
 		o *= 1.0 - 0.80 * smoothstep(r + flou, max(r - flou, 0.0), length(v - vers * k)) * min(r * r / (flou * flou), 1.0);
 	}
 	for (int i = 0; i < 4; i++) {
-		vec3 a = pattes[i] - p;
-		vec3 j = pattes[i + 4] - pattes[i];
-		float br = dot(j, vers);
-		float t = clamp((dot(a, vers) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-5), 0.0, 1.0);
-		vec3 v = a + j * t;
-		float k = max(dot(v, vers), 0.0);
-		float flou = k * large + 0.006;
+		mediump vec3 a = pattes[i] - p;
+		mediump vec3 j = pattes[i + 4] - pattes[i];
+		mediump float br = dot(j, vers);
+		mediump float t = clamp((dot(a, vers) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-4), 0.0, 1.0);
+		mediump vec3 v = a + j * t;
+		mediump float k = max(dot(v, vers), 0.0);
+		mediump float flou = k * large + 0.006;
 		o *= 1.0 - 0.70 * smoothstep(0.018 + flou, 0.0, length(v - vers * k)) * min(0.024 / flou, 1.0);
 	}
 	return o;
 }
 
 // De p au bout de corde a-b le plus proche.
-float jusqu_a(vec3 p, vec3 a, vec3 b) {
-	vec3 v = a - p;
-	vec3 j = b - a;
-	return length(v + j * clamp(-dot(v, j) / max(dot(j, j), 1e-5), 0.0, 1.0));
+mediump float jusqu_a(vec3 p, vec3 a, vec3 b) {
+	mediump vec3 v = a - p;
+	mediump vec3 j = b - a;
+	return length(v + j * clamp(-dot(v, j) / max(dot(j, j), 1e-4), 0.0, 1.0));
 }
 
 // Là où il touche le sol, la lumière n'entre plus : le noir part du bord de la patte, et s'adoucit en deux centimètres.
-float contact(vec3 p, vec3 pattes[13]) {
+mediump float contact(vec3 p, vec3 pattes[13]) {
 	if (loin_de_lui(p) > 0.16) return 1.0;
-	float o = 1.0;
+	mediump float o = 1.0;
 	for (int i = 0; i < 4; i++) {
 		vec3 pli = i < 2 ? pattes[i + 11] : pattes[i + 4]; // devant, la patte plie au poignet
-		float l = jusqu_a(p, pattes[i], pli);
+		mediump float l = jusqu_a(p, pattes[i], pli);
 		if (i < 2) l = min(l, jusqu_a(p, pli, pattes[i + 4]));
 		o *= 1.0 - 0.90 * exp(-max(l - 0.0290, 0.0) / 0.0210);
 	}
-	float queue = min(jusqu_a(p, pattes[8], pattes[9]), jusqu_a(p, pattes[9], pattes[10]));
+	mediump float queue = min(jusqu_a(p, pattes[8], pattes[9]), jusqu_a(p, pattes[9], pattes[10]));
 	o *= 1.0 - 0.80 * exp(-max(queue - 0.0270, 0.0) / 0.0170);
 	for (int i = 0; i < 3; i++) o *= 1.0 - 0.75 * exp(-max(length(boules[i].xyz - p) - boules[i].w * 1.12, 0.0) / 0.0230);
 	return o;
 }
 
 // L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
-vec3 ombre_peinte(float o) { return mix(vec3(0.30, 0.24, 0.40), vec3(1.0), o); }
+mediump vec3 ombre_peinte(mediump float o) { return mix(vec3(0.30, 0.24, 0.40), vec3(1.0), o); }
 // Au contact, c'est presque noir.
-vec3 creux(float c) { return mix(vec3(0.13, 0.09, 0.13), vec3(1.0), c); }
+mediump vec3 creux(mediump float c) { return mix(vec3(0.13, 0.09, 0.13), vec3(1.0), c); }

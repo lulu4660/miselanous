@@ -3,6 +3,10 @@ extends RefCounted
 ## Les matières de Wisti : sa peau peinte, ses mèches, ses yeux, ses moustaches,
 ## et ce qu'ils reflètent autour de lui.
 
+## Ce qui a des trous (mèches, feuilles, herbe) se dessine après le reste : la carte graphique
+## écarte alors d'elle-même tout ce qui est caché, sans rien calculer.
+const DERNIER := 20
+
 
 static func habille(c: Chat) -> void:
 	for nom: String in ["pelage", "poils"]:
@@ -10,6 +14,8 @@ static func habille(c: Chat) -> void:
 		m.shader = load("res://shaders/%s.gdshader" % nom)
 		_photo(m, "peau_photo", _prive("visage.png"))
 		c._robe.append(m)
+	c._robe[0].render_priority = -DERNIER  # il cache ce qui est derrière lui
+	c._robe[1].render_priority = DERNIER
 	c._robe[0].set_shader_parameter("coups", load("res://textures/coups_poil.png"))
 	var iris: Texture2D = _prive("iris.png")
 	for mi: MeshInstance3D in c.squelette.find_children("*", "MeshInstance3D", true, false):
@@ -33,6 +39,7 @@ static func habille(c: Chat) -> void:
 		else:
 			var w := ShaderMaterial.new()
 			w.shader = load("res://shaders/moustaches.gdshader")
+			w.render_priority = DERNIER
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

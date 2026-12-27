@@ -47,7 +47,7 @@ mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
 # seules sur la machine, pour que les temps veuillent dire quelque chose
 mesures() {
-	echo "calculs calculs '' 60" | ENSEMBLE=1 lance
+	echo "calculs calculs tout 60" | ENSEMBLE=1 lance
 	command -v xvfb-run > /dev/null || { echo "note   pas d'écran virtuel : triangles et mémoire non mesurés"; return; }
 	for q in ${PARTIES:-avec porte balade}; do
 		XDG_DATA_HOME="$D/partie_budget" timeout 120 xvfb-run -a -s "-screen 0 800x1400x24" godot --path . --rendering-method mobile --fixed-fps 60 --audio-driver Dummy --resolution 216x482 res://essais/budget.tscn -- "$q" > "$D/budget_$q.txt" 2>&1 < /dev/null
