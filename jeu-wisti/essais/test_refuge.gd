@@ -69,7 +69,10 @@ func _adopte() -> void:
 	_verifie("ceux-là sont déjà réservés", l.is_empty())
 	await _balaie(1.0)
 	_verifie("rien avant le premier", r.ici == 0)
-	await _balaie(-1.0)
+	for t in _touches():  # sa seule flèche : à droite
+		await _clique(t.get_global_rect().get_center())
+	await _attend(2.2)
+	_verifie("la flèche mène au suivant", r.ici == 1)
 	await _balaie(-1.0)
 	_verifie("on arrive au troisième en glissant", r.ici == 2)
 	_verifie("les autres ne travaillent pas", r._eux[0][0].process_mode == PROCESS_MODE_DISABLED)
@@ -117,11 +120,16 @@ func _debut() -> void:
 	while salon.ui._mots.ouvert():
 		salon.ui._mots.passe()
 		await _attend(0.5)
+	_verifie("c'est gardé aussitôt", Partie.new().charge())
 	await _attend(20.0)  # et leur vie commence
 	_verifie("tout continue", salon.duo.chats.all(func(c: Chat) -> bool: return c.taille < 0.9))
 	salon.sauve()
 	var relue := Partie.new()
 	_verifie("la partie se garde", relue.charge() and relue.grandi == 0)
+	_verifie("aujourd'hui, c'est fait", not relue.nouveau_jour() and relue.grandi == 0)
+	var hier := int(Time.get_unix_time_from_system()) - 86400
+	relue.dernier_jour = Time.get_date_string_from_unix_time(hier)
+	_verifie("demain, ils auront grandi", relue.nouveau_jour() and relue.grandi == 1)
 
 
 ## On ferme le jeu au refuge : la prochaine fois, on y revient.

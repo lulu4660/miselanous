@@ -249,6 +249,8 @@ func _bonjour(connu: bool) -> void:
 	if not partie.sait.has("maison"):
 		maison.bienvenue(connu)
 		ui.message(Conseils.bienvenue(connu, eux))
+		if not connu:
+			partie.nouveau_jour()  # le premier : demain, ils auront un jour de plus
 	elif partie.nouveau_jour():
 		maison.nouveau_jour(eux)
 		duo.prend_un_jour()
@@ -259,6 +261,7 @@ func _bonjour(connu: bool) -> void:
 	vie.raconte()
 	if connu and partie.grandi < 0 and duo.deux() and not partie.sait.has("refuge"):
 		Refuge.propose(self)
+	sauve()
 
 
 # ---------------------------------------------------------------- les affaires
