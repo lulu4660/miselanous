@@ -405,6 +405,8 @@ func _encadre(va := true) -> void:
 func sort(quoi: String) -> void:
 	if essai:
 		_efface_l_essai()
+	if Foyer.fiche(quoi).is_empty():
+		return
 	if not Foyer.pour_toujours(quoi) and salle.plan.objets.size() >= Foyer.PLEIN:
 		salon.ui.message(
 			"Cette pièce est pleine !\nRange quelque chose, ou construis-en une autre."

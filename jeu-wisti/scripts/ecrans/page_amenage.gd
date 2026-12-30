@@ -21,7 +21,7 @@ const ORDRE := [
 	["cuisine", "Cuisine"],
 	["bain", "Salle de bain"],
 ]
-const REVETUS := ["papiers", "sols"]
+const REVETUS := ["papiers", "sols", "rideaux"]
 ## Les couleurs qu'on peut donner à n'importe quoi, une par une.
 const NUANCIER := [
 	"#FBF6EA",
@@ -145,8 +145,8 @@ func _remplit() -> void:
 		_les_rayons()
 	Ui.bourse(_contenu, partie.pieces)
 	var c := "Confort %d" % partie.foyer.confort_total()
-	Ui.image(_contenu, "coeur", Ui.r(180, 176.5, 14, 14))
-	Ui.texte(_contenu, c, Ui.r(196, 175.5, 58, 16), 42, Ui.GRIS, Ui.ROND, 0)
+	Ui.image(_contenu, "coeur", Ui.r(170, 176.5, 14, 14))
+	Ui.texte(_contenu, c, Ui.r(186, 175.5, 68, 16), 42, Ui.GRIS, Ui.ROND, 0)
 
 
 # ---------------------------------------------------------------- les rayons

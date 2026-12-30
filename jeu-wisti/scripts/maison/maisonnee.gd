@@ -71,7 +71,11 @@ func _les_chats(oui: bool) -> void:
 	l.append_array(salon.duo.chats)
 	l.append_array([salon.carton, salon.gobelet, salon.farces, salon.betises, salon.objets])
 	for n: Node in l:
-		n.set("visible", oui)
+		if oui:
+			n.set("visible", n.get_meta("visible", true))
+		else:
+			n.set_meta("visible", n.get("visible"))
+			n.set("visible", false)
 		n.process_mode = PROCESS_MODE_INHERIT if oui else PROCESS_MODE_DISABLED
 	if oui:
 		_reviennent()

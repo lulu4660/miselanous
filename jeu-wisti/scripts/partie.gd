@@ -118,6 +118,8 @@ func charge() -> bool:
 	sait_guider = _valeur(f, "moments", "sait_guider", false)
 	# avant la 0.22, on ne notait pas encore les gestes : qui a déjà joué les connaît
 	sait = _valeur(f, "moments", "sait", _tout_su())
+	if _version_lue < 2:  # la maison, il ne la connaît pas encore
+		sait.erase("amenager")
 	nettete = _valeur(f, "reglages", "nettete", nettete)
 	nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
 	ronde = _valeur(f, "reglages", "ronde", ronde)

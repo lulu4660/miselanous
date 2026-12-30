@@ -2,12 +2,11 @@ class_name Reserve
 extends Node
 ## Les plus gros fichiers de la maison, lus dès le départ par d'autres cœurs du téléphone, pendant
 ## que le jeu se met en place (project.godot, autoload). load() attend alors juste la fin.
-## Trois seulement : chacun de plus coûte de la mémoire à la carte graphique (150 Mo pour vingt).
+## Deux seulement : chacun de plus coûte de la mémoire à la carte graphique (150 Mo pour vingt).
 
 const FICHIERS: Array[String] = [
 	"res://modeles/wisti.glb",
 	"res://prive/visage.png",
-	"res://decor/meubles.glb",
 ]
 
 static var _demandes: Array[String] = []

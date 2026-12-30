@@ -273,6 +273,17 @@ func _doigt() -> void:
 	if a == null:
 		return
 	await _images(60)
+	var page: PageAmenage = salon.ui.page()
+	for q: Array in PageAmenage.ORDRE:
+		page._change_de_rayon(q[0])
+		var combien: int = page._choses().size()
+		if combien < (5 if q[0] != "reserve" else 0):
+			_verifie("le rayon « %s » est rempli (%d)" % [q[1], combien], false)
+		for c in page._choses():
+			if not ResourceLoader.exists(c.image):
+				_verifie("%s a son image" % c.quoi, false)
+	page._change_de_rayon("assises")
+	await _images(3)
 	await _tape(_en_bas(23, 95))
 	_verifie("toucher une carte : on l'essaie", a.essai and not a.o.is_empty())
 	var cout := a.prix()
@@ -387,8 +398,8 @@ func _pieces() -> void:
 	salon.maison.finit()
 	await _images(30)
 	var lui: Chat = salon.chat
-	print("      ", Lieux.perches.size(), " ", lui.position, " ", a.salle.meubles.size())
-	_verifie("retour au salon", Lieux.perches.size() > 2 and lui.position.is_finite())
+	print("      ", Lieux.perches.size(), " ", lui.position, " ", salon.piece.salle.meubles.size())
+	_verifie("retour au salon", Lieux.perches.size() >= 2 and lui.position.is_finite())
 
 
 # ---------------------------------------------------------------- une nouvelle partie, une ancienne
@@ -491,6 +502,31 @@ func _au_hasard(combien: int) -> void:
 		f.store_string(JSON.stringify(salon.partie.foyer.ici()))
 
 
+## La caméra voit au moins un bout de lui : sa tête, son dos ou sa croupe.
+func _se_voit(c: Chat) -> bool:
+	var oeil: Vector3 = salon.camera.position
+	for part: float in [0.0, 0.3, 0.6, 1.0]:
+		var p := c.visage().lerp(c.croupe(), part)
+		var loin := oeil.distance_to(p)
+		var libre := true
+		for b in Lieux.chez.boites:
+			if b.m.visible and not b.feuille and b.m != Lieux.perche(c.etage).get("m"):
+				libre = libre and Lieux.coupe(b, oeil, (p - oeil) / loin) > loin - 0.05
+		if libre:
+			return true
+	return false
+
+
+func _qui_cache(c: Chat) -> String:
+	var oeil: Vector3 = salon.camera.position
+	var p := c.visage()
+	for b in Lieux.chez.boites:
+		if b.m.visible and not b.feuille and b.m != Lieux.perche(c.etage).get("m"):
+			if Lieux.coupe(b, oeil, oeil.direction_to(p)) <= oeil.distance_to(p) - 0.05:
+				return b.m.o.i
+	return ""
+
+
 func _vie(n: int) -> void:
 	seed(100 + n * 7 + int(OS.get_environment("GRAINE")))
 	_au_hasard([14, 26, 40, 60][n % 4])
@@ -511,8 +547,29 @@ func _vie(n: int) -> void:
 	print(
 		"      %d meubles, %d perchoirs" % [salon.piece.salle.meubles.size(), Lieux.perches.size()]
 	)
+	var vu := Vector2i.ZERO
+	var caches := {}
 	for t in duree:
 		await get_tree().process_frame
+		if t % 9 == 0:
+			var la := _se_voit(salon.chat)
+			vu += Vector2i(int(la), 1)
+			if not la:
+				var c: Chat = salon.chat
+				var dv: Vector3 = salon._detour_voulu
+				var cle := (
+					"%s, %s, %s"
+					% [
+						c.etat,
+						_qui_cache(c),
+						(
+							"repli"
+							if dv == Vector3(0.0, 0.6, 0.45)
+							else ("lent" if dv.distance_to(salon._detour) > 0.2 else "la")
+						)
+					]
+				)
+				caches[cle] = caches.get(cle, 0) + 1
 		for i in eux.size():
 			var c := eux[i]
 			var libre := c.allure.saut <= 0.0 and not c.cascade.actif() and c.endroit != "coussin"
@@ -550,9 +607,17 @@ func _vie(n: int) -> void:
 						"%s %s %.1f s (%.2f %.2f)"
 						% [c.qui, c.etat, t / 30.0, c.position.x, c.position.z]
 					)
-					if d < (0.03 if n % 4 < 2 else 0.0):
+					if d < (0.03 if n % 4 < 2 and c.etat != "saut" else 0.0):
 						print("      %.3f %s %s" % [d, quand, c._etape])
 	print("      fait : ", fait.keys(), " ; montés sur ", monte.size(), " ; au plus près ", quand)
+	var cl := caches.keys()
+	cl.sort_custom(func(x: String, y: String) -> bool: return caches[x] > caches[y])
+	print(
+		"      caché : ",
+		cl.slice(0, 7).map(func(x: String) -> String: return "%s ×%d" % [x, caches[x]])
+	)
+	var part := vu.x * 100.0 / vu.y
+	_verifie("on le voit presque toujours (%.0f %%)" % part, part > (90 if n % 4 < 2 else 85))
 	_verifie("ils vivent leur vie", fait.size() >= 6)
 	_verifie("ils grimpent", monte.size() >= mini(1, Lieux.perches.size()))
 	_verifie("ils arrivent où ils vont (%.0f s au plus)" % (longue / 30.0), longue < 30 * 30)

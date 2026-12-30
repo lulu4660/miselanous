@@ -6,6 +6,9 @@ var o: Dictionary  ## {i, c, x, y, z, a} : lequel, ses couleurs, où, tourné de
 var ce: Dictionary  ## sa fiche au catalogue
 var m := ShaderMaterial.new()
 var murs := 0  ## s'il est grand, ceux auxquels il tourne le dos : un bit par mur
+var efface := 0  ## il bouchait la vue : encore tant d'images avant qu'il revienne
+var place := {}  ## la boîte où il tient (voir Lieux.coupe)
+var porteur: Meuble = null  ## le meuble sur lequel il est posé
 
 
 func _init(objet: Dictionary) -> void:

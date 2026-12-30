@@ -73,8 +73,9 @@ var _ancre := Vector2.ZERO  ## là où il s'est arrêté
 var _immobile := 0.0  ## et depuis combien de temps
 var _sur_lui := false  ## il s'est posé sur Wisti
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
-var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
-var _detour_voulu := 0.0
+## La caméra contourne ce qui cache Wisti : de combien elle tourne, monte et s'approche.
+var _detour := Vector3.ZERO
+var _detour_voulu := Vector3.ZERO
 var _t_detour := 0
 var _vit_vise := Vector3.ZERO
 var _vit_large := Vector3.ZERO
@@ -230,7 +231,7 @@ func _bonjour(connu: bool) -> void:
 	var eux := "Wisti et Bibou" if duo.deux() else "Wisti"
 	if duo.deux() and connu and not partie.sait.has("bibou"):  # il vient d'arriver
 		ui.message("Voici Bibou ! Il vient vivre avec Wisti.\nTouche-le pour t'occuper de lui.")
-	elif not partie.sait.has("maison"):
+	if not partie.sait.has("maison"):
 		maison.bienvenue(connu)
 		ui.message(Conseils.bienvenue(connu, eux))
 	elif partie.nouveau_jour():
@@ -751,8 +752,8 @@ func _filme_le_porter(k: float, delta: float) -> void:
 	_tangage_voulu = lerpf(_tangage_voulu, 0.17, k)
 	_recul = lerpf(_recul, lerpf(2.95, 1.85, pres), k)
 	_large = _glisse(Vector3(_large, 0, 0), Vector3.ZERO, 0.8, delta, true).x
-	_detour = lerpf(_detour, 0.0, k)
-	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * (_recul + _large), _vise)
+	_detour = _detour.lerp(Vector3.ZERO, k)
+	camera.look_at_from_position(_vise + _dir() * (_recul + _large), _vise)
 	piece.salle.regarde_de(camera.position, duo.chats)
 
 
@@ -823,13 +824,20 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_vit_large = Vector3.ZERO
 	_montre(k)
 	var recul := _recul + _large
+	var lui := tete.lerp(croupe, 0.3)
 	_t_detour -= 1
 	if _t_detour <= 0 or k >= 1.0:  # chercher coûte cher : pas à chaque image
 		_t_detour = 5
-		_detour_voulu = _contourne(recul)
-	_detour = lerpf(_detour, _detour_voulu, k * 0.8)
-	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
-	piece.salle.regarde_de(camera.position, duo.chats)
+		_detour_voulu = Lieux.chez.point_de_vue(
+			_vise,
+			Vector3(_lacet, _tangage, recul),
+			lui,
+			Lieux.perche(chat.etage).get("m"),
+			_detour_voulu
+		)
+	_detour = _detour.lerp(_detour_voulu, k * 0.8)
+	camera.look_at_from_position(_vise + _dir() * recul * (1.0 - _detour.z), _vise)
+	piece.salle.regarde_de(camera.position, duo.chats, false, lui)
 
 
 ## La pièce qu'on voit dans son poil et dans ses yeux.
@@ -863,8 +871,8 @@ func _glisse(de: Vector3, vers: Vector3, temps: float, delta: float, large := fa
 func _pour_tout_voir(a: Vector3, b: Vector3) -> float:
 	var taille := ui.cadre.size
 	var demi := tan(deg_to_rad(camera.fov) * 0.5) * minf(taille.x / taille.y, 1.0) * 0.90
-	var vers := _dir(_lacet + _detour)
-	var cote := Vector3(cos(_lacet + _detour), 0, -sin(_lacet + _detour))
+	var vers := _dir()
+	var cote := Vector3(cos(_lacet + _detour.x), 0, -sin(_lacet + _detour.x))
 	var d := 0.0
 	for p: Vector3 in [a, b]:
 		var e := p - _vise
@@ -872,8 +880,8 @@ func _pour_tout_voir(a: Vector3, b: Vector3) -> float:
 	return d
 
 
-func _dir(lacet: float) -> Vector3:
-	return Vector3(sin(lacet) * cos(_tangage), sin(_tangage), cos(lacet) * cos(_tangage))
+func _dir() -> Vector3:
+	return Habitat.vers(_lacet + _detour.x, _tangage + _detour.y)
 
 
 ## Quand il s'installe, la vue glisse vers le bon angle, sauf si tu viens de la tourner.
@@ -896,17 +904,6 @@ func _montre(k: float) -> void:
 ## Vers cet angle, par le plus court.
 func _tour(vers: float, force: float) -> float:
 	return _lacet_voulu + angle_difference(_lacet_voulu, vers) * force
-
-
-## De combien tourner autour de lui pour qu'aucun meuble ni mur ne le cache.
-func _contourne(recul: float) -> float:
-	var sur: Meuble = Lieux.perche(chat.etage).get("m")
-	for i in 14:
-		for signe: float in [1.0, -1.0]:
-			var d := signe * i * 0.16 * (1.0 if _detour >= 0.0 else -1.0)
-			if Lieux.chez.degage(_vise + _dir(_lacet + d) * recul, _vise, sur):
-				return d
-	return 0.0
 
 
 ## Tout le monde dort et tu ne touches à rien : le téléphone peut souffler.

@@ -5,7 +5,7 @@ extends Control
 
 ## Dans l'ordre : ce qu'on dit, le dessin, et la main (ou l'anneau) qui montre.
 const PAS := {
-	amenager = ["La maison est à vous ! Touche « Aménager » pour la meubler.", "amenager"],
+	amenager = ["Touche « Aménager » pour meubler la pièce.", "amenager"],
 	voir = ["Touche le rond doré : tu vas le voir de tout près.", "main"],
 	caresse = ["Fais glisser ton doigt sur lui, tout doucement.", "main"],
 	appelle = ["Touche le tapis : il vient où tu l'appelles.", "main"],

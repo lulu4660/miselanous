@@ -13,6 +13,8 @@ const TETE := 0.36  ## la place qu'il lui faut au-dessus de ses pattes
 const DEVANT := 0.66  ## d'où il s'élance, avant de retomber là-haut
 const TOUR := 16
 
+static var _detours: Array[Vector4] = []
+
 var salle: Salle
 var coin := Vector2.ZERO
 var cases := Vector2i.ONE
@@ -164,17 +166,71 @@ func lit(carte: PackedFloat32Array, p: Vector2) -> float:
 	return haut + (bas - haut) * v - dehors
 
 
-## D'ici, voit-on ce point-là ? sauf : le meuble où il est.
-func degage(oeil: Vector3, vers: Vector3, sauf: Meuble = null) -> bool:
-	var d := vers - oeil
-	var loin := d.length()
-	d /= loin
+static func vers(lacet: float, tangage: float) -> Vector3:
+	return Vector3(sin(lacet) * cos(tangage), sin(tangage), cos(lacet) * cos(tangage))
+
+
+## D'où le filmer pour qu'aucun meuble ne le cache : de combien tourner, monter et s'approcher, le
+## moins possible. but : ce que vise la caméra ; d_ou : l'angle, la hauteur, le recul voulus ; lui :
+## où il est ; sauf : le meuble où il est monté.
+func point_de_vue(but: Vector3, d_ou: Vector3, lui: Vector3, sauf: Meuble, ici: Vector3) -> Vector3:
+	var genent: Array[Dictionary] = []
 	for b in boites:
-		if b.t < 0.28 or b.m == sauf or b.feuille and b.t < 0.5 or not b.m.visible:
+		if b.t < 0.28 or b.m == sauf or b.feuille and b.t < 0.5:
 			continue
-		if Lieux.coupe(b, oeil, d) < loin - 0.16:
+		if not b.m.visible and b.m.efface == 0:  # un mur effacé l'a emporté
+			continue
+		if but.distance_to(b.c) - b.d.length() < d_ou.z + 0.2:
+			genent.append(b)
+	if genent.is_empty():
+		return Vector3.ZERO
+	if _detours.is_empty():
+		_note_les_detours()
+	var cote := 1.0 if ici.x >= 0.0 else -1.0
+	var garde := _se_voit([but, lui], d_ou, ici, genent)
+	for v in _detours:
+		if garde and v.w > _cout(ici) - 0.15:  # guère mieux : la vue ne bouge pas pour si peu
+			return ici
+		var ou := Vector3(v.x * cote, v.y, v.z)
+		if _se_voit([but, lui], d_ou, ou, genent):
+			return ou
+	# cerné : on se penche au-dessus de lui ; sous une table, on se baisse et on s'approche
+	var dessus := genent.any(
+		func(b: Dictionary) -> bool: return Lieux.coupe(b, lui, Vector3.UP) < salle.haut
+	)
+	return Vector3(0.0, 0.0, 0.6) if dessus else Vector3(0.0, 0.6, 0.45)
+
+
+func _se_voit(p: Array[Vector3], d_ou: Vector3, detour: Vector3, genent: Array[Dictionary]) -> bool:
+	var tangage := d_ou.y + detour.y
+	var oeil := p[0] + vers(d_ou.x + detour.x, tangage) * d_ou.z * (1.0 - detour.z)
+	if detour.y > 0.0 and (tangage > 1.2 or oeil.y > salle.haut - 0.15):
+		return false
+	var d := p[1] - oeil
+	var loin := d.length()
+	for b in genent:
+		if Lieux.coupe(b, oeil, d / loin) < loin - 0.10:
 			return false
 	return true
+
+
+static func _cout(d: Vector3) -> float:
+	return absf(d.x) + 1.1 * d.y + 2.2 * d.z
+
+
+## Tous les détours possibles, du plus petit au plus grand.
+static func _note_les_detours() -> void:
+	for i in 14:
+		for signe: float in [1.0, -1.0] if i > 0 else [1.0]:
+			_detours.append(Vector4(signe * i * 0.16, 0.0, 0.0, 0.0))
+	for haut: float in [0.0, 0.3, 0.6, 0.9]:
+		for pres: float in [0.0, 0.3, 0.5]:
+			for i in 7 if haut + pres > 0.0 else 0:
+				for signe: float in [1.0, -1.0] if i > 0 else [1.0]:
+					_detours.append(Vector4(signe * i * 0.42, haut, pres, 0.0))
+	for i in _detours.size():
+		_detours[i].w = _cout(Vector3(_detours[i].x, _detours[i].y, _detours[i].z))
+	_detours.sort_custom(func(x: Vector4, y: Vector4) -> bool: return x.w < y.w)
 
 
 ## Là où il y a le plus de place, sans trop s'éloigner du milieu.
@@ -288,7 +344,7 @@ func _surfaces(m: Meuble) -> Array[Dictionary]:
 func _dessus(m: Meuble, y: float, rect: Rect2) -> Array[Dictionary]:
 	var a: float = m.o.get("a", 0.0)
 	var p := {ici = Vector2(m.o.x, m.o.z), cs = cos(a), sn = sin(a)}
-	var poses := _poses(m, m.o.get("y", 0.0) + y, p, rect)
+	var poses := _poses(m, m.o.get("y", 0.0) + y, p, rect, true)
 	var profond := rect.get_center().y
 	var libres: Array[Vector2] = []
 	var de := rect.position.x
@@ -322,11 +378,14 @@ func _dessus(m: Meuble, y: float, rect: Rect2) -> Array[Dictionary]:
 	return l
 
 
-## Ce qui est posé là, et ce qui est juste au-dessus. p : le repère du meuble.
-func _poses(m: Meuble, haut: float, p: Dictionary, r: Rect2) -> Array[Dictionary]:
+## Ce qui est posé là, et ce qui est juste au-dessus : le meuble lui-même aussi (etage), si c'est
+## une tablette sous un plateau. p : le repère du meuble.
+func _poses(m: Meuble, haut: float, p: Dictionary, r: Rect2, etage: bool) -> Array[Dictionary]:
 	var poses: Array[Dictionary] = []
 	for b in boites:
-		if b.m != m and not b.vide and b.t > haut + 0.02 and b.b < haut + TETE:
+		if b.m == m and not (etage and b.b > haut + 0.05):
+			continue
+		if not b.vide and b.t > haut + 0.02 and b.b < haut + TETE:
 			if loin_de(b, vers2(p, r.get_center())) < r.size.length() * 0.5:
 				poses.append(b)
 	for n in salle.meubles:  # les petites choses sans volume : un vase, une lampe
@@ -358,7 +417,8 @@ func _perche(m: Meuble, s: Dictionary) -> Dictionary:
 		grille = s.de.get("h", []),
 		gn = s.de.get("n", []),
 	}
-	var poses := _poses(m, haut, p, r)
+	var etage: bool = s.de.is_empty() or s.genre != "nid" and m.ce.rayon == "chats"
+	var poses := _poses(m, haut, p, r, etage)
 	var bon: Rect2 = s.get("bon", r)
 	var marge := Vector2(minf(bon.size.x * 0.5, 0.15), minf(r.size.y * 0.5, 0.12))
 	var dedans := Rect2(bon.position + marge, bon.size - marge * 2.0)

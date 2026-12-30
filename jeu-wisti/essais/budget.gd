@@ -8,8 +8,9 @@ const MOMENTS := ["maison", "avec", "visage", "porte", "menu", "balade"]
 const IMAGES := 2
 ## À ne pas dépasser : triangles vus, appels de dessin, triangles d'ombre. Une nouveauté qui dépasse
 ## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.28 est à 10 ou 20 % en dessous ;
-## dans la pièce, il y a maintenant deux chats (un seul : 187 000 triangles, 46 000 d'ombre).
-const LIMITES := {"": [350000, 42, 104000], "balade": [380000, 70, 56000]}
+## dans la pièce, il y a deux chats (un seul : 187 000 triangles, 46 000 d'ombre), et depuis la 0.29
+## les meubles, qu'on déplace, font aussi leur ombre en direct (avant : peinte, 104 000 au plus).
+const LIMITES := {"": [350000, 48, 175000], "balade": [380000, 70, 56000]}
 const REDESSINE := 12  ## sur 60 images où rien ne presse, combien fabriquent de quoi redessiner
 const PASSES := {
 	"vu": RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
@@ -28,6 +29,8 @@ func _ready() -> void:
 	Heure.choix = OS.get_environment("HEURE")  # sans rien : la fin d'après-midi
 	var t := Time.get_ticks_usec()
 	Foyer.depart = Foyer.salon_d_avant()
+	if OS.has_environment("PLAN"):  # une autre pièce : un fichier .json
+		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PLAN")))
 	var scene: PackedScene = load("res://salon.tscn")
 	var lu := Time.get_ticks_usec()
 	salon = scene.instantiate()

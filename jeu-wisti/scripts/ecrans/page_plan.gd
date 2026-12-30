@@ -70,9 +70,9 @@ func _remplit() -> void:
 	else:
 		_chez_nous(m.foyer.pieces[i], i)
 	Ui.bourse(_contenu, partie.pieces)
-	Ui.image(_contenu, "coeur", Ui.r(180, 176.5, 14, 14))
+	Ui.image(_contenu, "coeur", Ui.r(170, 176.5, 14, 14))
 	var mots := "Confort %d" % m.foyer.confort_total()
-	Ui.texte(_contenu, mots, Ui.r(196, 175.5, 58, 16), 42, Ui.GRIS, Ui.ROND, 0)
+	Ui.texte(_contenu, mots, Ui.r(186, 175.5, 68, 16), 42, Ui.GRIS, Ui.ROND, 0)
 
 
 func _a_construire(ce: Dictionary) -> void:

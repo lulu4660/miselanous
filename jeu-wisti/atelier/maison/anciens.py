@@ -3,7 +3,7 @@ peintures dans une seule image (maison/images/salon.webp). Chacun garde sa forme
 import json,struct,os,math,sys; import numpy as np,cv2
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
 W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W); from formes import _creux; import fait
-DECOR=W+"../../decor/"; OUT=fait.OUT; MOD=fait.MOD
+DECOR=W+"anciens/"; OUT=fait.OUT; MOD=fait.MOD
 # nom, prix, rayon, pose, de quelles mailles, dans quelle boîte (x0,y0,z0,x1,y1,z1), sauf où, places, dessus, lampe
 P=[
  dict(id="ancien_fauteuil",nom="Le fauteuil de la maison",rayon="assises",prix=240,boite=(1.0,0,-.70,2.3,1.2,.48),sauf=[(1.80,0,-1.2,2.4,1.6,-.64)],droit=True),

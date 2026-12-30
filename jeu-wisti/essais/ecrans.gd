@@ -18,8 +18,10 @@ func _ready() -> void:
 	# entre deux images, tout se dessine sauf la pièce, bien trop lente ici
 	s.ui.vue.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	s.regle_qualite(int(OS.get_environment("QUALITE")) if OS.has_environment("QUALITE") else 4)
+	# le rendu sans carte graphique lit trop loin, et plante, dans les tout petits niveaux de détail
+	s.ui.vue.mesh_lod_threshold = 0.0
 	s.chat._attendu = false
-	s.chat.place(Vector3(0, 0, 0.1), 0.25)
+	s.chat.place(s.chat.lieux.accessible(Vector3(0, 0, 0.1)), 0.25)
 	s.partie.affection = 56.0
 	s.chat.affection = 56.0
 	s.ui._mots._ferme(true)
@@ -48,11 +50,11 @@ func _ready() -> void:
 			"rayon":
 				PageAmenage._rayon = q[1]
 				s.ui._page._remplit()
-			"sort":  # sort:lit_simple:3 : le prend au catalogue, dans cette couleur
+			"essaie":  # essaie:lit_simple:3 : le prend au catalogue, dans cette couleur
 				s.maison.amenage.sort(q[1])
 				if q.size() > 2:
 					s.maison.amenage.colore(int(q[2]))
-			"choisit":  # choisit:n : le n-ième meuble posé
+			"saisit":  # saisit:n : le n-ième meuble posé
 				s.maison.amenage._met(s.piece.salle.meubles[int(q[1])])
 				s.maison.amenage.change.emit()
 			"glisse":  # glisse:x:z : le mène là
@@ -273,6 +275,14 @@ func _ready() -> void:
 		var ou: Viewport = s.ui.vue if de_pres else get_viewport()
 		var im := ou.get_texture().get_image()
 		print("image ", a, " ", Time.get_ticks_msec())
+		if not s.promenade:
+			var c: Chat = s.chat
+			print(
+				(
+					"  %s étage %d %.2v vu de %.2v, détour %.2v"
+					% [c.etat, c.etage, c.position, s.camera.position, s._detour_voulu]
+				)
+			)
 		im.save_png("%s/%02d_%s.png" % [args[0], n, a.replace(":", "_")])
 		n += 1
 	get_tree().quit()

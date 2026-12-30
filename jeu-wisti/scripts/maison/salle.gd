@@ -29,6 +29,7 @@ var rideaux: Array[Rideaux] = []
 
 var _pelouse: MeshInstance3D
 var _cotes: Array[Node3D] = []
+var _bords: Array[Node3D] = []  ## le sol qui continue, sous la caméra quand elle a passé un mur
 var _murs: Array[MeshInstance3D] = []
 var _sol: MeshInstance3D
 var _plafond: MeshInstance3D
@@ -61,7 +62,7 @@ func monte(p: Dictionary) -> void:
 		for n: Node in q:
 			n.queue_free()
 		q.clear()
-	for n: Node in [_sol, _plafond]:
+	for n: Node in [_sol, _plafond] + _bords:
 		if n:
 			n.queue_free()
 	_cotes.clear()
@@ -108,6 +109,14 @@ func _fait_le_sol() -> void:
 	add_child(_sol)
 	m.set_shader_parameter("poses", _vue.get_texture())
 	au_sol.append(m)
+	_bords.clear()
+	for k in 4:
+		var b := _plan(Vector2(bouts(k).y - bouts(k).x + 2.0, 1.0), m)
+		b.position = sur_le_mur(k, (bouts(k).x + bouts(k).y) * 0.5, 0.0, -0.5)
+		b.rotation.y = TOURS[k]
+		b.visible = false
+		add_child(b)
+		_bords.append(b)
 	peint_le_sol()
 
 
@@ -399,29 +408,62 @@ func _fait_le_jardin(k: int) -> void:
 
 
 ## La caméra est passée derrière un mur : il s'efface, avec tout ce qui y est accroché, et les
-## grands meubles qui lui tournent le dos ; sauf si un des chats (eux) est dessus.
-func regarde_de(oeil: Vector3, eux: Array[Chat] = [], tout := false) -> void:
+## grands meubles qui lui tournent le dos ; sauf si un des chats (eux) est dessus. Un meuble qui se
+## met entre elle et ce qu'elle regarde (vers) s'efface aussi, le temps qu'elle le contourne.
+func regarde_de(oeil: Vector3, eux: Array[Chat] = [], tout := false, vers := Vector3.INF) -> void:
 	var caches := 0
 	for k in _cotes.size():
 		var devant := (oeil - sur_le_mur(k, 0.0, 0.0)).dot(VERS[k])
 		_cotes[k].visible = devant > -0.02
+		_bords[k].visible = not _cotes[k].visible and _plafond.visible
 		caches |= int(not _cotes[k].visible) << k
 	for m in meubles:
 		if m.o.has("m"):
 			m.visible = _cotes[int(m.o.m)].visible
-		elif m.murs > 0:
-			m.visible = tout or m.murs & caches == 0
+		elif not m.place.is_empty():
+			m.efface = 24 if vers.is_finite() and _gene(m, oeil, vers) else maxi(m.efface - 1, 0)
+			m.visible = tout or m.murs & caches == 0 and m.efface == 0
 			for c in eux:
 				var loin := Vector2(c.position.x - m.o.x, c.position.z - m.o.z).length()
 				if c.position.y > 0.1 and loin < m.ce.taille[0] * 0.5 + 0.3:
 					m.visible = true
+	for m in meubles:
+		if m.porteur:
+			m.visible = m.porteur.visible
 
 
-## Les grands meubles contre un mur : il faudra les cacher avec lui.
+## Il est grand et bouche la vue, ou bien la caméra est dedans.
+static func _gene(m: Meuble, oeil: Vector3, vers: Vector3) -> bool:
+	var loin := oeil.distance_to(vers)
+	var d := Lieux.coupe(m.place, oeil, (vers - oeil) / loin)
+	return d == 0.0 or d < loin - 0.25 and m.place.d.y > 0.5
+
+
+## Les grands meubles contre un mur : il faudra les cacher avec lui. Et qui porte quoi.
 func adosse() -> void:
 	for m in meubles:
 		m.murs = 0
-		if m.o.has("m") or m.ce.pose != "sol" or m.ce.taille[1] < 1.0:
+		m.efface = 0
+		m.place = {}
+		m.porteur = null
+	for m in meubles:
+		if m.o.has("m") or m.ce.pose != "sol" or m.ce.taille[1] < 0.6:
+			continue
+		var t: Array = m.ce.taille
+		var a: float = m.o.get("a", 0.0)
+		m.place = {
+			c = Vector3(m.o.x, t[1] * 0.5, m.o.z),
+			d = Vector3(t[0] * 0.5 + 0.06, t[1] * 0.5 + 0.06, t[2] * 0.5 + 0.06),
+			cs = cos(a),
+			sn = sin(a)
+		}
+		for autre in meubles:
+			if autre.ce.pose != "dessus" or autre.o.get("y", 0.0) < 0.05:
+				continue
+			var ici := (Vector3(autre.o.x, 0.0, autre.o.z) - m.position).rotated(Vector3.UP, -a)
+			if absf(ici.x) < t[0] * 0.5 and absf(ici.z) < t[2] * 0.5:
+				autre.porteur = m
+		if t[1] < 1.0:
 			continue
 		var r := Poser.entoure(m.o)
 		var b := bornes

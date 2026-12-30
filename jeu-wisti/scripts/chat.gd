@@ -374,14 +374,14 @@ func _decide(delta: float) -> void:
 	elif _caresse > 0.3 and allure.saut <= 0.0 and etage == Lieux.SOL and etat != "mange":
 		_cajole()
 		return
-	if _etape.is_empty():
+	if not _etape.has("fais"):
 		if _plan.is_empty():
 			guide.call()
 		_etape = _plan.pop_front()
 		_t_etape = 0.0
 		_commence()
 	_t_etape += delta
-	if _poursuit(delta):
+	if not _etape.has("fais") or _poursuit(delta):  # rien : on vient de le déranger
 		_etape = {}
 
 
