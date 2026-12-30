@@ -82,7 +82,7 @@ func _limite(nom: String, quoi: String, vaut: int, plafond: int) -> void:
 
 
 func _image() -> void:
-	salon._t_images = -1000.0  # la finesse ne bouge pas pendant la mesure
+	salon.finesse.fige()  # la finesse ne bouge pas pendant la mesure
 	await get_tree().process_frame
 
 

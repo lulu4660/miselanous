@@ -3,6 +3,7 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform vec2 taille = vec2(1080.0, 2400.0);
 uniform float ouvert = 1.0;
+uniform vec2 centre = vec2(0.5, 0.52);
 uniform vec4 nuit : source_color = vec4(0.086, 0.078, 0.102, 1.0);
 float coin(vec2 p, vec2 a, vec2 b, vec2 c) { // un triangle
 	vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
@@ -15,7 +16,7 @@ float coin(vec2 p, vec2 a, vec2 b, vec2 c) { // un triangle
 }
 void fragment() {
 	float r = ouvert * length(taille) * 0.62;
-	vec2 p = (UV - vec2(0.5, 0.52)) * taille;
+	vec2 p = (UV - centre) * taille;
 	p.x = abs(p.x);
 	float tete = length(p * vec2(0.94, 1.0)) - r;
 	float oreille = coin(p, vec2(0.20, -0.86) * r, vec2(0.94, -0.42) * r, vec2(0.80, -1.42) * r) - 0.05 * r;

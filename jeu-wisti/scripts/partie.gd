@@ -67,6 +67,8 @@ var heure := ""  ## la lumière qu'on a choisie ; vide : la vraie heure (Heure.N
 var sait_guider := false  ## on lui a déjà montré comment mener Wisti dehors
 var sait := {}  ## les gestes qu'on a déjà faits, qu'il n'est plus utile de montrer
 var nettete := 4
+var reglee := false  ## cette finesse a déjà été cherchée sur ce téléphone
+var reglee_dehors := false
 var ronde := true  ## l'horloge à aiguilles
 var nettete_dehors := 4
 var jours := 1
@@ -122,9 +124,11 @@ func charge() -> bool:
 	if _version_lue < 2:  # la maison, il ne la connaît pas encore
 		sait.erase("amenager")
 	# sinon elle a été trouvée avec un dessin plus lourd
-	if _valeur(f, "reglages", "dessin", 0) == DESSIN:
+	reglee = _valeur(f, "reglages", "dessin", 0) == DESSIN
+	if reglee:
 		nettete = _valeur(f, "reglages", "nettete", nettete)
 		nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
+		reglee_dehors = _valeur(f, "moments", "balades", 0) > 0
 	ronde = _valeur(f, "reglages", "ronde", ronde)
 	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
 	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
@@ -154,7 +158,7 @@ func sauve() -> void:
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
 	f.set_value("reglages", "heure", heure)
-	f.set_value("reglages", "dessin", DESSIN)
+	f.set_value("reglages", "dessin", DESSIN if reglee else 0)
 	f.set_value("reglages", "nettete", nettete)
 	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)

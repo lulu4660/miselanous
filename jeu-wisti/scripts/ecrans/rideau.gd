@@ -62,19 +62,27 @@ func change(mots: String, pret: Callable, fais: Callable) -> void:
 	ferme = false
 
 
-## Au lancement : le noir s'ouvre sur la pièce, une fois les premières images dessinées.
-func leve(ensuite: Callable) -> void:
+## Rien ne se touche encore : l'intro est devant.
+func attend() -> void:
+	ferme = true
+	visible = false
+
+
+## Au lancement : le noir s'ouvre sur la pièce, une fois les premières images dessinées (froid) ;
+## après l'intro, elles le sont déjà.
+func leve(ensuite: Callable, froid := true) -> void:
 	ferme = true
 	visible = true
 	_mots.text = ""
 	_nuit.material.set_shader_parameter("taille", size)
 	_ouvre(0.0)
-	_pose_les_mots(1.0)
-	for i in 12:
+	_pose_les_mots(1.0 if froid else 0.0)
+	for i in 12 if froid else 2:
 		await get_tree().process_frame
 	var t := create_tween()
-	t.tween_interval(0.25)
-	t.tween_method(_pose_les_mots, 1.0, 0.0, 0.2)
+	if froid:
+		t.tween_interval(0.25)
+		t.tween_method(_pose_les_mots, 1.0, 0.0, 0.2)
 	t.tween_method(_ouvre, 0.0, 1.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_callback(ensuite)
 	await t.finished

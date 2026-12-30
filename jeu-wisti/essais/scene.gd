@@ -17,7 +17,7 @@ func _ready() -> void:
 	salon.ui._mots.passe()
 	salon.ui.avec_wisti()
 	salon.regle_qualite(5)
-	salon._plafond = 6
+	salon.finesse.plafond = 6
 
 
 func _envoie(p: Vector2, appui: int) -> void:
@@ -34,7 +34,7 @@ func _envoie(p: Vector2, appui: int) -> void:
 
 func _process(d: float) -> void:
 	t += d
-	salon._t_images = 0.0
+	salon.finesse.recommence()
 	if t < 1.6:
 		pass
 	elif t < 7.0:

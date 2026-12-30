@@ -158,7 +158,15 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 			_range()
 			ensuite.call()
 	)
-	rideau.leve(ouverture.montre)
+	if is_instance_valid(Intro.ici):  # c'est l'intro qui dira quand
+		rideau.attend()
+	else:
+		leve_le_rideau()
+
+
+## Le titre se montre. Après l'intro, tout est déjà dessiné : pas de lune, on ouvre.
+func leve_le_rideau() -> void:
+	rideau.leve(ouverture.montre, not is_instance_valid(Intro.ici))
 
 
 ## Ce que montre l'objectif quand l'image est plus haute que son cadre.

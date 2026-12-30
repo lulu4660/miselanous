@@ -127,7 +127,7 @@ func _ready() -> void:
 			"part":
 				s.ui._page._en_route()
 				while s.ui.rideau.ferme:
-					s._essais = 0
+					s.finesse.recommence()
 					await get_tree().process_frame
 			"va":  # il est déjà là : x, z, cap
 				s.chat.oublie()
@@ -247,7 +247,7 @@ func _ready() -> void:
 					e.relative = ici - _doigt
 					_doigt = ici
 					s._unhandled_input(e)
-					s._essais = 0
+					s.finesse.recommence()
 					await get_tree().process_frame
 				continue
 			"ouvre":
@@ -255,11 +255,11 @@ func _ready() -> void:
 				continue
 			"attend":
 				for k in int(float(q[1]) * 60.0):
-					s._essais = 0
+					s.finesse.recommence()
 					await get_tree().process_frame
 				continue
 		for k in 0 if q[0] == "instant" else 50:
-			s._essais = 0
+			s.finesse.recommence()
 			await get_tree().process_frame
 		if q[-1] == "-":
 			continue

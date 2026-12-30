@@ -1,23 +1,11 @@
 extends Node3D
 ## La pièce de Wisti et de Bibou : décor, lumière, caméra et gestes du joueur.
 
-const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
-## Du téléphone modeste au plus puissant :
-## largeur de l'image 3D, anticrénelage.
-const ETAGES: Array[Vector2i] = [
-	Vector2i(600, 2),
-	Vector2i(720, 2),
-	Vector2i(900, 2),
-	Vector2i(1080, 2),
-	Vector2i(1080, 4),
-	Vector2i(1300, 4),
-	Vector2i(1600, 4),
-]
+signal installe  ## tout est en place : l'intro peut s'ouvrir
 
+const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
 ## Il dort et tu ne touches à rien depuis ce temps (s) : une image sur deux suffit.
 const SIESTE := 45.0
-## La part du temps que le dessin peut prendre ; au-delà, une image plus fine ferait chauffer.
-const A_L_AISE := 0.7
 
 ## D'où l'on regarde : toute la pièce à la maison, plus près avec lui, et son visage.
 const LOIN := 2.75
@@ -37,6 +25,7 @@ var betises: Betises
 var carton: Carton
 var gobelet: Gobelet
 var farces: Farces
+var finesse := Finesse.new(self)
 var maison: Maisonnee  ## les pièces, les meubles, et le mode « Aménager »
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
@@ -56,12 +45,6 @@ var _mode := ""
 var _ecran := Vector2.ZERO
 var _dernier_point := Vector3.INF
 var _t_vibre := 0.0
-var _t_images := 0.0
-var _images := 0
-var _finesse := 4
-var _essais := 0
-var _plafond := 6
-var _cadence := 60.0  ## images par seconde visées
 var _calme := 0.0  ## depuis quand tu ne touches à rien
 var _sieste := false
 var _appui := 0.0  ## depuis quand le doigt est posé
@@ -87,16 +70,20 @@ var _parti := 0.0  ## quand tu es sorti du jeu
 func _ready() -> void:
 	_regle_cadence()
 	var connu := partie.charge()
-	if get_tree().current_scene == self:
+	if Intro.vrai(self):
 		Heure.choix = partie.heure
 	elif Heure.choix == "" and Heure.forcee < 0.0:
 		Heure.choix = "or"  # les essais voient toujours la même lumière
 	piece = Piece.new()
+	await _souffle()
 	add_child(piece)
+	await _souffle()
 	piece.habite(partie.foyer.ici())
+	await _souffle()
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
+	await _souffle()
 	duo = Duo.new(self)
 	duo.installe(partie.qui)
 	piece.lumiere_changee.connect(_il_reflete)
@@ -105,8 +92,10 @@ func _ready() -> void:
 		duo.chats[i].vivant.modification_processed.connect(_colle_a_lui.bind(i))
 	maison = Maisonnee.new(self)
 	add_child(maison)
+	await _souffle()
 	ui = Interface.new(self, partie)
 	add_child(ui)
+	await _souffle()
 	camera = Camera3D.new()
 	camera.fov = 30.0
 	camera.near = 0.05
@@ -138,9 +127,10 @@ func _ready() -> void:
 	add_child(farces)
 	farces.raconte.connect(betises.note)
 	applique()
-	_finesse = clampi(partie.nettete, 0, ETAGES.size() - 1)
+	finesse.retient(partie.nettete, partie.reglee)
+	await _souffle()
 	var parti := _absence(partie.vu)
-	if get_tree().current_scene == self:  # le vrai jeu, pas un essai
+	if Intro.vrai(self):  # le vrai jeu, pas un essai
 		ouvre(parti, connu)
 	else:
 		if parti:
@@ -149,8 +139,15 @@ func _ready() -> void:
 		_place_camera(1.0)
 		_bonjour(connu)
 	RenderingServer.viewport_set_measure_render_time(ui.vue.get_viewport_rid(), true)
-	regle_qualite(_finesse)
+	regle_qualite(finesse.niveau)
 	Reserve.oublie()
+	installe.emit()
+
+
+## Derrière l'intro, on s'installe morceau par morceau ; ailleurs, tout d'un coup.
+func _souffle() -> void:
+	if is_instance_valid(Intro.ici):
+		await Intro.ici.souffle()
 
 
 ## Le titre : il est là, au soleil. On touche ; s'il t'attendait depuis un moment, il vient à toi.
@@ -165,7 +162,7 @@ func ouvre(parti: bool, connu: bool) -> void:
 	_place_camera(1.0)
 	ui.ouvre_le_titre(
 		func() -> void:
-			_change_de_finesse(_finesse)
+			finesse.recommence()
 			chat.automatique = true
 			chat.oublie()
 			chat._attendu = parti
@@ -184,9 +181,7 @@ func _notification(quoi: int) -> void:
 		_oublie_les_doigts()
 		sauve()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
-		_essais = 0
-		_t_images = 0.0
-		_images = 0
+		finesse.recommence()
 		if _parti > 0.0 and chat:
 			partie.passe(clampf(Time.get_unix_time_from_system() - _parti, 0.0, 7e5), 0.12)
 			if promenade == null and maison.amenage == null:
@@ -208,9 +203,10 @@ func sauve() -> void:
 	_note_l_amitie()
 	maison.avant_de_garder()
 	if promenade:
-		partie.nettete_dehors = _finesse
+		partie.nettete_dehors = finesse.niveau
 	else:
-		partie.nettete = _finesse
+		partie.nettete = finesse.niveau
+		partie.reglee = partie.reglee or finesse.sure()
 	partie.sauve()
 
 
@@ -295,7 +291,8 @@ func part_en_balade(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> v
 
 
 func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
-	partie.nettete = _finesse
+	partie.nettete = finesse.niveau
+	partie.reglee = partie.reglee or finesse.sure()
 	sauve()
 	_oublie_les_doigts()
 	gros_plan(false)
@@ -306,7 +303,7 @@ func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
 	promenade = Promenade.new(self, chemin, prevues)
 	add_child(promenade)
 	Quartier.oublie()
-	_change_de_finesse(partie.nettete_dehors)
+	finesse.change(partie.nettete_dehors, partie.reglee_dehors)
 	ui.en_balade(true)
 
 
@@ -320,7 +317,8 @@ func _rentre() -> void:
 	promenade = null
 	remove_child(p)
 	p.queue_free()
-	partie.nettete_dehors = _finesse
+	partie.nettete_dehors = finesse.niveau
+	partie.reglee_dehors = true
 	partie.balades += 1
 	_oublie_les_doigts()
 	piece.visible = true
@@ -331,7 +329,7 @@ func _rentre() -> void:
 	chat.place(Lieux.centre(), 0.45)
 	chat.energie = 0.35
 	duo.garde_la_maison(false)
-	_change_de_finesse(partie.nettete)
+	finesse.change(partie.nettete, partie.reglee)
 	_place_camera(1.0)
 	ui.en_balade(false)
 	ui.va(PageCarnet.new.bind(ui, p.bilan, p.trace))
@@ -351,14 +349,6 @@ func _oublie_les_doigts() -> void:
 
 
 ## Dehors et dedans n'en demandent pas autant au téléphone : chacun garde son réglage.
-func _change_de_finesse(niveau: int) -> void:
-	_plafond = ETAGES.size() - 1
-	_essais = 0
-	_t_images = 0.0
-	_images = 0
-	regle_qualite(niveau)
-
-
 # ---------------------------------------------------------------- gestes
 
 
@@ -594,7 +584,7 @@ func _process(delta: float) -> void:
 	if _sieste != _dort():
 		_regle_cadence(not _sieste)
 	if ui.ouverture == null and not _sieste:
-		_adapte(delta)
+		finesse.adapte(delta)
 	if promenade:
 		return
 	if maison.amenage:
@@ -922,8 +912,7 @@ func _dort() -> bool:
 ## qui rend le mouvement fluide.
 func _regle_cadence(sieste := false) -> void:
 	_sieste = sieste
-	_t_images = 0.0
-	_images = 0
+	finesse.mesure_encore()
 	var hz := DisplayServer.screen_get_refresh_rate()
 	if hz < 50.0:
 		hz = 60.0
@@ -933,53 +922,15 @@ func _regle_cadence(sieste := false) -> void:
 		Engine.max_fps = roundi(hz)
 	else:
 		Engine.max_fps = 0  # l'écran donne déjà le rythme ; un second limiteur ferait des à-coups
-	_cadence = hz
+	finesse.cadence = hz
 	if sieste:
 		Engine.max_fps = roundi(hz * 0.5)
 
 
-func _adapte(delta: float) -> void:
-	_t_images += delta
-	_images += 1
-	# au début on juge vite ; ensuite, sans se presser
-	if _t_images < (1.0 if _essais < 8 else 3.0):
-		return
-	var ips := _images / _t_images
-	_t_images = 0.0
-	_images = 0
-	_essais += 1
-	if _essais == 1:
-		return  # la première seconde sert à charger, elle ne compte pas
-	# sur un écran rapide on vise plus haut, mais jamais au prix d'une image grossière
-	var assez := _cadence * 0.84 if _finesse > 3 else minf(50.0, _cadence * 0.84)
-	if ips < assez and _finesse > 0:
-		_plafond = _finesse - 1
-		regle_qualite(_finesse - (2 if ips < 30.0 and _finesse > 1 else 1))
-	elif ips > _cadence * 0.96 and _finesse < _plafond and _tiendrait(_finesse + 1):
-		regle_qualite(_finesse + 1)
-
-
-## Vrai si la carte graphique ferait une image plus fine sans forcer.
-func _tiendrait(niveau: int) -> bool:
-	var pris := RenderingServer.viewport_get_measured_render_time_gpu(ui.vue.get_viewport_rid())
-	if pris < 0.1:  # ce téléphone ne sait pas le dire
-		return true
-	return pris * _travail(niveau) / _travail(_finesse) < 1000.0 / _cadence * A_L_AISE
-
-
-func _travail(niveau: int) -> float:
-	var e := ETAGES[niveau]
-	return pow(minf(e.x, ui.vue.size.x), 2.0) * (1.25 if e.y == 4 else 1.0)
-
-
 ## De 0 (téléphone modeste) à 6 (tout) : voir ETAGES.
 func regle_qualite(niveau: int) -> void:
-	_finesse = clampi(niveau, 0, ETAGES.size() - 1)
-	var e := ETAGES[_finesse]
-	piece.qualite(_finesse)
+	finesse.niveau = clampi(niveau, 0, Finesse.ETAGES.size() - 1)
+	piece.qualite(finesse.niveau)
 	if promenade:
-		promenade.quartier.qualite(_finesse)
-	var vue := ui.vue
-	vue.msaa_3d = Viewport.MSAA_4X if e.y == 4 else Viewport.MSAA_2X
-	# les écrans très fins n'ont pas besoin de tous leurs points pour la 3D
-	vue.scaling_3d_scale = clampf(float(e.x) / maxf(1.0, vue.size.x), 0.4, 1.0)
+		promenade.quartier.qualite(finesse.niveau)
+	finesse.regle(ui.vue)

@@ -28,7 +28,7 @@ func _ready() -> void:
 		salon.chat._maille.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for nom: String in essais:
 		essais[nom].call()
-		salon.set("_t_images", -1000.0)
+		salon.finesse.fige()
 		get_viewport().scaling_3d_scale = 1.0
 		await _images(1)
 		var t := Time.get_ticks_usec()
