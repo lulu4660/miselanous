@@ -8,6 +8,9 @@ render_mode cull_disabled, shadows_disabled, alpha_to_coverage, ambient_light_di
 uniform vec4 main_caresse = vec4(0.0, -9.0, 0.0, 0.0);
 uniform vec3 sens_caresse = vec3(0.0);
 uniform float finesse = 1.0; // largeur des mèches
+#ifdef COULEURS
+uniform vec3 duvet_teinte = vec3(1.0); // celui des oreilles, chez les chats du refuge
+#endif
 uniform float densite = 1.0; // de loin, il ne reste qu'une mèche sur quatre, plus large : à l'écran, la même fourrure (Robe.recule)
 uniform float souffle = 0.0;
 uniform float crete = 0.0; // 1 : tout ému, le poil du dos et de la queue se dresse
@@ -118,7 +121,7 @@ void vertex() {
 #ifdef COULEURS
 		o = mix(o, sqrt(o), blancheur(ph.rgb));
 		v_piece = poil_colore(n, v, t, 0.5, ph.rgb, vitres) * o * noir;
-		v_clair = clarte(n) * mix(vec3(0.10, 0.085, 0.078), vec3(0.40, 0.37, 0.34), a) * (0.7 + 0.6 * COLOR.r) * o * noir;
+		v_clair = clarte(n) * min(mix(vec3(0.10, 0.085, 0.078), vec3(0.40, 0.37, 0.34), a) * duvet_teinte, 0.72) * (0.7 + 0.6 * COLOR.r) * o * noir;
 		mediump vec3 or = poil_colore_au_soleil(n, v, vers_soleil, t, 0.5, ph.rgb, 0.24);
 #else
 		v_piece = poil_dans_la_piece(n, v, t, 0.5, TEINTE, vitres) * o * noir;

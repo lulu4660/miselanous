@@ -86,7 +86,8 @@ func peut(quoi: String, c := chat) -> bool:
 	match quoi:
 		"rouleau":
 			var b := {etage = Lieux.bords.rouleau.get("id", Lieux.SOL)}
-			return rouleau.etat == Rouleau.RANGE and rouleau.visible and ASaTaille.atteint(c, b)
+			var la: bool = rouleau.visible and Lieux.bords.rouleau.has("siege")
+			return la and rouleau.etat == Rouleau.RANGE and ASaTaille.atteint(c, b)
 		"papillon":
 			return not papillon.la() and salon.objets.sorti == ""
 		"lumiere":

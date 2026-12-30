@@ -312,6 +312,11 @@ func nouveau_jour() -> bool:
 	return true
 
 
+## Un moment à garder dans leur journal.
+func note(mots: String, image: String, eux := "wisti") -> void:
+	journal.append({t = Time.get_unix_time_from_system(), q = eux, m = mots, i = image})
+
+
 ## Son âge, en mois.
 func mois(lui: String) -> float:
 	if Croissance.forces.has(lui):

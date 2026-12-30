@@ -12,6 +12,7 @@ const ROBE := "res://prive/bibou_robe.png"
 const PRES := 0.42  ## deux endroits plus proches que ça n'en font qu'un
 const ATTEND := 6.0  ## il attend que l'autre lui laisse la place, puis il renonce (s)
 
+static var ages := {}  ## leur âge, en mois
 static var nom := "Wisti"  ## celui dont on s'occupe
 static var seul := false  ## pour les essais qui ne regardent qu'un chat
 
@@ -45,7 +46,14 @@ static func dit(mots: String) -> String:
 
 
 static func portrait(c: Chat) -> String:
-	return "portrait" if c.qui == "wisti" else "portrait_" + c.qui
+	return portrait_de(c.qui)
+
+
+## Sa tête à l'âge qu'il a.
+static func portrait_de(qui: String) -> String:
+	var nu := "portrait" if qui == "wisti" else "portrait_" + qui
+	var a := nu + Croissance.portrait(ages.get(qui, Croissance.ADULTE))
+	return a if ResourceLoader.exists("res://prive/%s.png" % a) else nu
 
 
 ## Ce qu'on écrira sous la photo.
@@ -79,8 +87,23 @@ func installe(qui: String) -> void:
 func grandit() -> void:
 	for c in chats:
 		var mois: float = salon.partie.mois(c.qui)
+		ages[c.qui] = mois
 		if absf(mois - c.mois) > 0.001:
 			Croissance.grandit(c, mois)
+
+
+## Un jour de plus : ils ont un peu grandi. Un mois de plus, ça se fête.
+func prend_un_jour() -> void:
+	for c in chats:
+		var avant := c.mois
+		var apres: float = salon.partie.mois(c.qui)
+		if int(apres + 0.001) == int(avant + 0.001) or avant >= Croissance.ADULTE:
+			continue
+		var mots := Croissance.fete(NOMS[c.qui], apres)
+		salon.partie.note(mots.replace("\n", " "), "coeur", c.qui)
+		salon.ui.message(mots)
+	grandit()
+	salon.piece.sans_personne()  # leur ombre aussi a grandi
 
 
 func deux() -> bool:

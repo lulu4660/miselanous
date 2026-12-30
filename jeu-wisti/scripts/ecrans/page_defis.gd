@@ -91,9 +91,7 @@ func _envies() -> void:
 			Ui.plaque(_liste, barre, Ui.boite(Color("7cc04e"), 14))
 		var ou := "Merci !" if fait else _reste(q.but - e.n) if q.has("s") else ""
 		Ui.texte(_liste, ou, Ui.r(168, y + 17, 46, 14), 34, Ui.GRIS, Ui.ROND)
-		Ui.image(
-			_liste, "portrait" if e.q == "wisti" else "portrait_" + e.q, Ui.r(217, y + 1, 31, 31)
-		)
+		Ui.image(_liste, Duo.portrait_de(e.q), Ui.r(217, y + 1, 31, 31))
 	Ui.bourse(_liste, partie.pieces)
 	var fin := "Les trois ? Un cadeau !"
 	if Aujourdhui.fini(l):

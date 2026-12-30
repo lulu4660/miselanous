@@ -14,6 +14,7 @@ func _ready() -> void:
 	Foyer.depart = Foyer.piece_vide() if plan == "vide" else Foyer.salon_d_avant()
 	if plan.ends_with(".json"):
 		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(plan))
+	Refuge.force = OS.has_environment("REFUGE")  # on commence par le refuge
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	# entre deux images, tout se dessine sauf la pièce, bien trop lente ici
@@ -22,10 +23,12 @@ func _ready() -> void:
 	# le rendu sans carte graphique lit trop loin, et plante, dans les tout petits niveaux de détail
 	s.ui.vue.mesh_lod_threshold = 0.0
 	s.chat._attendu = false
-	s.chat.place(s.chat.lieux.accessible(Vector3(0, 0, 0.1)), 0.25)
+	if s.refuge == null:
+		s.chat.place(s.chat.lieux.accessible(Vector3(0, 0, 0.1)), 0.25)
 	s.partie.affection = 56.0
 	s.chat.affection = 56.0
-	s.ui._mots._ferme(true)
+	if s.ui._mots.ouvert():
+		s.ui._mots._ferme(true)
 	s.partie.sait = Partie._tout_su()
 	s.partie.sait.maison = true
 	var n := 0
@@ -169,6 +172,27 @@ func _ready() -> void:
 			"commence":  # on touche le titre
 				s.ui.ouverture.commence()
 				continue
+			"leve_le_rideau":
+				while s.ui.rideau.ferme:
+					await get_tree().process_frame
+				s.ui.ouverture._t = 1.0
+				continue
+			"suite":  # au refuge : on lit la phrase d'après
+				s.ui.ouverture._suite()
+			"enclos":
+				s.ui.ouverture.va(int(q[1]) - s.refuge.ici)
+				for c: Chat in s.refuge._eux[s.refuge.ici]:
+					print(c.qui, " ", c.position, " ", c.etat)
+			"adopte":
+				s.ui.ouverture.adopte.emit()
+				continue
+			"chez_toi":  # le rideau s'est levé sur la maison
+				while s.refuge or s.ui.rideau.ferme:
+					await get_tree().process_frame
+			"adoption":  # une partie d'avant : on accepte de vivre l'adoption
+				Refuge.y_va(s)
+				while s.ui.rideau.ferme:
+					await get_tree().process_frame
 			"ignore":  # un nouveau joueur : la main montre les gestes ; ceux-là sont déjà faits
 				s.partie.sait = {}
 				for g in q.slice(1):

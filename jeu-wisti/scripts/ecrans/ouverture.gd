@@ -10,6 +10,7 @@ const AXE := 0.60  ## où il est dans la hauteur de l'écran
 const LARGE := 0.86  ## la vue, un peu plus serrée qu'à la maison
 
 var plein := 1.0  ## 1 : tout l'écran, 0 : le jeu est en place
+var axe := AXE
 
 var _titre: TextureRect
 var _mots: Label
@@ -71,18 +72,27 @@ func _gui_input(e: InputEvent) -> void:
 func commence() -> void:
 	if _part or _t < 0.45:
 		return
-	_part = true
-	if _arrive:
-		_arrive.kill()
-	_titre.modulate.a = 1.0
 	Bruits.joue("ouvre")
-	var t := create_tween()
-	t.tween_property(_mots, "modulate:a", 0.0, 0.15)
-	t.parallel().tween_property(_titre, "scale", Vector2.ONE * 1.06, 0.12)
-	t.tween_property(_titre, "position:y", -420.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(
-		Tween.EASE_IN
-	)
+	var t := _quitte_le_titre()
 	t.parallel().tween_property(self, "plein", 0.0, MONTE).set_trans(Tween.TRANS_CUBIC).set_ease(
 		Tween.EASE_IN_OUT
 	)
 	t.tween_callback(fini.emit)
+
+
+## Il prend son élan, et s'envole.
+func _quitte_le_titre() -> Tween:
+	_part = true
+	if _arrive:
+		_arrive.kill()
+	_titre.modulate.a = 1.0
+	var t := create_tween()
+	t.tween_property(_mots, "modulate:a", 0.0, 0.15)
+	t.parallel().tween_property(_titre, "scale", Vector2.ONE * 1.06, 0.12)
+	(
+		t
+		. tween_property(_titre, "position:y", -40.0 - _titre.size.y, 0.45)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_IN)
+	)
+	return t

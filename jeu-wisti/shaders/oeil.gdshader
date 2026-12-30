@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, specular_disabled;
 // un iris posé au fond en léger relief, et une pupille qui est un trou.
 // Le rayon du regard traverse la cornée, se plie (réfraction) puis touche l'iris en profondeur.
 uniform float pupille : hint_range(0.0, 1.0) = 0.35; // 0 fente, 1 ronde
+uniform vec4 teinte_iris = vec4(1.0); // les chats du refuge : verts, cuivrés... ; a : la tache rousse de Wisti
 uniform float tache = 0.0; // 0 œil gauche, 1 œil droit
 uniform float ferme = 0.0;
 uniform vec3 axe = vec3(0.0, 0.0, 1.0); // direction de la pupille, monde
@@ -78,9 +79,9 @@ vec3 couleur_iris(vec2 p) {
 	vec3 vrai = texture(iris_photo, vec2(clamp(0.5 - p.x * 0.5, 0.005, 0.995) * 0.5 + 0.5 * tache, 0.5 - p.y * 0.5)).rgb;
 	c = mix(c, vrai, photo);
 	float o = smoothstep(0.15, 0.08, length((p - vec2(-0.52, 0.34)) * vec2(1.0, 1.35)) + (k.g - 0.5) * 0.09);
-	c = mix(c, vec3(0.40, 0.19, 0.045), o * tache * 0.70 * (1.0 - 0.55 * photo));
+	c = mix(c, vec3(0.40, 0.19, 0.045), o * tache * teinte_iris.a * 0.70 * (1.0 - 0.55 * photo));
 	float fibre = textureLod(coup, vec2(r * 0.07, a * 5.0), 0.0).b - 0.5; // de fins rayons, comme sur ses photos
-	return c * mix(0.92 + 0.16 * k.b + 0.62 * fibre * smoothstep(0.15, 0.45, r), 1.0 + 0.22 * fibre * smoothstep(0.15, 0.45, r), photo);
+	return c * teinte_iris.rgb * mix(0.92 + 0.16 * k.b + 0.62 * fibre * smoothstep(0.15, 0.45, r), 1.0 + 0.22 * fibre * smoothstep(0.15, 0.45, r), photo);
 }
 
 void vertex() {

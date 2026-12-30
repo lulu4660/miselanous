@@ -7,6 +7,12 @@ const EUX := {
 	bibou = ["Chat noir et blanc", "Un costaud aux grands yeux ronds"],
 }
 
+## Tant qu'ils ne sont pas grands.
+const PETITS := {
+	wisti = ["Chaton noir", "Il veut tout attraper"],
+	bibou = ["Chat noir et blanc", "Costaud, et déjà tout doux"],
+}
+
 const LIGNES := ["Faim", "Soif", "Jeu", "Pelage", "Amitié"]
 
 var _mots: Array[Label] = []
@@ -16,11 +22,15 @@ func _init(i: Interface) -> void:
 	super(i, "fond_liste")
 	bandeau("corail", Duo.nom, Color("b34c34"), true, true)
 	var lui: Chat = i.salon.chat
+	var petit := lui.mois < Croissance.ADULTE
+	var dit: Array = PETITS[lui.qui] if petit else EUX[lui.qui]
+	var mots: String = "%s\n%s" % [Croissance.dit(lui.mois), dit[1]] if petit else dit[1]
 	Ui.plaque(corps, Ui.r(8, 37, 78, 92), Ui.boite(Color("ecdcc0"), 34, Color("d6bd74"), 5))
 	Ui.image(corps, Duo.portrait(lui), Ui.r(11, 41, 72, 70))
-	Ui.texte(corps, EUX[lui.qui][0], Ui.r(8, 111, 78, 16), 40 if lui.qui == "wisti" else 33)
+	var large := 40 if dit[0].length() < 12 else 33 if dit[0].length() < 20 else 27
+	Ui.texte(corps, dit[0], Ui.r(8, 111, 78, 16), large)
 	Ui.plaque(corps, Ui.r(8, 134, 78, 50), Ui.boite(Color(1, 1, 1, 0.85), 26, Color("e0b8a4"), 3))
-	var c := Ui.recit(corps, EUX[lui.qui][1], Ui.r(11, 136, 72, 46), 35)
+	var c := Ui.recit(corps, mots, Ui.r(11, 136, 72, 46), 35)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	voisin(Ui.r(5, 34, 30, 30))

@@ -137,7 +137,8 @@ func _glisse_au_rideau(p: Pantin, dt: float) -> void:
 		q.la.y -= v * dt
 	if sin(u * 7.0) > 0.0 and sin((u - dt) * 7.0) <= 0.0:
 		Bruitages.joue("griffe", 0.55, randf_range(0.8, 1.0))
-	if p.prises[0].la.y - _sol < 0.69 * chat.taille or u > 5.0:  # ses pattes de derrière sont par terre
+	# ses pattes de derrière sont par terre
+	if p.prises[0].la.y - _sol < 0.69 * chat.taille or u > 5.0:
 		p.prises.clear()
 		p.allege = 0.0
 		doux = true
@@ -278,7 +279,8 @@ func _vole(p: Pantin, dt: float) -> void:
 	if vers.is_finite():
 		var reste := maxf(haut - 0.22, 0.02)
 		var t := (vit.y + sqrt(vit.y * vit.y + 2.0 * Pantin.G * reste)) / Pantin.G
-		var va := ((vers / chat.taille - p.milieu() / chat.taille) * Vector3(1, 0, 1) / maxf(t, 0.06)).limit_length(1.6)
+		var va := (vers - p.milieu()) / chat.taille * Vector3(1, 0, 1) / maxf(t, 0.06)
+		va = va.limit_length(1.6)
 		var d := (va - vit * Vector3(1, 0, 1)) * (1.0 - exp(-dt * 9.0))
 		for j in Pantin.N:
 			p.vit[j] += d

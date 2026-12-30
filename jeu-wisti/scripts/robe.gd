@@ -12,6 +12,38 @@ const PARTS := [0.25]  ## celles de son poil (essais/fait_paliers.gd)
 const CLAIR := 0.227  ## de loin, la première part suffit : ses mèches y sont plus larges
 const PLEIN := 0.45  ## même tout près : au-delà, on ne voit plus la différence
 const MOUSTACHES_BLANCHES := Vector3(0.62, 0.60, 0.56)  ## celles de Bibou
+## Les chats du refuge : la couleur de leurs yeux, la part de rondeur (la forme de Bibou), et s'ils
+## ont le poitrail blanc, le duvet de leurs oreilles. Leurs robes sont peintes par atelier/robes.py.
+const AUTRES := {
+	roux =
+	{
+		iris = Vector4(1.20, 0.86, 0.60, 0),
+		ronde = 0.7,
+		blanc = true,
+		duvet = Vector3(5.6, 4.6, 3.6)
+	},
+	ecaille =
+	{
+		iris = Vector4(0.80, 1.08, 1.05, 0),
+		ronde = 0.35,
+		blanc = true,
+		duvet = Vector3(5.6, 5.0, 4.4)
+	},
+	gris =
+	{
+		iris = Vector4(1.42, 0.92, 0.42, 0),
+		ronde = 1.0,
+		blanc = false,
+		duvet = Vector3(2.2, 2.6, 3.0)
+	},
+	tigre =
+	{
+		iris = Vector4(0.86, 1.08, 0.90, 0),
+		ronde = 0.4,
+		blanc = true,
+		duvet = Vector3(4.4, 3.9, 3.2)
+	},
+}
 
 ## Pour les essais en petite fenêtre : compter les chats comme sur un vrai écran.
 static var loupe := 1.0
@@ -20,10 +52,15 @@ static var _plis := {}
 
 static func habille(c: Chat) -> void:
 	var bibou := c.qui == "bibou"
+	var autre: Dictionary = AUTRES.get(c.qui, {})
+	var couleurs := c.qui != "wisti"
 	for nom: String in ["pelage", "poils"]:
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/%s%s.gdshader" % [nom, "_couleurs" if bibou else ""])
-		if bibou:
+		m.shader = load("res://shaders/%s%s.gdshader" % [nom, "_couleurs" if couleurs else ""])
+		if autre:
+			m.set_shader_parameter("robe_couleur", load("res://textures/robes/%s.png" % c.qui))
+			m.set_shader_parameter("duvet_teinte", autre.duvet)
+		elif bibou:
 			m.set_shader_parameter("robe_couleur", _prive("bibou_robe.png"))
 		else:
 			_photo(m, "peau_photo", _prive("visage.png"))
@@ -35,8 +72,8 @@ static func habille(c: Chat) -> void:
 	for mi: MeshInstance3D in c.squelette.find_children("*", "MeshInstance3D", true, false):
 		mi.extra_cull_margin = 0.3
 		var forme := mi.find_blend_shape_by_name("bibou")
-		if forme >= 0 and bibou:  # sa forme à lui, une fois pour toutes
-			mi.set_blend_shape_value(forme, 1.0)
+		if forme >= 0 and couleurs:  # sa forme à lui, une fois pour toutes
+			mi.set_blend_shape_value(forme, autre.get("ronde", 1.0))
 		if mi.name.begins_with("Wisti"):
 			mi.material_override = c._robe[0]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -50,8 +87,11 @@ static func habille(c: Chat) -> void:
 			o.shader = load("res://shaders/oeil.gdshader")
 			o.set_shader_parameter("tache", 1.0 if mi.name.ends_with("R") else 0.0)
 			mi.material_override = o
-			_photo(o, "iris_photo", iris)
-			if bibou:  # ses pupilles sont toutes noires
+			if autre:
+				o.set_shader_parameter("teinte_iris", autre.iris)
+			else:
+				_photo(o, "iris_photo", iris)
+			if couleurs:  # ses pupilles sont toutes noires
 				o.set_shader_parameter("fond_pupille", Vector3(0.0012, 0.0013, 0.0014))
 				o.set_shader_parameter("murs_vus", 0.30)
 				o.set_shader_parameter("larme", 0.05)
@@ -61,9 +101,9 @@ static func habille(c: Chat) -> void:
 			var w := ShaderMaterial.new()
 			w.shader = load("res://shaders/moustaches.gdshader")
 			w.render_priority = DERNIER
-			if bibou:
+			if couleurs:
 				w.set_shader_parameter("couleur", MOUSTACHES_BLANCHES)
-				w.set_shader_parameter("duvet", 0.05)
+				w.set_shader_parameter("duvet", 0.09 * autre.duvet.x if autre else 0.05)
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# son ombre au soleil : celle de sa silhouette
@@ -151,7 +191,7 @@ static func rend_silhouette(c: Chat, mi: MeshInstance3D) -> void:
 ## Entre ses pattes avant, la lumière n'entre pas : noir sur noir, rien ne se voit ; sur un poitrail
 ## blanc, si.
 static func ombre_le_poitrail(c: Chat) -> void:
-	if c.qui == "bibou":
+	if c.qui == "bibou" or AUTRES.get(c.qui, {}).get("blanc", false):
 		var p := (c._os("avantbras.L") + c._os("avantbras.R")) * 0.5
 		c._robe[0].set_shader_parameter("entre_pattes", p)
 

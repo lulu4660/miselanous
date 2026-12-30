@@ -383,7 +383,6 @@ var tout_droit := false  ## la voie est libre devant lui : assis, il peut partir
 var perche := false  ## il est sur un meuble : plus de murs à éviter
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
 
-var _ou := Vector3.ZERO  ## place, en mètres d'adulte
 var gestes := Gestes.new()
 var prise := Prise.new()
 var pantin: Pantin  ## son corps physique : porté, ou quand il tombe
@@ -392,6 +391,7 @@ var atterrit := "tapi"  ## comment il se reçoit : « joue », les pattes plaqu�
 var porte := false  ## on le porte : c'est la main qui décide où il est
 var tourne_en_rond := false  ## il court après sa queue
 var libre := false  ## il tombe : la physique décide de tout, la posture n'est qu'une envie
+var _ou := Vector3.ZERO  ## place, en mètres d'adulte
 var _but_f := PackedFloat32Array()
 var _but_v := PackedVector3Array()
 var _ecart_f := PackedFloat32Array()  ## ce qu'il reste de la posture d'avant
@@ -979,7 +979,9 @@ func _avance(delta: float) -> void:
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
 		if not perche and _ou.y < 0.05 and absf(ecart) > 0.15 and not passage:
 			var nez := _ou + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
-			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, _loin(Lieux.air, Vector2(nez.x, nez.z))))
+			veut *= lerpf(
+				0.25, 1.0, smoothstep(0.10, 0.28, _loin(Lieux.air, Vector2(nez.x, nez.z)))
+			)
 		# sans endroit précis où se poser, frôler le but suffit
 		var frole := 0.10 if _cap_final != INF else 0.24
 		if l < 0.035 or (l < frole and absf(ecart) > 1.2):
@@ -1105,9 +1107,7 @@ func _s_ecarte(delta: float) -> void:
 func _coupe(point: Vector3, suivant: Vector3) -> bool:
 	if _plat(suivant - _ou) >= _plat(point - _ou):
 		return false
-	return Lieux.voit(
-		Vector2(_ou.x, _ou.z) * taille, Vector2(suivant.x, suivant.z) * taille
-	)
+	return Lieux.voit(Vector2(_ou.x, _ou.z) * taille, Vector2(suivant.x, suivant.z) * taille)
 
 
 ## Il a atteint ce point du chemin, ou il l'a passé en coupant un peu le virage.

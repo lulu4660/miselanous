@@ -23,7 +23,6 @@ const AGES := [
 	[12.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0],
 ]
 
-
 static var forces := {}  ## pour les essais : l'âge qu'on veut leur voir
 
 
@@ -61,6 +60,18 @@ static func grandit(c: Chat, mois: float) -> void:
 	c.allure.corps.proportions(g[2], g[6], g[7])
 	c._bouche.rapetisse(g[4])
 	c.allure.taille = g[1]
+
+
+## Celui de ses portraits qui lui ressemble : tout petit, à moitié grand, ou adulte.
+static func portrait(mois: float) -> String:
+	return "_petit" if mois < 5.0 else "_moyen" if mois < 9.0 else ""
+
+
+## Ce qu'on dit quand il prend un mois.
+static func fete(nom: String, mois: float) -> String:
+	if mois >= ADULTE:
+		return "%s a un an ! Le voilà grand, maintenant." % nom
+	return "%s a %d mois aujourd'hui !\nIl a encore grandi." % [nom, int(mois + 0.001)]
 
 
 ## « 3 mois et 2 semaines », « 1 an ».

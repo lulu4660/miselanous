@@ -104,8 +104,7 @@ func accepte() -> void:
 func _parle_des_envies() -> void:
 	for e: Dictionary in partie.envies.get("l", []):
 		if e.n < Aujourdhui.TOUTES[e.i].but:
-			var c := "portrait" if e.q == "wisti" else "portrait_" + str(e.q)
-			salon.ui.bulle("Aujourd'hui :\n%s" % Aujourdhui.mots(e), c, 4.0)
+			salon.ui.bulle("Aujourd'hui :\n%s" % Aujourdhui.mots(e), Duo.portrait_de(e.q), 4.0)
 			return
 
 

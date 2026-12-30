@@ -145,7 +145,11 @@ func _taille_la_piece() -> void:
 ## Le titre : la pièce prend tout l'écran. Quand on le touche, elle se range dans son cadre ;
 ## l'image glisse sans jamais sauter, parce que l'objectif se décale au lieu de se couper.
 func ouvre_le_titre(ensuite: Callable) -> void:
-	ouverture = Ouverture.new()
+	if salon.refuge:
+		ouverture = Accueil.new()
+		salon.refuge.ecoute(ouverture)
+	else:
+		ouverture = Ouverture.new()
 	add_child(ouverture)
 	move_child(ouverture, rideau.get_index())
 	_place()
@@ -160,7 +164,7 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 	)
 	if is_instance_valid(Intro.ici):  # c'est l'intro qui dira quand
 		rideau.attend()
-	else:
+	elif not rideau.ferme:  # sinon, on arrive de la maison : il se lève tout seul
 		leve_le_rideau()
 
 
@@ -176,7 +180,7 @@ func _objectif() -> void:
 	var h := _taille.y - Ui.HAUT - marge - ECART
 	var c: Camera3D = salon.camera
 	var point := 2.0 * c.near * tan(deg_to_rad(15.0)) / h * lerpf(1.0, Ouverture.LARGE, k)
-	var axe := lerpf(h * 0.5, _taille.y * Ouverture.AXE, k)
+	var axe := lerpf(h * 0.5, _taille.y * ouverture.axe, k)
 	c.set_frustum(_taille.y * point, Vector2(0, (axe - _taille.y * 0.5) * point), c.near, c.far)
 	cadre.material.set_shader_parameter("vu", Vector2(_taille.x, lerpf(h, _taille.y, k)))
 

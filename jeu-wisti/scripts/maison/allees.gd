@@ -230,6 +230,8 @@ func _traverse(delta: float, c: Chat, sens: float, t: Dictionary) -> bool:
 	var n: Vector3 = Salle.VERS[int(t.m)] * -sens  # là où il va
 	var seuil := s.sur_le_mur(int(t.m), t.u, 0.0)
 	if _qui == null:
+		if sens > 0.0 and absent():
+			return true  # l'autre vient de sortir : il reste avec toi
 		_qui = c
 		_sens = sens
 		_trou = t

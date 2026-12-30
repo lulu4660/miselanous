@@ -26,6 +26,7 @@ var carton: Carton
 var gobelet: Gobelet
 var farces: Farces
 var finesse := Finesse.new(self)
+var refuge: Refuge  ## le tout début : on y choisit ses deux chats
 var maison: Maisonnee  ## les pièces, les meubles, et le mode « Aménager »
 var vie: Vie
 var promenade: Promenade  ## quand on est dehors, tous les deux
@@ -79,7 +80,9 @@ func _ready() -> void:
 	await _souffle()
 	add_child(piece)
 	await _souffle()
-	piece.habite(partie.foyer.ici())
+	if Refuge.debute(self, connu):
+		refuge = Refuge.new(self)
+	piece.habite(Refuge.plan() if refuge else partie.foyer.ici())
 	await _souffle()
 	chat = Chat.new()
 	chat.rotation.y = 0.35
@@ -136,7 +139,12 @@ func _ready() -> void:
 	finesse.retient(partie.nettete, partie.reglee)
 	await _souffle()
 	var parti := _absence(partie.vu)
-	if Intro.vrai(self):  # le vrai jeu, pas un essai
+	if refuge:
+		add_child(refuge)
+		refuge.installe()
+		refuge.filme(0.0)
+		ui.ouvre_le_titre(_commence.bind(connu, parti))
+	elif Intro.vrai(self):  # le vrai jeu, pas un essai
 		ouvre(parti, connu)
 	else:
 		if parti:
@@ -166,15 +174,17 @@ func ouvre(parti: bool, connu: bool) -> void:
 	chat._t_regard = 8.0  # d'abord, c'est toi qu'il regarde
 	duo.pose_pour_le_titre(chat.position, chat.rotation.y)
 	_place_camera(1.0)
-	ui.ouvre_le_titre(
-		func() -> void:
-			finesse.recommence()
-			chat.automatique = true
-			chat.oublie()
-			chat._attendu = parti
-			duo.commence()
-			_bonjour(connu)
-	)
+	ui.ouvre_le_titre(_commence.bind(connu, parti))
+
+
+## Le titre est passé, ou l'on arrive du refuge : à toi de jouer.
+func _commence(connu: bool, parti := false) -> void:
+	finesse.recommence()
+	chat.automatique = true
+	chat.oublie()
+	chat._attendu = parti
+	duo.commence()
+	_bonjour(connu)
 
 
 func _notification(quoi: int) -> void:
@@ -186,11 +196,11 @@ func _notification(quoi: int) -> void:
 		_parti = Time.get_unix_time_from_system()
 		_oublie_les_doigts()
 		sauve()
-		if vie:
+		if vie and refuge == null:
 			vie.au_revoir()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		finesse.recommence()
-		if _parti > 0.0 and chat:
+		if _parti > 0.0 and chat and refuge == null:
 			vie.reprend(_parti)
 			if promenade == null and maison.amenage == null:
 				if _absence(_parti):
@@ -206,7 +216,7 @@ static func _absence(depuis: float) -> bool:
 
 
 func sauve() -> void:
-	if chat == null:
+	if chat == null or refuge:  # tant qu'on n'a pas choisi, rien n'est commencé
 		return
 	_note_l_amitie()
 	partie.dehors = maison.allees.dehors
@@ -241,11 +251,14 @@ func _bonjour(connu: bool) -> void:
 		ui.message(Conseils.bienvenue(connu, eux))
 	elif partie.nouveau_jour():
 		maison.nouveau_jour(eux)
+		duo.prend_un_jour()
 	if connu and not partie.sait.has("jardin"):
 		maison.montre_le_jardin()
 	partie.sait["jardin"] = true
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 	vie.raconte()
+	if connu and partie.grandi < 0 and duo.deux() and not partie.sait.has("refuge"):
+		Refuge.propose(self)
 
 
 # ---------------------------------------------------------------- les affaires
@@ -600,6 +613,9 @@ func _process(delta: float) -> void:
 	if maison.amenage:
 		maison.amenage.filme(camera, delta)
 		return
+	if refuge and refuge.is_inside_tree():
+		refuge.filme(delta)
+		return
 	if ui.ouverture:
 		_filme_le_titre(delta)
 		return
@@ -855,7 +871,9 @@ func _il_reflete() -> void:
 
 ## Ses os sont à leur place pour cette image : les ombres s'y posent, sans retard sur ses pattes.
 func _colle_a_lui(c: Chat, lequel: int) -> void:
-	if piece.visible and c.visible:
+	if refuge:
+		lequel = refuge.rang(c)
+	if piece.visible and c.visible and lequel >= 0:
 		piece.eclaire(c, lequel)
 
 

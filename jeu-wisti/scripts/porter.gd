@@ -180,7 +180,8 @@ func _sous_lui(vers: Vector3, sur: Meuble = null) -> float:
 	var dessus := func(p: Vector3) -> float: return Relief.dessus(p, 1.45, sur)
 	for d: Vector2 in [Vector2.ZERO, Vector2(0.13, 0), Vector2(-0.13, 0), Vector2(0, -0.13)]:
 		h = maxf(h, dessus.call(ici + Vector3(d.x, 0, d.y)))
-	h = maxf(h, dessus.call(chat.allure.pantin.lieu[Pantin.BASSIN] * chat.taille))  # ses fesses suivent
+	# ses fesses suivent
+	h = maxf(h, dessus.call(chat.allure.pantin.lieu[Pantin.BASSIN] * chat.taille))
 	var va := ((vers - ici) * Vector3(1, 0, 1)).limit_length(0.40)
 	for i in 3:
 		h = maxf(h, dessus.call(ici + va * (i + 1) / 3.0))

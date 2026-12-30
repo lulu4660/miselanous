@@ -76,4 +76,4 @@ func _histoire(l: Dictionary, y: float, haut: float) -> void:
 	var c := Ui.recit(p, l.m, Ui.r(46, 13.0, large - 72, haut - 14), 36)
 	c.add_theme_constant_override("line_spacing", -5)
 	var qui: String = l.q
-	Ui.image(p, "portrait_bibou" if qui == "bibou" else "portrait", Ui.r(large - 27, 3, 25, 25))
+	Ui.image(p, Duo.portrait_de(qui), Ui.r(large - 27, 3, 25, 25))

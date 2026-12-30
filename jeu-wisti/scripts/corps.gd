@@ -113,14 +113,14 @@ var pas_dessous := [[], [], [], []]
 ## Hauteur du sol sous chaque anneau de la queue, dans le repère du corps : elle s'y pose.
 var sol_queue := PackedFloat32Array([-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -9.0])
 var bouts := PackedVector3Array()  ## bout de chaque anneau de la queue
-
-var _s: Skeleton3D
-var _muscles: Muscles  ## la chair suit les articulations
-var _id := PackedInt32Array()
 ## Sa tête à côté du reste (1 : adulte). Une patte qui va vers son visage le trouve quand même là
 ## où il est ; au_visage : 1 si elle est libre d'y aller.
 var tete := 1.0
 var au_visage := PackedFloat32Array([0.0, 0.0])
+
+var _s: Skeleton3D
+var _muscles: Muscles  ## la chair suit les articulations
+var _id := PackedInt32Array()
 var _parent := PackedInt32Array()
 var _repos: Array[Basis] = []
 var _repos_inv: Array[Basis] = []

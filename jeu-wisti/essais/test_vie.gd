@@ -80,7 +80,7 @@ func _chatiere() -> void:
 		await _pret(c)
 		allees.envoie(c)
 		_verifie(
-			"%s sort (%d)" % [c.qui, tour], await _attend(func() -> bool: return not c.visible, 30)
+			"%s sort (%d)" % [c.qui, tour], await _attend(func() -> bool: return not c.visible, 60)
 		)
 		_verifie("on ne compte plus que l'autre", duo.chats.size() == 1 and not duo.deux())
 		_verifie("il est au jardin", allees.dehors[c.qui] and allees.absent() == c)

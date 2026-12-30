@@ -26,8 +26,12 @@ const NUQUE := 15  ## et la suivante : tête levée, la peau de la nuque file ju
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
 const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
 const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
-const TIMBRES := {wisti = 1.0, bibou = 0.87}  ## Bibou est plus gros : sa voix est plus grave
-const PAUPIERES := {wisti = 0.17, bibou = -0.18}  ## au repos ; Bibou a les yeux ronds
+## Bibou est plus gros : sa voix est plus grave.
+const TIMBRES := {wisti = 1.0, bibou = 0.87, roux = 0.84, ecaille = 1.05, gris = 0.92, tigre = 1.08}
+## Au repos ; Bibou a les yeux ronds.
+const PAUPIERES := {
+	wisti = 0.17, bibou = -0.18, roux = 0.12, ecaille = 0.0, gris = 0.10, tigre = -0.16
+}
 ## Les points de sa peau qui touchent le sol quand il roule sur le flanc (os, place dans l'os),
 ## choisis par atelier/contacts.py : à 1 cm près, le plus bas d'entre eux est le plus bas du corps.
 const CONTACTS := [

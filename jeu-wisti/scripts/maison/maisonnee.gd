@@ -293,7 +293,7 @@ func cadeau_du_jour() -> String:
 	for quoi: String in tout:
 		var ce: Dictionary = tout[quoi]
 		if (
-			ce.rayon in ["ouvertures", "clotures"]
+			ce.rayon in ["ouvertures", "clotures", "refuge"]
 			or ce.prix < 10
 			or ce.prix > au_plus
 			or ce.prix < au_plus * 0.25

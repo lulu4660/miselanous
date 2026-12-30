@@ -92,13 +92,20 @@ func _heure() -> void:
 
 ## Revoir les premiers pas : la main montre à nouveau chaque geste.
 func _gestes() -> void:
-	partie.sait = {bibou = partie.sait.has("bibou")}  # il a déjà été présenté
+	var su := {}
+	for quoi: String in ["bibou", "maison", "jardin", "refuge", "nouvelles"]:  # c'est déjà fait
+		if partie.sait.has(quoi):
+			su[quoi] = partie.sait[quoi]
+	partie.sait = su
 	ui.maison()
 	ui.message("La main te remontre les gestes, un par un.\nEssaie-les quand tu veux.")
 
 
 func _moments() -> void:
-	ui.va(PageTexte.new.bind(ui, "Nos moments", _souvenirs(), 46))
+	var plus := Callable()
+	if partie.grandi < 0 and ui.salon.duo.deux():  # on ne l'a pas encore vécue
+		plus = Refuge.y_va.bind(ui.salon)
+	ui.va(PageTexte.new.bind(ui, "Nos moments", _souvenirs(), 46 if plus.is_null() else 40, plus))
 
 
 func _souvenirs() -> String:
@@ -119,9 +126,11 @@ func _merci() -> void:
 class PageTexte:
 	extends Page
 
-	func _init(i: Interface, titre: String, mots: String, taille: int) -> void:
+	func _init(i: Interface, titre: String, mots: String, taille: int, plus := Callable()) -> void:
 		super(i, "fond_liste")
 		bandeau("brun", titre, Color("6d4620"))
 		var s := Ui.boite(Color(1, 1, 1, 0.9), 36, Color("dcc65a"), 3)
 		Ui.plaque(corps, Ui.r(10, 36, 236, 148), s)
 		Ui.recit(corps, mots, Ui.r(18, 41, 220, 138), taille)
+		if plus.is_valid():
+			Ui.bouton(corps, "Vivre leur adoption", Ui.r(62, 155, 132, 25), Color("6fbf46"), plus)

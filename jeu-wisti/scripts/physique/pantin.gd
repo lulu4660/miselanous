@@ -311,7 +311,8 @@ func ou(m: int, p: Vector3) -> Vector3:
 	return _de(m, _dans(m, p)) * taille
 
 
-## Il est tenu là (dans la pièce). p : un point du corps debout au repos ; force : à quel point la main serre.
+## Il est tenu là (dans la pièce). p : un point du corps debout au repos ; force : à quel point
+## la main serre.
 func tient(m: int, p: Vector3, la: Vector3, force := 0.5) -> Dictionary:
 	var prise := {m = m, p = _dans(m, p), la = la, force = force}
 	prises.append(prise)

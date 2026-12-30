@@ -143,9 +143,9 @@ static func efface() -> void:
 
 ## Sa tête, là où le téléphone peut la lire.
 static func _tete(qui: String) -> String:
-	var ou := "user://tete_%s.png" % qui
+	var ou := "user://tete_%s.png" % Duo.portrait_de(qui)
 	if not FileAccess.file_exists(ou):
-		var i := Ui.image_de("portrait" if qui == "wisti" else "portrait_" + qui).get_image()
+		var i := Ui.image_de(Duo.portrait_de(qui)).get_image()
 		if i == null:
 			return ""
 		if i.is_compressed():
