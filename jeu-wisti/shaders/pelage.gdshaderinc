@@ -27,6 +27,7 @@ varying vec4 v_genre; // truffe, oreille, bouche, coussinet : pesés point par p
 const vec3 PEAU_TEMPE = vec3(0.046, 0.0375, 0.0350); // sa peau brune
 const float LARGE_REFLET = 0.24;
 varying mediump vec3 f_n; // monde
+varying mediump vec3 f_v;
 varying mediump vec3 f_t;
 varying mediump vec4 f_robe;
 varying mediump vec3 f_peau;
@@ -55,10 +56,11 @@ void vertex() {
 	float ras = UV2.y;
 #endif
 	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, ras); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
-	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, vers_soleil), vitres_vues(monde));
-	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	vec4 l_r, l_v, l_b;
-	lit_la_lumiere(monde, l_r, l_v, l_b);
+	float ici = lit_la_lumiere(monde, l_r, l_v, l_b);
+	vec2 vu;
+	v_cache = ce_que_cache(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), ici, vu);
+	v_jour = vec4(soleil_ici(monde, TIME), vu, ici);
 	v_sr = l_r;
 	v_sv = l_v;
 	v_sb = l_b;
@@ -68,7 +70,7 @@ void fragment() {
 	mediump vec4 k = texture(coups, UV);
 	mediump float loin = clamp(textureQueryLod(coups, UV).x * 0.42, 0.0, 0.85); // de loin, les touches se fondent
 	mediump vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-	mediump vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
+	mediump vec3 v = normalize(CAMERA_POSITION_WORLD - v_monde);
 	mediump vec3 t = normalize(v_sens.xyz - n * dot(v_sens.xyz, n));
 #ifdef COULEURS
 	mediump vec4 ph = texture(robe_couleur, UV);
@@ -95,11 +97,14 @@ void fragment() {
 	// la peau nue a son relief fin, elle aussi
 	vec3 px = dFdx(v_monde);
 	vec3 py = dFdy(v_monde);
-	vec3 r1 = cross(py, n);
-	vec3 r2 = cross(n, px);
-	float det = dot(px, r1);
-	vec3 pente = sign(det) * (dFdx(ph.b) * r1 + dFdy(ph.b) * r2) * 0.00045 * f_fil.x * f_robe.a;
-	n = normalize(abs(det) * n - pente);
+	vec2 bosse = vec2(dFdx(ph.b), dFdy(ph.b));
+	mediump float nue = f_fil.x * f_robe.a;
+	if (nue > 0.004) {
+		vec3 r1 = cross(py, n);
+		vec3 r2 = cross(n, px);
+		float det = dot(px, r1);
+		n = normalize(abs(det) * n - sign(det) * (bosse.x * r1 + bosse.y * r2) * (0.00045 * nue));
+	}
 	t = normalize(t - n * dot(t, n));
 	// les poils ne sont pas tous couchés pareil : ceux du dessus se redressent, le reflet s'y brise en fils
 	mediump float pente_poil = mix(COUCHE + (f_fil.y - 0.5) * 0.60 * (1.0 - loin), (ph.r - 0.5) * PI, f_robe.a);
@@ -125,12 +130,12 @@ void fragment() {
 	o = mix(o, sqrt(o), blanc);
 	machoire = mix(0.30 + 0.70 * machoire, 0.45 + 0.55 * machoire, blanc);
 #endif
-	mediump vec3 vitres = reflet_vitres(v_monde, t, n, v, 0.0, LARGE_REFLET, v_jour.yz);
+	mediump vec3 vitres = reflet_sources(v_monde, t, n, v, LARGE_REFLET, v_jour.yz);
 #ifdef COULEURS
 	mediump vec3 poil = poil_colore(n, v, t, f_fil.y, f_robe.rgb, vitres);
 	f_fil.z = 0.0;
 #else
-	mediump vec3 poil = poil_dans_la_piece(n, v, t, f_fil.y, TEINTE, 0.0, vitres);
+	mediump vec3 poil = poil_dans_la_piece(n, v, t, f_fil.y, TEINTE, vitres);
 	// à la tempe, le poil est rare : entre les poils du dessus, c'est sa peau qui prend la lumière
 	f_fil.z = clamp(v_sens.w, 0.0, 1.0) * smoothstep(0.80, 0.30, f_fil.y) * (1.0 - f_fil.x) * 0.50;
 	poil = mix(poil, PEAU_TEMPE * clarte(n), f_fil.z);
@@ -162,18 +167,18 @@ void fragment() {
 	}
 #endif
 	f_t = t;
+	f_v = v;
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// à l'ombre, ou tourné de l'autre côté, le soleil n'ajoute rien
 		if (ATTENUATION * v_jour.x > 0.0 && dot(f_n, vers_soleil) > -0.06) {
-			mediump vec3 v = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 			mediump vec3 l = vers_soleil;
 #ifdef COULEURS
-			mediump vec3 c = poil_colore_au_soleil(f_n, v, l, f_t, f_fil.y, f_robe.rgb, LARGE_REFLET);
+			mediump vec3 c = poil_colore_au_soleil(f_n, f_v, l, f_t, f_fil.y, f_robe.rgb, LARGE_REFLET);
 #else
-			mediump vec3 c = poil_au_soleil(f_n, v, l, f_t, f_fil.y, TEINTE, 0.0, LARGE_REFLET);
+			mediump vec3 c = poil_au_soleil(f_n, f_v, l, f_t, f_fil.y, TEINTE, LARGE_REFLET);
 #endif
 			c = mix(c, SOLEIL_DIRECT / PI * PEAU_TEMPE * clamp(dot(f_n, l), 0.0, 1.0), f_fil.z);
 			c = mix(c, SOLEIL_DIRECT / PI * f_peau * clamp(dot(f_n, l), 0.0, 1.0), f_fil.x) * ATTENUATION * v_jour.x * mix(0.5, 1.0, v_etat.y) * smoothstep(0.12, 0.96, v_etat.w); // contre la joue, le soleil n'entre pas

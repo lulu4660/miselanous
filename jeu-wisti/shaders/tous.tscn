@@ -30,18 +30,23 @@
 [ext_resource type="Shader" path="res://shaders/objet.gdshader" id="27"]
 [ext_resource type="Shader" path="res://shaders/oeil.gdshader" id="28"]
 [ext_resource type="Shader" path="res://shaders/ombre.gdshader" id="29"]
-[ext_resource type="Shader" path="res://shaders/pelage.gdshader" id="30"]
-[ext_resource type="Shader" path="res://shaders/pelage_couleurs.gdshader" id="31"]
-[ext_resource type="Shader" path="res://shaders/poils.gdshader" id="32"]
-[ext_resource type="Shader" path="res://shaders/poils_couleurs.gdshader" id="33"]
-[ext_resource type="Shader" path="res://shaders/poussiere.gdshader" id="34"]
-[ext_resource type="Shader" path="res://shaders/rayons.gdshader" id="35"]
-[ext_resource type="Shader" path="res://shaders/rayons/sondes.gdshader" id="36"]
-[ext_resource type="Shader" path="res://shaders/rayons/surfaces.gdshader" id="37"]
-[ext_resource type="Shader" path="res://shaders/rayons/tour.gdshader" id="38"]
-[ext_resource type="Shader" path="res://shaders/reflet.gdshader" id="39"]
-[ext_resource type="Shader" path="res://shaders/rideau.gdshader" id="40"]
-[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="41"]
+[ext_resource type="Shader" path="res://shaders/ombres/doux.gdshader" id="30"]
+[ext_resource type="Shader" path="res://shaders/ombres/meubles.gdshader" id="31"]
+[ext_resource type="Shader" path="res://shaders/ombres/meubles_doux.gdshader" id="32"]
+[ext_resource type="Shader" path="res://shaders/ombres/plat.gdshader" id="33"]
+[ext_resource type="Shader" path="res://shaders/ombres/rais.gdshader" id="34"]
+[ext_resource type="Shader" path="res://shaders/pelage.gdshader" id="35"]
+[ext_resource type="Shader" path="res://shaders/pelage_couleurs.gdshader" id="36"]
+[ext_resource type="Shader" path="res://shaders/poils.gdshader" id="37"]
+[ext_resource type="Shader" path="res://shaders/poils_couleurs.gdshader" id="38"]
+[ext_resource type="Shader" path="res://shaders/poussiere.gdshader" id="39"]
+[ext_resource type="Shader" path="res://shaders/rayons.gdshader" id="40"]
+[ext_resource type="Shader" path="res://shaders/rayons/sondes.gdshader" id="41"]
+[ext_resource type="Shader" path="res://shaders/rayons/surfaces.gdshader" id="42"]
+[ext_resource type="Shader" path="res://shaders/rayons/tour.gdshader" id="43"]
+[ext_resource type="Shader" path="res://shaders/reflet.gdshader" id="44"]
+[ext_resource type="Shader" path="res://shaders/rideau.gdshader" id="45"]
+[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="46"]
 
 [sub_resource type="ShaderMaterial" id="m0"]
 shader = ExtResource("0")
@@ -169,6 +174,21 @@ shader = ExtResource("40")
 [sub_resource type="ShaderMaterial" id="m41"]
 shader = ExtResource("41")
 
+[sub_resource type="ShaderMaterial" id="m42"]
+shader = ExtResource("42")
+
+[sub_resource type="ShaderMaterial" id="m43"]
+shader = ExtResource("43")
+
+[sub_resource type="ShaderMaterial" id="m44"]
+shader = ExtResource("44")
+
+[sub_resource type="ShaderMaterial" id="m45"]
+shader = ExtResource("45")
+
+[sub_resource type="ShaderMaterial" id="m46"]
+shader = ExtResource("46")
+
 [node name="Tous" type="Node3D"]
 
 [node name="bulle" type="MeshInstance3D" parent="."]
@@ -261,38 +281,53 @@ material_override = SubResource("m28")
 [node name="ombre" type="MeshInstance3D" parent="."]
 material_override = SubResource("m29")
 
-[node name="pelage" type="MeshInstance3D" parent="."]
-material_override = SubResource("m30")
+[node name="ombres_doux" type="ColorRect" parent="."]
+material = SubResource("m30")
 
-[node name="pelage_couleurs" type="MeshInstance3D" parent="."]
+[node name="ombres_meubles" type="MeshInstance3D" parent="."]
 material_override = SubResource("m31")
 
-[node name="poils" type="MeshInstance3D" parent="."]
-material_override = SubResource("m32")
+[node name="ombres_meubles_doux" type="ColorRect" parent="."]
+material = SubResource("m32")
 
-[node name="poils_couleurs" type="MeshInstance3D" parent="."]
+[node name="ombres_plat" type="MeshInstance3D" parent="."]
 material_override = SubResource("m33")
 
-[node name="poussiere" type="MeshInstance3D" parent="."]
-material_override = SubResource("m34")
+[node name="ombres_rais" type="ColorRect" parent="."]
+material = SubResource("m34")
 
-[node name="rayons" type="MeshInstance3D" parent="."]
+[node name="pelage" type="MeshInstance3D" parent="."]
 material_override = SubResource("m35")
 
-[node name="rayons_sondes" type="ColorRect" parent="."]
-material = SubResource("m36")
+[node name="pelage_couleurs" type="MeshInstance3D" parent="."]
+material_override = SubResource("m36")
 
-[node name="rayons_surfaces" type="ColorRect" parent="."]
-material = SubResource("m37")
+[node name="poils" type="MeshInstance3D" parent="."]
+material_override = SubResource("m37")
 
-[node name="rayons_tour" type="ColorRect" parent="."]
-material = SubResource("m38")
+[node name="poils_couleurs" type="MeshInstance3D" parent="."]
+material_override = SubResource("m38")
 
-[node name="reflet" type="MeshInstance3D" parent="."]
+[node name="poussiere" type="MeshInstance3D" parent="."]
 material_override = SubResource("m39")
 
+[node name="rayons" type="MeshInstance3D" parent="."]
+material_override = SubResource("m40")
+
+[node name="rayons_sondes" type="ColorRect" parent="."]
+material = SubResource("m41")
+
+[node name="rayons_surfaces" type="ColorRect" parent="."]
+material = SubResource("m42")
+
+[node name="rayons_tour" type="ColorRect" parent="."]
+material = SubResource("m43")
+
+[node name="reflet" type="MeshInstance3D" parent="."]
+material_override = SubResource("m44")
+
 [node name="rideau" type="ColorRect" parent="."]
-material = SubResource("m40")
+material = SubResource("m45")
 
 [node name="terrasse" type="MeshInstance3D" parent="."]
-material_override = SubResource("m41")
+material_override = SubResource("m46")

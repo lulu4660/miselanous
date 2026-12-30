@@ -58,7 +58,7 @@ var _a_anneau := PackedFloat64Array()
 
 func _init() -> void:
 	_cuir.shader = load("res://shaders/dehors/harnais.gdshader")
-	_cuir.set_shader_parameter("murs", load("res://decor/quartier/autour.hdr"))
+	_cuir.set_shader_parameter("murs", Robe.plie(load("res://decor/quartier/autour.hdr")))
 	_cuir.set_shader_parameter("corde", true)
 	_fil.resize(N + 2)
 	_repos.resize(N - 1)

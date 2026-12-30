@@ -88,7 +88,6 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	if m.shader == null or m.shader.resource_path != ombreur:
 		m.shader = load(ombreur)
 		m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
-		m.set_shader_parameter("sa_boule", Salle.PERSONNE)
 	var l := couleurs(ce, c)
 	if image != "":
 		m.set_shader_parameter("image", load(image))

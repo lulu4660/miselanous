@@ -21,6 +21,7 @@ uniform vec4 vitres[16]; // le mur, le milieu, le bas, le haut ; puis la demi-la
 const int LAMPES = 16;
 uniform int lampes_combien = 0;
 uniform vec4 lampes[32]; // où, rayon ; puis couleur, et abat-jour
+uniform int lampe_maitre = -1; // la plus forte : le sol et les murs la calculent en direct, avec les vraies ombres des meubles ; on range à part, dans le quatrième nombre, ce qu'elle leur donne
 uniform vec3 vers_le_soleil = vec3(-0.40723, 0.46988, -0.78314);
 uniform vec3 soleil_vaut = vec3(0.0);
 uniform vec3 ciel_haut = vec3(1.75, 2.4, 3.35);
@@ -136,6 +137,11 @@ vec3 des_sondes(vec3 p, vec3 n) {
 	return max(vec3(dot(r.xyz, n) + r.w, dot(g.xyz, n) + g.w, dot(l.xyz, n) + l.w), vec3(0.0));
 }
 
+vec3 range(vec2 uv) {
+	vec4 c = textureLod(avant, uv, 0.0);
+	return lampe_maitre < 0 ? c.rgb : c.rgb + lampes[lampe_maitre * 2 + 1].rgb * c.a;
+}
+
 // Ce que voit un rayon parti de o vers d. vitre : 1 si l'on veut aussi voir le ciel (sinon il est compté à part).
 vec3 voit(vec3 o, vec3 d, float vitre) {
 	vec3 coin = vec3(d.x > 0.0 ? salle.z : salle.x, d.y > 0.0 ? (plein_air ? 99.0 : plafond) : 0.0, d.z > 0.0 ? salle.w : salle.y);
@@ -156,7 +162,7 @@ vec3 voit(vec3 o, vec3 d, float vitre) {
 			if (plein_air) return ciel(d);
 			n = vec3(0.0, -1.0, 0.0);
 			teinte = teinte_plafond;
-			la = textureLod(avant, ou_plafond(p, salle), 0.0).rgb;
+			la = range(ou_plafond(p, salle));
 		} else {
 			n = vec3(0.0, 1.0, 0.0);
 			teinte = teinte_sol;
@@ -164,7 +170,7 @@ vec3 voit(vec3 o, vec3 d, float vitre) {
 				vec2 e = abs(p.xz - tapis[i].xy) - tapis[i].zw;
 				if (max(e.x, e.y) < 0.0) teinte = teinte_tapis[i];
 			}
-			la = textureLod(avant, ou_sol(p, salle), 0.0).rgb;
+			la = range(ou_sol(p, salle));
 		}
 	} else {
 		int k = t.x <= loin ? (d.x > 0.0 ? 2 : 1) : (d.z > 0.0 ? 3 : 0);
@@ -173,13 +179,13 @@ vec3 voit(vec3 o, vec3 d, float vitre) {
 		if (v > 0.0) return ciel(d) * v * vitre;
 		n = normale_mur(k);
 		teinte = teinte_murs[k];
-		la = textureLod(avant, ou_mur(k, vec3(p.x, min(p.y, plafond), p.z), salle), 0.0).rgb;
+		la = range(ou_mur(k, vec3(p.x, min(p.y, plafond), p.z), salle));
 	}
 	return teinte * (la + soleil_vaut * au_soleil(p, n));
 }
 
 // Le ciel par chaque vitre, et chaque lampe : tirés au but, sans hasard. pente : pour une sonde, d'où vient la lumière.
-void directe(vec3 p, vec3 n, bool sonde, inout vec3 somme, inout mat3 pente) {
+void directe(vec3 p, vec3 n, bool sonde, inout vec3 somme, inout mat3 pente, inout float maitre) {
 	const int TIRS = 2;
 	for (int i = 0; i < vitres_combien; i++) {
 		vec4 a = vitres[i * 2];
@@ -220,8 +226,13 @@ void directe(vec3 p, vec3 n, bool sonde, inout vec3 somme, inout mat3 pente) {
 		if (c <= 0.0) continue;
 		// un abat-jour : la lumière sort par le haut et par le bas, et un peu au travers
 		float abat = mix(1.0, mix(0.30, 1.0, smoothstep(0.48, 0.80, abs(d.y))), b.w);
-		vec3 e = b.rgb * (abat * c / (l2 + a.w * a.w));
+		float force = abat * c / (l2 + a.w * a.w);
+		vec3 e = b.rgb * force;
 		if (max(e.r, max(e.g, e.b)) < 0.0003 || !passe_t_il(p, d, l - a.w)) continue;
+		if (i == lampe_maitre && !sonde) {
+			maitre += force;
+			continue;
+		}
 		somme += e;
 		if (sonde) pente += mat3(d * 2.0 * e.r, d * 2.0 * e.g, d * 2.0 * e.b);
 	}

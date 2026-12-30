@@ -176,6 +176,8 @@ func _ready() -> void:
 			"loupe":  # de quel côté (0 : de face), hauteur (radians), distance, hauteur visée
 				loupe = Array(q.slice(1)).map(func(v: String) -> float: return float(v))
 				continue
+			"gros":  # le gros plan du jeu : la finesse du poil est choisie d'après sa caméra à lui
+				s.gros_plan(true)
 			"leve":
 				var e := InputEventScreenTouch.new()
 				s.promenade.geste(e)
@@ -278,6 +280,13 @@ func _ready() -> void:
 		var ou: Viewport = s.ui.vue if de_pres else get_viewport()
 		var im := ou.get_texture().get_image()
 		print("image ", a, " ", Time.get_ticks_msec())
+		for x: Chat in s.duo.chats:
+			print(
+				(
+					"  poil : %s, %d points par mètre, peau %d, densité %.2f"
+					% [x.name, x._grand, x._palier, x._densite]
+				)
+			)
 		if not s.promenade:
 			var c: Chat = s.chat
 			print(

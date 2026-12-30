@@ -28,6 +28,7 @@ var curieux := Vector2.INF  ## quelqu'un se penche au bord : un poisson vient vo
 var _lucioles: Lueurs
 var _au_sol: ShaderMaterial
 var _herbe: ShaderMaterial
+var _ombres := Ombres.new()
 var _eau: ShaderMaterial
 var _pollen: CPUParticles3D
 var _libre: Image
@@ -89,6 +90,7 @@ func _ready() -> void:
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	soleil.directional_shadow_max_distance = 5.0
 	add_child(soleil)
+	add_child(_ombres)
 	soleil.look_at_from_position(-VERS, Vector3.ZERO)
 	_libre = (load(D + "libre.png") as Texture2D).get_image()
 	_pas = (load(D + "pas.png") as Texture2D).get_image()
@@ -375,7 +377,7 @@ func _process(delta: float) -> void:
 ## Le poil et les yeux de Wisti reflètent le ciel et les façades.
 func reflets(chat: Chat) -> void:
 	var autour: Texture2D = load(D + "autour.hdr")
-	Robe.reflete(chat, autour, autour, heure.teinte())
+	Robe.reflete(chat, autour, heure.teinte())
 	Robe.adapte(chat, Heure.selon(Heure.ADAPTE))
 
 
@@ -385,12 +387,10 @@ func poisson(i: int) -> Vector3:
 
 ## Wisti assombrit le sol sous lui et couche l'herbe où il passe.
 func eclaire(chat: Chat) -> void:
-	var boules := chat.boules()
-	_au_sol.set_shader_parameter("boules", boules)
-	var pattes := Toucher.pattes(chat)
-	_au_sol.set_shader_parameter("pattes", pattes)
-	_au_sol.set_shader_parameter("sa_boule", PackedVector4Array([Toucher.autour(boules, pattes)]))
-	_herbe.set_shader_parameter("boules", boules)
+	var oeil := chat.camera if chat.camera else get_viewport().get_camera_3d()
+	Robe.vu_par(chat, oeil)
+	_ombres.vient_de(Vector4(chat.global_position.x, 4.0, chat.global_position.z, 1.5))
+	_ombres.suit(0, chat, oeil.global_position if oeil else Vector3(0, 2, 3))
 	_pollen.position = chat.global_position + Vector3(0, 0.75, 0)
 	if _lucioles:
 		_lucioles.suivent(chat.global_position, Vector3(1, 1, 1) * Lueurs.AUTOUR)

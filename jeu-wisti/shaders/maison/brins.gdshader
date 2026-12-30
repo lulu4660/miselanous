@@ -2,7 +2,6 @@ shader_type spatial;
 // La pelouse vivante : des touffes d'herbe et des fleurs des prés, à la couleur du gazon choisi. Le vent les couche, les chats aussi.
 // INSTANCE_CUSTOM = (case de verdure.png, hasard, hauteur, 1 si c'est une fleur).
 render_mode cull_disabled, ambient_light_disabled, specular_disabled, world_vertex_coords, alpha_to_coverage;
-#define DEUX_CHATS
 #include "res://shaders/dehors/dehors.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 #include "res://shaders/maison/vert.gdshaderinc"
@@ -26,13 +25,12 @@ void vertex() {
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	v_h = h / max(tout, 0.01);
 	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.30) * v_h * v_h * tout;
-	for (int i = 0; i < 10; i++) { // leur corps couche l'herbe
-		vec2 e = p.xz - boules[i].xz;
-		float l = length(e) + 0.001;
-		float force = step(0.01, boules[i].w) * smoothstep(boules[i].w * 2.0, boules[i].w * 0.5, l) * smoothstep(0.0, 0.05, h) * step(boules[i].y, 0.45);
-		p.xz += e / l * force * 0.045;
-		p.y -= force * h * 0.55;
-	}
+	vec3 ecart = couche(p.xz, corps_1, ombre_1.z); // leur corps couche l'herbe
+	vec3 autre = couche(p.xz, corps_2, ombre_2.z);
+	if (autre.z > ecart.z) ecart = autre;
+	float force = ecart.z * smoothstep(0.0, 0.05, h);
+	p.xz += ecart.xy * force * 0.055;
+	p.y -= force * h * 0.6;
 	VERTEX = p;
 	float k = floor(INSTANCE_CUSTOM.x + 0.5);
 	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (1.0 + floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.25);

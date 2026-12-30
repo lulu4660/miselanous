@@ -26,7 +26,7 @@ void fragment() {
 		c = au_loin(vers_ou((t - COIN_TOUR) / TOUR), 1.0);
 	} else {
 		bool poil = t.x < 297.0;
-		vec3 d = vers_ou(poil ? (t - COIN_MURS) / MURS_VUS : (t - COIN_FLOU) / FLOU_VU);
+		vec3 d = poil ? deplie((t - COIN_MURS) / MURS_VUS) : vers_ou((t - COIN_FLOU) / FLOU_VU);
 		float large = poil ? 0.10 : 0.012;
 		for (int i = 0; i < 6; i++) {
 			vec2 h = suite(passe * 6 + i);

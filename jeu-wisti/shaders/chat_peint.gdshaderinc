@@ -9,29 +9,27 @@
 global uniform sampler3D sondes_r : filter_linear, repeat_disable;
 global uniform sampler3D sondes_v : filter_linear, repeat_disable;
 global uniform sampler3D sondes_b : filter_linear, repeat_disable;
-varying vec4 v_sr; // pente selon x, y, z, puis moyenne (remplis par vertex())
-varying vec4 v_sv;
-varying vec4 v_sb;
-varying vec3 v_jour; // part du soleil, et de ses deux plus grandes vitres, qui arrive jusqu'ici
-void lit_la_lumiere(vec3 p, out vec4 r, out vec4 v, out vec4 b) {
+varying mediump vec4 v_sr; // pente selon x, y, z, puis moyenne, rebonds compris (remplis par vertex())
+varying mediump vec4 v_sv;
+varying mediump vec4 v_sb;
+varying mediump vec4 v_jour; // part du soleil, puis des deux lumières de la pièce, qui arrive jusqu'ici ; w : le jour qu'il y fait
+// Rend le jour qu'il fait en ce point ; r, v et b, la lumière selon la direction, telle que clarte() la lit.
+float lit_la_lumiere(vec3 p, out vec4 r, out vec4 v, out vec4 b) {
 	if (dehors > 0.5) {
 		vec3 q = (vec3((p.x + 20.0) / 0.8, (p.z + 16.0) / 0.8, 1.56 * log((max(p.y, 0.0) + 0.10) / 0.14)) + 0.5) / vec3(51.0, 41.0, 4.0);
 		r = textureLod(sondes_r, q, 0.0);
 		v = textureLod(sondes_v, q, 0.0);
 		b = textureLod(sondes_b, q, 0.0);
 	} else lit_sondes(p, r, v, b);
-}
-mediump float jour_ici() {
-	mediump vec3 c = vec3(v_sr.w, v_sv.w, v_sb.w);
-	return dot(c, vec3(0.3, 0.5, 0.2));
+	float ici = dot(vec3(r.w, v.w, b.w), vec3(0.3, 0.5, 0.2));
+	float aide = 2.5 - 1.5 * smoothstep(0.05, 0.42, ici); // un peintre éclaircit toujours un peu son sujet dans un coin sombre
+	r *= REBONDS.r * aide;
+	v *= REBONDS.g * aide;
+	b *= REBONDS.b * aide;
+	return ici;
 }
 mediump vec3 clarte(mediump vec3 n) {
-	// un peintre éclaircit toujours un peu son sujet dans un coin sombre
-	mediump float aide = 2.5 - 1.5 * smoothstep(0.05, 0.42, jour_ici());
-	mediump vec4 r = v_sr;
-	mediump vec4 g = v_sv;
-	mediump vec4 b = v_sb;
-	return max(vec3(dot(r.xyz, n) + r.w, dot(g.xyz, n) + g.w, dot(b.xyz, n) + b.w), vec3(0.03)) * REBONDS * aide;
+	return max(vec3(dot(v_sr.xyz, n) + v_sr.w, dot(v_sv.xyz, n) + v_sv.w, dot(v_sb.xyz, n) + v_sb.w), vec3(0.06));
 }
 
 uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.gd)
@@ -56,172 +54,143 @@ global uniform vec4 lampe; // ce que le lampadaire envoie vers lui (rvb) ; w : 1
 global uniform vec3 lampe_ou; // où elle est : le lampadaire du salon, ou dehors le réverbère le plus proche
 #define SOLEIL_DIRECT (or_soleil * 8.985) // ce que le soleil envoie, face à lui
 
-// Part de la lumière venue de l que des poils de sens t, plantés dans une peau de normale n, renvoient vers v.
-// ecart : les écailles du poil décalent le reflet vers la racine ; b : largeur du reflet (poils plus ou moins bien rangés).
-// tv, tl, vl, nl : produits des mêmes vecteurs, tous de longueur 1.
-mediump float eclat_poil(mediump float tv, mediump float tl, mediump float vl, mediump float nl, mediump float ecart, mediump float b) {
-	mediump float s = (tl + tv - ecart) / b;
+// Part de la lumière venue de l que des poils de sens t, plantés dans une peau de normale n, renvoient vers v. b : largeur du reflet
+// (poils plus ou moins bien rangés).
+mediump float reflet_poil(mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump float b) {
+	mediump float tv = dot(t, v);
+	mediump float tl = dot(t, l);
+	mediump float vl = dot(v, l);
+	mediump float s = (tl + tv) / b;
 	mediump float large = exp(-0.0555556 * s * s);
 	mediump float fin = large * large;
 	fin *= fin;
 	fin *= fin * large; // exp(-0.5 s²)
 	mediump float cone = (0.86 * fin + 0.14 * large) / (b * 2.9); // quelques poils partent toujours de travers : le reflet s'éteint en douceur
-	mediump float tour = sqrt(clamp(0.5 + 0.5 * (vl - tv * tl) * inversesqrt(max((1.0 - tv * tv) * (1.0 - tl * tl), 1e-4)), 0.0, 1.0)) * 0.25;
+	mediump float tour = sqrt(clamp(0.5 + 0.5 * (vl - tv * tl) * inversesqrt(max((1.0 - tv * tv) * (1.0 - tl * tl), 1e-3)), 0.0, 1.0)) * 0.25;
 	mediump float k = 1.0 - sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0));
 	mediump float k2 = k * k;
 	mediump float fresnel = 0.046 + 0.954 * k2 * k2 * k; // à contre-jour, il renvoie presque tout : le liseré
-	return (0.06 + tour) * cone * fresnel * smoothstep(-0.22, 0.60, nl);
+	return (0.06 + tour) * cone * fresnel * smoothstep(-0.22, 0.60, dot(n, l));
 }
-mediump float reflet_poil(mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump float ecart, mediump float b) {
-	return eclat_poil(dot(t, v), dot(t, l), dot(v, l), dot(n, l), ecart, b);
-}
-// Un morceau de vitre, vu de là (d : jusqu'à lui). Reste à multiplier par sa taille et par le recul de la vitre.
-mediump float carreau(mediump vec3 d, mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float tv, mediump float ecart, mediump float b) {
-	mediump float k = inversesqrt(dot(d, d));
-	return eclat_poil(tv, dot(t, d) * k, dot(v, d) * k, dot(n, d) * k, ecart, b) * k * k * k;
-}
+
+// Les deux lumières les plus fortes, à leur vraie place et à leur vraie taille : deux vitres, une vitre et la lampe, ou le grand ciel
+// (scripts/sources.gd). a : son milieu, et sa demi-largeur si elle est ronde ; b : sa demi-largeur (x, z), sa demi-hauteur, 1 si elle
+// rayonne de partout (au carré de sa distance, pour le ciel) ; c : ce qu'elle envoie, et sa hauteur vitrée.
+global uniform vec4 source_1a;
+global uniform vec4 source_1b;
+global uniform vec4 source_1c;
+global uniform vec4 source_2a;
+global uniform vec4 source_2b;
+global uniform vec4 source_2c;
 // Son propre corps lui cache parfois la fenêtre : tête, cou, poitrine, ventre, bassin (centre monde, rayon).
 uniform vec4 corps[5];
-float ombre_du_corps(vec3 p, vec3 l) {
-	float jour = 1.0;
-	for (int i = 0; i < 5; i++) {
-		vec3 d = corps[i].xyz - p;
-		float r = corps[i].w;
-		float b = dot(d, l);
-		float h = sqrt(max(dot(d, d) - b * b, 0.0));
-		jour *= 1.0 - smoothstep(r * 1.15, r * 0.55, h) * smoothstep(0.0, r * 0.7, b);
-	}
-	return jour;
-}
-// Son poitrail au-dessus de ses avant-bras, son ventre au-dessus de ses pieds : de ce côté-là, ils ne voient que du noir.
-varying vec4 v_cache; // vers où (monde), et de combien
-vec4 cache_ici(vec3 p, vec3 n) {
-	vec3 vers = vec3(0.0);
+uniform int corps_combien = 5; // un nombre que l'ombreur découvre en route : il fait vraiment cinq tours, au lieu de tout tenir à la fois en mémoire
+varying mediump vec4 v_cache; // vers où (monde) il ne voit que lui-même, et de combien : son poitrail au-dessus de ses avant-bras, son ventre au-dessus de ses pieds
+// Rend v_cache ; vu : ce que son corps laisse passer des deux lumières ; ici : le jour qu'il y fait.
+vec4 ce_que_cache(vec3 p, vec3 n, float ici, out vec2 vu) {
+	vec3 l1 = normalize(source_1a.xyz - p);
+	vec3 l2 = normalize(source_2a.xyz - p);
+	vec3 vers = n * 0.001;
 	float combien = 0.0;
-	for (int i = 0; i < 5; i++) {
-		vec3 d = corps[i].xyz - p;
-		float l = max(length(d), 0.001);
-		float r = corps[i].w * 1.3;
-		float w = min(r * r / (l * l), 1.0) * smoothstep(r * 0.75, r * 1.05, l) * smoothstep(-0.05, 0.55, dot(n, d / l));
-		vers += d / l * w;
+	vu = vec2(1.0);
+	for (int i = 0; i < corps_combien; i++) {
+		vec4 c = corps[i];
+		vec3 d = c.xyz - p;
+		float dd = dot(d, d);
+		vec2 b = vec2(dot(d, l1), dot(d, l2));
+		vu *= 1.0 - smoothstep(vec2(c.w * 1.15), vec2(c.w * 0.55), sqrt(max(dd - b * b, 0.0))) * smoothstep(vec2(0.0), vec2(c.w * 0.7), b);
+		float k = inversesqrt(max(dd, 1e-6));
+		float r = c.w * 1.3;
+		float w = min(r * r * k * k, 1.0) * smoothstep(r * 0.75, r * 1.05, dd * k) * smoothstep(-0.05, 0.55, dot(n, d) * k);
+		vers += d * k * w;
 		combien = max(combien, w);
 	}
-	return vec4(normalize(vers + n * 0.001), combien);
+	vu *= mix(vec2(1.0), vec2(smoothstep(0.04, 0.42, ici)), step(vec2(10.0), vec2(source_1b.w, source_2b.w))); // sous un arbre, on voit moins de ciel
+	return vec4(normalize(vers), clamp(combien * 2.2, 0.0, 1.0) * 0.92);
 }
-mediump float cache(mediump vec3 l) { return 1.0 - 0.92 * clamp(v_cache.w * 2.2, 0.0, 1.0) * smoothstep(-0.25, 0.65, dot(l, v_cache.xyz)); }
-// Les deux plus grandes vitres de la pièce, à leur vraie place et à leur vraie taille : dix morceaux de ciel (mêmes nombres que soleil_1a, soleil_1b).
-// vu : ce que son propre corps en laisse voir (vitres_vues, aux points de la maille : cela varie doucement).
-global uniform vec4 vitre_1a;
-global uniform vec4 vitre_1b;
-global uniform vec4 vitre_2a;
-global uniform vec4 vitre_2b;
-bool en_face(vec4 a) { return a.x < 0.5 || a.x > 2.5; } // au fond ou devant ; sinon, à gauche ou à droite
-vec3 milieu_de(vec4 a, vec4 b) {
-	float y = (a.z + a.w) * 0.5;
-	return en_face(a) ? vec3(a.y, y, b.w) : vec3(b.w, y, a.y);
-}
-const vec3 COTE_CLAIR = vec3(-0.396, 0.660, -0.638);
-vec2 vitres_vues(vec3 p) {
-	if (dehors + plein_air > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), lampe.w > 0.5 ? ombre_du_corps(p, normalize(lampe_ou - p)) : 1.0);
-	float une = vitre_1b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_1a, vitre_1b) - p)) : 0.0;
-	if (lampe.w > 0.5) return vec2(une, ombre_du_corps(p, normalize(lampe_ou - p)));
-	return vec2(une, vitre_2b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_2a, vitre_2b) - p)) : 0.0);
-}
-mediump vec3 reflet_vitres(vec3 p, mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float ecart, mediump float b, mediump vec2 vu) {
+mediump float cache(mediump vec3 l) { return 1.0 - v_cache.w * smoothstep(-0.25, 0.65, dot(l, v_cache.xyz)); }
+// Ce que le poil renvoie de ces deux lumières, calculées ensemble. Une vitre n'est pas un point : vue de près, elle étale le reflet le long
+// du poil, d'autant qu'elle est grande dans ce sens-là.
+mediump vec3 reflet_sources(vec3 p, mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float b, mediump vec2 vu) {
+	vec3 d1 = source_1a.xyz - p;
+	vec3 d2 = source_2a.xyz - p;
+	vec2 k = inversesqrt(vec2(dot(d1, d1), dot(d2, d2)));
+	mediump vec3 l1 = d1 * k.x;
+	mediump vec3 l2 = d2 * k.y;
 	mediump float tv = dot(t, v);
-	if (dehors + plein_air > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
-		mediump float ouvert = smoothstep(0.04, 0.42, jour_ici());
-		mediump vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, COTE_CLAIR, ecart, b * 1.5) * vu.x;
-		mediump vec3 bleu = vec3(1.25, 1.5, 1.8) * (reflet_poil(t, n, v, vec3(0.640, 0.704, -0.307), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(-0.707, 0.606, 0.364), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(0.305, 0.711, 0.634), ecart, b * 1.7));
-		mediump vec3 ciel = (clair + bleu) * ouvert * ciel_vu / vec3(6.6, 7.0, 7.4);
-		if (lampe.w > 0.5) {
-			vec3 d = lampe_ou - p;
-			float k = inversesqrt(dot(d, d));
-			mediump vec3 l = d * k;
-			ciel += lampe.rgb * (k * k) * eclat_poil(tv, dot(t, l), dot(v, l), dot(n, l), ecart, b) * vu.y;
-		}
-		return ciel;
-	}
-	mediump float somme = 0.0;
-	mediump vec3 chaud = vec3(0.0);
-	mediump vec3 dp = milieu_de(vitre_1a, vitre_1b) - p;
-	if (lampe.w > 0.5) { // la lampe : une seule source, chaude, que chaque poil renvoie dans son sens
-		vec3 d = lampe_ou - p;
-		float k = inversesqrt(dot(d, d));
-		mediump vec3 l = d * k;
-		chaud = lampe.rgb * (k * k) * eclat_poil(tv, dot(t, l), dot(v, l), dot(n, l), ecart, b) * cache(l) * vu.y;
-		if (ciel_vu.y < 0.7) return chaud + (vu.x > 0.0 ? ciel_vu * 0.10 * reflet_poil(t, n, v, normalize(dp), ecart, b * 1.3) * vu.x : vec3(0.0));
-	}
-	// Un poil tourné de l'autre côté n'en reçoit rien : on le voit d'un coup pour toute la vitre (son centre, puis de combien elle déborde),
-	// et rien ne se calcule. Presque toujours, c'est le cas d'une des deux.
-	mediump float lointain = length(dp);
-	if (vu.x > 0.0 && dot(n, dp) > -0.22 * lointain - vitre_1b.x - 0.20) {
-		mediump float h = (vitre_1a.w - vitre_1a.z) * 0.5;
-		mediump vec3 e = (en_face(vitre_1a) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0)) * vitre_1b.x * 0.528;
-		mediump vec3 y = vec3(0.0, h * 0.622, 0.0);
-		mediump float porte = carreau(dp - e - y, t, n, v, tv, ecart, b) + carreau(dp - e, t, n, v, tv, ecart, b) + carreau(dp - e + y, t, n, v, tv, ecart, b)
-				+ carreau(dp + e - y, t, n, v, tv, ecart, b) + carreau(dp + e, t, n, v, tv, ecart, b) + carreau(dp + e + y, t, n, v, tv, ecart, b);
-		somme = vu.x * cache(dp / lointain) * 0.605 * vitre_1b.x * h * abs(en_face(vitre_1a) ? dp.z : dp.x) * porte;
-	}
-	mediump float fenetre = vitre_2b.x > 0.0 ? (lampe.w > 0.5 ? vu.x : vu.y) : 0.0;
-	if (fenetre > 0.0) {
-		mediump vec3 df = milieu_de(vitre_2a, vitre_2b) - p;
-		lointain = length(df);
-		if (dot(n, df) > -0.22 * lointain - vitre_2b.x + 0.09) {
-			mediump float h = (vitre_2a.w - vitre_2a.z) * 0.5;
-			mediump vec3 e = (en_face(vitre_2a) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0)) * vitre_2b.x * 0.521;
-			mediump vec3 y = vec3(0.0, h * 0.507, 0.0);
-			mediump float carreaux = carreau(df - e - y, t, n, v, tv, ecart, b) + carreau(df + e - y, t, n, v, tv, ecart, b)
-					+ carreau(df - e + y, t, n, v, tv, ecart, b) + carreau(df + e + y, t, n, v, tv, ecart, b);
-			somme += fenetre * cache(df / lointain) * 1.03 * vitre_2b.x * h * abs(en_face(vitre_2a) ? df.z : df.x) * carreaux;
-		}
-	}
-	return ciel_vu * somme + chaud;
+	mediump vec2 tl = vec2(dot(t, l1), dot(t, l2));
+	mediump vec2 vl = vec2(dot(v, l1), dot(v, l2));
+	mediump vec2 nl = vec2(dot(n, l1), dot(n, l2));
+	mediump vec2 rond = vec2(source_1a.w, source_2a.w) * k;
+	mediump vec2 e = vec2(t.x * source_1b.x + t.z * source_1b.y, t.x * source_2b.x + t.z * source_2b.y) * k;
+	mediump vec2 h = vec2(source_1b.z, source_2b.z) * k * t.y;
+	mediump vec2 un_sur_b = inversesqrt(b * b + 0.33 * (rond * rond + e * e + h * h));
+	mediump vec2 s = (tl + tv) * un_sur_b;
+	mediump vec2 large = exp(-0.0555556 * s * s);
+	mediump vec2 fin = large * large;
+	fin *= fin;
+	fin *= fin * large;
+	mediump vec2 cone = (0.297 * fin + 0.0483 * large) * un_sur_b;
+	mediump vec2 tour = sqrt(clamp(0.5 + 0.5 * (vl - tv * tl) * inversesqrt(max((1.0 - tv * tv) * (1.0 - tl * tl), vec2(1e-3))), 0.0, 1.0)) * 0.25;
+	mediump vec2 f = 1.0 - sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0));
+	mediump vec2 f2 = f * f;
+	mediump vec2 c = 1.0 - v_cache.w * smoothstep(-0.25, 0.65, vec2(dot(l1, v_cache.xyz), dot(l2, v_cache.xyz)));
+	mediump vec2 force = k * k * (abs(vec2(l1.x * source_1b.y + l1.z * source_1b.x, l2.x * source_2b.y + l2.z * source_2b.x)) * vec2(source_1c.w, source_2c.w) + vec2(source_1b.w, source_2b.w));
+	mediump vec2 r = (0.06 + tour) * cone * (0.046 + 0.954 * f2 * f2 * f) * smoothstep(-0.22, 0.60, nl) * vu * c * force;
+	return source_1c.rgb * r.x + source_2c.rgb * r.y;
 }
 // Les murs, le plafond, le tapis au soleil, la lampe : la pièce entière vue par ce poil (sans ses vitres, qui sont comptées à part).
 // Un poil renvoie un cône : on suit trois de ses rayons.
 uniform vec3 teinte_autour = vec3(1.0); // dehors, l'heure qu'il est
 uniform float adapte = 1.0; // la nuit, celui qui regarde s'habitue au peu de lumière : plus de 1
 // Tout contre une lampe, l'œil n'a plus besoin de s'habituer.
-mediump float voit_dans_le_noir() { return 1.0 + (adapte - 1.0) * (1.0 - smoothstep(0.08, 0.40, jour_ici())); }
-uniform sampler2D murs : filter_linear_mipmap, repeat_enable;
-mediump vec3 mur(vec3 d) {
-	vec2 q = sur_le_tour(d);
-	return dehors > 0.5 ? textureLod(murs, q + vec2(0.5, 0.0), 3.6).rgb * teinte_autour : lit_murs(q);
+mediump float voit_dans_le_noir() { return 1.0 + (adapte - 1.0) * (1.0 - smoothstep(0.08, 0.40, v_jour.w)); }
+uniform sampler2D murs : filter_linear, repeat_disable; // dehors, le quartier, plié de la même façon (Robe.reflete)
+// La pièce sans ses vitres, floue, dans la direction d : pliée sur un octaèdre, elle se lit sans calcul d'angle.
+mediump vec3 mur(mediump vec3 d) {
+	vec2 q = COIN_MURS + plie(d) * MURS_VUS;
+	return dehors > 0.5 ? textureLod(murs, (q - COIN_MURS + 1.0) / (MURS_VUS + 2.0), 0.0).rgb * teinte_autour : textureLod(clarte_ici, q / ATLAS, 0.0).rgb;
 }
-mediump vec3 reflet_piece(mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float ecart) {
+mediump vec3 reflet_piece(mediump vec3 t, mediump vec3 n, mediump vec3 v) {
+	// trois rayons du cône, à -1,35, 0 et 1,35 radian : leurs angles avec v, n et le reste se calculent ensemble
+	const mediump vec3 COS = vec3(0.219, 1.0, 0.219);
+	const mediump vec3 SIN = vec3(-0.9757, 0.0, 0.9757);
 	mediump float tv = dot(t, v);
-	mediump float tl = clamp(ecart - tv, -0.97, 0.97);
+	mediump float tl = clamp(-tv, -0.97, 0.97);
 	mediump float r = sqrt(1.0 - tl * tl);
-	mediump vec3 a = normalize(v - t * tv + n * 0.02);
+	mediump vec3 a = v - t * tv + n * 0.02;
+	mediump float la = inversesqrt(max(dot(a, a), 1e-4));
+	a *= la * r;
 	mediump vec3 b = cross(t, a);
-	mediump vec3 somme = vec3(0.0);
-	for (int i = 0; i < 3; i++) {
-		float phi = float(i - 1) * 1.35;
-		mediump vec3 l = t * tl + (a * cos(phi) + b * sin(phi)) * r;
-		mediump float k = 1.0 - sqrt(clamp(0.5 + 0.5 * dot(l, v), 0.0, 1.0));
-		mediump float k2 = k * k;
-		somme += mur(l) * (0.046 + 0.954 * k2 * k2 * k) * (0.26 + 0.25 * cos(phi * 0.5)) * smoothstep(-0.30, 0.75, dot(n, l)) * cache(l) * mix(0.34, 1.0, smoothstep(-0.85, 0.10, l.y)); // vers le bas, son propre corps lui cache le tapis
-	}
+	mediump vec3 c = t * tl;
+	mediump vec3 vl = tl * tv + dot(a, v) * COS;
+	mediump vec3 k = 1.0 - sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0));
+	mediump vec3 k2 = k * k;
+	mediump vec3 nl = dot(n, c) + dot(n, a) * COS + dot(n, b) * SIN;
+	mediump vec3 cl = dot(v_cache.xyz, c) + dot(v_cache.xyz, a) * COS + dot(v_cache.xyz, b) * SIN;
+	mediump vec3 haut = c.y + a.y * COS + b.y * SIN;
+	mediump vec3 w = (0.046 + 0.954 * k2 * k2 * k) * vec3(0.455, 0.51, 0.455) * smoothstep(-0.30, 0.75, nl) * (1.0 - v_cache.w * smoothstep(-0.25, 0.65, cl))
+			* (0.34 + 0.66 * smoothstep(-0.85, 0.10, haut)); // vers le bas, son propre corps lui cache le tapis
+	mediump vec3 somme = mur(c + a * COS.x + b * SIN.x) * w.x + mur(c + a) * w.y + mur(c + a * COS.z + b * SIN.z) * w.z;
 	// dans un coin, la pièce entière est plus sombre qu'en son milieu
-	mediump float ici = jour_ici();
+	mediump float ici = v_jour.w;
 	mediump float aide = 2.5 - 1.5 * smoothstep(0.05, 0.42, ici);
 	somme *= REBONDS;
 	somme = mix(vec3(dot(somme, vec3(0.3, 0.5, 0.2))), somme, 0.30); // l'œil s'habitue à la couleur d'une pièce : un chat noir y reste noir
-	return somme * aide * clamp(ici / 0.40, 0.15, 2.0) * GAIN_PIECE * mix(0.45, 1.0, r * r); // un poil vu par la pointe laisse voir le fond sombre de la robe
+	return somme * (aide * clamp(ici * 2.5, 0.15, 2.0) * GAIN_PIECE * mix(0.45, 1.0, r * r)); // un poil vu par la pointe laisse voir le fond sombre de la robe
 }
 // Dehors, l'œil se règle sur le grand jour : un chat noir y reste noir.
 mediump float grand_jour(mediump float k) { return mix(1.0, k, max(dehors, plein_air)); }
-// h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
-mediump vec3 poil_dans_la_piece(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump float ecart, mediump vec3 vitres) {
+// h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_sources()
+mediump vec3 poil_dans_la_piece(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump vec3 vitres) {
 	mediump float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
-	mediump vec3 c = (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50) * voit_dans_le_noir();
+	mediump vec3 c = (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50) * voit_dans_le_noir();
 	// sous une lampe toute proche, le reflet s'arrondit au lieu de percer
 	return c / (1.0 + 5.0 * lampe.w * (1.0 - max(dehors, plein_air)) * dot(c, vec3(0.3, 0.5, 0.2)));
 }
-mediump vec3 poil_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump float ecart, mediump float b) {
+mediump vec3 poil_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump float b) {
 	mediump float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes
-	mediump vec3 c = SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, ecart, b) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.72);
+	mediump vec3 c = SOLEIL_DIRECT * (NOIR / PI * teinte * clamp(dot(n, l), 0.0, 1.0) + reflet_poil(t, n, v, l, b) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.72);
 	// le soleil dans le dos de celui qui regarde : l'œil se règle sur lui, et un chat noir y reste noir
 	mediump float d = smoothstep(-0.75, 0.25, dot(l, v));
 	return c * (1.0 - 0.4 * d) / (1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 7.0 * d);
@@ -234,7 +203,7 @@ mediump float blancheur(mediump vec3 robe) { return smoothstep(0.015, 0.30, dot(
 mediump vec3 poil_colore(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 robe, mediump vec3 vitres) {
 	mediump float w = blancheur(robe);
 	mediump float dessus = exp((h - 0.5) * mix(1.25, 0.42, w));
-	mediump vec3 eclat = (reflet_piece(t, n, v, 0.0) + vitres * dessus) * dessus * mix(vec3(0.76, 0.72, 0.66), vec3(0.45), w); // contre du blanc, son noir paraît plus noir
+	mediump vec3 eclat = (reflet_piece(t, n, v) + vitres * dessus) * dessus * mix(vec3(0.76, 0.72, 0.66), vec3(0.45), w); // contre du blanc, son noir paraît plus noir
 	eclat /= 1.0 + 5.0 * lampe.w * (1.0 - max(dehors, plein_air)) * dot(eclat, vec3(0.3, 0.5, 0.2));
 	mediump vec3 fond = (NOIR * BRUN + robe) * clarte(n) * cache(n) * dessus;
 	return (eclat + fond) * grand_jour(mix(0.50, 0.92, w)) * mix(voit_dans_le_noir(), 1.0, w);
@@ -243,7 +212,7 @@ mediump vec3 poil_colore_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 
 	mediump float w = blancheur(robe);
 	mediump float nl = dot(n, l);
 	mediump float dessus = exp((h - 0.5) * mix(2.4, 0.8, w)) * mix(smoothstep(-0.05, 0.90, nl), 1.0, w);
-	mediump vec3 c = SOLEIL_DIRECT * ((NOIR * BRUN + robe) / PI * clamp(mix(nl, (nl + 0.25) / 1.25, w), 0.0, 1.0) + reflet_poil(t, n, v, l, 0.0, b) * mix(vec3(1.08, 1.0, 0.88), vec3(0.45), w)) * dessus * grand_jour(mix(0.72, 0.95, w));
+	mediump vec3 c = SOLEIL_DIRECT * ((NOIR * BRUN + robe) / PI * clamp(mix(nl, (nl + 0.25) / 1.25, w), 0.0, 1.0) + reflet_poil(t, n, v, l, b) * mix(vec3(1.08, 1.0, 0.88), vec3(0.45), w)) * dessus * grand_jour(mix(0.72, 0.95, w));
 	mediump float d = smoothstep(-0.75, 0.25, dot(l, v)) * (1.0 - w);
 	return c * (1.0 - 0.4 * d) / (1.0 + dot(c, vec3(0.3, 0.5, 0.2)) * 7.0 * d);
 }

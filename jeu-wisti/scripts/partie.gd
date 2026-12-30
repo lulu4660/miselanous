@@ -2,6 +2,7 @@ class_name Partie
 extends RefCounted
 ## Tout ce qui est gardé d'une fois sur l'autre : ses besoins, tes affaires, tes réglages.
 
+const DESSIN := 31  ## on a changé la façon de dessiner : la finesse trouvée avant ne vaut plus
 const CHEMIN := "user://wisti.cfg"
 const SECOURS := "user://wisti.avant.cfg"  ## la sauvegarde d'avant, si la dernière est abîmée
 const BROUILLON := "user://wisti.neuf.cfg"
@@ -120,8 +121,10 @@ func charge() -> bool:
 	sait = _valeur(f, "moments", "sait", _tout_su())
 	if _version_lue < 2:  # la maison, il ne la connaît pas encore
 		sait.erase("amenager")
-	nettete = _valeur(f, "reglages", "nettete", nettete)
-	nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
+	# sinon elle a été trouvée avec un dessin plus lourd
+	if _valeur(f, "reglages", "dessin", 0) == DESSIN:
+		nettete = _valeur(f, "reglages", "nettete", nettete)
+		nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
 	ronde = _valeur(f, "reglages", "ronde", ronde)
 	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
 	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
@@ -151,6 +154,7 @@ func sauve() -> void:
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
 	f.set_value("reglages", "heure", heure)
+	f.set_value("reglages", "dessin", DESSIN)
 	f.set_value("reglages", "nettete", nettete)
 	f.set_value("reglages", "nettete_dehors", nettete_dehors)
 	f.set_value("reglages", "ronde", ronde)

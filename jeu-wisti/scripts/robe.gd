@@ -6,7 +6,16 @@ extends RefCounted
 ## Ce qui a des trous (mèches, feuilles, herbe) se dessine après le reste : la carte graphique
 ## écarte alors d'elle-même tout ce qui est caché, sans rien calculer.
 const DERNIER := 20
+const PLI := 32
+const PALIERS := [2000.0, 620.0]  ## au-dessus : sa peau entière, puis la première allégée
+const PARTS := [0.25]  ## celles de son poil (essais/fait_paliers.gd)
+const CLAIR := 0.227  ## de loin, la première part suffit : ses mèches y sont plus larges
+const PLEIN := 0.45  ## même tout près : au-delà, on ne voit plus la différence
 const MOUSTACHES_BLANCHES := Vector3(0.62, 0.60, 0.56)  ## celles de Bibou
+
+## Pour les essais en petite fenêtre : compter les chats comme sur un vrai écran.
+static var loupe := 1.0
+static var _plis := {}
 
 
 static func habille(c: Chat) -> void:
@@ -29,13 +38,13 @@ static func habille(c: Chat) -> void:
 		if forme >= 0 and bibou:  # sa forme à lui, une fois pour toutes
 			mi.set_blend_shape_value(forme, 1.0)
 		if mi.name.begins_with("Wisti"):
-			c._maille = mi
-			c._souples.append(mi)
 			mi.material_override = c._robe[0]
-		elif mi.name.begins_with("Poils"):
-			mi.material_override = c._robe[1]
-			c._souples.append(mi)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c._peaux.append(mi)
+		elif mi.name.begins_with("Poils") or mi.name.begins_with("Crete"):
+			mi.material_override = c._robe[1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c._poils.append(mi)
 		elif mi.name.begins_with("Oeil"):
 			var o := ShaderMaterial.new()
 			o.shader = load("res://shaders/oeil.gdshader")
@@ -57,6 +66,86 @@ static func habille(c: Chat) -> void:
 				w.set_shader_parameter("duvet", 0.05)
 			mi.material_override = w
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# son ombre au soleil : celle de sa silhouette
+	c._peaux.sort_custom(func(a: Node, b: Node) -> bool: return a.name.length() < b.name.length())
+	# Poils_0 (les mêmes que la première part, en plus simple), 1, 2, et la crête
+	c._poils.sort_custom(_avant)
+	c._maille = c._peaux[0]
+	c._souples.assign(c._peaux + c._poils)
+	recule(c, 1000.0)
+	var ombre := silhouette(c)
+	ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	ombre.extra_cull_margin = 0.3
+	c.squelette.add_child(ombre)
+	ombre.skeleton = NodePath("..")
+
+
+static func _avant(a: Node, b: Node) -> bool:
+	return str(a.name).replace("Crete", "Z") < str(b.name).replace("Crete", "Z")
+
+
+## Plus il est petit à l'écran, moins on lui met de points : ce qui est plus fin que l'écran ne se
+## voit pas, et coûte. grand : combien de points de l'écran fait un mètre, là où il est.
+static func recule(c: Chat, grand: float) -> void:
+	c._grand = grand if absf(grand / c._grand - 1.0) > 0.04 else c._grand
+	var d := clampf(remap(c._grand, 1250.0, 2400.0, CLAIR, PLEIN), CLAIR, PLEIN)
+	if c._densite != d:
+		c._densite = d
+		c._robe[1].set_shader_parameter("densite", d)
+	var palier := 2
+	while palier > 0 and grand > PALIERS[palier - 1] * (0.92 if c._palier < palier else 1.08):
+		palier -= 1
+	c._palier = palier
+	for i in c._peaux.size():
+		_montre(c, c._peaux[i], i == palier)
+	_montre(c, c._poils[0], d <= CLAIR)
+	_montre(c, c._poils[1], d > CLAIR)
+	_montre(c, c._poils[2], d * 1.1 > PARTS[0])
+	_montre(c, c._poils[3], c._crete > 0.002)
+
+
+## Montre ou cache un morceau de lui. Caché, il ne coûte rien ; il reprend sa forme en revenant.
+static func _montre(c: Chat, mi: MeshInstance3D, oui: bool) -> void:
+	if mi.visible == oui:
+		return
+	mi.visible = oui
+	if mi == c._maille:
+		return  # toujours à jour : les autres se règlent sur elle
+	if oui:
+		c._souples.append(mi)
+		for k in mi.mesh.get_blend_shape_count():
+			mi.set_blend_shape_value(k, c._maille.get_blend_shape_value(k))
+	else:
+		c._souples.erase(mi)
+
+
+## Il est vu de là, avec cette caméra.
+static func vu_par(c: Chat, camera: Camera3D) -> void:
+	if not camera:
+		return
+	var vue := camera.get_viewport()
+	var haut := vue.get_visible_rect().size.y
+	if vue is SubViewport:
+		haut = (vue as SubViewport).size.y * vue.scaling_3d_scale
+	var loin := maxf(
+		camera.global_position.distance_to(c.global_position + Vector3(0, 0.2, 0)), 0.2
+	)
+	recule(c, loupe * haut / (2.0 * loin * tan(deg_to_rad(camera.fov) * 0.5)))
+
+
+## Sa silhouette, légère, avec les mêmes os et les mêmes formes que lui : pour dessiner ses ombres.
+static func silhouette(c: Chat) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = load("res://modeles/silhouette.res")
+	mi.skin = c._maille.skin
+	for k in mi.mesh.get_blend_shape_count():
+		mi.set_blend_shape_value(k, c._maille.get_blend_shape_value(k))
+	c._souples.append(mi)
+	return mi
+
+
+static func rend_silhouette(c: Chat, mi: MeshInstance3D) -> void:
+	c._souples.erase(mi)
 
 
 ## Entre ses pattes avant, la lumière n'entre pas : noir sur noir, rien ne se voit ; sur un poitrail
@@ -68,13 +157,51 @@ static func ombre_le_poitrail(c: Chat) -> void:
 
 
 ## Ce que son poil (murs) et ses yeux (loin) reflètent autour de lui.
-static func reflete(c: Chat, murs: Texture2D, loin: Texture2D, teinte := Vector3.ONE) -> void:
+static func reflete(c: Chat, loin: Texture2D, teinte := Vector3.ONE) -> void:
 	for m in c._robe:
-		m.set_shader_parameter("murs", murs)
+		m.set_shader_parameter("murs", plie(loin))
 		m.set_shader_parameter("teinte_autour", teinte)
 	for m in c._oeil:
 		m.set_shader_parameter("piece_autour", loin)
 		m.set_shader_parameter("teinte_autour", teinte)
+
+
+## Le quartier tout autour, flou, plié sur un octaèdre : voir plie() et deplie() dans
+## shaders/rayons/atlas.gdshaderinc. Un point de plus tout autour, pris de l'autre côté du pli.
+static func plie(tour: Texture2D) -> Texture2D:
+	if _plis.has(tour.resource_path):
+		return _plis[tour.resource_path]
+	var im := tour.get_image()
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBAF)
+	while im.get_width() > 96:
+		im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	var r := Image.create_empty(PLI + 2, PLI + 2, false, Image.FORMAT_RGBAF)
+	for y in PLI + 2:
+		for x in PLI + 2:
+			var d := _deplie(Vector2(x - 0.5, y - 0.5) / PLI)
+			var u := fposmod(atan2(d.x, -d.z) / TAU + 0.5, 1.0) * im.get_width()
+			var v := acos(clampf(d.y, -1.0, 1.0)) / PI * im.get_height()
+			r.set_pixel(
+				x, y, im.get_pixel(int(u) % im.get_width(), mini(int(v), im.get_height() - 1))
+			)
+	r.convert(Image.FORMAT_RGBAH)
+	_plis[tour.resource_path] = ImageTexture.create_from_image(r)
+	return _plis[tour.resource_path]
+
+
+static func _deplie(q: Vector2) -> Vector3:
+	q = q * 2.0 - Vector2.ONE
+	if absf(q.x) > 1.0:
+		q = Vector2(signf(q.x) * 2.0 - q.x, -q.y)
+	if absf(q.y) > 1.0:
+		q = Vector2(-q.x, signf(q.y) * 2.0 - q.y)
+	var y := 1.0 - absf(q.x) - absf(q.y)
+	if y < 0.0:
+		var s := Vector2(-1.0 if q.x < 0.0 else 1.0, -1.0 if q.y < 0.0 else 1.0)
+		q = (Vector2.ONE - Vector2(absf(q.y), absf(q.x))) * s
+	return Vector3(q.x, y, q.y).normalized()
 
 
 ## La nuit, on voit quand même un chat noir : l'œil de celui qui regarde s'est habitué.

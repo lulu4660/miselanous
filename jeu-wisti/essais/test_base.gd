@@ -99,7 +99,8 @@ func _sauvegardes() -> void:
 	_verifie("et son lien avec Wisti", is_equal_approx(p.affection, 63.5) and p.sait.has("caresse"))
 	p.sauve()
 	q = Partie.new()
-	_verifie("puis gardée à la nouvelle façon", q.charge() and q.pieces == 345 and q.nettete == 5)
+	_verifie("puis gardée à la nouvelle façon", q.charge() and q.pieces == 345 and not q.ronde)
+	_verifie("la finesse de l'image, elle, se cherche à nouveau", q.nettete == 4)
 
 	var f := ConfigFile.new()
 	f.load(Partie.CHEMIN)

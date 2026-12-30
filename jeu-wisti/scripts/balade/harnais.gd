@@ -18,7 +18,7 @@ func _init(chat: Chat) -> void:
 	skeleton = NodePath("..")
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/dehors/harnais.gdshader")
-	m.set_shader_parameter("murs", load("res://decor/quartier/autour.hdr"))
+	m.set_shader_parameter("murs", Robe.plie(load("res://decor/quartier/autour.hdr")))
 	material_override = m
 	extra_cull_margin = 0.3
 	_os = mesh.get_meta("os")

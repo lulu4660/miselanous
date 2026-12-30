@@ -1,4 +1,3 @@
-#define DEUX_CHATS
 #include "res://shaders/lumiere_piece.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 uniform sampler2D matieres : filter_linear_mipmap_anisotropic, repeat_enable; // fil du bois, trame du tissu, osier, pierre
@@ -104,10 +103,11 @@ void fragment() {
 	lit_sondes(v_monde + n * 0.05 + (g - 0.5) * 0.05, sr, sv, sb);
 	mediump vec3 jour = max(vec3(dot(sr.xyz, n) + sr.w, dot(sv.xyz, n) + sv.w, dot(sb.xyz, n) + sb.w), vec3(sr.w, sv.w, sb.w) * 0.22);
 	mediump float dessus = smoothstep(0.3, 0.8, n.y);
-	mediump float o = dessus > 0.0 ? mix(1.0, ombre_douce(v_monde), dessus) : 1.0;
+	mediump vec3 chat = dessus > 0.0 ? mix(vec3(1.0), ombre_des_chats(v_monde), dessus) : vec3(1.0);
+	mediump float o = chat.x * chat.y;
 	mediump float sol = mix(0.55, 1.0, smoothstep(0.0, 0.05, v_monde.y)); // tout près du sol, la lumière entre moins
 	ALBEDO = c;
-	EMISSION = c * jour * REBONDS * ombre_peinte(min(o, 1.0)) * mix(vec3(0.16, 0.12, 0.17), vec3(1.0), pow(creuse, 1.25)) * relief * sol;
+	EMISSION = c * jour * REBONDS * ombre_peinte(o) * creux(chat.z) * mix(vec3(0.16, 0.12, 0.17), vec3(1.0), pow(creuse, 1.25)) * relief * sol;
 	if (brillant > 0.01) {
 		vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
 		mediump float k = 1.0 - max(dot(vers, n), 0.0);
@@ -138,6 +138,6 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		mediump float l = dot(normalize(v_n), vers_soleil);
-		if (l > 0.0) DIFFUSE_LIGHT += or_soleil * 2.9 * l * par_les_vitres(v_monde + v_n * 0.01, TIME) * ATTENUATION;
+		if (l > 0.0) DIFFUSE_LIGHT += or_soleil * 2.9 * l * par_les_vitres(v_monde) * ATTENUATION;
 	}
 }

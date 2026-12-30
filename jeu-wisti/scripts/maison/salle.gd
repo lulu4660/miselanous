@@ -10,7 +10,6 @@ signal changee  ## un meuble est arrivé, parti, ou a bougé
 
 const VERS := [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1)]
 const TOURS: Array[float] = [0.0, PI / 2.0, -PI / 2.0, PI]
-const PERSONNE: Array[Vector4] = [Vector4(0, -99, 0, 0), Vector4(0, -99, 0, 0)]  ## pas de chat ici
 const PLINTHE := 0.085
 const REBORD := 0.12  ## vu d'en haut, l'épaisseur des murs
 const DEHORS := 2.6  ## le jardin peint, derrière chaque mur
@@ -110,8 +109,6 @@ func _plan(taille: Vector2, m: Material) -> MeshInstance3D:
 static func ombreur(nom: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/maison/%s.gdshader" % nom)
-	if nom in ["sol", "meuble"]:
-		m.set_shader_parameter("sa_boule", PERSONNE)
 	return m
 
 

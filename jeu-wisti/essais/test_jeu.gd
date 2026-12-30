@@ -87,9 +87,14 @@ func _ready() -> void:
 	get_tree().quit(echecs)
 
 
+func _se_voit(m: MeshInstance3D) -> bool:
+	return m.visible and m in chat._souples
+
+
 ## Peau et poils portent toujours la même forme, dès la première image.
 func _formes(quand: String) -> void:
-	var ok := chat._souples.size() == 2  # la peau, et ses mèches
+	# une peau et des mèches, à la finesse qu'il faut de là où on le regarde
+	var ok := chat._peaux.any(_se_voit) and chat._poils.any(_se_voit)
 	for m in chat._souples:
 		for k in chat.FORMES.size():
 			if m.visible and absf(m.get_blend_shape_value(k) - chat._poids[k]) > 0.001:

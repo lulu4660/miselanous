@@ -10,7 +10,6 @@ uniform sampler2D terreau : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D herbe : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lampes : filter_linear, repeat_disable;
-uniform vec3 pattes[PATTES]; // le pied, puis le haut, des quatre pattes ; la queue ; les poignets
 varying vec3 v_monde;
 varying mediump vec3 v_soleil;
 void vertex() {
@@ -51,12 +50,9 @@ void fragment() {
 	col *= (0.93 + 0.14 * g.b) * mix(vec3(0.94, 0.95, 1.02), vec3(1.06, 1.03, 0.96), large.r);
 	mediump vec4 l = texture(lumiere, uv + d * 0.0005);
 	l.a = texture(lumiere, uv + d * 0.0004 + vent(v_monde, TIME) * 0.00016).a;
-	mediump float o = 1.0;
-	mediump float pose = 1.0;
-	if (distance(m, boules[1].xz) < 1.3) {
-		o = ombre_douce(v_monde);
-		pose = contact(v_monde, pattes);
-	}
+	mediump vec3 chat = ombre_des_chats(v_monde);
+	mediump float o = chat.y;
+	mediump float pose = chat.z;
 	mediump float voile = voile_d_air(distance(v_monde, CAMERA_POSITION_WORLD));
 	ALBEDO = col * (1.0 - voile);
 	v_soleil = plein_soleil(l.a) * mix(0.25, 1.0, pose);

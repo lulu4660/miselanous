@@ -443,10 +443,16 @@ func _rentre() -> void:
 	var la := await _attend_que(func() -> bool: return salon.promenade == null, 25.0)
 	await _attend(1.5)
 	_verifie("il rentre", la and salon.piece.visible and ui.page() is PageCarnet)
-	_verifie("sans son harnais", chat._souples.size() == 2 and not Lieux.dehors.is_valid())
+	_verifie(
+		"sans son harnais", not chat._souples.any(_est_harnais) and not Lieux.dehors.is_valid()
+	)
 	await _touche("belle balade")
 	await _attend(0.6)
 	_verifie("puis la maison", ui.page() is PageMaison and salon.partie.balades > 0)
+
+
+static func _est_harnais(m: Node) -> bool:
+	return m is Harnais
 
 
 func _entiere() -> void:

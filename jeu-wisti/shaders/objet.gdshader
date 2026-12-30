@@ -12,9 +12,9 @@ void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_monde = monde;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec4 l_r, l_v, l_b;
-	lit_la_lumiere(monde, l_r, l_v, l_b);
+	float ici = lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_jour = vec4(soleil_ici(monde, TIME), 1.0, 1.0, ici);
 	v_sr = l_r;
 	v_sv = l_v;
 	v_sb = l_b;

@@ -20,7 +20,7 @@ const MURS := 4
 const PLACES := {
 	"surfaces": [Rect2(0, 0, 149, 149), Rect2(150, 0, 300, 110), Rect2(450, 0, 40, 40)],
 	"sondes": [Rect2(260, 112, 200, 60)],
-	"tour": [Rect2(0, 150, 258, 130), Rect2(262, 174, 34, 18), Rect2(298, 174, 66, 34)],
+	"tour": [Rect2(0, 150, 258, 130), Rect2(262, 174, 34, 34), Rect2(298, 174, 66, 34)],
 }
 
 var faites := 0  ## les passes déjà faites

@@ -18,6 +18,13 @@ uniform float larme = 0.15; // le filet clair sur la paupière du bas
 uniform float brille = 0.0; // dans le noir, le fond de l'œil renvoie la lumière de l'écran
 uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // dehors, le quartier entier
 
+// Les deux plus grandes vitres : le mur, le milieu, le bas, le haut ; la demi-largeur, les carreaux, le plan du mur.
+global uniform vec4 vitre_1a;
+global uniform vec4 vitre_1b;
+global uniform vec4 vitre_2a;
+global uniform vec4 vitre_2b;
+bool en_face(vec4 a) { return a.x < 0.5 || a.x > 2.5; } // au fond ou devant ; sinon, à gauche ou à droite
+
 // Ce que l'on voit par cette vitre depuis p en regardant vers d : 0 le mur, 1 le ciel, entre les petits bois.
 float par_ce_carreau(vec3 p, vec3 d, vec4 a, vec4 b) {
 	bool face = en_face(a);
@@ -78,9 +85,9 @@ vec3 couleur_iris(vec2 p) {
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec4 l_r, l_v, l_b;
-	lit_la_lumiere(monde, l_r, l_v, l_b);
+	float ici = lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_jour = vec4(soleil_ici(monde, TIME), 1.0, 1.0, ici);
 	v_sr = l_r;
 	v_sv = l_v;
 	v_sb = l_b;

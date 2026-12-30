@@ -93,7 +93,14 @@ var main_dessus := false  ## une main posée sur lui : il ne s'élance pas
 var _robe: Array[ShaderMaterial] = []  ## la peau peinte, puis les mèches du contour
 var _oeil: Array[ShaderMaterial] = []
 var _maille: MeshInstance3D
-var _souples: Array[MeshInstance3D] = []  ## peau et poils, qui changent de forme
+var _souples: Array[MeshInstance3D] = []  ## ce que l'on voit de lui et qui change de forme
+var _peaux: Array[MeshInstance3D] = []  ## sa peau, de la plus fine à la plus légère
+var _poils: Array[MeshInstance3D] = []  ## son poil, de loin puis de près, et la crête
+var _palier := 0
+var _grand := 3000.0
+var _densite := 1.0
+var _crete := 0.0
+var _corps := PackedVector4Array()  ## tête, cou, poitrine, ventre, bassin : cinq boules (m)
 var _poids: Array[float] = []
 var _duree := 6.0
 var _cligne := 2.0
@@ -139,7 +146,7 @@ func _init(memes: Lieux = null) -> void:
 
 func _ready() -> void:
 	add_to_group("chats")
-	modele = load("res://modeles/wisti.glb").instantiate()
+	modele = load("res://modeles/chat.scn").instantiate()
 	add_child(modele)
 	squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
 	allure = Allure.new(squelette)
@@ -880,7 +887,7 @@ func _visage(delta: float) -> void:
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	var soleil := Lumieres.au_soleil(crane)
 	# ce qui, de lui-même, peut lui cacher une fenêtre
-	var corps := PackedVector4Array([Vector4(crane.x, crane.y, crane.z, 0.045)])
+	_corps = PackedVector4Array([Vector4(crane.x, crane.y, crane.z, 0.045)])
 	var boules := [
 		["cou1", "cou2", 0.045],
 		["dos4", "dos4", 0.062],
@@ -889,7 +896,8 @@ func _visage(delta: float) -> void:
 	]
 	for c: Array in boules:
 		var p := _os(c[0]).lerp(_os(c[1]), 0.5)
-		corps.append(Vector4(p.x, p.y, p.z, c[2]))
+		_corps.append(Vector4(p.x, p.y, p.z, c[2]))
+	_crete = joie
 	_robe[1].set_shader_parameter("crete", joie)
 	for m in _robe:
 		m.set_shader_parameter("soleil_tete", soleil)
@@ -897,7 +905,7 @@ func _visage(delta: float) -> void:
 		m.set_shader_parameter("ballant", allure.ballant())
 		m.set_shader_parameter("queue_monde", pli)
 		m.set_shader_parameter("tete_monde", tete)
-		m.set_shader_parameter("corps", corps)
+		m.set_shader_parameter("corps", _corps)
 		m.set_shader_parameter("creux_haut", cuisses)
 		m.set_shader_parameter("creux_bas", talons)
 	Robe.ombre_le_poitrail(self)
@@ -925,11 +933,6 @@ func _pres(nom: String, ecart: Vector3) -> Vector3:
 	var pose := squelette.get_bone_global_pose(i)
 	var tourne := pose.basis * squelette.get_bone_global_rest(i).basis.inverse()
 	return squelette.global_transform * (pose.origin + tourne * ecart)
-
-
-## Son corps en quelques boules (centre, rayon), pour l'ombre douce au sol.
-func boules() -> PackedVector4Array:
-	return Toucher.boules(self)
 
 
 func croupe() -> Vector3:

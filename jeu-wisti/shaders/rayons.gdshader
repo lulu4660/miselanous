@@ -27,6 +27,6 @@ void fragment() {
 	float ici = v_air * smoothstep(0.0, 0.08, UV.x) * smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.92, UV.y) * smoothstep(0.02, 0.12, v_monde.y)
 			* smoothstep(0.20, 0.62, min(distance(v_monde, chat[0]), distance(v_monde, chat[1])));
 	ici *= ici > 0.004 ? devant_lui(v_monde, CAMERA_POSITION_WORLD, 0) * devant_lui(v_monde, CAMERA_POSITION_WORLD, 1) : 0.0;
-	if (ici > 0.004) ici *= mix(0.12, 1.0, par_les_vitres(v_monde, TIME)); // les petits bois et les feuilles y découpent des rayons
+	if (ici > 0.004) ici *= mix(0.12, 1.0, par_les_vitres(v_monde)); // les petits bois et les feuilles y découpent des rayons
 	ALBEDO = or_soleil * force * ici;
 }

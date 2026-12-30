@@ -34,6 +34,7 @@ void fragment() {
 		somme += c;
 		pente += mat3(d * 2.0 * c.r, d * 2.0 * c.g, d * 2.0 * c.b);
 	}
-	directe(p, vec3(0.0), true, somme, pente);
+	float rien = 0.0;
+	directe(p, vec3(0.0), true, somme, pente, rien);
 	COLOR = ajoute(FRAGCOORD.xy, vec4(pente[couleur], somme[couleur]));
 }

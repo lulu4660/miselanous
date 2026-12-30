@@ -89,6 +89,7 @@ const CIELS := {  ## et aux autres moments
 const REBOND := 2.86  ## ce que vaut le soleil pour les rayons
 const LAMPE := 5.16  ## ce qu'une lampe envoie sur un chat à un mètre, pour une ampoule de 1
 const TOUTES := 4  ## les vitres où le soleil peut entrer à la fois
+const AILLEURS := Vector3(0, -99, 0)  ## la place d'un chat qui n'est pas là
 
 const NUITS := ["nuit", "noire"]
 const REBONDS := Vector3(1.42, 1.56, 1.86)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
@@ -105,6 +106,9 @@ static var _tache := Vector3.INF  ## là, un coin de soleil au jardin
 
 var maintenant := {}  ## le moment affiché : {de, vers, k}
 
+var source := Vector4(0, 2.4, 0, 0.3)  ## la fenêtre ou la lampe la plus forte, et sa demi-largeur
+
+var _rais := Rais.new()
 var _soleil: DirectionalLight3D
 var _rayons: Node3D
 var _avec_rayons := true  ## ce téléphone peut les dessiner
@@ -112,12 +116,16 @@ var _voiles: Array[MeshInstance3D] = []
 var _air: ShaderMaterial
 var _env: Environment
 var _vus := false
+var _vus_le_soir := false
+var _maitre := -1  ## celle qui fait de vraies ombres : son rang dans _lampes
+var _ombree := {}
+var _abat_jour := AbatJour.new()
 var _lueurs: Lueurs
 var _lucioles: Lueurs
 var _salle: Salle
 var _lampes: Array[Dictionary] = []
-var _tetes := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
-var _corps := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
+var _tetes := PackedVector3Array([AILLEURS, AILLEURS])
+var _corps := PackedVector3Array([AILLEURS, AILLEURS])
 
 
 func _ready() -> void:
@@ -130,6 +138,8 @@ func _ready() -> void:
 	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_soleil.directional_shadow_max_distance = 4.5
 	add_child(_soleil)
+	add_child(_rais)
+	add_child(_abat_jour)
 	_fait_rayons()
 	_place_les_lucioles()
 
@@ -191,6 +201,12 @@ func habite(salle: Salle) -> void:
 	_lueurs = Lueurs.de(salle)
 	add_child(_lueurs)
 	_vus = false
+	_vus_le_soir = false
+
+
+## On promène un meuble.
+func bouge() -> void:
+	_abat_jour.suit()
 
 
 ## Derrière les vitres, ou tout autour de nous.
@@ -279,14 +295,14 @@ static func _nuit(etat: String) -> String:
 
 func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void:
 	var toutes := _salle.vitres()
-	var source := Vector4(0, 2.4, 0, 0.3)
+	source = Vector4(0, 2.4, 0, 0.3)
 	if not toutes.is_empty():
 		source = _vec4(toutes[0].ou, toutes[0].demi * 0.86)
 	elif _au_jardin:
 		source = _vec4(_salle.milieu() - vers.normalized() * 9.0, 1.7)
 	var une := _celle_du_milieu()
 	if not une.is_empty() and (allumees > 0.0 or toutes.is_empty()):
-		var elle := _vec4(une.ou, 0.235 if une.abat > 0.0 else 0.08)
+		var elle := _vec4(une.ou, _large(une))
 		source = source.lerp(elle, smoothstep(0.0, 1.0, allumees))
 	var globales := {
 		vers_soleil = -vers.normalized(),
@@ -296,6 +312,18 @@ func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void
 		ciel_vu = entre(m, "ciel"),
 		lampe = Vector4.ZERO,
 	}
+	_maitre = _lampes.find(une) if allumees > 0.0 and _au_jardin == null else -1
+	if _maitre >= Rayons.LAMPES:
+		_maitre = -1
+	globales.lampe_prise = Vector4.ZERO
+	if _maitre >= 0:
+		globales.lampe_prise = _vec4(une.couleur * allumees, smoothstep(0.0, 0.6, allumees))
+		globales.lampe_la = _vec4(une.ou, une.abat)
+	var ombree: Dictionary = une if _maitre >= 0 else {}
+	if not _vus_le_soir or ombree != _ombree:
+		_vus_le_soir = true
+		_ombree = ombree
+		_abat_jour.regle(_salle, ombree, _large(une))
 	if not une.is_empty():
 		globales.lampe_ou = une.ou
 		globales.lampe = _vec4(une.couleur * LAMPE * allumees, 1.0 if allumees > 0.02 else 0.0)
@@ -307,6 +335,28 @@ func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void
 		globales["vitre_%db" % (i + 1)] = v[1]
 	for g: String in globales:
 		RenderingServer.global_shader_parameter_set(g, globales[g])
+	_dit_les_sources(toutes, globales.ciel_vu, une, allumees)
+
+
+## Ce qui brille dans leur poil : deux vitres ; puis, quand on allume, la lampe prend la place de la
+## seconde. L'une s'efface avant que l'autre arrive : rien ne saute.
+func _dit_les_sources(
+	toutes: Array[Dictionary], ciel: Vector3, une: Dictionary, allumees: float
+) -> void:
+	var jour := 1.0 - smoothstep(0.02, 0.3, allumees)
+	var deux := [Sources.rien(), Sources.rien()]
+	if _au_jardin:
+		deux = Sources.dehors(ciel, jour)
+	else:
+		# la nuit, une vitre sombre ne compte presque plus à côté d'une lampe
+		var nuit := lerpf(1.0, clampf(remap(ciel.y, 0.7, 1.5, 0.2, 1.0), 0.2, 1.0), 1.0 - jour)
+		for i in mini(toutes.size(), 2):
+			deux[i] = Sources.vitre(_salle.nombres(toutes[i]), ciel * (jour if i else nuit))
+	if not une.is_empty() and allumees > 0.3:
+		var force := smoothstep(0.3, 1.0, allumees)
+		deux[1] = Sources.ampoule(une.ou, 0.1, une.couleur * LAMPE * force)
+	for i in 2:
+		Sources.dit(i + 1, deux[i])
 
 
 ## La lampe qui compte le plus pour les chats : forte, et pas trop loin du milieu de la pièce.
@@ -322,6 +372,10 @@ func _celle_du_milieu() -> Dictionary:
 	return mieux
 
 
+static func _large(lampe: Dictionary) -> float:
+	return 0.235 if lampe.get("abat", 0.0) > 0.0 else 0.08
+
+
 func _pour_les_rayons(du_ciel: Vector3, couleur: Vector3, allumees: float) -> Dictionary:
 	var l := PackedVector4Array()
 	for q in _lampes.slice(0, Rayons.LAMPES):
@@ -335,6 +389,7 @@ func _pour_les_rayons(du_ciel: Vector3, couleur: Vector3, allumees: float) -> Di
 		ciel_haut = du_ciel,
 		ciel_bas = du_ciel,
 		lampes = l,
+		lampe_maitre = _maitre,
 		lampes_combien = n,
 	}
 
@@ -345,12 +400,8 @@ func _ouvre_les_vitres() -> void:
 	for v in _salle.vitres():
 		if vers.dot(Salle.VERS[v.m]) > 0.15 and _ouvertes.size() < TOUTES:
 			_ouvertes.append(v)
-	for i in TOUTES:
-		var v: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
-		if i < _ouvertes.size():
-			v = _salle.nombres(_ouvertes[i])
-		RenderingServer.global_shader_parameter_set("soleil_%da" % (i + 1), v[0])
-		RenderingServer.global_shader_parameter_set("soleil_%db" % (i + 1), v[1])
+	_rais.vers = vers
+	_rais.regle(_salle, _ouvertes)
 
 
 static func _vec4(v: Vector3, w: float) -> Vector4:

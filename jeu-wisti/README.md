@@ -2,7 +2,7 @@
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir et blanc, dans l'esprit des jeux de compagnie réalistes.
 
-État : version 0.30.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
+État : version 0.31.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
 
 - **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : la pièce en haut, le menu en bas (affaires, sortir, aménager, sa fiche). Le grand rond doré mène à lui.
@@ -78,6 +78,8 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir
 | `essais/budget.tscn`, `essais/calculs.tscn` | ce que coûte chaque moment, avec une limite à ne pas dépasser |
 | `essais/exporte.sh` | fabrique l'application à envoyer et refuse de la rendre si quelque chose manque (il faut un Vulkan, même simulé, pour préparer les ombreurs) |
 | `essais/fait_cuisson.py` | met à jour la liste des ombreurs à préparer à l'export |
+| `essais/fait_paliers.tscn` | refait `modeles/chat.scn`, le chat que le jeu charge (sa peau en trois finesses, son poil en parts), à partir de `modeles/wisti.glb` : à relancer quand on change ce dernier |
+| `essais/fait_silhouette.tscn` | refait `modeles/silhouette.res`, la forme légère qui dessine ses ombres |
 
 ## Préparer une mise à jour
 
@@ -103,7 +105,7 @@ Les photos du vrai Wisti et du vrai Bibou, et les textures qui en sont tirées, 
 - Wisti reçoit cette lumière là où il se trouve grâce à 2 736 sondes réparties dans la pièce (`decor/sondes_*.res`).
 - Pendant le jeu, d'autres rayons simples sont calculés en direct dans les shaders : le soleil à travers les vitres et les feuilles qui bougent, l'ombre douce de son corps et de ses pattes devant la fenêtre, les reflets du parquet vers la pièce et vers lui.
 - Les reflets de son poil ne sont peints nulle part : chaque poil renvoie les vraies fenêtres, le soleil et la pièce (`decor/murs.hdr`) selon son sens et sa pente ; ils glissent quand il bouge.
-- Son ombre au soleil vient d'une carte d'ombre classique. Les circuits de ray tracing du téléphone ne sont pas utilisés.
+- Les ombres sont de vraies ombres, refaites en direct à partir des vraies formes : le soleil (carte d'ombre du moteur, où passent les chats et les meubles), les chats sous la fenêtre ou la lampe (`scripts/ombres.gd`, nettes au contact, douces plus loin), les meubles sous la lampe du soir (`scripts/maison/abat_jour.gd`). Les circuits de ray tracing du téléphone ne sont pas utilisés.
 
 ## Comment il bouge
 

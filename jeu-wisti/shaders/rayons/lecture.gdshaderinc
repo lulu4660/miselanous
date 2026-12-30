@@ -3,6 +3,19 @@
 global uniform sampler2D clarte_ici : filter_linear, repeat_disable; // la lumière de cette pièce
 global uniform vec4 salle_ici; // ses murs : x et z les plus petits, puis les plus grands
 global uniform float plafond_ici;
+// La lampe la plus forte, calculée en direct : sa couleur (w : 1 s'il y en a une), où elle est (w : son abat-jour), et l'ombre des meubles.
+global uniform vec4 lampe_prise;
+global uniform vec4 lampe_la;
+global uniform sampler2D ombre_lampe : filter_linear, repeat_disable;
+// Le peintre force un peu le trait : plus de lumière franche, moins de lumière vague, pour autant de clarté.
+mediump float reste_vague() { return 1.0 - 0.24 * lampe_prise.w; }
+mediump vec3 sous_la_lampe(vec3 p, vec3 n, vec2 ou) {
+	vec3 d = lampe_la.xyz - p;
+	float l2 = dot(d, d);
+	d *= inversesqrt(l2);
+	mediump float abat = mix(1.0, mix(0.30, 1.0, smoothstep(0.48, 0.80, abs(d.y))), lampe_la.w);
+	return lampe_prise.rgb * (1.75 * abat * max(dot(n, d), 0.0) / (l2 + 0.02) * textureLod(ombre_lampe, ou, 0.0).r);
+}
 // Entre les points, une courbe douce plutôt qu'une ligne droite : quatre lectures au lieu d'une, et plus aucun petit carreau.
 vec3 lit_doux(vec2 uv) {
 	vec2 p = uv * ATLAS - 0.5;
@@ -23,7 +36,6 @@ vec3 lit_doux(vec2 uv) {
 // Le tour de la pièce, net ou flou. q : l'angle et la hauteur (sur_le_tour).
 mediump vec3 lit_tour(vec2 q) { return textureLod(clarte_ici, (COIN_TOUR + vec2(fract(q.x), clamp(q.y, 0.004, 0.996)) * TOUR) / ATLAS, 0.0).rgb; }
 mediump vec3 lit_flou(vec2 q) { return textureLod(clarte_ici, (COIN_FLOU + vec2(fract(q.x), clamp(q.y, 0.02, 0.98)) * FLOU_VU) / ATLAS, 0.0).rgb; }
-mediump vec3 lit_murs(vec2 q) { return textureLod(clarte_ici, (COIN_MURS + vec2(fract(q.x), clamp(q.y, 0.04, 0.96)) * MURS_VUS) / ATLAS, 0.0).rgb; }
 void lit_sondes(vec3 p, out vec4 r, out vec4 v, out vec4 b) {
 	vec2 bas;
 	vec2 haut;

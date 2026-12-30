@@ -7,10 +7,10 @@ extends Node
 const MOMENTS := ["maison", "avec", "visage", "porte", "menu", "balade"]
 const IMAGES := 2
 ## À ne pas dépasser : triangles vus, appels de dessin, triangles d'ombre. Une nouveauté qui dépasse
-## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.28 est à 10 ou 20 % en dessous ;
-## dans la pièce, il y a deux chats (un seul : 187 000 triangles, 46 000 d'ombre), et depuis la 0.29
-## les meubles, qu'on déplace, font aussi leur ombre en direct (avant : peinte, 104 000 au plus).
-const LIMITES := {"": [350000, 48, 175000], "balade": [380000, 70, 56000]}
+## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.31 est à 10 % en dessous : les
+## chats ont moins de points de loin (la 0.30 : 307 000 dans la pièce, 158 000 d'ombre ;
+## 274 000 en balade, 49 000 d'ombre). Le gros plan du visage est le plus cher.
+const LIMITES := {"": [205000, 48, 90000], "balade": [205000, 45, 12000]}
 const REDESSINE := 12  ## sur 60 images où rien ne presse, combien fabriquent de quoi redessiner
 const PASSES := {
 	"vu": RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
@@ -36,6 +36,8 @@ func _ready() -> void:
 	salon = scene.instantiate()
 	add_child(salon)
 	var pret := Time.get_ticks_usec()
+	# la fenêtre d'essai est petite : les chats, eux, sont comptés comme sur un écran de 1080 points
+	Robe.loupe = maxf(1.0, 1080.0 / maxf(1.0, salon.ui.vue.size.x))
 	print("ouverture : lire %.0f ms, installer %.0f ms" % [(lu - t) / 1e3, (pret - lu) / 1e3])
 	salon.chat._attendu = false
 	salon.chat.place(Vector3.ZERO, 0.35)

@@ -5,7 +5,7 @@ extends Node
 ## Deux seulement : chacun de plus coûte de la mémoire à la carte graphique (150 Mo pour vingt).
 
 const FICHIERS: Array[String] = [
-	"res://modeles/wisti.glb",
+	"res://modeles/chat.scn",
 	"res://prive/visage.png",
 ]
 

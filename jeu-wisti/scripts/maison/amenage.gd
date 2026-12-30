@@ -317,6 +317,7 @@ func _replace(mur_d_avant := -1) -> void:
 		for m in salle.meubles:
 			if m.o in _sauf:
 				m.replace()
+		piece.promene()
 	if n is Meuble:
 		(n as Meuble).choisi(1.0 if va else -1.0)
 	_encadre(va)

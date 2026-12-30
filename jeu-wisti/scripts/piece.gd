@@ -9,8 +9,6 @@ signal lumiere_changee  ## ce que son poil et ses yeux reflètent vient de chang
 const POUSSIERE: Array[int] = [0, 20, 40, 60, 90, 90, 90]  ## selon la finesse
 const VEILLE := 20.0  ## on regarde l'heure de temps en temps (s)
 const GLISSE := 2.6  ## d'un moment à un autre qu'on vient de choisir (s)
-const AILLEURS := Vector3(0, -99, 0)  ## la place d'un chat qui n'est pas là
-const PRES := 1.7  ## l'ombre d'un chat ne va pas plus loin sur les meubles
 
 var eteint := false  ## la nuit, quelqu'un a éteint les lampes
 var salle: Salle
@@ -23,20 +21,7 @@ var _t_heure := 0.0
 var _voulu := {}  ## le moment demandé
 var _glisse := {}  ## un passage en cours : de, vers, avance
 var _images: Array[Texture2D] = []  ## les jardins du moment affiché
-var _les_boules := PackedVector4Array()  ## l'ombre des deux chats : cinq boules chacun
-var _les_pattes := PackedVector3Array()  ## et leurs pattes : treize points chacun
-var _autour_d_eux := PackedVector4Array()
-var _pres: Array[Meuble] = []  ## les meubles où leur ombre tombe
-var _t_pres := 0
-
-
-func _init() -> void:
-	var loin := Vector4(AILLEURS.x, AILLEURS.y, AILLEURS.z, 0.0)
-	_les_boules.resize(10)
-	_les_boules.fill(loin)
-	_les_pattes.resize(26)
-	_les_pattes.fill(AILLEURS)
-	_autour_d_eux = PackedVector4Array([loin, loin])
+var _ombres := Ombres.new()
 
 
 func _ready() -> void:
@@ -47,6 +32,7 @@ func _ready() -> void:
 	add_child(salle)
 	_lumieres = Lumieres.new()
 	add_child(_lumieres)
+	add_child(_ombres)
 	_fait_poussiere()
 	qualite(POUSSIERE.size() - 1)
 	_voulu = _l_heure()
@@ -55,7 +41,6 @@ func _ready() -> void:
 
 ## On entre dans cette pièce-là.
 func habite(plan: Dictionary) -> void:
-	_pres.clear()
 	salle.monte(plan)
 	RenderingServer.global_shader_parameter_set("salle_ici", salle.murs_en_nombres())
 	RenderingServer.global_shader_parameter_set("plafond_ici", salle.haut)
@@ -68,10 +53,14 @@ func habite(plan: Dictionary) -> void:
 
 ## Un meuble, une couleur ou une fenêtre a changé. doux : la lumière y glisse.
 func refait_la_lumiere(doux := true) -> void:
-	_pres.clear()
 	_lumieres.habite(salle)
 	rayons.decrit(salle.decrit())
 	_affiche(_voulu, doux)
+
+
+## On promène un meuble : ses ombres le suivent ; le reste attend qu'on le pose.
+func promene() -> void:
+	_lumieres.bouge()
 
 
 ## On a fini de déplacer les meubles : les chats découvrent leur nouvelle pièce.
@@ -203,58 +192,19 @@ func tire_le_rideau(ou: Vector3, force: float) -> void:
 # ---------------------------------------------------------------- les chats
 
 
-## Des boules (centre monde, rayon) assombrissent le sol autour de lui, et le parquet le reflète.
-## lequel : 0 ou 1, la place de ce chat-là dans les ombreurs (DEUX_CHATS).
+## Son ombre au sol et sur les meubles, son reflet dans le parquet, l'air doré qui s'ouvre autour de
+## lui. lequel : 0 ou 1, la place de ce chat-là dans les ombreurs.
 func eclaire(chat: Chat, lequel := 0) -> void:
 	_lumieres.suit(lequel, chat.global_position, chat.visage())
-	var boules := chat.boules()
-	var pattes := Toucher.pattes(chat)
-	for i in boules.size():
-		_les_boules[lequel * boules.size() + i] = boules[i]
-	for i in pattes.size():
-		_les_pattes[lequel * pattes.size() + i] = pattes[i]
-	_autour_d_eux[lequel] = Toucher.autour(boules, pattes)
-	for m in salle.au_sol:
-		m.set_shader_parameter("boules", _les_boules)
-		m.set_shader_parameter("sa_boule", _autour_d_eux)
-		m.set_shader_parameter("pattes", _les_pattes)
-	_t_pres -= 1
-	if _t_pres < 0:
-		_t_pres = 12
-		_cherche_les_meubles_pres()
-	for n in _pres:
-		n.m.set_shader_parameter("boules", _les_boules)
-		n.m.set_shader_parameter("sa_boule", _autour_d_eux)
+	var oeil := chat.camera if chat.camera else get_viewport().get_camera_3d()
+	Robe.vu_par(chat, oeil)
+	_ombres.vient_de(_lumieres.source)
+	_ombres.suit(lequel, chat, oeil.global_position if oeil else Vector3(0, 2, 3))
 
 
 ## Ils ne sont pas dans la pièce : plus d'ombre, plus de reflet.
 func sans_personne() -> void:
-	_les_boules.fill(Vector4(0, -99, 0, 0.001))
-	_les_pattes.fill(Vector3(0, -99, 0))
-	_autour_d_eux.fill(Vector4(0, -99, 0, 0.0))
-	for m in salle.au_sol:
-		m.set_shader_parameter("sa_boule", Salle.PERSONNE)
-		m.set_shader_parameter("pattes", _les_pattes)
-	for n in _pres:
-		n.m.set_shader_parameter("sa_boule", Salle.PERSONNE)
-	_pres.clear()
-
-
-## Leur ombre ne tombe que sur les meubles d'à côté : les autres n'ont pas à le savoir.
-func _cherche_les_meubles_pres() -> void:
-	var la: Array[Meuble] = []
-	for n in salle.meubles:
-		for b in _autour_d_eux:
-			if (
-				Vector2(b.x - n.position.x, b.z - n.position.z).length()
-				< PRES + n.ce.taille[0] * 0.5
-			):
-				la.append(n)
-				break
-	for n in _pres:
-		if not n in la:
-			n.m.set_shader_parameter("sa_boule", Salle.PERSONNE)
-	_pres = la
+	_ombres.sans_personne()
 
 
 ## Les grains de poussière dorés qui flottent dans le soleil.

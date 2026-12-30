@@ -29,6 +29,7 @@ void fragment() {
 	for (int i = 0; i < rayons; i++) somme += voit(p, autour_de(n, suite(passe * rayons + i)), 0.0);
 	somme /= float(rayons);
 	mat3 rien = mat3(0.0);
-	directe(p, n, false, somme, rien);
-	COLOR = ajoute(FRAGCOORD.xy, vec4(min(somme, vec3(20.0)), 1.0));
+	float maitre = 0.0;
+	directe(p, n, false, somme, rien, maitre);
+	COLOR = ajoute(FRAGCOORD.xy, vec4(min(somme, vec3(20.0)), min(maitre, 20.0)));
 }

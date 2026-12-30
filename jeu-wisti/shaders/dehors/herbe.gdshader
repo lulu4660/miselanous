@@ -21,13 +21,10 @@ void vertex() {
 	float souple = h * h * INSTANCE_CUSTOM.z;
 	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.22) * souple;
 	// son corps couche l'herbe
-	for (int i = 1; i < 5; i++) {
-		vec2 e = p.xz - boules[i].xz;
-		float l = length(e) + 0.001;
-		float force = step(0.01, boules[i].w) * smoothstep(boules[i].w * 2.0, boules[i].w * 0.5, l) * smoothstep(0.0, 0.10, p.y - pied.y) * step(pied.y, 0.15);
-		p.xz += e / l * force * 0.05;
-		p.y -= force * (p.y - pied.y) * 0.45;
-	}
+	vec3 ecart = couche(p.xz, corps_1, ombre_1.z);
+	float force = ecart.z * smoothstep(0.0, 0.10, p.y - pied.y) * step(pied.y, 0.15);
+	p.xz += ecart.xy * force * 0.06;
+	p.y -= force * (p.y - pied.y) * 0.5;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.5);
 	vec3 v = normalize(p - CAMERA_POSITION_WORLD);

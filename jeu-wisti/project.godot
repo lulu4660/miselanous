@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.30.0"
+config/version="0.31.0"
 run/main_scene="res://salon.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.086, 0.078, 0.102, 1)
@@ -42,6 +42,46 @@ lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
 
 [shader_globals]
 
+rais_ici={
+"type": "sampler2D",
+"value": "res://decor/coup.png"
+}
+rais_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -9)
+}
+rais_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -9)
+}
+ombres_ici={
+"type": "sampler2D",
+"value": "res://decor/coup.png"
+}
+ombre_1={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
+ombre_2={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
+corps_1={
+"type": "vec4",
+"value": Vector4(0, 99, 0, 99)
+}
+corps_2={
+"type": "vec4",
+"value": Vector4(0, 99, 0, 99)
+}
+reflet_1={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+reflet_2={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 clarte_ici={
 "type": "sampler2D",
 "value": "res://decor/coup.png"
@@ -53,38 +93,6 @@ salle_ici={
 plafond_ici={
 "type": "float",
 "value": 2.6
-}
-soleil_1a={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_1b={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_2a={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_2b={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_3a={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_3b={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_4a={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-soleil_4b={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
 }
 vitre_1a={
 "type": "vec4",
@@ -145,6 +153,42 @@ or_soleil={
 melange={
 "type": "float",
 "value": 0.0
+}
+source_1a={
+"type": "vec4",
+"value": Vector4(0, 400, 0, 0)
+}
+source_1b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+source_1c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+source_2a={
+"type": "vec4",
+"value": Vector4(0, 400, 0, 0)
+}
+source_2b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+source_2c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lampe_prise={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lampe_la={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+ombre_lampe={
+"type": "sampler2D",
+"value": "res://decor/coup.png"
 }
 source={
 "type": "vec4",

@@ -39,7 +39,7 @@ void vertex() {
 	lit_sondes(v_monde + dedans * 0.12, r, g, b);
 	vec3 piece = max(vec3(dot(r.xyz, v_n) + r.w, dot(g.xyz, v_n) + g.w, dot(b.xyz, v_n) + b.w), vec3(r.w, g.w, b.w) * 0.35);
 	// derrière lui, le ciel ; et le soleil quand il donne dessus
-	float jour = par_les_vitres(v_monde - dedans * 0.02, TIME);
+	float jour = par_les_vitres(v_monde - dedans * 0.02);
 	vec3 passe = ciel_vu * 0.055 * voit * smoothstep(0.02, 0.35, v_monde.y) + or_soleil * 1.9 * jour * (0.25 + voit);
 	v_lum = piece * REBONDS + passe * mix(vec3(1.0), teinte * 1.25, 0.6);
 }

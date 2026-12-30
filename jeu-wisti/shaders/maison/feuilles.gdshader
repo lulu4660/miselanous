@@ -69,5 +69,5 @@ void fragment() {
 }
 
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += or_soleil * 2.9 * v_soleil.x * ATTENUATION * par_les_vitres(v_la, TIME);
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += or_soleil * 2.9 * v_soleil.x * ATTENUATION * par_les_vitres(v_la);
 }

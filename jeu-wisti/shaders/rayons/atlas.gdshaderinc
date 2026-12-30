@@ -9,10 +9,24 @@ const vec2 COIN_SONDES = vec2(260.0, 112.0);
 const vec3 SONDES = vec3(20.0, 20.0, 10.0); // x, z, hauteur
 const vec2 COIN_TOUR = vec2(1.0, 151.0);
 const vec2 TOUR = vec2(256.0, 128.0);
-const vec2 COIN_MURS = vec2(263.0, 175.0); // la même chose, floue et sans les vitres : pour le poil
-const vec2 MURS_VUS = vec2(32.0, 16.0);
+const vec2 COIN_MURS = vec2(263.0, 175.0); // la même chose, floue et sans les vitres : pour le poil ; pliée sur un octaèdre
+const vec2 MURS_VUS = vec2(32.0, 32.0);
 const vec2 COIN_FLOU = vec2(299.0, 175.0); // à moitié floue : pour le parquet
 const vec2 FLOU_VU = vec2(64.0, 32.0);
+// Une direction, pliée sur un octaèdre puis à plat dans un carré : bien moins de calcul que deux angles. Et le contraire.
+vec2 plie(vec3 d) {
+	vec2 q = d.xz / (abs(d.x) + abs(d.y) + abs(d.z));
+	if (d.y < 0.0) q = (1.0 - abs(q.yx)) * vec2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
+	return q * 0.5 + 0.5;
+}
+vec3 deplie(vec2 q) {
+	q = q * 2.0 - 1.0;
+	if (abs(q.x) > 1.0) q = vec2(sign(q.x) * 2.0 - q.x, -q.y); // le tour de l'image : de l'autre côté du pli
+	if (abs(q.y) > 1.0) q = vec2(-q.x, sign(q.y) * 2.0 - q.y);
+	float y = 1.0 - abs(q.x) - abs(q.y);
+	if (y < 0.0) q = (1.0 - abs(q.yx)) * vec2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
+	return normalize(vec3(q.x, y, q.y));
+}
 // Les murs : 0 au fond (z le plus petit), 1 à gauche (x le plus petit), 2 à droite, 3 devant.
 vec2 coin_mur(int k) { return vec2(k == 1 || k == 3 ? 301.0 : 151.0, k > 1 ? 56.0 : 1.0); }
 

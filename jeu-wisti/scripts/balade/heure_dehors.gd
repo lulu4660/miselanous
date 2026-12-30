@@ -153,11 +153,19 @@ func _refait(t: Texture3D, k: float, lampes: PackedFloat32Array, l: float) -> Te
 	return r
 
 
+## Le ciel qui brille dans son poil. bleu : ce qu'il en reste au-dessus de lui, sous un réverbère.
+func _dit_le_ciel(bleu := 1.0) -> void:
+	var s := Sources.dehors(globales().ciel_vu, bleu)
+	for i in 2:
+		Sources.dit(i + 1, s[i])
+
+
 ## Le réverbère qui se reflète dans son poil et ses yeux : le plus proche. De l'un à l'autre, il
 ## s'efface et revient, sans jamais sauter.
 func pres_de(p: Vector3) -> void:
 	var fort: float = vaut("reverberes")
 	if fort <= 0.0:
+		_dit_le_ciel()
 		return
 	var un := INF
 	var deux := INF
@@ -171,6 +179,9 @@ func pres_de(p: Vector3) -> void:
 		else:
 			deux = minf(deux, d)
 	fort *= smoothstep(0.0, 1.6, deux - un) * smoothstep(10.0, 6.5, un)
+	_dit_le_ciel(1.0 - smoothstep(0.0, 0.06, fort))
+	if fort > 0.06:
+		Sources.dit(2, Sources.ampoule(ou, 0.12, FLAMME * ECLAT * (fort - 0.06) / 0.94))
 	var c := FLAMME * ECLAT * fort
 	RenderingServer.global_shader_parameter_set("lampe_ou", ou)
 	RenderingServer.global_shader_parameter_set(

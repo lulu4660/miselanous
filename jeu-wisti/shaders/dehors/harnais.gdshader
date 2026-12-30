@@ -28,9 +28,9 @@ void vertex() {
 	v_monde = monde;
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_genre = UV2.x;
-	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
 	vec4 l_r, l_v, l_b;
-	lit_la_lumiere(monde, l_r, l_v, l_b);
+	float ici = lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_jour = vec4(soleil_ici(monde, TIME), 1.0, 1.0, ici);
 	v_sr = l_r;
 	v_sv = l_v;
 	v_sb = l_b;
@@ -49,7 +49,7 @@ void fragment() {
 	c = mix(c, vec3(0.86, 0.74, 0.55), ligne * mix(point, 0.45, clamp(fwidth(UV.x) * 210.0, 0.0, 1.0)) * smoothstep(0.35, 0.05, net));
 	vec3 r = reflect(-v, n);
 	float tour = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-	vec3 autour = mur(r) * clamp((v_sr.w * 0.3 + v_sv.w * 0.5 + v_sb.w * 0.2) / 0.40, 0.2, 1.8);
+	vec3 autour = mur(r) * clamp(v_jour.w / 0.40, 0.2, 1.8);
 	float metal = step(0.5, v_genre);
 	vec3 laiton = vec3(0.95, 0.68, 0.28);
 	ALBEDO = mix(c, laiton * 0.35, metal);
