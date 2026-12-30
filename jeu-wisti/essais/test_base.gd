@@ -177,6 +177,7 @@ func _passe(secondes: float) -> void:
 
 func _sieste() -> void:
 	Partie.efface()
+	Foyer.depart = Foyer.salon_d_avant()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.chat._attendu = false

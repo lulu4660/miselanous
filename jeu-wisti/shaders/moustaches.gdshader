@@ -22,7 +22,11 @@ void vertex() {
 	v_clair = UV2.y;
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
-	lit_la_lumiere(monde, v_sr, v_sv, v_sb);
+	vec4 l_r, l_v, l_b;
+	lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_sr = l_r;
+	v_sv = l_v;
+	v_sb = l_b;
 	VERTEX += normalize(cross(NORMAL, vers)) * (UV.x * 2.0 - 1.0) * large;
 	v_sens = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	NORMAL = normalize(vers);

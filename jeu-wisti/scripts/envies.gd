@@ -5,8 +5,6 @@ extends RefCounted
 ## de s'asseoir et de se laver viennent de ses propres vidéos.
 
 const AU_BOL := 0.362  ## du milieu de son corps au bol, quand il mange
-## Le nom de l'endroit, pour chaque étage qui n'est pas le sol.
-const OU := {Lieux.FAUTEUIL: "fauteuil", Lieux.BUFFET: "buffet", Lieux.CARTON: "carton"}
 
 
 static func pose(nom: String, fondu: float, dure: float) -> Dictionary:
@@ -47,11 +45,10 @@ static func couche(dure: float, sommeil: float) -> Array[Dictionary]:
 
 ## Vient te voir, la queue en l'air, et s'assoit devant toi.
 static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
-	var c := chat.camera.global_position if chat.camera else Vector3(0, 0, 2)
-	var d := Vector3(c.x, 0, c.z)
-	var devant := chat.lieux.accessible(
-		Vector3(0, 0, 0.25).lerp(d, 0.18) + Vector3(randf_range(-0.2, 0.2), 0, 0)
-	)
+	var ici := Lieux.centre()
+	var c := chat.camera.global_position if chat.camera else ici + Vector3(0, 0, 2)
+	var d := (Vector3(c.x, 0, c.z) - ici).limit_length(2.4)
+	var devant := chat.lieux.accessible(ici + d * 0.18 + Vector3(randf_range(-0.2, 0.2), 0, 0))
 	var suite: Array[Dictionary] = [
 		{fais = "va", vers = devant, allure = vitesse, cap = "toi", queue = 1.0},
 	]
@@ -74,7 +71,7 @@ static func retrouvailles(chat: Chat) -> Array[Dictionary]:
 	# la caméra le suivra : de là-bas, tu seras du même côté que maintenant
 	var toi := chat.camera.global_basis.z if chat.camera else Vector3(0, 0, 1)
 	var face := atan2(toi.x, toi.z)
-	var devant := chat.lieux.accessible(Vector3(0, 0, 0.30) + Vector3(toi.x, 0, toi.z) * 0.10)
+	var devant := chat.lieux.accessible(Lieux.centre() + Vector3(toi.x, 0, toi.z) * 0.10)
 	var sens := 1.0 if Chat._cap(chat.position, devant) > face else -1.0
 	var travers := Vector3(cos(face), 0, -sin(face)) * sens
 	var retour := chat.lieux.accessible(devant - travers * 0.30)
@@ -108,20 +105,62 @@ static func retrouvailles(chat: Chat) -> Array[Dictionary]:
 	]
 
 
-## Tout ce qu'il fait en allant quelque part : le trajet, puis ce qui l'intéresse là-bas.
-static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
-	var l := Lieux.endroit(lieu)
+## De là où il est jusque là-haut, saut après saut. Un panier, un petit lit : il y entre en
+## marchant.
+static func monte(chat: Chat, etage: int, lieu: String, l: Dictionary, vitesse: float) -> Array:
 	var suite: Array[Dictionary] = []
-	if l.etage != Lieux.SOL:
-		var s: Array = Lieux.SAUTS[l.etage].monte
-		suite.append({fais = "va", vers = s[0], allure = vitesse, cap = Chat._cap(s[0], s[1])})
-		suite.append({fais = "saute", vers = s[1], etage = l.etage, lieu = lieu})
-		if lieu == "carton":
-			suite[-1].merge({sommet = Lieux.SAUTS[l.etage].sommet, vite = randf() < 0.4})
+	var sauts := Lieux.montee(etage, chat.etage)
+	for i in sauts.size():
+		var s := sauts[i]
+		var cap := Chat._cap(s.de, s.vers)
+		var v := vitesse if s.de.y < 0.01 else 0.3
+		suite.append({fais = "va", vers = s.de, allure = v, cap = cap})
+		if s.has("marche"):
+			suite.append({fais = "va", vers = s.vers, allure = 0.3, monte = s.etage})
+		else:
+			suite.append({fais = "saute", vers = s.vers, etage = s.etage})
+			if s.has("sommet"):
+				suite[-1].merge({sommet = s.sommet, vite = randf() < 0.4})
+	if not suite.is_empty():
+		suite[-1].merge({lieu = lieu, chez = l})
+	return suite
+
+
+## Pour redescendre, de la même façon.
+static func descend(etage: int) -> Array[Dictionary]:
+	var suite: Array[Dictionary] = []
+	for s in Lieux.descente(etage):
+		var cap := Chat._cap(s.de, s.vers)
+		suite.append({fais = "va", vers = s.de, allure = 0.3, cap = cap, reste = true})
+		if s.has("marche"):
+			suite[-1].erase("cap")
+			suite.append({fais = "va", vers = s.vers, allure = 0.4, descend = true})
+		else:
+			suite.append({fais = "saute", vers = s.vers, etage = s.etage})
+			if s.has("sommet"):
+				suite[-1].merge({sommet = s.sommet, vite = true})
+	return suite
+
+
+## Tout ce qu'il fait en allant quelque part : le trajet, puis ce qui l'intéresse là-bas.
+## l : cet endroit-là ; vide, il choisit parmi tous ceux de ce nom.
+static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dictionary]:
+	if l.is_empty():
+		var pris := chat.duo.copains.pris.bind(chat) if chat.duo else Callable()
+		l = Lieux.tire(lieu, chat.position, pris)
+	if l.is_empty():
+		return vers_toi(chat, vitesse)
+	var suite: Array[Dictionary] = []
+	if l.etage != Lieux.SOL and l.etage != chat.etage:
+		suite.append_array(monte(chat, l.etage, lieu, l, vitesse))
 	else:
-		suite.append({fais = "va", vers = l.ou, allure = vitesse, cap = l.cap, lieu = lieu})
+		suite.append(
+			{fais = "va", vers = l.ou, allure = vitesse, cap = l.cap, lieu = lieu, chez = l}
+		)
 	match lieu:
 		"fenetre":  # il regarde dehors
+			if l.etage != Lieux.SOL:
+				suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
 			suite.append(pose("assis", 1.3, randf_range(9, 16)))
 			if randf() < 0.4:
 				suite.append(pose("pain", 1.4, randf_range(8, 14)))
@@ -141,7 +180,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 		"coussin":  # il se couche à côté, puis se laisse aller contre lui, le ventre à l'air
 			suite.append(pose("couche", 1.3, randf_range(0.7, 1.4)))
 			suite.append(pose("pacha", 1.7, randf_range(14, 26) * Heure.sommeil()))
-		"plante", "feuillage":
+		"plante":
 			suite.append(pose("renifle", 0.7, randf_range(2, 3.5)))
 			suite.append(pose("debout", 0.6, randf_range(0.8, 1.6)))
 		"tapis":  # il fait ses griffes, puis s'étire
@@ -153,22 +192,28 @@ static func vers(chat: Chat, lieu: String, vitesse: float) -> Array[Dictionary]:
 			suite.append(pose("couche", 1.4, randf_range(4, 7)))
 			suite.append(pose("rond", 1.8, randf_range(18, 32) * Heure.sommeil()))
 		"buffet":  # il surveille son royaume
-			suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
-			suite.append(pose("assis", 1.35, randf_range(2.0, 5.0)))
-			if chat.farce.is_valid():  # il y a un gobelet, là, tout près du bord...
-				suite.append({fais = "farce"})
-			suite.append(pose("assis", 1.35, randf_range(7, 11)))
-			if randf() < 0.35:
-				suite.append(pose("pain", 1.4, randf_range(8, 14)))
+			suite.append_array(la_haut(chat, l))
 		"carton":
 			suite.append_array(dans_le_carton())
+	return suite
+
+
+static func la_haut(chat: Chat, l: Dictionary) -> Array[Dictionary]:
+	var suite: Array[Dictionary] = []
+	suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
+	suite.append(pose("assis", 1.35, randf_range(2.0, 5.0)))
+	if chat.farce.is_valid():  # il y a un gobelet, là, tout près du bord...
+		suite.append({fais = "farce"})
+	suite.append(pose("assis", 1.35, randf_range(7, 11)))
+	if randf() < 0.35:
+		suite.append(pose("pain", 1.4, randf_range(8, 14)))
 	return suite
 
 
 ## Dans son carton : il s'assoit et te regarde, se couche le menton sur le bord, ou il dort.
 ## Et puis, d'un coup, il en jaillit.
 static func dans_le_carton() -> Array[Dictionary]:
-	var l: Dictionary = Lieux.ENDROITS.carton
+	var l := Lieux.endroit("carton")
 	var suite: Array[Dictionary] = [pose("assis", 0.9, randf_range(3.0, 6.0))]
 	suite[0].merge({la = l.ou, cap = l.cap})
 	suite.append(pose("couche", 1.2, randf_range(2.5, 6.0)))
@@ -176,11 +221,10 @@ static func dans_le_carton() -> Array[Dictionary]:
 		suite.append(pose(["rond", "pain"].pick_random(), 1.6, randf_range(14, 28)))
 		return suite
 	if randf() < 0.5:
-		var s: Dictionary = Lieux.SAUTS[Lieux.CARTON]
-		var bond := {fais = "saute", vers = s.descend[1], etage = Lieux.SOL, vite = true}
-		bond.sommet = s.sommet
+		var bond: Dictionary = descend(Lieux.CARTON)[-1]
 		suite.append(bond)
-		suite.append({fais = "va", vers = Vector3(0.45, 0, -0.35), allure = 2.0, fou = true})
+		var loin := Vector3(bond.vers.x + 1.1, 0, bond.vers.z - 1.25)
+		suite.append({fais = "va", vers = Coins.dedans(loin), allure = 2.0, fou = true})
 	else:
 		suite.append(pose("assis", 0.8, randf_range(4.0, 9.0)))
 	return suite
@@ -237,3 +281,21 @@ static func mange(ou: Vector3, cap: float, quoi: String, dure: float) -> Array[D
 	apres.geste = {quoi = "babines", dure = 0.75, sens = 1.0}
 	suite.append(apres)
 	return suite
+
+
+## Où ses yeux se posent, quand rien ne les retient ; INF : il te regarde.
+static func regarde(chat: Chat) -> Vector3:
+	var devant := chat.global_basis.z
+	if chat.endroit == "fenetre":  # un oiseau, une feuille qui bouge dans le jardin
+		var la := devant.rotated(Vector3.UP, randf_range(-0.6, 0.6)) * 2.6
+		return chat.global_position + la + Vector3(0, randf_range(0.10, 1.0), 0)
+	if chat.endroit == "buffet" and randf() < 0.7:
+		return Lieux.centre() + Vector3(randf_range(-1.4, 1.2), 0, randf_range(-1, 1.4))
+	if randf() < 0.38:
+		return (
+			chat.global_position
+			+ devant * randf_range(0.6, 1.5)
+			+ chat.global_basis.x * randf_range(-1.0, 1.0)
+			+ Vector3(0, randf_range(0.05, 0.6), 0)
+		)
+	return Vector3.INF

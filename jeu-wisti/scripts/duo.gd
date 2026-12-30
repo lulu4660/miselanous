@@ -66,7 +66,7 @@ func installe(qui: String) -> void:
 			chats[i].duo = self
 		if qui == "bibou":
 			salon.chat = b
-		met(b, "couche", Vector3(0.62, 0, -0.35), -0.35)
+		met(b, "couche", b.lieux.accessible(Lieux.autour(Vector3(0.62, 0, -0.50))), -0.35)
 	nom = NOMS[salon.chat.qui]
 	salon.add_child(self)
 
@@ -155,8 +155,9 @@ static func cible(c: Chat) -> Dictionary:
 	for e: Dictionary in [c._etape] + c._plan:
 		if e.has("vers"):
 			r.ou = e.vers
-			if e.fais == "saute":
-				r.etage = e.etage
+			r.etage = e.get("monte", e.get("etage", r.etage if e.fais == "va" else Lieux.SOL))
+			if e.has("descend"):
+				r.etage = Lieux.SOL
 	return r
 
 
@@ -176,12 +177,15 @@ static func dispo(c: Chat) -> bool:
 func peut_aller(c: Chat) -> bool:
 	var e := c._etape
 	var l := c.compagnon
+	if e.has("monte"):
+		return l.etage != e.monte or _attend(c)
 	if not e.has("vers") or e.has("nez") or c.etage != Lieux.SOL or salon.promenade:
 		return true
 	var p: Vector3 = e.vers
 	var saute: Dictionary = c._plan[0] if not c._plan.is_empty() else {}
-	var monte: bool = saute.get("fais", "") == "saute"
-	if monte and saute.etage != Lieux.SOL and l.etage == saute.etage:
+	var monte: bool = saute.get("fais", "") == "saute" or saute.has("monte")
+	var la_haut: int = saute.get("etage", saute.get("monte", Lieux.SOL))
+	if monte and la_haut != Lieux.SOL and l.etage == la_haut:
 		return _attend(c)
 	if Lieux.des_voisins(Vector2(p.x, p.z)) > Lieux.LARGEUR - 0.02:
 		return true
@@ -243,9 +247,10 @@ func _un_peu_plus_loin(l: Chat, de: Vector3, loin: float) -> Vector3:
 		var a := TAU * i / 12.0
 		var p := de + Vector3(sin(a), 0, cos(a)) * loin
 		var q := l.lieux.accessible(Vector3(p.x, 0, p.z))
-		if absf(q.x) > 1.7 or q.z > 1.0 or q.distance_to(Vector3(de.x, 0, de.z)) < loin * 0.8:
+		var trop := q.z - Lieux.bornes().end.y + 1.6
+		if trop > 0.0 or q.distance_to(Vector3(de.x, 0, de.z)) < loin * 0.8:
 			continue
-		var n := q.distance_to(l.position) + randf() * 0.15 + 0.3 * maxf(q.z - 0.6, 0.0)
+		var n := q.distance_to(l.position) + randf() * 0.15 + 0.3 * maxf(trop + 0.4, 0.0)
 		if n < note:
 			note = n
 			mieux = q
@@ -406,7 +411,6 @@ func reflete(piece: Piece) -> void:
 		var noir := piece.eteint
 		c.penombre = Heure.PUPILLES.noire if noir else Heure.selon(Heure.PUPILLES)
 		Robe.brille(c, 1.0 if noir else 0.0)
-		Robe.reflete(c, piece.autour.murs, piece.autour.tour)
 		Robe.adapte(c, Heure.ADAPTE.noire if noir else Heure.selon(Heure.ADAPTE))
 
 
@@ -454,8 +458,10 @@ func garde_la_maison(oui: bool) -> void:
 		return
 	# il a fait la sieste dans le fauteuil ; il se réveille, et vient le renifler
 	l.lieux = salon.chat.lieux
-	var f: Dictionary = Lieux.ENDROITS.fauteuil
-	met(l, "rond", f.contre, f.cap - 1.2, Lieux.FAUTEUIL)
+	var f := Lieux.tire("fauteuil")
+	if f.is_empty():
+		f = Lieux.endroit("soleil")
+	met(l, "rond", f.get("contre", f.ou), f.cap - 1.2, f.etage)
 	l.energie = 0.9
 	l._plan = [{fais = "reste", dure = 3.0, guette = 40.0}]
 	salon.chat._plan.append(Envies.pose("assis", 1.2, 9.0))

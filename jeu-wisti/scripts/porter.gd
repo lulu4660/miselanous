@@ -16,7 +16,9 @@ const LARGE := 60.0  ## de loin il est petit : le doigt a le droit de tomber jus
 const BORD := 36.0  ## au ras de l'écran, c'est la main qui tient le téléphone, pas un doigt
 const POIGNEE := 0.08  ## il est un peu plus haut que ton doigt : on voit son visage
 const PRES := 0.11  ## assez près du meuble pour ouvrir les mains (m)
-const DEVANT := 0.05  ## où l'on se tient avec lui, au milieu du tapis (z)
+const DEVANT := -0.10  ## où l'on se tient avec lui, par rapport au milieu de la pièce (z)
+const PRES_DE_TOI := 1.65  ## on ne s'approche pas plus du mur de devant (m)
+const MURS := 0.35  ## ni des autres
 const VENTRE := Vector3(0, 0.235, -0.01)  ## la main qui le tient par le milieu (debout au repos)
 ## Ce que pèse le bras : le temps que met Wisti à rejoindre le doigt (s).
 const BRAS := 0.13
@@ -190,38 +192,57 @@ func _a(z: float) -> Vector3:
 
 ## Au-dessus d'un meuble, on s'en approche ; sinon on reste sur le tapis, devant les meubles.
 func _choisit() -> float:
-	var f := _a(-0.02)
-	var garde: float = [0.0, 0.08, -0.16, 0.0][etage]
-	if f.x > 1.12 - garde and f.y > 0.64 - garde and f.y < 1.02 + garde * 0.6:
-		etage = Lieux.FAUTEUIL
-		return -0.02
-	var b := _a(-1.66)
-	garde = 0.08 if etage == Lieux.BUFFET else 0.0
-	if b.x > 0.62 - garde and b.y > 0.98 - garde:
-		etage = Lieux.BUFFET
-		return -1.66
+	var mieux := 1.0
+	var la := Lieux.SOL
+	for id: int in Lieux.perches:
+		var p: Dictionary = Lieux.perches[id]
+		if p.cache or not p.m.visible:
+			continue
+		var f := _a(p.ou.z)
+		var r: Vector2 = p.r.size * 0.5
+		var demi := maxf(absf(r.x * p.cs) + absf(r.y * p.sn), 0.16) + 0.03
+		var sien: float = 0.76 if etage == id else 1.0  # il y est déjà : il y reste volontiers
+		var haut := 0.38 if p.genre != "dur" else 0.55
+		var note := maxf(absf(f.x - p.ou.x) / demi, absf(f.y - p.y - haut) / 0.20) * sien
+		if note < mieux:
+			mieux = note
+			la = id
 	if Lieux.carton:
-		var c := _a(Lieux.BOITE.get_center().y)
-		garde = 0.05 if etage == Lieux.CARTON else 0.0
-		if absf(c.x - Lieux.BOITE.get_center().x) < 0.19 + garde and c.y < 0.62 + garde:
-			etage = Lieux.CARTON
-			return Lieux.BOITE.get_center().y
+		var c := Lieux.boite.get_center()
+		var f := _a(c.y)
+		var garde := 0.05 if etage == Lieux.CARTON else 0.0
+		if absf(f.x - c.x) < 0.19 + garde and f.y < 0.62 + garde:
+			la = Lieux.CARTON
+	if la != Lieux.SOL:
+		etage = la
+		return _ou_le_poser().ou.z
 	etage = Lieux.SOL
-	var z := DEVANT
+	var devant := Lieux.centre().z + DEVANT
+	var pres := Lieux.bornes().end.y - PRES_DE_TOI
+	var z := devant
 	# plus bas que ses pieds : on le pose plus près de toi
 	var bas := _pend()
-	if _a(DEVANT).y < bas and _dir.y < -0.02:
-		z = clampf(_origine.z + _dir.z * (bas - _origine.y) / _dir.y, DEVANT, 0.95)
-	while z < 0.95 and Lieux.air(Vector2(clampf(_a(z).x, -2.05, 2.05), z)) < 0.24:
+	if _a(devant).y < bas and _dir.y < -0.02:
+		z = clampf(_origine.z + _dir.z * (bas - _origine.y) / _dir.y, devant, maxf(devant, pres))
+	while z < pres and Lieux.air(Vector2(_entre_les_murs(_a(z).x), z)) < 0.24:
 		z += 0.05
 	return z
+
+
+func _entre_les_murs(x: float) -> float:
+	var r := Lieux.bornes().grow(-MURS)
+	return clampf(x, r.position.x, r.end.x)
+
+
+## La place, là-haut, qu'on lui destine.
+func _ou_le_poser() -> Dictionary:
+	return Lieux.la_haut(etage)
 
 
 ## Là où il se poserait si on le lâchait : {ou, cap}.
 func dessous() -> Dictionary:
 	if etage != Lieux.SOL:
-		var e: Dictionary = Lieux.ENDROITS[Envies.OU[etage]]
-		return {ou = e.ou, cap = e.cap}
+		return _ou_le_poser()
 	var p := chat.allure.place
 	return {ou = chat.lieux.accessible(Vector3(p.x, 0, p.z)), cap = chat.allure.cap}
 
@@ -254,10 +275,12 @@ func maj(dt: float) -> void:
 	_vit_fond += ((z - _fond) * w * w - 2.0 * w * _vit_fond) * dt
 	_fond += _vit_fond * dt
 	var but := _a(_fond) + Vector3(0, POIGNEE, 0)
-	but.x = clampf(but.x, -2.05, 2.05)
+	but.x = _entre_les_murs(but.x)
 	if etage != Lieux.SOL:  # il glisse tout seul au-dessus du coussin, ou du plateau
 		but.x = lerpf(but.x, (dessous().ou as Vector3).x, 0.75)
-	var sol: float = [0.0, 0.50, Lieux.PLATEAU, Lieux.CARTON_HAUT][etage]
+	var sol := Lieux.CARTON_HAUT if etage == Lieux.CARTON else 0.0
+	if etage >= Lieux.PREMIER:
+		sol = Lieux.perche(etage).y + (0.05 if Lieux.mou(etage) else 0.0)
 	if etage == Lieux.SOL:  # il passe au-dessus des meubles, pas à travers
 		sol = _sous_lui(but)
 	but.y = clampf(but.y, sol + _pend() + (0.05 if sol > 0.05 else 0.0), 1.62)
@@ -385,7 +408,8 @@ func _ouvre_les_mains() -> void:
 		chat.cascade.doux = elan < 0.9
 		if elan < 0.9 or etage != Lieux.SOL:
 			chat.cascade.vers = sur.ou
-	chat.endroit = Envies.OU.get(etage, "")
+	chat.endroit = Lieux.nom_de(etage)
+	chat.chez = _ou_le_poser() if etage != Lieux.SOL else {}
 	var suite: Array[Dictionary] = [{fais = "reste", dure = randf_range(0.7, 1.4)}]
 	if etage != Lieux.SOL:
 		suite.append(Envies.pose("assis", 0.9, randf_range(5.0, 9.0)))

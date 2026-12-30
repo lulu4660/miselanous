@@ -24,6 +24,7 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	Partie.efface()
 	var t := Time.get_ticks_usec()
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	print(

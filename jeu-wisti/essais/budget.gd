@@ -27,6 +27,7 @@ func _ready() -> void:
 	Partie.efface()
 	Heure.choix = OS.get_environment("HEURE")  # sans rien : la fin d'après-midi
 	var t := Time.get_ticks_usec()
+	Foyer.depart = Foyer.salon_d_avant()
 	var scene: PackedScene = load("res://salon.tscn")
 	var lu := Time.get_ticks_usec()
 	salon = scene.instantiate()

@@ -137,12 +137,9 @@ func frotte(nom: String, vite: float) -> void:
 func sol(p: Vector3, chat: Chat) -> String:
 	if salon.promenade:
 		return salon.promenade.quartier.sol_pour_ses_pas(p)
-	if chat.etage == Lieux.FAUTEUIL:
-		return "tapis"
-	if chat.etage == Lieux.BUFFET:
-		return "bois"
-	var bord := Piece.TAPIS * 0.5
-	return "tapis" if absf(p.x) < bord.x and absf(p.z + 0.02) < bord.y else "bois"
+	if chat.etage >= Lieux.PREMIER:
+		return "tapis" if Lieux.mou(chat.etage) else "bois"
+	return "tapis" if Relief.sur_un_tapis(p) else "bois"
 
 
 func _process(delta: float) -> void:

@@ -7,10 +7,6 @@ enum { AMPOULE, FLAMME, LUCIOLE }
 const AUTOUR := 9.0  ## les lucioles de la promenade : pas plus loin que ça
 const CHAUD := Color(1.0, 0.56, 0.22)
 const VERT := Color(0.80, 1.0, 0.30)
-const GLOBE := Vector3(2.24, 0.678, -1.72)  ## PROVISOIRE
-const GLOBE_LARGE := 0.094
-const ABAT_JOUR := Vector3(2.05, 1.37, -0.86)  ## PROVISOIRE
-const BOUGIE := Vector3(-0.52, 0.125, -1.28)  ## PROVISOIRE
 var force := 1.0:
 	set(f):
 		force = f
@@ -58,7 +54,9 @@ static func de(salle: Salle) -> Lueurs:
 	for m in salle.meubles:
 		for h: Array in m.ce.get("halos", []):
 			var genre := FLAMME if h.size() > 5 and h[5] > 0 else AMPOULE
-			p.append([m.vers(Vector3(h[0], h[1], h[2])), h[3], CHAUD * (h[4] as float), 0.03, genre])
+			p.append(
+				[m.vers(Vector3(h[0], h[1], h[2])), h[3], CHAUD * (h[4] as float), 0.03, genre]
+			)
 	return Lueurs.new(p)
 
 

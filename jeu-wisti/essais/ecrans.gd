@@ -8,6 +8,11 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
 	Partie.efface()
+	# PLAN : « vide », ou un fichier .json ; sinon le salon d'avant, tout meublé
+	var plan := OS.get_environment("PLAN")
+	Foyer.depart = Foyer.piece_vide() if plan == "vide" else Foyer.salon_d_avant()
+	if plan.ends_with(".json"):
+		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(plan))
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	# entre deux images, tout se dessine sauf la pièce, bien trop lente ici
@@ -115,9 +120,10 @@ func _ready() -> void:
 					s.partie.sait[g] = true
 				continue
 			"envie":  # un endroit : il y est déjà, et fait ce qu'il aime y faire
-				var l: Dictionary = Lieux.ENDROITS[q[1]]
+				var l: Dictionary = Lieux.tire(q[1])
 				s.chat.oublie()
 				s.chat.etat = "debout"
+				s.chat.etage = l.etage
 				s.chat.place(l.ou, l.cap)
 				s.chat.va_vers(q[1])
 				continue

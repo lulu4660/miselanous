@@ -22,6 +22,7 @@ func _ready() -> void:
 	seed(3)
 	Partie.efface()
 	RenderingServer.render_loop_enabled = false
+	Foyer.depart = Foyer.salon_d_avant()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	s.chat._attendu = false  # sans la scène des retrouvailles

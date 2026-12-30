@@ -37,7 +37,7 @@ func _init() -> void:
 	m.shader = load("res://shaders/bulle.gdshader")
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	i.custom_aabb = AABB(Vector3(-2.5, 0, -2), Vector3(5, 3, 5))
+	i.custom_aabb = AABB(Vector3(-3.5, 0, -3), Vector3(7, 3, 7))
 	add_child(i)
 	_gouttes = CPUParticles3D.new()
 	_gouttes.emitting = false

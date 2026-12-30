@@ -6,6 +6,7 @@ const QUAND := [4, 8, 12, 16]
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	Foyer.depart = Foyer.salon_d_avant()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	RenderingServer.render_loop_enabled = false
 	add_child(s)

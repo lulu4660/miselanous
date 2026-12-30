@@ -78,6 +78,7 @@ var automatique := true
 var guide: Callable = _choisit  ## qui décide quand il n'a plus de plan : lui, ou la balade
 var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
+var chez := {}  ## celui-là, tel que la pièce est meublée (Coins)
 var energie := 0.8
 var jeu := Jeu.new(self)  ## comment il joue
 var porter := Porter.new(self)  ## dans tes mains
@@ -180,12 +181,11 @@ func va(nom: String, fondu := -1.0) -> void:
 		if nom == "rond" or (nom == "pacha" and endroit == "coussin"):
 			_cap_couche = rotation.y
 			garde = position
-			var l: Dictionary = Lieux.ENDROITS.fauteuil if nom == "rond" else Lieux.ENDROITS.coussin
 			if nom == "pacha":  # il se laisse aller contre le coussin
-				allure.pivote(l.cap, l.contre)
+				allure.pivote(chez.cap, chez.contre)
 			else:  # en boule, il montre son visage, et se cale au creux du fauteuil
-				var la: Vector3 = l.contre if etage == Lieux.FAUTEUIL else Vector3.INF
-				allure.pivote(rotation.y - 1.2, la)
+				var p := Lieux.perche(etage)
+				allure.pivote(rotation.y - 1.2, p.contre if Lieux.mou(etage) else Vector3.INF)
 		elif nom == "couche" and etat in ["rond", "pacha"] and _lieu_couche.is_finite():
 			allure.pivote(_cap_couche, _lieu_couche)
 		_lieu_couche = garde
@@ -231,6 +231,7 @@ func _process(delta: float) -> void:
 	cascade.maj(delta)
 	if automatique and not porter.actif and not cascade.actif():
 		_decide(delta)
+	allure.perche = etage != Lieux.SOL
 	allure.affut = move_toward(allure.affut, jeu.rampe, delta * 2.2)
 	allure.maj(delta)
 	ralenti.note(delta)
@@ -424,7 +425,6 @@ func _choisit() -> void:
 		"coin": 1.0,
 		"coussin": 1.1,
 		"plante": 0.8,
-		"feuillage": 0.7,
 		"tapis": 0.9,
 		"fauteuil": 0.7 + 2.0 * (1.0 - energie),
 		"buffet": 1.0 * energie,
@@ -432,6 +432,9 @@ func _choisit() -> void:
 		"carton": 2.4 if Lieux.carton and etage != Lieux.CARTON else 0.0,
 		"toilette": 1.6 if etage == Lieux.SOL else 0.0,
 	}
+	for quoi: String in ["fenetre", "coin", "coussin", "plante", "tapis", "fauteuil", "buffet"]:
+		if not Lieux.a(quoi):
+			envies.erase(quoi)
 	Heure.penche(envies)
 	if farces:
 		farces.tente(self, envies)
@@ -484,13 +487,9 @@ static func _cap(de: Vector3, vers: Vector3) -> float:
 
 func _descend() -> void:
 	oublie()
-	var s: Array = Lieux.SAUTS[etage].descend
 	if etat in PAR_COUCHE:
 		_plan.append(Envies.pose("couche", 1.0, 0.1))
-	_plan.append({fais = "va", vers = s[0], allure = 0.3, cap = _cap(s[0], s[1])})
-	_plan.append({fais = "saute", vers = s[1], etage = Lieux.SOL})
-	if Lieux.SAUTS[etage].has("sommet"):
-		_plan[-1].merge({sommet = Lieux.SAUTS[etage].sommet, vite = true})
+	_plan.append_array(Envies.descend(etage))
 
 
 ## Tu l'appelles : tu as touché le sol ou un meuble.
@@ -504,7 +503,7 @@ func appelle(ou: int, point: Vector3) -> void:
 		miaule(randf() < 0.5)
 	if ou == etage and ou != Lieux.SOL:
 		return
-	if etage != Lieux.SOL:
+	if etage != Lieux.SOL and Lieux.montee(ou, etage).size() != 1:
 		_descend()
 	if ou == Lieux.SOL:
 		var p := lieux.accessible(point)
@@ -512,7 +511,7 @@ func appelle(ou: int, point: Vector3) -> void:
 		_plan.append({fais = "va", vers = p, allure = vite, cap = "toi", queue = 1.0})
 		_plan.append(Envies.pose("assis", 1.3, randf_range(7, 11)))
 	else:
-		_plan.append_array(Envies.vers(self, Envies.OU[ou], 0.8))
+		_plan.append_array(Envies.vers(self, Lieux.nom_de(ou), 0.8, Lieux.la_haut(ou)))
 
 
 ## On lui a servi quelque chose. dure : ce qu'il lui faut pour finir ; 0 s'il n'a pas faim.
@@ -546,7 +545,11 @@ func retrouve(ouverture := false) -> void:
 		oublie()
 		etat = "assis"
 		etage = Lieux.SOL
-		place(Vector3(-0.62, 0, -0.92), 2.75)
+		var l := Lieux.endroit("fenetre")
+		if l.is_empty() or l.etage != Lieux.SOL:
+			place(Lieux.centre(), 0.3)
+		else:
+			place(l.ou, l.cap)
 	_attendu = true
 
 
@@ -576,7 +579,12 @@ func _commence() -> void:
 	elif nom in PAR_COUCHE and etat not in ["couche", nom]:
 		_plan.push_front(_etape)
 		_etape = Envies.pose("couche", 1.3, 0.6)
-	elif _etape.fais == "va" and etage != Lieux.SOL and _etape.vers.y < 0.005:
+	elif (
+		_etape.fais == "va"
+		and etage != Lieux.SOL
+		and _etape.vers.y < 0.005
+		and not _etape.has("descend")
+	):
 		# il descend d'abord, si c'est ailleurs
 		var suite := _plan.duplicate()
 		suite.push_front(_etape)
@@ -636,6 +644,7 @@ func _poursuit(delta: float) -> bool:
 				_t_regard = 1.2
 				etat = "saut"
 				endroit = _etape.get("lieu", "")
+				chez = _etape.get("chez", {})
 				var cap: float = _etape.get("cap", _cap(position, _etape.vers))
 				allure.saute(_etape.vers, cap, _etape.get("vite", false), _etape.get("sommet", 0.0))
 				if _etape.has("sommet"):  # par-dessus un bord : il s'allonge au lieu de se dresser
@@ -667,6 +676,7 @@ func _chemine(_delta: float) -> bool:
 		if _t_etape < presse:
 			return false
 		_etape.parti = true
+		etage = _etape.get("monte", etage)  # le bord d'un panier : il l'enjambe en marchant
 		endroit = ""
 		var fin := INF
 		if _etape.has("cap"):
@@ -698,8 +708,11 @@ func _chemine(_delta: float) -> bool:
 	if allure.en_route():
 		_flane(_delta)
 		return false
+	if _etape.has("descend"):
+		etage = Lieux.SOL
 	if _etape.has("lieu"):
 		endroit = _etape.lieu
+		chez = _etape.get("chez", {})
 	if not _plan.is_empty() and _plan[0].fais != "va":
 		allure.queue_haute = 0.0
 	return true
@@ -774,19 +787,7 @@ func _visage(delta: float) -> void:
 	_t_regard -= delta
 	if _t_regard < 0.0:
 		_t_regard = randf_range(2.0, 5.5)
-		_regard_libre = Vector3.INF
-		var devant := global_basis.z
-		if endroit == "fenetre":  # un oiseau, une feuille qui bouge dans le jardin
-			_regard_libre = Vector3(randf_range(-2.0, 0.2), randf_range(0.15, 1.1), -4.0)
-		elif endroit == "buffet" and randf() < 0.7:
-			_regard_libre = Vector3(randf_range(-1.5, 1.0), 0.0, randf_range(-0.6, 1.6))
-		elif randf() < 0.38:
-			_regard_libre = (
-				global_position
-				+ devant * randf_range(0.6, 1.5)
-				+ global_basis.x * randf_range(-1.0, 1.0)
-				+ Vector3(0, randf_range(0.05, 0.6), 0)
-			)
+		_regard_libre = Envies.regarde(self)
 	var vise := camera.global_position if camera else Vector3(0, 0.3, 2)
 	var att := 1.0
 	if _joue():

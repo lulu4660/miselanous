@@ -14,6 +14,7 @@ const ENCRE := Color("8a5a34")
 var salon: Node3D
 var ou_en_est := PARTI
 
+var _version := -1
 var _vit := 0.0
 var _patience := 0.0
 
@@ -32,7 +33,7 @@ func pose() -> bool:
 ## Il est déjà là quand on ouvre le jeu.
 func deja_la() -> void:
 	ou_en_est = POSE
-	_solide(true)
+	_refait_sa_place()
 	position.y = 0.0
 	visible = true
 
@@ -40,8 +41,52 @@ func deja_la() -> void:
 ## On le sort, ou on le range.
 func bascule() -> void:
 	_patience = 0.0
+	if not pose() and not _choisit_sa_place():
+		salon.ui.message("Il n'y a plus de place pour le carton.\nPousse un peu les meubles.")
+		return
 	ou_en_est = S_EN_VA if pose() else ATTEND
 	salon.partie.carton = pose()
+
+
+## Une place où il tient, le plus près possible de là où l'on aime le mettre : devant, à gauche.
+## Faux s'il n'y en a aucune.
+func _choisit_sa_place() -> bool:
+	var t := Lieux.CARTON_TAILLE
+	var aime := Lieux.autour(Vector3(-0.74, 0, 0.02))
+	var mieux := INF
+	var r := Lieux.bornes().grow(-0.5)
+	var ici := Vector2(aime.x, aime.z)
+	for y in range(int(r.size.y / 0.1)):
+		for x in range(int(r.size.x / 0.1)):
+			var p := r.position + Vector2(x, y) * 0.1
+			var note := p.distance_to(ici)
+			if note > mieux or not _tient_la(p, t * 0.5 + Vector2(0.09, 0.09)):
+				continue
+			# derrière, il prend son élan ; devant, il en ressort
+			var libre := func(z: float) -> bool: return Lieux.libre(Vector3(p.x, 0, p.y + z))
+			if libre.call(-0.64) and libre.call(0.73):
+				mieux = note
+				Lieux.boite = Rect2(p - t * 0.5, t)
+	position = Vector3(Lieux.boite.get_center().x, position.y, Lieux.boite.get_center().y)
+	return mieux < INF
+
+
+static func _tient_la(p: Vector2, demi: Vector2) -> bool:
+	for q: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), -Vector2.ONE]:
+		if Lieux.chez.lit(Lieux.chez.air, p + q * demi) < 0.02:
+			return false
+	return true
+
+
+## La pièce vient d'être réaménagée : il se glisse là où il reste de la place, ou il se range.
+func _refait_sa_place() -> void:
+	_version = Lieux.version
+	Lieux.carton = false
+	if pose() and not _choisit_sa_place():
+		ou_en_est = PARTI
+		visible = false
+		salon.partie.carton = false
+	_solide(ou_en_est in [TOMBE, POSE])
 
 
 func _solide(oui: bool) -> void:
@@ -51,6 +96,8 @@ func _solide(oui: bool) -> void:
 
 func _process(delta: float) -> void:
 	_patience -= delta
+	if _version != Lieux.version:
+		_refait_sa_place()
 	match ou_en_est:
 		ATTEND:  # on attend qu'il ne soit plus dessous
 			for c: Chat in salon.duo.chats:
@@ -68,7 +115,7 @@ func _process(delta: float) -> void:
 				position.y = 0.0
 				Bruitages.joue("carton", clampf(-_vit * 0.28, 0.15, 0.9), randf_range(0.92, 1.06))
 				if _vit < -1.2:
-					salon.effets.poussiere(Vector3(Lieux.BOITE.get_center().x, 0.01, 0.46), 0.5)
+					salon.effets.poussiere(Vector3(position.x, 0.01, position.z + 0.29), 0.5)
 					for c: Chat in salon.duo.chats:
 						c.folie.surprend(centre())
 				_vit = -_vit * 0.22 if _vit < -0.5 else 0.0
@@ -91,7 +138,7 @@ func _process(delta: float) -> void:
 
 
 static func centre() -> Vector3:
-	var c := Lieux.BOITE.get_center()
+	var c := Lieux.boite.get_center()
 	return Vector3(c.x, Lieux.CARTON_HAUT * 0.5, c.y)
 
 
@@ -106,25 +153,23 @@ func _qui_est_dedans() -> Chat:
 func _gene(c: Chat, marge: float) -> bool:
 	if (
 		c.etage != Lieux.SOL
-		or not Lieux.BOITE.grow(marge).has_point(Vector2(c.position.x, c.position.z))
+		or not Lieux.boite.grow(marge).has_point(Vector2(c.position.x, c.position.z))
 	):
 		return c.porter.actif or c.cascade.actif()
 	if _patience < 0.0 and c.allure.saut <= 0.0 and not c.cascade.actif():
 		_patience = 4.0
-		c.appelle(Lieux.SOL, Vector3(0.25, 0, 0.30))
+		c.appelle(Lieux.SOL, Lieux.autour(Vector3(0.25, 0, 0.15)))
 	return true
 
 
 func _fabrique() -> void:
-	var c := Lieux.BOITE.get_center()
-	var l := Lieux.BOITE.size.x
-	var p := Lieux.BOITE.size.y
+	var l := Lieux.CARTON_TAILLE.x
+	var p := Lieux.CARTON_TAILLE.y
 	var h := Lieux.CARTON_HAUT
 	var m := Formes.matiere(CLAIR, 0.0)
 	var fonce := Formes.matiere(DEDANS, 0.0)
 	var bord := Formes.matiere(TRANCHE, 0.0)
 	var corps := Node3D.new()
-	corps.position = Vector3(c.x, 0, c.y)
 	add_child(corps)
 	_planche(corps, Vector3(l, EPAIS, p), Vector3(0, EPAIS * 0.5 + 0.001, 0), fonce)
 	for s: float in [-1.0, 1.0]:
@@ -148,7 +193,7 @@ func _fabrique() -> void:
 			_dessin(r)
 	for large: float in [0.78, 0.96]:  # une ombre au ras des bords, une autre plus large
 		var o := Formes.ombre(self, large)
-		o.position = Vector3(c.x, 0.009, c.y + 0.02)
+		o.position = Vector3(0, 0.009, 0.02)
 		o.scale = Vector3(0.92, 1.0, 1.08)
 	var creux := Formes.ombre(corps, 0.44)
 	creux.position.y = 0.011

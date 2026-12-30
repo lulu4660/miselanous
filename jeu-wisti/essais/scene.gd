@@ -8,6 +8,7 @@ var t := 0.0
 
 func _ready() -> void:
 	seed(11)
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.chat._attendu = false  # sans la scène des retrouvailles

@@ -177,7 +177,7 @@ func _pose_le_haut() -> void:
 	if _haut:
 		_haut.queue_free()
 	_haut = PanneauBalade.new(self) if salon.promenade else PanneauHaut.new(self)
-	_haut.add_child(Coins.new(_haut.size))
+	_haut.add_child(CoinsDuCadre.new(_haut.size))
 	add_child(_haut)
 	move_child(_haut, _bas.get_index())
 
@@ -299,7 +299,7 @@ func avec_wisti() -> void:
 func _montre(sens: int) -> void:
 	var avant := _page
 	_page = _pile.back().call()
-	_page.add_child(Coins.new(_page.size))
+	_page.add_child(CoinsDuCadre.new(_page.size))
 	_bas.add_child(_page)
 	if _t_page:
 		_t_page.kill()
@@ -469,7 +469,7 @@ func veut_quelque_chose() -> bool:
 
 
 ## Les coins arrondis des panneaux : quatre petits morceaux de nuit.
-class Coins:
+class CoinsDuCadre:
 	extends Control
 	const R := 34.0
 

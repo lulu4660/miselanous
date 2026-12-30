@@ -14,14 +14,6 @@ const ETAGES: Array[Vector2i] = [
 	Vector2i(1600, 4),
 ]
 
-## Ce qui peut cacher Wisti (centre, rayon) : fauteuil, petite plante, grande plante, petite table.
-const CACHES: Array[Vector4] = [
-	Vector4(1.70, 0.52, -0.14, 0.56),
-	Vector4(0.50, 0.30, -1.42, 0.24),
-	Vector4(-1.86, 0.70, -1.40, 0.34),
-	Vector4(-2.05, 0.35, -0.45, 0.32),
-]
-
 ## Il dort et tu ne touches à rien depuis ce temps (s) : une image sur deux suffit.
 const SIESTE := 45.0
 ## La part du temps que le dessin peut prendre ; au-delà, une image plus fine ferait chauffer.
@@ -81,6 +73,8 @@ var _immobile := 0.0  ## et depuis combien de temps
 var _sur_lui := false  ## il s'est posé sur Wisti
 var _t_vue := 99.0  ## temps depuis que tu as tourné la vue toi-même
 var _detour := 0.0  ## la caméra contourne ce qui cache Wisti
+var _detour_voulu := 0.0
+var _t_detour := 0
 var _vit_vise := Vector3.ZERO
 var _vit_large := Vector3.ZERO
 var _large := 0.0  ## elle prend un peu de recul quand il se déplace
@@ -97,6 +91,7 @@ func _ready() -> void:
 		Heure.choix = "or"  # les essais voient toujours la même lumière
 	piece = Piece.new()
 	add_child(piece)
+	piece.habite(partie.foyer.ici())
 	chat = Chat.new()
 	chat.rotation.y = 0.35
 	add_child(chat)
@@ -266,7 +261,7 @@ func appelle_toi() -> void:
 		return
 	if chat.etage == Lieux.CARTON:  # il est très bien là
 		return
-	var tout_pres := chat.position.distance_to(Vector3(0, 0, 0.3)) < 0.45
+	var tout_pres := chat.position.distance_to(Lieux.centre()) < 0.45
 	if chat.etage == Lieux.SOL and (tout_pres or chat.etat in Chat.DORMEUSES):
 		return
 	chat.va_vers("toi", 0.95)
@@ -321,7 +316,7 @@ func _rentre() -> void:
 	piece.process_mode = Node.PROCESS_MODE_INHERIT
 	piece.reprend()
 	chat.va("debout")
-	chat.place(Vector3(-0.10, 0, -0.10), 0.45)
+	chat.place(Lieux.centre(), 0.45)
 	chat.energie = 0.35
 	duo.garde_la_maison(false)
 	_change_de_finesse(partie.nettete)
@@ -481,7 +476,7 @@ func _leve(p: Vector2) -> void:
 
 
 func _tourne_vue(geste: Vector2) -> void:
-	_lacet_voulu = clampf(_lacet_voulu + geste.x, -1.25, 1.25)
+	_lacet_voulu += geste.x
 	_tangage_voulu = clampf(_tangage_voulu + geste.y, 0.03, 0.85)
 
 
@@ -730,16 +725,19 @@ func _montre_ou_il_se_pose() -> void:
 ## On le porte : la vue recule, et ne tourne que doucement avec la main.
 func _filme_le_porter(k: float, delta: float) -> void:
 	var ici := chat.porter.ici
-	var but := Vector3(ici.x * 0.76, 0.58 + 0.20 * (ici.y - 0.7), chat.porter._fond * 0.45)
+	var c := Lieux.bornes().get_center()
+	var but := Vector3(lerpf(c.x, ici.x, 0.76), 0.58 + 0.20 * (ici.y - 0.7), 0.0)
+	but.z = lerpf(c.y - 0.3, chat.porter._fond, 0.45)
 	var pres := smoothstep(0.0, 1.0, chat.porter.tendre)
 	but = but.lerp(Vector3(ici.x, ici.y - 0.06, ici.z), pres)
 	_vise = _glisse(_vise, but, 0.55, delta)
-	_lacet_voulu = lerpf(_lacet_voulu, 0.0, k)
+	_lacet_voulu = _tour(0.0, k)
 	_tangage_voulu = lerpf(_tangage_voulu, 0.17, k)
 	_recul = lerpf(_recul, lerpf(2.95, 1.85, pres), k)
 	_large = _glisse(Vector3(_large, 0, 0), Vector3.ZERO, 0.8, delta, true).x
 	_detour = lerpf(_detour, 0.0, k)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * (_recul + _large), _vise)
+	piece.salle.regarde_de(camera.position)
 
 
 ## Le titre : la vue respire autour de lui, puis rejoint sa place pendant que l'image se range.
@@ -809,14 +807,18 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_vit_large = Vector3.ZERO
 	_montre(k)
 	var recul := _recul + _large
-	_detour = lerpf(_detour, _contourne(recul), k * 0.8)
+	_t_detour -= 1
+	if _t_detour <= 0 or k >= 1.0:  # chercher coûte cher : pas à chaque image
+		_t_detour = 5
+		_detour_voulu = _contourne(recul)
+	_detour = lerpf(_detour, _detour_voulu, k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
+	piece.salle.regarde_de(camera.position)
 
 
 ## La pièce qu'on voit dans son poil et dans ses yeux.
 func _il_reflete() -> void:
-	var e: String = "noire" if piece.eteint else Heure.etat()
-	Lieux.au_chaud = Heure.AU_CHAUD.get(e, Heure.AU_CHAUD.nuit)
+	Lieux.au_chaud = Lieux.coins.au_chaud()
 	duo.reflete(piece)
 
 
@@ -865,36 +867,30 @@ func _montre(k: float) -> void:
 		_t_vue = maxf(_t_vue, 3.0)
 	if _t_vue < 6.0 or _mode != "":
 		return
-	var vue := Vector2(clampf(_lacet_voulu, -0.55, 0.55), 0.16)
-	if Lieux.ENDROITS.has(_endroit):
-		vue = Lieux.ENDROITS[_endroit].vue
+	var vue := Vector2(_lacet_voulu, 0.16)
+	if chat.chez.has("vue") and _endroit != "":
+		vue = chat.chez.vue
 	if chat.etat in Chat.DORMEUSES:  # d'un peu plus haut, pour voir son visage endormi
 		vue.y = maxf(vue.y, 0.60)
 	var force := k * 0.22
-	_lacet_voulu = lerpf(_lacet_voulu, vue.x, force)
+	_lacet_voulu = _tour(vue.x, force)
 	_tangage_voulu = lerpf(_tangage_voulu, vue.y, force)
+
+
+## Vers cet angle, par le plus court.
+func _tour(vers: float, force: float) -> float:
+	return _lacet_voulu + angle_difference(_lacet_voulu, vers) * force
 
 
 ## De combien tourner autour de lui pour qu'aucun meuble ni mur ne le cache.
 func _contourne(recul: float) -> float:
-	for i in 16:
+	var sur: Meuble = Lieux.perche(chat.etage).get("m")
+	for i in 14:
 		for signe: float in [1.0, -1.0]:
-			var d := signe * i * 0.12 * (1.0 if _detour >= 0.0 else -1.0)
-			if absf(_lacet + d) < 1.45 and _voit(_vise + _dir(_lacet + d) * recul):
+			var d := signe * i * 0.16 * (1.0 if _detour >= 0.0 else -1.0)
+			if Lieux.chez.degage(_vise + _dir(_lacet + d) * recul, _vise, sur):
 				return d
 	return 0.0
-
-
-func _voit(oeil: Vector3) -> bool:
-	if absf(oeil.x) > 2.28 or oeil.z < -1.7:
-		return false
-	for o: Vector4 in CACHES:
-		var c := Vector3(o.x, o.y, o.z)
-		if chat.etage == Lieux.FAUTEUIL and o == CACHES[0]:
-			continue
-		if Geometry3D.get_closest_point_to_segment(c, oeil, _vise).distance_to(c) < o.w:
-			return false
-	return true
 
 
 ## Tout le monde dort et tu ne touches à rien : le téléphone peut souffler.

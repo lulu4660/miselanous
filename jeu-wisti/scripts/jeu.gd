@@ -753,7 +753,7 @@ func _rapporte(delta: float) -> void:
 		return
 	a.gestes.serre = 0.62
 	a.queue_haute = 1.0
-	var devant := chat.lieux.accessible(Vector3(_de_ton_cote().x * 0.25, 0, 0.12))
+	var devant := chat.lieux.accessible(Lieux.autour(Vector3(_de_ton_cote().x * 0.25, 0, 0)))
 	var loin := (devant - chat.position) * Vector3(1, 0, 1)
 	if chat.etat == "renifle":
 		if _t < 0.25:

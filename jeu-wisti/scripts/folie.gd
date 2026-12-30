@@ -72,16 +72,18 @@ func _crise(ratages: int) -> Array[Dictionary]:
 			"fige":
 				suite.append(Envies.pose("tapi", 0.28, randf_range(0.4, 1.0)))
 			"fauteuil":
-				var s: Array = Lieux.SAUTS[Lieux.FAUTEUIL].monte
-				var d: Array = Lieux.SAUTS[Lieux.FAUTEUIL].descend
+				var l := _un_fauteuil()
+				if l.is_empty():
+					continue
+				var m: Dictionary = Lieux.montee(l.etage)[0]
+				var d: Dictionary = Lieux.descente(l.etage)[0]
+				var cap := Chat._cap(m.de, m.vers)
+				suite.append({fais = "va", vers = m.de, allure = COURSE, cap = cap})
 				suite.append(
-					{fais = "va", vers = s[0], allure = COURSE, cap = Chat._cap(s[0], s[1])}
+					{fais = "saute", vers = m.vers, etage = l.etage, vite = true, fou = true}
 				)
-				suite.append(
-					{fais = "saute", vers = s[1], etage = Lieux.FAUTEUIL, vite = true, fou = true}
-				)
-				suite.append({fais = "saute", vers = d[1], etage = Lieux.SOL, vite = true})
-				ou = d[1]
+				suite.append({fais = "saute", vers = d.vers, etage = Lieux.SOL, vite = true})
+				ou = d.vers
 	for i in ratages:
 		_glisse_un_rate(suite)
 	suite.append(Envies.pose("tapi", 0.35, 0.9))
@@ -89,11 +91,23 @@ func _crise(ratages: int) -> Array[Dictionary]:
 	return suite
 
 
+## Un siège où il peut bondir du sol, et d'où il repart aussitôt.
+func _un_fauteuil() -> Dictionary:
+	var l := Lieux.les("fauteuil").filter(
+		func(d: Dictionary) -> bool:
+			var p := Lieux.perche(d.etage)
+			return p.y > 0.3 and p.depuis == Lieux.SOL and p.monte.bord <= 0.0
+	)
+	return l.pick_random() if not l.is_empty() else {}
+
+
 ## Un point à l'autre bout de la pièce : il lui faut de l'élan.
 func _loin_de(ou: Vector3) -> Vector3:
 	var mieux := ou
 	for i in 14:
-		var p := chat.lieux.accessible(Vector3(randf_range(-1.75, 1.0), 0, randf_range(-1.1, 1.1)))
+		var r := Lieux.bornes().grow(-0.6)
+		var au_hasard := r.position + Vector2(randf(), randf() * 0.86) * r.size
+		var p := chat.lieux.accessible(Vector3(au_hasard.x, 0, au_hasard.y))
 		var la := Vector2(p.x, p.z)
 		var devant := la + (la - Vector2(ou.x, ou.z)).normalized() * 0.42
 		if Lieux.air(la) < 0.42 or Lieux.air(devant) < 0.14:  # la place de freiner et de se retourner
@@ -109,7 +123,7 @@ func _loin_de(ou: Vector3) -> Vector3:
 func _crabe(ou: Vector3) -> Array[Dictionary]:
 	var suite: Array[Dictionary] = []
 	var face := chat._vers_camera(ou) + randf_range(-0.5, 0.5)
-	var cote := Vector3(cos(face), 0, -sin(face)) * (1.0 if ou.x < 0.0 else -1.0)
+	var cote := Vector3(cos(face), 0, -sin(face)) * (1.0 if ou.x < Lieux.centre().x else -1.0)
 	suite.append({fais = "va", vers = ou, allure = 1.2, cap = face})
 	var debut := Envies.campe(0.5)
 	debut.fondu = 0.35
@@ -150,10 +164,13 @@ func _glisse_un_rate(suite: Array[Dictionary]) -> void:
 	if libres.is_empty():
 		return
 	var ici: int = libres.pick_random()
+	if quoi == "manque" and manque().is_empty():
+		quoi = "glissade"
 	match quoi:
 		"manque":
-			for e in manque().size():
-				suite.insert(ici + 1 + e, manque()[e])
+			var chute := manque()
+			for e in chute.size():
+				suite.insert(ici + 1 + e, chute[e])
 		"tournis":
 			var p: Vector3 = suite[ici].vers
 			suite.insert(ici + 1, {fais = "queue", tours = randf_range(2.6, 4.2), ou = p})
@@ -161,15 +178,34 @@ func _glisse_un_rate(suite: Array[Dictionary]) -> void:
 			suite[ici].rate = quoi
 
 
-## Il vise le buffet, trop court : les pattes avant s'accrochent au bord, et il dégringole.
+## Il vise le dessus d'un meuble, trop court : les pattes avant s'accrochent au bord, et il
+## dégringole. Rien si aucun ne s'y prête.
 func manque() -> Array[Dictionary]:
-	var x := randf_range(0.93, 1.06)  # à gauche du fauteuil : de face, on voit tout
-	var de := Vector3(x, 0, -1.10)
-	var vise := Vector3(x + 0.03, Lieux.PLATEAU, -1.66)
-	return [
-		{fais = "va", vers = de, allure = 1.5, cap = Chat._cap(de, vise)},
-		{fais = "saute", vers = vise, etage = Lieux.BUFFET, vite = true, rate = "manque"},
-	]
+	for r in Lieux.coins.rebords():
+		if r.y < 0.44 or r.y > 1.0:
+			continue
+		var rep := Transform3D(Basis(Vector3.UP, r.a), r.bord)
+		for i in 9:
+			var x := lerpf(r.de, r.fin, i / 8.0) + randf_range(-0.03, 0.03)
+			var de := rep * Vector3(x, 0, 0.38)
+			de.y = 0.0
+			if not (Lieux.libre(de) and Lieux.chez.atteint(Vector2(de.x, de.z))):
+				continue
+			var bord := rep * Vector3(x, 0, 0)
+			var vise := rep * Vector3(x + 0.03, 0, -0.18)
+			return [
+				{fais = "va", vers = de, allure = 1.5, cap = Chat._cap(de, vise)},
+				{
+					fais = "saute",
+					vers = vise,
+					etage = r.id,
+					vite = true,
+					rate = "manque",
+					bord = bord,
+					vide = rep.basis.z
+				},
+			]
+	return []
 
 
 # ---------------------------------------------------------------- à chaque image
@@ -253,9 +289,9 @@ func _rate_son_saut(e: Dictionary) -> void:
 	if e.fais != "saute" or a.saut <= 0.0 or not a.decolle():
 		return
 	var nez := a.place + Vector3(sin(a.cap), 0, cos(a.cap)) * 0.20
-	if nez.z > Relief.BUFFET_BORD + 0.02 and a.place.y < 0.40:
+	if (nez - e.bord).dot(e.vide) > 0.02 and a.place.y < e.bord.y - 0.157:
 		return
-	chat.cascade.accroche(Relief.BUFFET_BORD, Lieux.PLATEAU, 0.2)
+	chat.cascade.accroche(e.bord, e.vide, 0.2)
 
 
 ## Ses plumes sont si haut qu'en sautant il part cul par-dessus tête. Une fois sur sept, à peu près.
@@ -328,7 +364,8 @@ func chasse_sa_queue(e: Dictionary, dt: float) -> bool:
 
 ## Il dort en boule au bord du fauteuil, il rêve qu'il court... et il glisse.
 func _dort_au_bord(dt: float) -> void:
-	if chat.etage != Lieux.FAUTEUIL or chat.etat != "rond" or chat.allure.progres < 1.0:
+	var haut: bool = Lieux.mou(chat.etage) and Lieux.perche(chat.etage).y > 0.3
+	if not haut or chat.etat != "rond" or chat.allure.progres < 1.0:
 		_songe = -1.0
 		return
 	if _songe < -0.5:  # une sieste sur trois, à peu près
@@ -342,7 +379,8 @@ func _dort_au_bord(dt: float) -> void:
 
 func tombe_du_lit() -> void:
 	var c := chat.cascade
-	var d := Vector3(Lieux.SIEGE_AVANT.x, 0, Lieux.SIEGE_AVANT.y)
+	var m: Dictionary = Lieux.perche(chat.etage).monte
+	var d: Vector3 = ((m.de - m.vers) * Vector3(1, 0, 1)).normalized()
 	c.part("dort", d * 1.25 + Vector3(0, 1.2, 0), Vector3(d.z, 0, -d.x) * 3.0)
 	c.reflexe = 0.15
 

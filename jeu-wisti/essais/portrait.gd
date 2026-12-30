@@ -7,6 +7,7 @@ func _ready() -> void:
 	seed(7)
 	var a := OS.get_cmdline_user_args()
 	Heure.choix = "or"
+	Foyer.depart = Foyer.salon_d_avant()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	var chat: Chat = s.chat

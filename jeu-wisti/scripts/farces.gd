@@ -8,8 +8,6 @@ signal raconte(quoi: String)
 ## Ce qui peut lui passer par la tête, et combien il en a envie.
 const IDEES := {rouleau = 0.9, papillon = 0.8, rideau = 0.6, lumiere = 1.5}
 const REPOS := 75.0  ## entre deux de ces bêtises (s)
-const RIDEAU_DE := Vector3(0.06, 0, -1.30)  ## d'où il saute au rideau
-const RIDEAU := Vector3(-0.03, 0.98, -1.835)  ## où il plante ses griffes
 const DORT := 200.0  ## dans le noir, au bout de ce temps, il rallume lui-même (s)
 const PATIENCE := 24.0  ## tu ne touches à rien depuis ce temps : il vient toquer
 const TOC := [0.95, 1.35, 2.75, 3.05]  ## quand sa patte tape la vitre
@@ -27,6 +25,7 @@ var _t_toque := 30.0  ## avant qu'il puisse revenir toquer
 var _recul := -1.0  ## la vue d'avant, pendant qu'il est tout contre la vitre
 var _touche := 0
 var _au_rideau := false
+var _ici_le_rideau := {}
 var _court_apres := false  ## il chasse le rouleau
 var _t_jeu := 0.0
 var _jeux := 0  ## une seule poursuite par rouleau
@@ -86,13 +85,13 @@ func tente(c: Chat, envies: Dictionary) -> void:
 func peut(quoi: String, c := chat) -> bool:
 	match quoi:
 		"rouleau":
-			return rouleau.etat == Rouleau.RANGE
+			return rouleau.etat == Rouleau.RANGE and rouleau.visible
 		"papillon":
 			return not papillon.la() and salon.objets.sorti == ""
 		"lumiere":
-			return Piece.il_fait_nuit()
+			return Piece.il_fait_nuit() and Lieux.a("lampe")
 		"rideau":
-			return c.energie > 0.5
+			return c.energie > 0.5 and Lieux.a("rideau")
 	return false
 
 
@@ -106,18 +105,27 @@ func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
 	_repos = REPOS
 	match quoi:
 		"rouleau":
-			return _au_buffet(Rouleau.SA_PLACE, -0.42, "rouleau", rouleau.pousse, vitesse)
+			var b: Dictionary = Lieux.bords.rouleau
+			var la := {ou = b.siege, cap = b.cap, etage = b.id, vue = Coins.vue(b.cap, 0.18)}
+			return _la_haut(la, "rouleau", rouleau.pousse, vitesse)
 		"lumiere":
-			salon.piece.prepare_le_noir()
-			var l := Lieux.endroit("lampe")
-			var suite := _au_buffet(l.ou, l.cap, "lampe", _touche_la_lampe, vitesse)
+			var suite := _la_haut(
+				Lieux.tire("lampe", c.position), "lampe", _touche_la_lampe, vitesse
+			)
 			suite.append(Envies.pose("assis", 1.0, 2.5))
 			suite.append_array(Envies.vers_toi(chat, 0.7))
 			return suite
 		"rideau":
-			var cap := Chat._cap(RIDEAU_DE, RIDEAU)
+			var l := Lieux.tire("rideau", c.position)
 			return [
-				{fais = "va", vers = RIDEAU_DE, allure = vitesse, cap = cap, lieu = "rideau"},
+				{
+					fais = "va",
+					vers = l.ou,
+					allure = vitesse,
+					cap = Chat._cap(l.ou, l.la),
+					lieu = "rideau",
+					chez = l
+				},
 				Envies.pose("tapi", 0.4, 0.7),
 				{fais = "farce", de = _au_rideau_de},
 			]
@@ -127,15 +135,12 @@ func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
 	]
 
 
-func _au_buffet(
-	ou: Vector3, cap: float, lieu: String, farce: Callable, vitesse: float
-) -> Array[Dictionary]:
+## Il monte là, s'assoit, et fait sa bêtise.
+func _la_haut(l: Dictionary, lieu: String, farce: Callable, vitesse: float) -> Array[Dictionary]:
 	var suite: Array[Dictionary] = []
-	if chat.etage != Lieux.BUFFET:
-		var s: Array = Lieux.SAUTS[Lieux.BUFFET].monte
-		suite.append({fais = "va", vers = s[0], allure = vitesse, cap = Chat._cap(s[0], s[1])})
-		suite.append({fais = "saute", vers = s[1], etage = Lieux.BUFFET})
-	suite.append({fais = "va", vers = ou, allure = 0.3, cap = cap, lieu = lieu})
+	if chat.etage != l.etage:
+		suite.append_array(Envies.monte(chat, l.etage, "", {}, vitesse))
+	suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap, lieu = lieu, chez = l})
 	suite.append(Envies.pose("assis", 1.2, 1.0))
 	suite.append({fais = "farce", de = farce})
 	return suite
@@ -148,7 +153,8 @@ func _au_buffet(
 func _touche_la_lampe(delta: float) -> bool:
 	var e := chat._etape
 	var p := chat.allure.prise
-	var vers := (chat.position - Lueurs.GLOBE) * Vector3(1, 0, 1)
+	var lampe: Vector3 = chat.chez.get("la", Vector3.INF)
+	var vers := (chat.position - lampe) * Vector3(1, 0, 1)
 	if not e.has("parti"):
 		if chat.etat != "assis" or vers.length() > 0.50 or not Piece.il_fait_nuit():
 			return true
@@ -156,15 +162,15 @@ func _touche_la_lampe(delta: float) -> bool:
 		_t = 0.0
 	_t += delta
 	if _t < 1.1:
-		_montre(Lueurs.GLOBE)
+		_montre(lampe)
 	elif _t < 2.7:
 		_montre(Vector3.INF)
 	elif _t < 3.35:
 		var u := _t - 2.7
 		var cote := vers.normalized()
 		var loin := 0.10 * (1.0 - smoothstep(0.10, 0.42, u))
-		var la := Lueurs.GLOBE + cote * (Lueurs.GLOBE_LARGE + Prise.COUSSIN + loin)
-		_montre(Lueurs.GLOBE)
+		var la := lampe + cote * ((chat.chez.large as float) + Prise.COUSSIN + loin)
+		_montre(lampe)
 		p.vise(
 			0, la + Vector3(0, 0.02 + loin * 0.5, 0), (cote + Vector3.UP * 0.5).normalized(), 24.0
 		)
@@ -203,13 +209,14 @@ func touche_une_lampe(p: Vector2) -> bool:
 	if not Piece.il_fait_nuit():
 		return false
 	var c: Camera3D = salon.camera
-	for l: Vector3 in [Lueurs.GLOBE, Lueurs.ABAT_JOUR, Lueurs.BOUGIE + Vector3(0, 0.03, 0)]:
-		if c.is_position_behind(l):
+	for q in salon.piece.salle.lampes():
+		var l: Vector3 = q.ou
+		if c.is_position_behind(l) or not q.meuble.visible:
 			continue
-		var bord := l + c.global_basis.x * (0.17 if l == Lueurs.ABAT_JOUR else 0.11)
+		var t: Array = q.meuble.ce.taille
+		var bord := l + c.global_basis.x * clampf(minf(t[0], t[2]) * 0.5, 0.09, 0.22)
 		var vu := c.unproject_position(l)
 		if vu.distance_to(p) < maxf(vu.distance_to(c.unproject_position(bord)), 55.0):
-			salon.piece.prepare_le_noir()
 			clic(salon.piece.eteint)
 			return true
 	return false
@@ -226,22 +233,27 @@ func _montre(quoi: Vector3) -> void:
 ## Il bondit sur le rideau, et ses griffes tiennent.
 func _au_rideau_de(_delta: float) -> bool:
 	var a := chat.allure
+	var l := chat.chez
 	if not chat._etape.has("parti"):
-		if chat.etage != Lieux.SOL or chat.position.distance_to(RIDEAU_DE) > 0.35:
+		if not l.has("la") or chat.position.distance_to(l.ou) > 0.35:
 			return true
 		if chat.main_dessus:
 			return false
 		chat._etape.parti = true
-		_montre(RIDEAU)
+		_montre(l.la)
 		chat.etat = "saut"
-		var vers := Vector3(RIDEAU.x, 0.70, RIDEAU.z + 0.10)
+		_ici_le_rideau = l
+		var vers: Vector3 = l.la + ((l.ou - l.la) * Vector3(1, 0, 1)).normalized() * 0.10
+		vers.y = 0.70
 		a.saute(vers, Chat._cap(chat.position, vers), true)
 		return false
 	if a.saut <= 0.0:
 		return true
-	if a.decolle() and a.place.z < RIDEAU.z + 0.30:
+	l = _ici_le_rideau
+	var vide: Vector3 = ((l.ou - l.la) * Vector3(1, 0, 1)).normalized()
+	if a.decolle() and (a.place - l.la).dot(vide) < 0.30:
 		_au_rideau = true
-		chat.cascade.grimpe_au_rideau(RIDEAU)
+		chat.cascade.grimpe_au_rideau(l.la, vide)
 		raconte.emit("rideau")
 	return false
 
@@ -313,7 +325,7 @@ func _repart() -> void:
 func _s_impatiente() -> void:
 	_t_toque = 170.0
 	chat.oublie()
-	var ou := chat.lieux.accessible(Vector3(0.0, 0, 0.55))
+	var ou := chat.lieux.accessible(Lieux.autour(Vector3(0, 0, 0.40)))
 	chat._plan = [
 		{fais = "va", vers = ou, allure = 0.7, cap = "toi", queue = 1.0},
 		Envies.pose("assis", 1.0, 0.6),

@@ -6,7 +6,7 @@ const CHEMIN := "user://wisti.cfg"
 const SECOURS := "user://wisti.avant.cfg"  ## la sauvegarde d'avant, si la dernière est abîmée
 const BROUILLON := "user://wisti.neuf.cfg"
 ## À augmenter quand une donnée change de sens, avec sa conversion dans _remonte().
-const VERSION := 1
+const VERSION := 2
 const HEURE := 3600.0
 ## En combien d'heures il passe de « tout va bien » à « au plus bas ». Jamais il n'en souffre.
 const FAIM := 14.0
@@ -14,6 +14,7 @@ const SOIF := 11.0
 const POIL := 60.0
 const PLEIN := 100000
 
+var foyer := Foyer.new()  ## la maison, et les meubles
 var vu := 0.0  ## la dernière fois que tu es venu
 var qui := "wisti"  ## celui dont on s'occupe
 ## Chacun ses besoins, de 0 à 1 (repu, désaltéré, le poil magnifique), et son amitié, de 0 à 100.
@@ -105,6 +106,9 @@ func charge() -> bool:
 	tresors = _compte(_valeur(f, "affaires", "tresors", tresors))
 	betises = _compte(_valeur(f, "moments", "betises", betises))
 	carton = _valeur(f, "affaires", "carton", carton)
+	foyer.lit(_valeur(f, "maison", "foyer", {}))
+	if _version_lue < 2:  # il vient d'avant la maison : ses meubles l'attendent dans la réserve
+		foyer.rend_l_ancien_salon()
 	son = _valeur(f, "reglages", "son", son)
 	musique = _valeur(f, "reglages", "musique", musique)
 	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
@@ -140,6 +144,7 @@ func sauve() -> void:
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
 	f.set_value("affaires", "carton", carton)
+	f.set_value("maison", "foyer", foyer.ecrit())
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
@@ -188,7 +193,7 @@ static func _ouvre(chemin: String, entiere := true) -> ConfigFile:
 ## Les sauvegardes d'une ancienne version, mises au goût du jour, étape par étape.
 func _remonte(_f: ConfigFile, version: int) -> void:
 	_version_lue = version
-	# if version < 2: … (convertir ici ce qui a changé de sens)
+	# if version < 3: … (convertir ici ce qui a changé de sens)
 
 
 ## Ce qui est écrit, si c'est bien du même genre que ce qu'on attend.

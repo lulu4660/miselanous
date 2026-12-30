@@ -371,6 +371,7 @@ var affut := 0.0  ## 1 : il avance ventre à terre
 var dos_rond := 0.0  ## 1 : tout content de te retrouver, il fait le gros dos
 var queue_haute := 0.0  ## 1 : la queue dressée, le bout recourbé : il est content de te voir
 var tout_droit := false  ## la voie est libre devant lui : assis, il peut partir comme ça
+var perche := false  ## il est sur un meuble : plus de murs à éviter
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
 
 var gestes := Gestes.new()
@@ -933,7 +934,7 @@ func _avance(delta: float) -> void:
 		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
-		if place.y < 0.05 and absf(ecart) > 0.15:
+		if not perche and place.y < 0.05 and absf(ecart) > 0.15:
 			var nez := place + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
 			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, Lieux.air(Vector2(nez.x, nez.z))))
 		# sans endroit précis où se poser, frôler le but suffit
@@ -983,7 +984,11 @@ func _avance(delta: float) -> void:
 	cap = wrapf(cap + rotation * delta, -PI, PI)
 	place += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
 	var bouge := vitesse > 0.05 and not _chemin.is_empty()
-	if place.y < 0.05 and (bouge or (absf(rotation) > 0.3 and not Lieux.dehors.is_valid())):
+	if (
+		not perche
+		and place.y < 0.05
+		and (bouge or (absf(rotation) > 0.3 and not Lieux.dehors.is_valid()))
+	):
 		_s_ecarte(delta)
 	place.y = lerpf(place.y, hauteur.call(place), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))

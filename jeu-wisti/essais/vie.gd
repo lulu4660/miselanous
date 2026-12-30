@@ -12,6 +12,7 @@ func _ready() -> void:
 	var minutes := float(a[0]) if a.size() > 0 else 3.0
 	seed(int(a[1]) if a.size() > 1 else 1)
 	var bavard := a.size() > 2
+	Foyer.depart = Foyer.salon_d_avant()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	chat = salon.chat

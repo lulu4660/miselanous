@@ -44,6 +44,7 @@ var _au_nez := 0.0  ## du papillon à sa truffe (m)
 func _ready() -> void:
 	Partie.efface()
 	load("res://essais/test_mains.gd").ecran_du_telephone(get_window())
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	if salon.duo.deux():  # un seul chat ici ; QUI=bibou : l'autre
@@ -215,7 +216,7 @@ func _tient_bon(quand: String) -> void:
 	var ici := chat.position
 	_verifie(
 		"il reste dans la pièce",
-		ici.is_finite() and Relief.MURS.grow(-0.05).has_point(Vector2(ici.x, ici.z))
+		ici.is_finite() and Lieux.bornes().grow(-0.05).has_point(Vector2(ici.x, ici.z))
 	)
 	_ecart = 0.0
 	_tordu = 0.0
@@ -353,9 +354,9 @@ func _partout() -> void:
 ## Lâché de haut, lancé, ou lâché au-dessus d'un meuble : il se retourne et se reçoit.
 func _lache() -> void:
 	for but: Array in [
-		["de haut", Vector3(-0.2, 1.15, 0.2), Lieux.SOL],
-		["au-dessus du fauteuil", Vector3(1.44, 0.95, -0.02), Lieux.FAUTEUIL],
-		["au-dessus du buffet", Vector3(1.30, 1.05, -1.68), Lieux.BUFFET],
+		["de haut", Vector3(-0.2, 1.15, 0.2), ""],
+		["au-dessus du fauteuil", Vector3(1.44, 0.95, -0.02), "fauteuil"],
+		["au-dessus du buffet", Vector3(1.30, 1.05, -1.68), "buffet"],
 	]:
 		_repart()
 		_touche(_vu(chat._os("dos3")))
@@ -365,7 +366,10 @@ func _lache() -> void:
 			_pas()
 		_touche(_doigt, false)
 		_verifie("lâché %s, il se relève" % but[0], _attend_que(_debout, 3.5))
-		_verifie("là où il faut", chat.etage == but[2])
+		_verifie(
+			"là où il faut (%d, %s)" % [chat.etage, chat.position.snappedf(0.01)],
+			Lieux.nom_de(chat.etage) == but[2]
+		)
 		_laisse(0.4)
 		var h: float = Lieux.hauteur(chat.etage, chat.position)
 		_verifie("posé à la bonne hauteur", absf(chat.position.y - h) < 0.03)
@@ -410,10 +414,11 @@ func _chutes() -> void:
 	for sorte: String in ["voltige", "tombe_du_lit"]:
 		_repart()
 		if sorte == "tombe_du_lit":
-			chat.etage = Lieux.FAUTEUIL
+			var f := Lieux.tire("fauteuil")
+			chat.etage = f.etage
 			chat.endroit = "fauteuil"
 			chat.va("rond", -1)
-			chat.place(Lieux.ENDROITS.fauteuil.ou, Lieux.ENDROITS.fauteuil.cap)
+			chat.place(f.ou, f.cap)
 			_laisse(0.3)
 		chat.folie.call(sorte)
 		_verifie("%s : il tombe" % sorte, chat.cascade.actif())
@@ -515,7 +520,7 @@ func _carton() -> void:
 	var dedans := func() -> bool: return chat.etage == Lieux.CARTON and chat.allure.saut <= 0.0
 	_verifie("il saute dedans", _attend_que(dedans, 14.0))
 	_laisse(1.0)
-	var boite := Lieux.BOITE.grow(0.02)
+	var boite := Lieux.boite.grow(0.02)
 	_verifie(
 		"il est bien dans la boîte", boite.has_point(Vector2(chat.position.x, chat.position.z))
 	)
@@ -559,10 +564,11 @@ func _gobelet() -> void:
 	for n in 3:
 		_repart()
 		chat.oublie()
-		chat.etage = Lieux.BUFFET
+		var b: Dictionary = Lieux.bords.gobelet
+		chat.etage = b.id
 		chat.endroit = "buffet"
 		chat.va("assis", -1)
-		chat.place(Lieux.ENDROITS.buffet.ou, -0.42)
+		chat.place(b.siege, b.cap)
 		chat._plan.append({fais = "farce"})
 		chat._plan.append(Envies.pose("assis", 0.1, 10.0))
 		_verifie("il fait tomber le gobelet", _attend_que(g.par_terre, 16.0))

@@ -1,12 +1,11 @@
 class_name Piece
 extends Node3D
-## La pièce où l'on est : ses murs et ses meubles (maison/salle.gd), et sa lumière, qui suit l'heure qu'il est.
-## Le téléphone la calcule lui-même par rayons (maison/rayons.gd) : on déplace un canapé, on repeint un mur, et tout
-## s'éclaire autrement. Ce qui bouge avec les chats est dans lumieres.gd.
+## La pièce où l'on est : ses murs et ses meubles (maison/salle.gd), et sa lumière, qui suit l'heure
+## qu'il est. Le téléphone la calcule lui-même par rayons (maison/rayons.gd) : on déplace un canapé,
+## on repeint un mur, et tout s'éclaire autrement. Ce qui bouge avec les chats est dans lumieres.gd.
 
 signal lumiere_changee  ## ce que son poil et ses yeux reflètent vient de changer
 
-const TAPIS := Vector2(1.8, 1.52)  ## PROVISOIRE
 const POUSSIERE: Array[int] = [0, 20, 40, 60, 90, 90, 90]  ## selon la finesse
 const VEILLE := 20.0  ## on regarde l'heure de temps en temps (s)
 const GLISSE := 2.6  ## d'un moment à un autre qu'on vient de choisir (s)
@@ -64,6 +63,7 @@ func habite(plan: Dictionary) -> void:
 	_glisse = {}
 	_voulu = _l_heure()
 	refait_la_lumiere(false)
+	amenagee()
 
 
 ## Un meuble, une couleur ou une fenêtre a changé. doux : la lumière y glisse.
@@ -72,6 +72,11 @@ func refait_la_lumiere(doux := true) -> void:
 	_lumieres.habite(salle)
 	rayons.decrit(salle.decrit())
 	_affiche(_voulu, doux)
+
+
+## On a fini de déplacer les meubles : les chats découvrent leur nouvelle pièce.
+func amenagee() -> void:
+	Lieux.installe(salle)
 
 
 # ---------------------------------------------------------------- l'heure qu'il est
@@ -226,7 +231,10 @@ func _cherche_les_meubles_pres() -> void:
 	var la: Array[Meuble] = []
 	for n in salle.meubles:
 		for b in _autour_d_eux:
-			if Vector2(b.x - n.position.x, b.z - n.position.z).length() < PRES + n.ce.taille[0] * 0.5:
+			if (
+				Vector2(b.x - n.position.x, b.z - n.position.z).length()
+				< PRES + n.ce.taille[0] * 0.5
+			):
 				la.append(n)
 				break
 	for n in _pres:
@@ -261,7 +269,9 @@ func _fait_poussiere() -> void:
 func _place_la_poussiere() -> void:
 	var c := salle.bornes.get_center()
 	_poussiere.position = Vector3(c.x, 0.75, c.y)
-	_poussiere.emission_box_extents = Vector3(salle.bornes.size.x * 0.32, 0.7, salle.bornes.size.y * 0.27)
+	_poussiere.emission_box_extents = Vector3(
+		salle.bornes.size.x * 0.32, 0.7, salle.bornes.size.y * 0.27
+	)
 
 
 func qualite(niveau: int) -> void:

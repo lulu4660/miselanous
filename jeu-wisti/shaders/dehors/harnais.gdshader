@@ -29,7 +29,11 @@ void vertex() {
 	v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_genre = UV2.x;
 	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
-	lit_la_lumiere(monde, v_sr, v_sv, v_sb);
+	vec4 l_r, l_v, l_b;
+	lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_sr = l_r;
+	v_sv = l_v;
+	v_sb = l_b;
 }
 void fragment() {
 	vec3 n = normalize(v_n);

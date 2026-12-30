@@ -15,7 +15,8 @@ func _ready() -> void:
 	Heure.choix = "jour"
 	piece = Piece.new()
 	add_child(piece)
-	var plan := Foyer.piece_vide("Atelier", Vector2(7, 7))
+	var plan := Foyer.piece_vide()
+	plan.bornes = [-3.5, -2.0, 3.5, 5.0]
 	plan.haut = 3.4
 	plan.objets = []
 	plan.sol = {i = "beton", c = 0} if Meubles.revetement("sols", "beton") else plan.sol
@@ -32,7 +33,14 @@ func _ready() -> void:
 	vue.add_child(cam)
 	cam.fov = 22.0
 	cam.make_current()
-	var env := (piece.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment.duplicate() as Environment
+	var env := (
+		(
+			(piece.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment)
+			. environment
+			. duplicate()
+		)
+		as Environment
+	)
 	env.glow_enabled = false
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	cam.environment = env
@@ -62,7 +70,9 @@ func _portrait(i: String, ce: Dictionary, ou: String, taille: int) -> void:
 	add_child(m)
 	if ce.rayon == "lumieres":
 		m.allume(0.8)
-	var de := Vector3(0.52, 0.42, 1.0) if ce.get("pose", "sol") != "mur" else Vector3(0.34, 0.10, 1.0)
+	var de := (
+		Vector3(0.52, 0.42, 1.0) if ce.get("pose", "sol") != "mur" else Vector3(0.34, 0.10, 1.0)
+	)
 	if ce.get("pose", "") == "plafond":
 		de = Vector3(0.4, -0.06, 1.0)
 	var b := Basis.looking_at(-de.normalized(), Vector3.UP)

@@ -85,9 +85,9 @@ func part(quoi: String, elan := Vector3.ZERO, vrille := Vector3.ZERO) -> void:
 	_passe(ROULE if PAR_TERRE.has(quoi) else VOL)
 
 
-## Ses pattes avant s'accrochent au bord d'un meuble (z, hauteur), celles de derrière pédalent.
-## elan : ce qu'il lui reste de son saut (0 à 1).
-func accroche(bord: float, haut: float, elan: float) -> void:
+## Ses pattes avant s'accrochent au bord d'un meuble, celles de derrière pédalent.
+## bord : un point du bord ; vide : de quel côté il tombe ; elan : ce qu'il lui reste de son saut.
+func accroche(bord: Vector3, vide: Vector3, elan: float) -> void:
 	part("manque")
 	var a := chat.allure
 	for m in Pantin.N:
@@ -95,7 +95,8 @@ func accroche(bord: float, haut: float, elan: float) -> void:
 	for k in 2:
 		var main := a.corps.repos(20 + 10 * k)
 		var ici := a.pantin.ou(Pantin.MAIN + Pantin.COTE * k, main)
-		var la := Vector3(ici.x, haut + 0.018, bord - 0.02)
+		var la := ici - vide * ((ici - bord).dot(vide) + 0.02)
+		la.y = bord.y + 0.018
 		a.pantin.tient(Pantin.MAIN + Pantin.COTE * k, main, la, 0.10)
 	_tient_bon = randf_range(0.7, 1.4)
 	Bruitages.joue("griffe", 0.8, 0.9)
@@ -103,14 +104,15 @@ func accroche(bord: float, haut: float, elan: float) -> void:
 
 
 ## Au rideau : les griffes tiennent, le tissu file, et lui descend, très digne, jusqu'en bas.
-func grimpe_au_rideau(ou: Vector3) -> void:
+## vide : le côté de la pièce.
+func grimpe_au_rideau(ou: Vector3, vide: Vector3) -> void:
 	part("rideau")
 	var a := chat.allure
 	for m in Pantin.N:
 		a.pantin.vit[m] *= 0.15
 	for k in 2:
 		var main := a.corps.repos(20 + 10 * k)
-		var la := ou + Vector3(-0.045 + 0.09 * k, 0.035 * k, 0.0)
+		var la := ou + Vector3.UP.cross(vide) * (-0.045 + 0.09 * k) + Vector3(0, 0.035 * k, 0)
 		a.pantin.tient(Pantin.MAIN + Pantin.COTE * k, main, la, 0.30).fort = GRIFFES
 	a.pantin.allege = 0.55  # ses pattes de derrière s'agrippent aussi
 	_tient_bon = randf_range(0.9, 1.5)
@@ -221,13 +223,17 @@ static func _etage(m: Vector3) -> int:
 	if Lieux.dehors.is_valid():
 		return Lieux.SOL
 	var q := Vector2(m.x, m.z)
-	if m.y > 0.50 and q.x > 0.48 and q.y < -1.46:
-		return Lieux.BUFFET
-	if m.y > 0.36 and q.distance_to(Vector2(1.52, -0.06)) < 0.34:
-		return Lieux.FAUTEUIL
-	if Lieux.carton and m.y < 0.7 and Lieux.BOITE.grow(-0.01).has_point(q):
+	var mieux := Lieux.SOL
+	var haut := 0.0
+	for id: int in Lieux.perches:
+		var p: Dictionary = Lieux.perches[id]
+		if p.y > haut and m.y > p.y - 0.07 and not p.cache:
+			if (p.r as Rect2).grow(0.02).has_point(Habitat.depuis2(p, q)):
+				mieux = id
+				haut = p.y
+	if mieux == Lieux.SOL and Lieux.carton and m.y < 0.7 and Lieux.boite.grow(-0.01).has_point(q):
 		return Lieux.CARTON
-	return Lieux.SOL
+	return mieux
 
 
 func _hauteur_du_sol(m: Vector3) -> float:
@@ -339,13 +345,10 @@ func _se_retourne(p: Pantin, dt: float) -> void:
 
 ## Un endroit où il tient debout, tout près de là.
 func _place_libre(m: Vector3) -> Vector3:
-	match chat.etage:
-		Lieux.FAUTEUIL:
-			return Lieux.ENDROITS.fauteuil.ou
-		Lieux.CARTON:
-			return Lieux.ENDROITS.carton.ou
-		Lieux.BUFFET:
-			return Vector3(clampf(m.x, 0.95, 2.05), Lieux.PLATEAU, -1.68)
+	if chat.etage == Lieux.CARTON:
+		return Lieux.endroit("carton").ou
+	if chat.etage != Lieux.SOL:
+		return Lieux.tient_la(chat.etage, m)
 	return chat.lieux.accessible(Vector3(m.x, 0, m.z))
 
 

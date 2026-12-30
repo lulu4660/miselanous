@@ -13,6 +13,7 @@ func _ready() -> void:
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
 	Partie.efface()
 	RenderingServer.render_loop_enabled = false
+	Foyer.depart = Foyer.salon_d_avant()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	add_child(s)
 	s.chat._attendu = false  # sans la scène des retrouvailles

@@ -1,7 +1,7 @@
 class_name Rouleau
 extends Node3D
-## Un rouleau de papier, posé au bord du buffet. Une patte, deux pattes... et il file jusqu'au
-## milieu du tapis. Le ruban est un vrai ruban : il pend du buffet, se froisse, et ses pattes
+## Un rouleau de papier, posé au bord d'un meuble (Coins.bord). Une patte, deux pattes... et il file
+## jusqu'au milieu du tapis. Le ruban est un vrai ruban : il pend du bord, se froisse, et ses pattes
 ## l'emportent. On touche le papier : tout se rembobine.
 
 signal tombe
@@ -9,20 +9,21 @@ signal deroule  ## il est allé jusqu'au bout
 
 enum { RANGE, POUSSE, LIBRE, REVIENT }
 
-const CHEZ_LUI := Vector3(1.17, Lieux.PLATEAU, -1.553)
-const SA_PLACE := Vector3(1.305, Lieux.PLATEAU, -1.70)  ## d'où Wisti le pousse
-const VERS := Vector3(-0.4472, 0, 0.8944)  ## vers où il file
+const VERS := Vector3(-0.4472, 0, 0.8944)  ## vers où il file, dans le repère de ce bord
 const LARGE := 0.092
 const PLEIN := 0.046  ## son rayon, tout enroulé
 const VIDE := 0.025
 const PAS := 0.045  ## du papier, d'un point au suivant
 const LONG := 62  ## combien de points, au plus
-const PEND := 4  ## ceux qui restent posés sur le buffet
+const PEND := 4  ## ceux qui restent posés là-haut
 const PAPIER := Color("fbf6ea")
 
 var chat: Chat
 var etat := RANGE
 
+var _bord := {}  ## là où il est posé ; {} : aucun meuble ne s'y prête, et il n'est pas là
+var _vers := Vector3.BACK
+var _version := -1
 var _rouleau := Node3D.new()
 var _tour: MeshInstance3D  ## le papier, qui s'amincit
 var _carton: MeshInstance3D
@@ -33,7 +34,7 @@ var _pts := PackedVector3Array()
 var _avant := PackedVector3Array()
 var _ou := Vector3.ZERO
 var _vit := Vector3.ZERO
-var _sens := VERS  ## vers où il roule
+var _sens := Vector3.BACK  ## vers où il roule
 var _angle := 0.0
 var _calme := 0.0
 var _t := 0.0
@@ -70,7 +71,7 @@ func _init(c: Chat) -> void:
 	_ruban.material_override = Formes.matiere()
 	_ruban.material_override.set_shader_parameter("brille", 0.04)
 	_ruban.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ruban.custom_aabb = AABB(Vector3(-2.4, 0, -2), Vector3(4.8, 1, 4.6))
+	_ruban.custom_aabb = AABB(Vector3(-3.2, 0, -3), Vector3(6.4, 1.3, 6.4))
 	add_child(_ruban)
 	_ombre = Formes.ombre(self, 0.16)
 	range_le()
@@ -81,9 +82,15 @@ func range_le() -> void:
 	_pts.clear()
 	_avant.clear()
 	_maille.clear_surfaces()
-	_ou = CHEZ_LUI + Vector3(0, PLEIN, 0)
+	_version = Lieux.version
+	_bord = Lieux.bords.rouleau
+	visible = not _bord.is_empty()
+	if not visible:
+		return
+	_vers = _bord.repere.basis * VERS
+	_ou = _bord.ou + Vector3(0, PLEIN, 0)
 	_vit = Vector3.ZERO
-	_sens = VERS
+	_sens = _vers
 	_angle = 0.0
 	_calme = 0.0
 	_dit = false
@@ -92,6 +99,16 @@ func range_le() -> void:
 
 func ou() -> Vector3:
 	return _ou
+
+
+## De combien ce point dépasse du bord (m) : moins de zéro, il est au-dessus du meuble. INF : il est
+## à côté.
+func _depasse(p: Vector3) -> float:
+	var d: Vector3 = p - _bord.repere.origin
+	var x: float = d.dot(_bord.repere.basis.x)
+	if x < _bord.de - 0.02 or x > _bord.fin + 0.02:
+		return INF
+	return d.dot(_bord.repere.basis.z)
 
 
 func rayon() -> float:
@@ -104,7 +121,7 @@ func en_vrac() -> bool:
 
 
 func a_voir() -> bool:
-	return etat == LIBRE and _chute < 2.6 and chat.etage == Lieux.BUFFET
+	return etat == LIBRE and _chute < 2.6 and chat.etage == _bord.id
 
 
 ## Il reste du papier : ses pattes peuvent encore l'envoyer rouler.
@@ -138,7 +155,7 @@ func rembobine() -> void:
 func pousse(delta: float) -> bool:
 	var e := chat._etape
 	if not e.has("parti"):
-		if etat != RANGE or chat.etat != "assis" or chat.position.distance_to(CHEZ_LUI) > 0.36:
+		if etat != RANGE or chat.etat != "assis" or chat.position.distance_to(_bord.ou) > 0.36:
 			return true
 		e.parti = true
 		etat = POUSSE
@@ -165,14 +182,14 @@ func pousse(delta: float) -> bool:
 		_de = _ou
 	var va: float = 0.016 if _coup == 0 else 0.045
 	var avance := va * smoothstep(0.34, 0.50, u)
-	var contre := _de - VERS * (PLEIN + Prise.COUSSIN + 0.004) + Vector3(0, 0.014, 0)
+	var contre := _de - _vers * (PLEIN + Prise.COUSSIN + 0.004) + Vector3(0, 0.014, 0)
 	contre += Vector3(0, 0.055 * (1.0 - smoothstep(0.05, 0.30, u)), 0)
-	p.vise(1, contre + VERS * avance, (Vector3(0, 0.75, 0) - VERS * 0.4).normalized(), 22.0)
+	p.vise(1, contre + _vers * avance, (Vector3(0, 0.75, 0) - _vers * 0.4).normalized(), 22.0)
 	if etat == POUSSE and u > 0.34:
 		if u - delta <= 0.34:
 			Bruitages.joue("papier", 0.25 + 0.2 * _coup, randf_range(0.95, 1.15))
-		_angle += (_de + VERS * avance - _ou).length() / PLEIN
-		_ou = _de + VERS * avance
+		_angle += (_de + _vers * avance - _ou).length() / PLEIN
+		_ou = _de + _vers * avance
 		_pose()
 	if u > 0.48 and _coup == 1 and etat == POUSSE:
 		_part()
@@ -192,13 +209,13 @@ func _montre(quoi: Vector3) -> void:
 ## Il roule tout seul, maintenant.
 func _part() -> void:
 	etat = LIBRE
-	_vit = VERS * 0.52
-	_sens = VERS
+	_vit = _vers * 0.52
+	_sens = _vers
 	_chute = 0.0
 	_calme = 0.0
-	var sol := Vector3(CHEZ_LUI.x, Lieux.PLATEAU + 0.002, CHEZ_LUI.z)
+	var sol: Vector3 = _bord.ou + Vector3(0, 0.002, 0)
 	for i in PEND:
-		_pts.append(sol - VERS * PAS * (PEND - 1 - i) * 0.55)
+		_pts.append(sol - _vers * PAS * (PEND - 1 - i) * 0.55)
 	_avant = _pts.duplicate()
 	tombe.emit()
 
@@ -208,6 +225,10 @@ func _part() -> void:
 
 func _process(delta: float) -> void:
 	_t_bruit -= delta
+	if _version != Lieux.version:  # la pièce a changé autour de lui
+		range_le()
+	if not visible:
+		return
 	match etat:
 		POUSSE:
 			if chat._etape.get("fais", "") != "farce":  # on l'a interrompu
@@ -228,8 +249,8 @@ func _process(delta: float) -> void:
 
 func _roule(dt: float) -> void:
 	var r := rayon()
-	var sur_le_buffet := _ou.z < Relief.BUFFET_BORD + 0.012 and _ou.y > 0.5
-	var bas := Lieux.PLATEAU + r if sur_le_buffet else r
+	var la_haut: bool = _ou.y > _bord.y - 0.05 and _depasse(_ou) < 0.012
+	var bas: float = _bord.y + r if la_haut else r
 	_vit.y -= 9.8 * dt
 	var plat := Vector3(_vit.x, 0, _vit.z)
 	var hier := _ou
@@ -242,10 +263,10 @@ func _roule(dt: float) -> void:
 			plat = _sens * 1.25  # en tombant, il a pris de l'élan
 		else:
 			_vit.y = 0.0
-		var frein := 0.20 if sur_le_buffet else (0.58 if Relief.accroche(_ou) > 0.5 else 0.36)
+		var frein := 0.20 if la_haut else (0.58 if Relief.accroche(_ou) > 0.5 else 0.36)
 		plat = plat.move_toward(Vector3.ZERO, frein * dt)
 	# les murs et les meubles le renvoient
-	var o := Relief.obstacle(_ou, r) if not sur_le_buffet else Vector4.ZERO
+	var o := Relief.obstacle(_ou, r) if not la_haut else Vector4.ZERO
 	if o.w > 0.0 and o.y < 0.7:
 		var n := Vector3(o.x, 0, o.z).normalized()
 		_ou += n * o.w
@@ -289,7 +310,7 @@ func _flotte(dt: float) -> void:
 		if p.y < 0.004:
 			v *= Vector3(0.35, 0.0, 0.35)
 		_pts[i] = p + v.limit_length(0.05) + chute
-	for tour in 5:
+	for tour in 7:
 		for i in range(PEND, n):
 			var d := _pts[i] - _pts[i - 1]
 			var l := d.length()
@@ -303,11 +324,12 @@ func _flotte(dt: float) -> void:
 				_pts[i - 1] += trop * 0.5
 	for i in range(PEND, n):
 		var p := _pts[i]
-		if p.z < Relief.BUFFET_BORD + 0.012:  # sur le buffet, ou contre lui
-			if p.y > Lieux.PLATEAU - 0.05:
-				p.y = maxf(p.y, Lieux.PLATEAU + 0.002)
-			else:
-				p.z = Relief.BUFFET_BORD + 0.012
+		var s := _depasse(p)
+		if s < 0.012:  # sur le meuble, ou contre lui
+			if p.y > _bord.y - 0.05:
+				p.y = maxf(p.y, _bord.y + 0.002)
+			elif s > -0.12:
+				p += _bord.repere.basis.z * (0.012 - s)
 		p.y = maxf(p.y, 0.003)
 		_pts[i] = p
 
@@ -355,12 +377,12 @@ func _rentre(delta: float) -> void:
 	var r := rayon()
 	var la := _pts[-1] + Vector3(0, r, 0)
 	if _pts.size() <= PEND:
-		la = CHEZ_LUI + Vector3(0, PLEIN, 0)
+		la = _bord.ou + Vector3(0, PLEIN, 0)
 	var d := (la - _ou) * Vector3(1, 0, 1)
 	_angle -= d.length() / r * minf(delta * 14.0, 1.0)
 	if d.length() > 0.01:
 		_sens = _sens.slerp(-d.normalized(), minf(delta * 9.0, 1.0)).normalized()
-		_sens = (_sens * Vector3(1, 0, 1)).normalized() if _sens.length() > 0.1 else VERS
+		_sens = (_sens * Vector3(1, 0, 1)).normalized() if _sens.length() > 0.1 else _vers
 	_ou = _ou.lerp(la, 1.0 - exp(-delta * 14.0))
 	if vite > 0 and _t_bruit < 0.0 and _pts.size() > PEND:
 		_t_bruit = 0.20
@@ -380,7 +402,7 @@ func _pose() -> void:
 		Basis(axe, _angle) * Basis(_sens, axe, _sens.cross(axe)).orthonormalized(), _ou
 	)
 	_tour.scale = Vector3(r, 1.0, r)
-	var sol := Lieux.PLATEAU if _ou.z < Relief.BUFFET_BORD and _ou.y > 0.5 else 0.0
+	var sol: float = _bord.y if _ou.y > _bord.y - 0.05 and _depasse(_ou) < 0.0 else 0.0
 	_ombre.position = Vector3(_ou.x, sol + 0.008, _ou.z)
 	_ombre.visible = _ou.y - sol < 0.2
 
@@ -393,7 +415,7 @@ func _dessine() -> void:
 	var sommets := PackedVector3Array()
 	var normales := PackedVector3Array()
 	var teintes := PackedColorArray()
-	var cote := Vector3(VERS.z, 0, -VERS.x)
+	var cote := Vector3(_vers.z, 0, -_vers.x)
 	var lisse := _adoucit(_adoucit(_pts))  # le papier ondule, il ne fait pas des dents de scie
 	for i in n:
 		var t := lisse[mini(i + 2, n - 1)] - lisse[maxi(i - 2, 0)]

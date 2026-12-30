@@ -57,7 +57,11 @@ void vertex() {
 	v_sens = vec4((MODEL_MATRIX * vec4(sens, 0.0)).xyz, ras); // tout tient dans les mêmes canaux : le téléphone n'en accepte pas un de plus
 	v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, vers_soleil), vitres_vues(monde));
 	v_cache = cache_ici(monde, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
-	lit_la_lumiere(monde, v_sr, v_sv, v_sb);
+	vec4 l_r, l_v, l_b;
+	lit_la_lumiere(monde, l_r, l_v, l_b);
+	v_sr = l_r;
+	v_sv = l_v;
+	v_sb = l_b;
 }
 
 void fragment() {

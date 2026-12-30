@@ -73,6 +73,7 @@ func _ready() -> void:
 		return
 	seed(int(a[1]) + 5)
 	Partie.efface()
+	Foyer.depart = Foyer.salon_d_avant()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.set_process(false)

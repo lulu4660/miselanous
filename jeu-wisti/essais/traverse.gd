@@ -34,6 +34,7 @@ func _ready() -> void:
 		_chaque = int(a[2])
 	Partie.efface()
 	seed(5)
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	chat = salon.chat

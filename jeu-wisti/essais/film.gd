@@ -9,6 +9,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var pas := int(60.0 / float(args[1]))
 	var portrait := OS.has_environment("PORTRAIT")
+	Foyer.depart = Foyer.salon_d_avant()
 	var s: Node3D = load("res://salon.tscn").instantiate()
 	seed(7)
 	RenderingServer.render_loop_enabled = false

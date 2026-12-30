@@ -10,6 +10,7 @@ var salon: Node3D
 
 func _ready() -> void:
 	Engine.max_fps = 0
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	salon.chat._attendu = false  # sans la scène des retrouvailles

@@ -6,12 +6,12 @@ signal vide(nom: String)  ## le bol est fini
 signal bulle_eclatee(par_lui: bool)
 
 const JOUETS := ["plumeau", "balle", "souris", "reflet", "bulles"]
-const POSTE := Vector3(0.20, 0, 0.34)  ## où l'on pose les bols
+const POSTE := Vector3(0.20, 0, 0.19)  ## où l'on pose les bols, à côté du milieu de la pièce
 const CAP_REPAS := 0.95  ## il mange de trois quarts : on voit son museau
 const BALLE := 0.026  ## son rayon : une balle souple, qu'il peut porter dans sa gueule
 const SOL := BALLE + 0.001
 const DEVANT := 0.62  ## plus près, un jouet sortirait de l'image
-const PRES_DE_TOI := 0.95  ## la souris qu'on mène au doigt ne vient pas plus près
+const PRES_DE_TOI := 1.65  ## la souris qu'on mène au doigt reste à cette distance du mur de devant
 const REPAS := {
 	croquettes = {dure = 15.0, ventre = 0.45},
 	patee = {dure = 17.0, ventre = 0.75},
@@ -86,18 +86,18 @@ func sort(nom: String) -> void:
 	match nom:
 		"plumeau":
 			Plumeau.fait(_objet)
-			_pos = Vector3(0.12, 0.9, 0.40)
-			_but = Vector3(0.12, 0.34, 0.40)
+			_pos = Lieux.autour(Vector3(0.12, 0.9, 0.25))
+			_but = Lieux.autour(Vector3(0.12, 0.34, 0.25))
 		"balle":
 			Formes.balle(_objet)
 			_ombre = Formes.ombre(self, 0.10)
-			_pos = Vector3(0.24, 0.55, 0.32)
+			_pos = Lieux.autour(Vector3(0.24, 0.55, 0.17))
 			_vit = Vector3(-0.22, 0.2, 0.05)
 		"souris":
 			Formes.souris(_objet)
 			_ombre = Formes.ombre(_objet, 0.11)
-			_pos = Vector3(0.34, 0, 0.42)
-			_but = Vector3(-0.12, 0, 0.33)
+			_pos = chat.lieux.accessible(Lieux.autour(Vector3(0.34, 0, 0.27)))
+			_but = chat.lieux.accessible(Lieux.autour(Vector3(-0.12, 0, 0.18)))
 		"reflet":
 			_reflet = Reflet.new()
 			_objet.add_child(_reflet)
@@ -118,13 +118,13 @@ func sort(nom: String) -> void:
 			_sert(nom)
 		"herbe":
 			_brins = Formes.herbe(_objet).multimesh
-			_pos = POSTE
+			_pos = _le_poste()
 			niveau = 1.0
 			_t_appel = 0.6
 			partie.ajoute(nom, -1)
 		"musique":
 			_manivelle = Formes.boite_a_musique(_objet)
-			_pos = chat.lieux.accessible(Vector3(0.22, 0, 0.25))
+			_pos = chat.lieux.accessible(Lieux.autour(Vector3(0.22, 0, 0.10)))
 			_objet.rotation.y = -0.4
 			_joue_la_musique()
 	if _reflet == null and _bulles == null:
@@ -197,7 +197,9 @@ func suit(o: Vector3, d: Vector3) -> void:
 		var s := Lieux.touche(o, d)
 		if not s.is_empty() and s.etage == Lieux.SOL:
 			var la: Vector3 = s.point  # sans venir se cacher sous la caméra
-			_but = chat.lieux.accessible(Vector3(la.x, 0, minf(la.z, PRES_DE_TOI)))
+			_but = chat.lieux.accessible(
+				Vector3(la.x, 0, minf(la.z, Lieux.bornes().end.y - PRES_DE_TOI))
+			)
 		return
 	var devant := camera.global_basis.z
 	var plan := Plane(devant, chat.global_position + devant * 0.30)
@@ -205,7 +207,9 @@ func suit(o: Vector3, d: Vector3) -> void:
 	if p == null:
 		return
 	var bas := 0.15 if sorti == "plumeau" else SOL
-	_but = (p + Vector3(0, 0.05, 0)).clamp(Vector3(-1.5, bas, -1.1), Vector3(0.95, 0.85, 1.1))
+	var r := Lieux.bornes()
+	var coin := Vector3(r.position.x + 0.7, bas, r.position.y + 0.7)
+	_but = (p + Vector3(0, 0.05, 0)).clamp(coin, Vector3(r.end.x - 0.7, 0.85, r.end.y - 1.5))
 
 
 ## Le doigt se lève : la balle part avec son élan.
@@ -476,8 +480,7 @@ func _contre_lui(d: float) -> void:
 
 ## Sur le tapis ou sur le parquet, ce n'est pas le même bruit.
 func _rebondit(force: float, hauteur: float) -> void:
-	var bord := Piece.TAPIS * 0.5
-	var mou := absf(_pos.x) < bord.x and absf(_pos.z + 0.02) < bord.y
+	var mou := Relief.sur_un_tapis(_pos)
 	Bruitages.joue("rebond_tapis" if mou else "rebond_bois", clampf(force, 0.1, 0.9), hauteur)
 
 
@@ -540,9 +543,14 @@ func _bouge_souris(d: float) -> void:
 # ---------------------------------------------------------------- les repas
 
 
+## Là où l'on pose son bol, et où il a la place de venir manger.
+func _le_poste() -> Vector3:
+	return chat.lieux.accessible(Lieux.autour(POSTE))
+
+
 func _sert(nom: String) -> void:
 	niveau = 1.0
-	_pos = POSTE
+	_pos = _le_poste()
 	_t_appel = 0.6
 	if not REPAS[nom].has("soif"):
 		partie.ajoute(nom, -1)

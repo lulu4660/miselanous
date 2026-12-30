@@ -96,8 +96,9 @@ func _lumiere() -> void:
 	salon.ui.avec_wisti()
 	var c: Camera3D = salon.camera
 	var cadre: Vector2 = salon.ui.cadre.size
-	c.look_at_from_position(Vector3(0.4, 0.9, 0.2), Lueurs.GLOBE)
-	_verifie("on touche la lampe", salon.farces.touche(c.unproject_position(Lueurs.GLOBE)))
+	var globe: Vector3 = Lieux.tire("lampe").la
+	c.look_at_from_position(Vector3(0.4, 0.9, 0.2), globe)
+	_verifie("on touche la lampe", salon.farces.touche(c.unproject_position(globe)))
 	_verifie("elle se rallume", not salon.piece.eteint)
 	_verifie("on ne touche rien d'autre", not salon.farces.touche(Vector2(cadre.x * 0.5, 4.0)))
 	salon.farces.clic(false)

@@ -1,24 +1,26 @@
 class_name Gobelet
 extends Node3D
-## Un gobelet en fer, posé sur le buffet. Wisti le regarde. Wisti te regarde. Wisti le pousse.
-## C'est un vrai objet : il bascule au bord, tombe, rebondit en tintant, et roule.
+## Un gobelet en fer, posé au bord d'un meuble (Coins.bord). Wisti le regarde. Wisti te regarde.
+## Wisti le pousse. C'est un vrai objet : il bascule au bord, tombe, rebondit en tintant, et roule.
 
 signal tombe
 
 enum { RANGE, POUSSE, LIBRE, REVIENT }
 
-const CHEZ_LUI := Vector3(1.605, Lieux.PLATEAU, -1.545)
 const HAUT := 0.060
 const LARGE := 0.030
-const VERS := Vector3(-0.22, 0, 0.975)  ## vers le bord
+const VERS := Vector3(-0.22, 0, 0.975)  ## vers le bord, dans le repère de ce bord
 const COUPS := 3
 const AU_LARGE := 0.054  ## du milieu du gobelet à ses coussinets, au plus près (m)
 const MASSE := 1.0
 const INERTIE := 0.00062
 
-var chat: Chat  ## celui qui est sur le buffet, ou le dernier qui y est monté
+var chat: Chat  ## celui qui est là-haut, ou le dernier qui y est monté
 var etat := RANGE
 
+var _bord := {}  ## là où il est posé ; {} : aucun meuble ne s'y prête, et il n'est pas là
+var _vers := Vector3.BACK
+var _version := -1
 var _vit := Vector3.ZERO
 var _tourne := Vector3.ZERO
 var _calme := 0.0
@@ -66,10 +68,24 @@ func _init(c: Chat) -> void:
 
 func range_le() -> void:
 	etat = RANGE
-	_corps.transform = Transform3D(Basis.IDENTITY, CHEZ_LUI + Vector3(0, HAUT * 0.5, 0))
+	_version = Lieux.version
+	_bord = Lieux.bords.gobelet
+	visible = not _bord.is_empty()
+	if not visible:
+		return
+	_vers = _bord.repere.basis * VERS
+	_corps.transform = Transform3D(Basis.IDENTITY, _sa_place())
 	_vit = Vector3.ZERO
 	_tourne = Vector3.ZERO
 	_pose_l_ombre()
+
+
+func _sa_place() -> Vector3:
+	return _bord.ou + Vector3(0, HAUT * 0.5, 0)
+
+
+func _la_haut(c: Chat) -> bool:
+	return visible and c.etage == _bord.id
 
 
 func par_terre() -> bool:
@@ -78,7 +94,7 @@ func par_terre() -> bool:
 
 ## Il vient de le faire tomber : la vue s'écarte pour qu'on le voie rouler.
 func a_voir() -> bool:
-	return etat == LIBRE and _chute < 2.4 and chat.etage == Lieux.BUFFET
+	return etat == LIBRE and _chute < 2.4 and _la_haut(chat)
 
 
 func ou() -> Vector3:
@@ -98,11 +114,16 @@ func ramasse() -> void:
 
 ## Une étape de ce que fait Wisti ; vrai quand il a fini.
 func pousse(delta: float) -> bool:
-	if chat.etage != Lieux.BUFFET and chat.compagnon:
+	if visible and not _la_haut(chat) and chat.compagnon:
 		chat = chat.compagnon
 	var e := chat._etape
 	if not e.has("parti"):
-		if etat != RANGE or chat.etat != "assis" or chat.position.distance_to(CHEZ_LUI) > 0.36:
+		if (
+			not visible
+			or etat != RANGE
+			or chat.etat != "assis"
+			or chat.position.distance_to(_bord.ou) > 0.36
+		):
 			return true
 		e.parti = true
 		etat = POUSSE
@@ -130,16 +151,16 @@ func pousse(delta: float) -> bool:
 	var avance := va * smoothstep(0.34, 0.52, u)
 	if u < 0.02:
 		_de = _corps.position
-	var contre := _de - VERS * (LARGE * 0.95 + Prise.COUSSIN + 0.006) + Vector3(0, 0.012, 0)
+	var contre := _de - _vers * (LARGE * 0.95 + Prise.COUSSIN + 0.006) + Vector3(0, 0.012, 0)
 	contre += Vector3(0, 0.055 * (1.0 - smoothstep(0.05, 0.30, u)), 0)
-	p.vise(k, contre + VERS * avance, (Vector3(0, 0.75, 0) - VERS * 0.4).normalized(), 22.0)
+	p.vise(k, contre + _vers * avance, (Vector3(0, 0.75, 0) - _vers * 0.4).normalized(), 22.0)
 	if etat == POUSSE and u > 0.34:
-		_corps.position = _de + VERS * avance
+		_corps.position = _de + _vers * avance
 		if u - delta <= 0.34:
 			Bruitages.joue("racle", 0.5 if fort else 0.35, randf_range(0.95, 1.1))
 	if u > 0.50 and fort and etat == POUSSE:
-		_vit = VERS * 0.42
-		_tourne = Vector3(VERS.z, 0, -VERS.x) * 1.5
+		_vit = _vers * 0.42
+		_tourne = Vector3(_vers.z, 0, -_vers.x) * 1.5
 		_calme = 0.0
 		_chute = 0.0
 		etat = LIBRE
@@ -171,9 +192,13 @@ func laisse() -> void:
 
 func _process(delta: float) -> void:
 	_t_bruit -= delta
+	if _version != Lieux.version:  # la pièce a changé autour de lui
+		range_le()
+	if not visible:
+		return
 	match etat:
 		RANGE:
-			if chat.compagnon and chat.compagnon.etage == Lieux.BUFFET:
+			if chat.compagnon and _la_haut(chat.compagnon):
 				chat = chat.compagnon
 			_s_ecarte(delta)
 		POUSSE:
@@ -189,7 +214,7 @@ func _process(delta: float) -> void:
 		REVIENT:
 			_t += delta
 			var k := smoothstep(0.0, 0.7, _t)
-			var la := CHEZ_LUI + Vector3(0, HAUT * 0.5, 0)
+			var la := _sa_place()
 			_corps.position = _de.lerp(la, k) + Vector3(0, 0.25 * sin(PI * k), 0)
 			_corps.basis = _corps.basis.orthonormalized().slerp(
 				Basis.IDENTITY, minf(delta * 9.0, 1.0)
@@ -202,7 +227,9 @@ func _process(delta: float) -> void:
 
 func _pose_l_ombre() -> void:
 	var p := _corps.position
-	var sol := Lieux.PLATEAU if p.z < -1.48 and p.x > 0.45 and p.y > 0.5 else 0.0
+	var q: Vector3 = _bord.repere.affine_inverse() * p
+	var dessus: bool = q.y > -0.05 and q.z < 0.0 and q.x > _bord.de and q.x < _bord.fin
+	var sol: float = _bord.y if dessus else 0.0
 	_ombre.position = Vector3(p.x, sol + 0.008, p.z)
 	_ombre.visible = p.y - sol < 0.25
 
@@ -211,15 +238,15 @@ func _pose_l_ombre() -> void:
 ## est redescendu, il reprend sa place, si lentement qu'on ne le voit pas.
 func _s_ecarte(delta: float) -> void:
 	var p := _corps.position
-	if chat.etage != Lieux.BUFFET:
-		var la := CHEZ_LUI + Vector3(0, HAUT * 0.5, 0)
+	if not _la_haut(chat):
+		var la := _sa_place()
 		if p != la and chat.position.y < 0.3:
 			_corps.position = p.move_toward(la, delta * 0.02)
 		return
 	var os := ["doigts.L", "doigts.R", "pied.L", "pied.R"]
-	for o: String in os + os:  # deux fois : une patte peut le pousser vers l'autre
+	for o: String in os + os + os:  # trois fois : une patte peut le pousser vers l'autre
 		var ici := chat._pres(o, Toucher.PATTE)
-		if absf(ici.y - Lieux.PLATEAU) > HAUT:
+		if absf(ici.y - (_bord.y as float)) > HAUT:
 			continue
 		var d := Vector2(p.x - ici.x, p.z - ici.z)
 		var trop := AU_LARGE - d.length()
@@ -228,11 +255,16 @@ func _s_ecarte(delta: float) -> void:
 		var n := d.normalized() if d.length() > 0.001 else Vector2(1, 0)
 		p.x += n.x * trop
 		p.z += n.y * trop
-		var bord := Relief.BUFFET_BORD - LARGE * 0.8
-		if p.z > bord:  # au ras du bord, il file de côté
-			p.x += (1.0 if n.x >= 0.0 else -1.0) * (p.z - bord)
-			p.z = bord
-		p.x = clampf(p.x, 1.30, 1.86)
+		var rep: Transform3D = _bord.repere
+		var q := rep.affine_inverse() * p
+		var bord := -LARGE * 0.8
+		if q.z > bord:  # au ras du bord, il file de côté
+			q.z = bord
+			var i := rep.affine_inverse() * ici
+			var file := sqrt(maxf(AU_LARGE * AU_LARGE - (bord - i.z) * (bord - i.z), 0.0))
+			q.x = i.x + (file if q.x >= i.x else -file)
+		q.x = clampf(q.x, maxf(-0.30, _bord.de + LARGE), minf(0.26, _bord.fin - LARGE))
+		p = rep * q
 		if trop > 0.001:
 			_tinte(0.4)
 	_corps.position = p

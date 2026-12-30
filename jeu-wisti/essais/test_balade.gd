@@ -15,6 +15,7 @@ func _ready() -> void:
 	Partie.efface()
 	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	seed(11 + int(OS.get_environment("GRAINE")))
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	ui = salon.ui

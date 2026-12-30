@@ -104,7 +104,11 @@ void vertex() {
 		v_c.w = mix(0.30, 1.0, smoothstep(0.20, 0.90, max(COLOR.a, epi))) * mix(0.10, 1.0, smoothstep(0.02, 0.40, max(COLOR.a, epi))) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde) * pres_du_sol(monde, MODEL_MATRIX[3].y);
 		v_jour = vec3(soleil_ici(monde, TIME) * ombre_du_corps(monde, vers_soleil), 1.0, 1.0);
 		v_cache = cache_ici(monde, normalize(v_n));
-		lit_la_lumiere(monde, v_sr, v_sv, v_sb);
+		vec4 l_r, l_v, l_b;
+		lit_la_lumiere(monde, l_r, l_v, l_b);
+		v_sr = l_r;
+		v_sv = l_v;
+		v_sb = l_b;
 		v_vitres = vec4(reflet_vitres(monde, normalize(v_sens), normalize(v_n), normalize(CAMERA_POSITION_WORLD - monde), 0.0, 0.24, vitres_vues(monde)), noir);
 	}
 }

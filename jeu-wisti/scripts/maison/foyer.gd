@@ -1,28 +1,304 @@
 class_name Foyer
 extends RefCounted
-## La maison : ses pièces, et ce que chacune contient. Rien que des nombres et des noms, faciles à garder
-## (partie.gd) ; c'est Salle qui les montre.
+## Ta maison : ses pièces, ce que chacune contient, et ce qui attend dans la réserve. Rien que des
+## nombres et des noms, faciles à garder (partie.gd) ; c'est Salle qui les montre.
 ##
 ## Une pièce : {genre, nom, bornes, haut, sol, plafond, boiserie, papiers (4), trous, objets}
-## Un trou dans un mur : {i, m, u, bas?, c, r?}  (quelle fenêtre ou porte, quel mur, où, ses rideaux)
-## Un objet : {i, c, x, y, z, a, m?}, ou un tapis {t, c, x, z, a, g}  (m : le mur où il est accroché)
+## Un trou dans un mur : {i, m, u, bas?, c, r?} (quelle fenêtre ou porte, quel mur, où, ses rideaux)
+## Un objet : {i, c, x, y, z, a, m?}, ou un tapis {t, c, x, z, a, g?} (m : le mur où il est
+## accroché)
+
+## Les pièces qu'on peut avoir : leur taille (m), leur prix, et le confort qu'il faut déjà chez toi.
+const PIECES := {
+	salon = {nom = "Salon", taille = Vector2(4.8, 4.6), prix = 0, confort = 0},
+	chambre = {nom = "Chambre", taille = Vector2(4.4, 4.2), prix = 900, confort = 60},
+	cuisine = {nom = "Cuisine", taille = Vector2(4.6, 4.2), prix = 1200, confort = 140},
+	bain = {nom = "Salle de bain", taille = Vector2(3.6, 3.6), prix = 1000, confort = 220},
+	jeux = {nom = "Salle de jeux", taille = Vector2(5.4, 4.8), prix = 1800, confort = 320},
+	bureau = {nom = "Bureau", taille = Vector2(4.0, 4.0), prix = 1300, confort = 420},
+	veranda = {nom = "Véranda", taille = Vector2(5.2, 4.4), prix = 2400, confort = 560},
+}
+const PEINTURE := "#F4EFE6"
+## Ce que tout le monde a dès le début : on repeint et on change le sol autant de fois qu'on veut.
+const OFFERTS := ["sols/chevrons", "papiers/uni"]
+const PLEIN := 99  ## pas plus de meubles que ça dans une pièce
+
+static var depart := {}  ## pour les essais : une pièce déjà meublée, au lieu de la pièce vide
+
+var pieces: Array[Dictionary] = []
+var ou := 0  ## la pièce où l'on est
+var reserve := {}  ## ce qu'on a et qui n'est posé nulle part : nom -> combien
+var acquis := {}  ## les sols, papiers et rideaux qu'on a : on s'en sert autant qu'on veut
+
+
+func _init() -> void:
+	pieces = [piece_vide() if depart.is_empty() else depart.duplicate(true)]
+
+
+## La pièce où l'on est.
+func ici() -> Dictionary:
+	return pieces[ou]
+
+
+func a_la_piece(genre: String) -> bool:
+	return pieces.any(func(p: Dictionary) -> bool: return p.genre == genre)
 
 
 ## Une pièce nue : quatre murs blancs, un parquet, une ampoule.
-static func piece_vide(nom := "Salon", taille := Vector2(4.8, 4.6)) -> Dictionary:
+static func piece_vide(genre := "salon") -> Dictionary:
+	var ce: Dictionary = PIECES[genre]
+	var t: Vector2 = ce.taille
+	var trous := []
+	match genre:
+		"salon":
+			trous = [
+				{i = "porte_fenetre", c = 0, m = 0, u = -0.88},
+				{i = "fenetre_campagne", c = 0, m = 1, u = 1.0},
+			]
+		"veranda":
+			trous = [
+				{i = "porte_fenetre", c = 0, m = 0, u = -1.45},
+				{i = "porte_fenetre", c = 0, m = 0, u = 1.45},
+				{i = "porte_fenetre", c = 0, m = 1, u = 0.2},
+				{i = "porte_fenetre", c = 0, m = 2, u = 0.2},
+			]
+		_:
+			trous = [{i = "fenetre_campagne", c = 0, m = 0, u = -t.x * 0.5 + 1.35}]
+	var papiers := []
+	for k in 4:
+		papiers.append({i = "uni", c = 2})
 	return {
-		genre = "salon",
-		nom = nom,
-		bornes = [-taille.x * 0.5, -2.0, taille.x * 0.5, taille.y - 2.0],
+		genre = genre,
+		nom = ce.nom,
+		bornes = [-t.x * 0.5, -2.0, t.x * 0.5, t.y - 2.0],
 		haut = 2.6,
 		sol = {i = "chevrons", c = 0},
 		plafond = "#F6F0E4",
-		boiserie = "#F4EEE2",
-		papiers = [{i = "uni", c = 2}, {i = "uni", c = 2}, {i = "uni", c = 2}, {i = "uni", c = 2}],
-		trous =
-		[
-			{i = "porte_fenetre", c = 0, m = 0, u = -0.88},
-			{i = "fenetre_campagne", c = 0, m = 1, u = 1.0},
-		],
-		objets = [{i = "ampoule", c = 0, x = 0.0, y = 2.6, z = taille.y * 0.5 - 2.0, a = 0.0}],
+		boiserie = PEINTURE,
+		papiers = papiers,
+		trous = trous,
+		objets = [{i = "ampoule", c = 0, x = 0.0, y = 2.6, z = t.y * 0.5 - 2.0, a = 0.0}],
 	}
+
+
+## Le salon de Wisti, comme il était avant qu'on puisse tout changer : ses meubles, à leur place.
+static func salon_d_avant() -> Dictionary:
+	var p := piece_vide()
+	for k in 4:
+		p.papiers[k] = {i = "uni", c = 0}
+	p.trous[0].r = {i = "lin", c = 0}
+	p.objets = [{t = "bancs", c = 0, x = 0.0, z = -0.02, a = 0.0, g = 0.73}]
+	var tout := Meubles.tout()
+	for i: String in tout:
+		if not tout[i].has("avant"):
+			continue
+		var o := {i = i, c = 0}
+		o.merge(tout[i].avant)
+		if tout[i].pose == "mur":
+			o.m = 0
+		p.objets.append(o)
+	return p
+
+
+# ---------------------------------------------------------------- ce qu'on a
+
+
+## Le nom d'un objet posé, tel qu'il est noté dans la réserve.
+static func nom_de(o: Dictionary) -> String:
+	return "tapis/" + str(o.t) if o.has("t") else str(o.i)
+
+
+## Sa fiche au catalogue, meuble, tapis, sol, papier ou rideau : « canape » ou « tapis/bancs ».
+static func fiche(quoi: String) -> Dictionary:
+	if "/" not in quoi:
+		return Meubles.fiche(quoi)
+	var q := quoi.split("/")
+	if q[0] == "rideaux":
+		return Rideaux.fiche(q[1]) if Rideaux.MODELES.has(q[1]) else {}
+	return Meubles.revetement(q[0], q[1])
+
+
+## Ce qu'on achète une fois pour toutes : un sol, un papier peint, des rideaux.
+static func pour_toujours(quoi: String) -> bool:
+	return quoi.get_slice("/", 0) in ["sols", "papiers", "rideaux"]
+
+
+func en_reserve(quoi: String) -> int:
+	return reserve.get(quoi, 0)
+
+
+func a(quoi: String) -> bool:
+	if pour_toujours(quoi):
+		return quoi in OFFERTS or acquis.has(quoi)
+	return en_reserve(quoi) > 0
+
+
+func recoit(quoi: String, n := 1) -> void:
+	if pour_toujours(quoi):
+		acquis[quoi] = 1
+	else:
+		reserve[quoi] = en_reserve(quoi) + n
+
+
+## Il sort de la réserve. Faux s'il n'y en a pas.
+func prend(quoi: String) -> bool:
+	if en_reserve(quoi) < 1:
+		return false
+	reserve[quoi] -= 1
+	if reserve[quoi] < 1:
+		reserve.erase(quoi)
+	return true
+
+
+## Combien il y en a dans la maison, posés ou non.
+func combien(quoi: String) -> int:
+	var n := en_reserve(quoi)
+	for p in pieces:
+		for o: Dictionary in p.objets:
+			n += int(nom_de(o) == quoi)
+		for t: Dictionary in p.trous:
+			n += int(t.i == quoi)
+	return n
+
+
+## Les meubles d'avant la maison, rangés dans la réserve : ils sont à lui.
+func rend_l_ancien_salon() -> void:
+	var p := salon_d_avant()
+	for o: Dictionary in p.objets:
+		recoit(nom_de(o))
+	recoit("rideaux/lin")
+
+
+## Remet l'ancien salon dans cette pièce, avec ce qu'on en a encore. Ce qui y était va en réserve.
+func remet_l_ancien_salon() -> void:
+	var p := ici()
+	vide(p)
+	var avant := salon_d_avant()
+	p.papiers = avant.papiers
+	p.sol = avant.sol
+	for t: Dictionary in p.trous:
+		if t.i == "porte_fenetre" and int(t.m) == 0 and a("rideaux/lin"):
+			t.r = {i = "lin", c = 0}
+	for o: Dictionary in avant.objets:
+		if prend(nom_de(o)):
+			p.objets.append(o)
+
+
+## Tout ce qui est posé dans cette pièce retourne dans la réserve.
+func vide(p: Dictionary) -> void:
+	for o: Dictionary in p.objets:
+		recoit(nom_de(o))
+	p.objets = []
+
+
+## Ce que vaut une pièce : combien elle est agréable. Des meubles variés, un sol, des murs, de la
+## lumière, et ce qu'il faut pour un chat ; dix fois le même vase ne rapporte presque rien.
+static func confort(p: Dictionary) -> int:
+	var deja := {}
+	var total := 0.0
+	for o: Dictionary in p.objets:
+		var quoi := nom_de(o)
+		var ce := fiche(quoi)
+		if ce.is_empty() or quoi == "ampoule":
+			continue
+		var vaut := sqrt(maxf(ce.prix, 0.0)) * 0.7
+		if ce.get("rayon", "") == "chats":
+			vaut *= 1.5
+		total += vaut * pow(0.45, deja.get(quoi, 0))
+		deja[quoi] = deja.get(quoi, 0) + 1
+	for x: Dictionary in p.papiers:
+		total += sqrt(fiche("papiers/" + str(x.i)).get("prix", 0.0)) * 0.3
+	total += sqrt(fiche("sols/" + str(p.sol.i)).get("prix", 0.0)) * 0.6
+	for t: Dictionary in p.trous:
+		if t.has("r"):
+			total += sqrt(fiche("rideaux/" + str(t.r.i)).get("prix", 0.0)) * 0.5
+	return roundi(total)
+
+
+func confort_total() -> int:
+	var n := 0
+	for p in pieces:
+		n += confort(p)
+	return n
+
+
+# ---------------------------------------------------------------- ce qu'on en garde
+
+
+func ecrit() -> Dictionary:
+	return {pieces = pieces, ou = ou, reserve = reserve, acquis = acquis}
+
+
+## Relit ce qu'on avait gardé ; ce qui n'existe plus au catalogue est laissé de côté.
+func lit(d: Dictionary) -> void:
+	var l: Array[Dictionary] = []
+	for p: Variant in _liste(d.get("pieces")):
+		if p is Dictionary:
+			var bon := _repare(p)
+			if not bon.is_empty():
+				l.append(bon)
+	if l.is_empty():
+		return
+	pieces = l
+	ou = clampi(int(d.get("ou", 0)), 0, l.size() - 1)
+	reserve = {}
+	acquis = {}
+	for quoi: Variant in _dico(d.get("reserve")):
+		if quoi is String and not fiche(quoi).is_empty():
+			reserve[quoi] = clampi(int(d.reserve[quoi]), 1, 999)
+	for quoi: Variant in _dico(d.get("acquis")):
+		if quoi is String and not fiche(quoi).is_empty():
+			acquis[quoi] = 1
+
+
+static func _liste(v: Variant) -> Array:
+	return v if v is Array else []
+
+
+static func _dico(v: Variant) -> Dictionary:
+	return v if v is Dictionary else {}
+
+
+static func _nombre(d: Dictionary, quoi: String, defaut := 0.0) -> float:
+	var v: Variant = d.get(quoi, defaut)
+	return float(v) if (v is int or v is float) and is_finite(v) else defaut
+
+
+## Une pièce relue : tout ce qui y manque, ou qui n'a pas de sens, est remis d'aplomb.
+static func _repare(p: Dictionary) -> Dictionary:
+	if not PIECES.has(p.get("genre", "")):
+		return {}
+	var bon := piece_vide(p.genre)
+	if p.get("nom") is String:
+		bon.nom = (p.nom as String).left(24)
+	for quoi: String in ["plafond", "boiserie"]:
+		if p.get(quoi) is String and Color.html_is_valid(p[quoi]):
+			bon[quoi] = p[quoi]
+	var sol := _dico(p.get("sol"))
+	if not Meubles.revetement("sols", str(sol.get("i", ""))).is_empty():
+		bon.sol = sol
+	var papiers := _liste(p.get("papiers"))
+	for k in mini(papiers.size(), 4):
+		var x := _dico(papiers[k])
+		if not Meubles.revetement("papiers", str(x.get("i", ""))).is_empty():
+			bon.papiers[k] = x
+	if p.get("trous") is Array:
+		bon.trous = []
+		for t: Variant in p.trous:
+			var ce := Meubles.fiche(str(_dico(t).get("i", "")))
+			if ce.get("rayon", "") != "ouvertures":
+				continue
+			t.m = clampi(int(_nombre(t, "m")), 0, 3)
+			t.u = _nombre(t, "u")
+			if t.has("r") and not Rideaux.MODELES.has(str(_dico(t.r).get("i", ""))):
+				t.erase("r")
+			bon.trous.append(t)
+	bon.objets = []
+	for o: Variant in _liste(p.get("objets")):
+		if not o is Dictionary or not (o.has("i") or o.has("t")) or fiche(nom_de(o)).is_empty():
+			continue
+		for quoi: String in ["x", "y", "z", "a"]:
+			if quoi != "y" or o.has("i"):
+				o[quoi] = _nombre(o, quoi)
+		bon.objets.append(o)
+	return bon

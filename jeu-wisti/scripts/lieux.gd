@@ -1,166 +1,260 @@
+# gdlint: disable=max-public-methods
 class_name Lieux
 extends RefCounted
-## Le salon vu par Wisti : par où passer, où monter, et ce qu'il y a d'intéressant à chaque endroit.
-## Mesuré sur decor/decor.glb.
+## La maison vue par un chat : par où passer, où monter, et ce qu'il y a d'intéressant à chaque
+## endroit. Tout vient de la façon dont la pièce est meublée (maison/habitat.gd et maison/coins.gd).
 
-enum { SOL, FAUTEUIL, BUFFET, CARTON }
+enum { SOL, CARTON = 3, PREMIER = 10 }  ## et à partir de dix : chaque dessus de meuble a son numéro
 
-const PAS := 0.05  ## taille d'une case de la carte
-const COIN := Vector2(-2.4, -2.0)
-const CASES := Vector2i(96, 92)
-const LARGEUR := 0.13  ## la moitié de Wisti, plus un peu d'air
-## Meubles posés au sol : rectangles (x, z, largeur, profondeur) et ronds (x, z, rayon).
-const CARRES: Array[Rect2] = [
-	Rect2(0.45, -1.95, 1.95, 0.47),  # buffet
-	Rect2(-2.30, -0.74, 0.48, 0.58),  # petite table
-	Rect2(-0.60, -1.90, 0.47, 0.33),  # coussin
-]
-const RONDS: Array[Vector3] = [
-	Vector3(1.62, -0.11, 0.42),  # fauteuil
-	Vector3(0.46, -1.42, 0.22),  # petite plante
-	Vector3(-1.84, -1.38, 0.27),  # grande plante
-	Vector3(-0.52, -1.28, 0.10),  # lanterne
-	Vector3(2.05, -0.86, 0.15),  # lampadaire
-	Vector3(1.90, -0.36, 0.30),  # fauteuil : le coin de son dossier
-	Vector3(1.32, -0.27, 0.24),  # et celui de son accoudoir
-]
-## Le fauteuil : centre, direction de l'avant, et hauteur de l'assise tous les 8 cm
-## (du dossier vers l'avant, puis de gauche à droite).
-const SIEGE := Vector2(1.617, -0.117)
-const SIEGE_AVANT := Vector2(-0.843, 0.538)
-const ASSISE := [
-	[0.54, 0.47, 0.42, 0.40, 0.40, 0.43, 0.50],
-	[0.56, 0.49, 0.43, 0.41, 0.41, 0.43, 0.49],
-	[0.59, 0.51, 0.46, 0.43, 0.43, 0.46, 0.52],
-	[0.60, 0.54, 0.50, 0.46, 0.46, 0.47, 0.54],
-	[0.61, 0.55, 0.52, 0.48, 0.47, 0.49, 0.55],
-	[0.60, 0.56, 0.53, 0.49, 0.48, 0.49, 0.55],
-	[0.56, 0.52, 0.50, 0.48, 0.47, 0.47, 0.50],
-]
-const PLATEAU := 0.557  ## dessus du buffet
-## Le carton, quand on l'a sorti : son tour (x, z), et la hauteur de ses bords.
-const BOITE := Rect2(-0.98, -0.12, 0.48, 0.58)
+const PAS := Habitat.PAS
+const LARGEUR := 0.13  ## la moitié d'un chat, plus un peu d'air
+const CARTON_TAILLE := Vector2(0.48, 0.58)
 const CARTON_HAUT := 0.20
+const MARCHE := 0.21  ## plus bas, il monte d'un pas, sans sauter
 
-## Les endroits qu'il aime. ou : milieu du corps ; cap : vers où il regarde ;
-## vue : d'où la caméra le voit bien (tour, hauteur).
-const ENDROITS := {
-	"fenetre": {ou = Vector3(-0.98, 0, -1.36), cap = 3.0, etage = SOL, vue = Vector2(0.55, 0.20)},
-	"soleil": {ou = Vector3(-0.12, 0, 0.10), cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24)},
-	"coussin":  # contre : là où il se laisse tomber, bien calé
-	{
-		ou = Vector3(-0.055, 0, -1.39),
-		contre = Vector3(-0.12, 0, -1.545),
-		cap = -2.077,
-		etage = SOL,
-		vue = Vector2(-0.30, 0.26),
-	},
-	"plante": {ou = Vector3(0.17, 0, -1.02), cap = 2.53, etage = SOL, vue = Vector2(-0.35, 0.18)},
-	"coin":  # par : il arrive par là, pour longer le meuble sans se cogner
-	{
-		ou = Vector3(-1.69, 0, -0.44),
-		par = Vector3(-1.50, 0, -0.94),
-		cap = 0.06,
-		cote = -1.0,
-		etage = SOL,
-		vue = Vector2(0.35, 0.16),
-	},
-	"feuillage":
-	{ou = Vector3(-1.40, 0, -1.05), cap = -2.21, etage = SOL, vue = Vector2(0.5, 0.18)},
-	"tapis": {ou = Vector3(0.45, 0, 0.38), cap = -0.9, etage = SOL, vue = Vector2(-0.1, 0.20)},
-	"fauteuil":
-	{
-		ou = Vector3(1.440, 0.45, -0.004),
-		contre = Vector3(1.469, 0.44, -0.070),
-		cap = -1.003,
-		etage = FAUTEUIL,
-		vue = Vector2(-0.72, 0.36),
-	},
-	"buffet":
-	{ou = Vector3(1.74, 0.557, -1.69), cap = -0.42, etage = BUFFET, vue = Vector2(-0.62, 0.10)},
-	"lampe":  # tout au bout du buffet, le nez contre le globe
-	{ou = Vector3(1.90, 0.557, -1.70), cap = 0.70, etage = BUFFET, vue = Vector2(-0.46, 0.20)},
-	"rouleau":
-	{ou = Vector3(1.305, 0.557, -1.70), cap = -0.42, etage = BUFFET, vue = Vector2(-0.35, 0.18)},
-	"rideau": {ou = Vector3(0.06, 0, -1.30), cap = PI, etage = SOL, vue = Vector2(-0.34, 0.12)},
-	"carton":
-	{ou = Vector3(-0.74, 0.012, 0.07), cap = 0.0, etage = CARTON, vue = Vector2(0.12, 0.27)},
-}
-## Pour monter : d'où il saute, où il retombe. Pour descendre : pareil dans l'autre sens.
-const SAUTS := {
-	FAUTEUIL:
-	{
-		monte = [Vector3(0.875, 0, 0.357), Vector3(1.440, 0.45, -0.004)],
-		descend = [Vector3(1.40, 0.46, 0.022), Vector3(0.76, 0, 0.43)],
-	},
-	BUFFET:
-	{
-		monte = [Vector3(1.05, 0, -1.20), Vector3(1.60, 0.557, -1.665)],
-		descend = [Vector3(1.45, 0.557, -1.64), Vector3(1.03, 0, -1.12)],
-	},
-	CARTON:  # par-dessus le bord ; il arrive par derrière, et ressort vers toi
-	{
-		monte = [Vector3(-0.74, 0, -0.47), Vector3(-0.74, 0.012, 0.16)],
-		descend = [Vector3(-0.74, 0.012, 0.07), Vector3(-0.66, 0, 0.90)],
-		sommet = 0.30,
-	},
-}
+static var chez: Habitat  ## la pièce où l'on est
+static var coins: Coins
+static var bords := {}  ## où sont posés le gobelet et le rouleau (Coins.bord)
+static var perches := {}  ## numéro -> là où il monte (Habitat)
+static var version := 0  ## la pièce vient de changer : les cartes sont à refaire
 
-## La place au chaud change avec l'heure (Heure.AU_CHAUD).
-static var au_chaud: Vector3 = ENDROITS.soleil.ou
+## La place au chaud change avec l'heure.
+static var au_chaud := Vector3.ZERO
 static var carton := false  ## il est là
+## le carton, quand on l'a sorti : son tour (x, z)
+static var boite := Rect2(-0.98, -0.12, 0.48, 0.58)
 static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
 static var voisins := PackedVector3Array()  ## l'autre chat, par terre : des ronds (x, z, rayon)
 
 var _carte := AStarGrid2D.new()
+var _version := -1
+
+# ---------------------------------------------------------------- la pièce
 
 
-## Un de ses endroits, tel qu'il est en ce moment.
+## La pièce vient d'être meublée, ou réaménagée.
+static func installe(salle: Salle) -> void:
+	chez = Habitat.new(salle)
+	perches.clear()
+	for p in chez.perches:
+		perches[p.id] = p
+	coins = Coins.new(chez)
+	var loin: Array[Vector3] = []  # il s'assoit devant une lampe : rien dans ses pattes
+	for l: Dictionary in les("lampe"):
+		loin.append(l.ou)
+	bords.gobelet = coins.bord(0.045, 0.030, loin)
+	if not bords.gobelet.is_empty():
+		loin.append(bords.gobelet.ou)
+	bords.rouleau = coins.bord(0.053, 0.060, loin)
+	version += 1
+	Relief.installe(chez)
+	au_chaud = coins.au_chaud()
+
+
+static func bornes() -> Rect2:
+	return chez.salle.bornes
+
+
+## La place la plus dégagée : là où l'on joue, où l'on pose les bols.
+static func centre() -> Vector3:
+	return chez.centre
+
+
+## Un point près du milieu, un peu en retrait pour qu'on le voie bien ; p : de combien à côté.
+static func autour(p: Vector3) -> Vector3:
+	var r := bornes().grow(-0.30)
+	var x := clampf(chez.centre.x + p.x, r.position.x, r.end.x)
+	return Vector3(x, p.y, clampf(chez.centre.z - 0.12 + p.z, r.position.y, r.end.y))
+
+
+## Est-ce que ça existe, ici ?
+static func a(nom: String) -> bool:
+	return nom in ["soleil", "carton"] or not (coins.tous.get(nom, []) as Array).is_empty()
+
+
+## Tous les endroits de ce nom-là.
+static func les(nom: String) -> Array:
+	if nom in ["soleil", "carton"]:
+		return [endroit(nom)]
+	return coins.tous.get(nom, [])
+
+
+## Le premier d'entre eux, tel qu'il est en ce moment ; {} s'il n'y en a pas.
 static func endroit(nom: String) -> Dictionary:
-	if nom != "soleil":
-		return ENDROITS[nom]
-	var l: Dictionary = ENDROITS.soleil.duplicate()
-	l.ou = au_chaud
+	if nom == "soleil":
+		return {ou = au_chaud, cap = 0.35, etage = SOL, vue = Vector2(0.0, 0.24), gout = 1.0}
+	if nom == "carton":
+		var c := boite.get_center()
+		var ou := Vector3(c.x, 0.012, c.y - 0.10)
+		return {ou = ou, cap = 0.0, etage = CARTON, vue = Vector2(0.12, 0.27), gout = 1.0}
+	var l: Array = coins.tous.get(nom, [])
+	return l[0] if not l.is_empty() else {}
+
+
+## Le nom que porte cet endroit-là, en hauteur.
+static func nom_de(etage: int) -> String:
+	if etage == CARTON:
+		return "carton"
+	return "fauteuil" if mou(etage) else ("buffet" if perches.has(etage) else "")
+
+
+## L'un d'eux, au hasard, selon ses goûts ; de préférence pas celui de l'autre chat, ni à l'autre
+## bout.
+static func tire(nom: String, de := Vector3.INF, pris := Callable()) -> Dictionary:
+	var l := les(nom)
+	var total := 0.0
+	var poids := PackedFloat32Array()
+	for d: Dictionary in l:
+		var p: float = d.gout
+		if pris.is_valid() and pris.call(d):
+			p *= 0.001
+		if de.is_finite():
+			p /= 1.0 + 0.35 * de.distance_to(d.ou)
+		total += p
+		poids.append(p)
+	var t := randf() * total
+	for i in l.size():
+		t -= poids[i]
+		if t <= 0.0:
+			return l[i]
+	return l[-1] if not l.is_empty() else {}
+
+
+static func perche(etage: int) -> Dictionary:
+	return perches.get(etage, {})
+
+
+## Là-haut, la place où il tient debout la plus proche de ce point.
+static func tient_la(etage: int, p: Vector3) -> Vector3:
+	var h: Dictionary = perches[etage]
+	if h.genre != "dur":
+		return h.ou
+	var r: Rect2 = h.dedans
+	var q := Habitat.depuis2(h, Vector2(p.x, p.z)).clamp(r.position, r.end)
+	var la := Habitat.vers2(h, q)
+	return h.ou if chez._gene(h.poses, la, 0.11) else Vector3(la.x, h.y, la.y)
+
+
+## Un coussin, un lit, un fauteuil : on y dort. Sinon c'est du bois : on y surveille.
+static func mou(etage: int) -> bool:
+	return etage >= PREMIER and perches.has(etage) and perches[etage].genre != "dur"
+
+
+static func bois(etage: int) -> bool:
+	return etage >= PREMIER and perches.has(etage) and perches[etage].genre == "dur"
+
+
+## Ce qu'il a sous lui, s'il n'est pas par terre : où il se tient, vers où il regarde.
+static func la_haut(etage: int) -> Dictionary:
+	if etage == CARTON:
+		return endroit("carton")
+	for l: Dictionary in les(nom_de(etage)):
+		if l.etage == etage:
+			return l
+	var p := perche(etage)
+	if p.is_empty():
+		return {}
+	return {ou = p.ou, contre = p.contre, cap = p.cap, etage = etage, vue = Coins.vue(p.cap, 0.12)}
+
+
+## Les sauts, l'un après l'autre, pour monter là : [{de, vers, etage, sommet?, marche?}]
+static func montee(etage: int, depuis := SOL) -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	if etage == CARTON:
+		var c := boite.get_center()
+		var s := {
+			de = Vector3(c.x, 0, c.y - 0.64), vers = Vector3(c.x, 0.012, c.y - 0.01), etage = CARTON
+		}
+		s.sommet = 0.30
+		return [s]
+	var e := etage
+	while e != SOL and e != depuis and perches.has(e) and l.size() < 6:
+		var p: Dictionary = perches[e]
+		var s := {de = p.monte.de, vers = p.monte.vers, etage = e}
+		if p.monte.bord > 0.0:
+			s.sommet = p.monte.bord
+		if p.y < MARCHE and p.depuis == SOL:
+			s.marche = true
+			s.vers = p.ou
+		l.push_front(s)
+		e = p.depuis
 	return l
 
 
+## Et pour redescendre.
+static func descente(etage: int) -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	if etage == CARTON:
+		var c := boite.get_center()
+		var va := Vector3(c.x + 0.08, 0, c.y + 0.73)
+		return [{de = Vector3(c.x, 0.012, c.y - 0.10), vers = va, etage = SOL, sommet = 0.30}]
+	var e := etage
+	while e != SOL and perches.has(e) and l.size() < 6:
+		var p: Dictionary = perches[e]
+		var s := {de = p.monte.vers, vers = p.monte.de, etage = p.depuis}
+		if p.monte.bord > 0.0:
+			s.sommet = p.monte.bord
+		if p.y < MARCHE and p.depuis == SOL:
+			s.marche = true
+		elif p.depuis == SOL and p.y > 0.3:  # il retombe un peu plus loin qu'il n'était parti
+			var plus: Vector3 = (s.vers - s.de) * Vector3(1, 0, 1)
+			var va: Vector3 = s.vers + plus.normalized() * 0.10
+			s.vers = va if chez.lit(chez.air, Vector2(va.x, va.z)) > LARGEUR + 0.02 else s.vers
+		l.append(s)
+		e = p.depuis
+	return l
+
+
+# ---------------------------------------------------------------- la carte
+
+
 func _init() -> void:
-	_carte.region = Rect2i(Vector2i.ZERO, CASES)
-	_carte.cell_size = Vector2(PAS, PAS)
-	_carte.offset = COIN + Vector2(PAS, PAS) * 0.5
-	_carte.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	releve()
+	if chez:
+		releve()
+
+
+## La pièce, ou ce qu'il y a dedans, vient de changer.
+func _a_jour() -> void:
+	if _version != version and not dehors.is_valid():
+		releve()
 
 
 ## Refait la carte : un meuble vient d'arriver, ou de partir.
 func releve() -> void:
+	_version = version
+	_carte.region = Rect2i(Vector2i.ZERO, chez.cases)
+	_carte.cell_size = Vector2(PAS, PAS)
+	_carte.offset = chez.coin + Vector2(PAS, PAS) * 0.5
+	_carte.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_carte.update()
 	_carte.fill_solid_region(_carte.region, false)
-	for y in CASES.y:
-		for x in CASES.x:
-			var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
-			var d := meubles(p)
-			if d < LARGEUR:
-				_carte.set_point_solid(Vector2i(x, y))
-			else:
+	for y in chez.cases.y:
+		for x in chez.cases.x:
+			var c := Vector2i(x, y)
+			var d := chez.air[y * chez.cases.x + x]
+			if carton:
+				d = minf(d, _du_carton(chez.point(c)))
+			if d < LARGEUR or chez.libre[y * chez.cases.x + x] == 0:
+				_carte.set_point_solid(c)
+			elif d < 0.30:
 				# il longe volontiers les murs, mais ne frôle pas les meubles
-				_carte.set_point_weight_scale(
-					Vector2i(x, y), 1.0 + 1.5 * (1.0 - smoothstep(0.13, 0.30, d))
-				)
+				_carte.set_point_weight_scale(c, 1.0 + 1.5 * (1.0 - smoothstep(0.13, 0.30, d)))
 
 
 ## Et par-dessus, l'autre chat : il bouge, alors on ne le note que le temps de chercher un chemin.
 func _note_les_voisins(oui: bool) -> void:
 	for v in voisins:
 		var r := v.z + LARGEUR
-		var a := Vector2i(((Vector2(v.x - r, v.y - r) - COIN) / PAS).floor())
-		var b := Vector2i(((Vector2(v.x + r, v.y + r) - COIN) / PAS).ceil())
-		for y in range(maxi(a.y, 0), mini(b.y + 1, CASES.y)):
-			for x in range(maxi(a.x, 0), mini(b.x + 1, CASES.x)):
-				var p := COIN + Vector2(x + 0.5, y + 0.5) * PAS
-				if p.distance_to(Vector2(v.x, v.y)) < r:
-					var plein := oui or meubles(p) < LARGEUR
-					_carte.set_point_solid(Vector2i(x, y), plein)
+		var ici := Vector2(v.x, v.y)
+		var de := Vector2i(((ici - Vector2(r, r) - chez.coin) / PAS).floor())
+		var fin := Vector2i(((ici + Vector2(r, r) - chez.coin) / PAS).ceil())
+		for y in range(maxi(de.y, 0), mini(fin.y + 1, chez.cases.y)):
+			for x in range(maxi(de.x, 0), mini(fin.x + 1, chez.cases.x)):
+				var c := Vector2i(x, y)
+				var p := chez.point(c)
+				if p.distance_to(ici) < r:
+					var plein := chez.libre[y * chez.cases.x + x] == 0 or meubles(p) < LARGEUR
+					_carte.set_point_solid(c, oui or plein)
 
 
 ## Distance au premier obstacle : meuble, mur, ou l'autre chat.
@@ -177,33 +271,24 @@ static func des_voisins(p: Vector2) -> float:
 	return d
 
 
+static func _du_carton(p: Vector2) -> float:
+	return p.distance_to(p.clamp(boite.position, boite.end))
+
+
 ## Au premier meuble ou au premier mur.
 static func meubles(p: Vector2) -> float:
 	if dehors.is_valid():
 		return dehors.call(p)
-	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
-	for r in CARRES:
-		var q := p.clamp(r.position, r.end)
-		d = minf(d, p.distance_to(q))
-	if carton:
-		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
-	for o in RONDS:
-		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
-	return d
+	var d := chez.lit(chez.air, p)
+	return minf(d, _du_carton(p)) if carton else d
 
 
 ## Pareil, mais dans une plante il peut passer la tête.
 static func dur(p: Vector2) -> float:
 	if dehors.is_valid():
 		return dehors.call(p)
-	var d := minf(minf(p.x + 2.4, 2.4 - p.x), minf(p.y + 1.98, 2.55 - p.y))
-	for r in CARRES:
-		d = minf(d, p.distance_to(p.clamp(r.position, r.end)))
-	if carton:
-		d = minf(d, p.distance_to(p.clamp(BOITE.position, BOITE.end)))
-	for o: Vector3 in [RONDS[0], RONDS[4], RONDS[5], RONDS[6]]:
-		d = minf(d, p.distance_to(Vector2(o.x, o.y)) - o.z)
-	return minf(d, des_voisins(p))
+	var d := minf(chez.lit(chez.dur, p), des_voisins(p))
+	return minf(d, _du_carton(p)) if carton else d
 
 
 static func libre(p: Vector3) -> bool:
@@ -211,7 +296,8 @@ static func libre(p: Vector3) -> bool:
 
 
 func _case(p: Vector2) -> Vector2i:
-	var c := Vector2i(((p - COIN) / PAS).floor()).clamp(Vector2i.ZERO, CASES - Vector2i.ONE)
+	var c := Vector2i(((p - chez.coin) / PAS).floor())
+	c = c.clamp(Vector2i.ZERO, chez.cases - Vector2i.ONE)
 	if not _carte.is_point_solid(c):
 		return c
 	# la case libre la plus proche
@@ -234,8 +320,9 @@ func _case(p: Vector2) -> Vector2i:
 ## Le point libre le plus proche.
 func accessible(p: Vector3) -> Vector3:
 	var q := Vector2(p.x, p.z)
-	if air(q) >= LARGEUR:
+	if air(q) >= LARGEUR and (dehors.is_valid() or chez.atteint(q)):
 		return Vector3(p.x, 0, p.z)
+	_a_jour()
 	_note_les_voisins(true)
 	var c := _carte.get_point_position(_case(q))
 	_note_les_voisins(false)
@@ -248,6 +335,7 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 	var b := Vector2(vers.x, vers.z)
 	var pts := PackedVector2Array()
 	if not voit(a, b):
+		_a_jour()
 		_note_les_voisins(true)
 		pts = _carte.get_point_path(_case(a), _case(b))
 		_note_les_voisins(false)
@@ -329,48 +417,81 @@ static func voit(a: Vector2, b: Vector2) -> bool:
 
 ## Hauteur de ce qu'il a sous les pattes.
 static func hauteur(etage: int, p: Vector3) -> float:
-	if etage == BUFFET:
-		return PLATEAU
+	if etage == SOL:
+		return 0.0
 	if etage == CARTON:
 		return 0.012
-	if etage == FAUTEUIL:
-		var q := Vector2(p.x, p.z) - SIEGE
-		var u := clampf((q.dot(SIEGE_AVANT) + 0.0) / 0.08, 0.0, 5.999)
-		var w := clampf(q.dot(Vector2(-SIEGE_AVANT.y, SIEGE_AVANT.x)) / 0.08 + 3.0, 0.0, 5.999)
-		var i := int(u)
-		var j := int(w)
-		return lerpf(
-			lerpf(ASSISE[i][j], ASSISE[i][j + 1], w - j),
-			lerpf(ASSISE[i + 1][j], ASSISE[i + 1][j + 1], w - j),
-			u - i
-		)
-	return 0.0
+	if not perches.has(etage):
+		return 0.0
+	var h: Dictionary = perches[etage]
+	if h.y >= MARCHE and h.grille.is_empty():
+		return h.y
+	var q := Habitat.depuis2(h, Vector2(p.x, p.z))
+	if not h.grille.is_empty():
+		return h.y + _bosse(h, q)
+	var r: Rect2 = h.r  # un panier, un petit lit : il y entre en marchant
+	var loin := q.distance_to(q.clamp(r.position, r.end))
+	return h.y * (1.0 - smoothstep(0.02, 0.09, loin))
+
+
+## Le relief d'un coussin : de combien il monte ou descend à cet endroit (Habitat, places[].h).
+static func _bosse(h: Dictionary, q: Vector2) -> float:
+	var r: Rect2 = h.r
+	var n := Vector2i(h.gn[0], h.gn[1])
+	var g := ((q - r.position) / r.size).clamp(Vector2.ZERO, Vector2(0.9999, 0.9999))
+	g *= Vector2(n - Vector2i.ONE)
+	var i := int(g.x)
+	var j := int(g.y)
+	var k := j * n.x + i
+	var t: Array = h.grille
+	var haut := lerpf(t[k], t[k + 1], g.x - i)
+	return lerpf(haut, lerpf(t[k + n.x], t[k + n.x + 1], g.x - i), g.y - j)
 
 
 ## Ce que le doigt montre : {etage, point}, ou {} si c'est un mur.
 static func touche(origine: Vector3, dir: Vector3) -> Dictionary:
 	var mieux := {}
 	var pres := INF
-	var buffet := AABB(Vector3(0.45, 0.0, -1.95), Vector3(1.95, PLATEAU, 0.47))
-	var p: Variant = buffet.intersects_ray(origine, dir)
-	if p != null:
-		pres = origine.distance_to(p)
-		mieux = {etage = BUFFET, point = p}
-	var d := Geometry3D.segment_intersects_sphere(
-		origine, origine + dir * 8.0, Vector3(1.65, 0.50, -0.10), 0.46
-	)
-	if not d.is_empty() and origine.distance_to(d[0]) < pres:
-		pres = origine.distance_to(d[0])
-		mieux = {etage = FAUTEUIL, point = d[0]}
+	for b in chez.boites:
+		if not b.m.visible:
+			continue
+		var loin := coupe(b, origine, dir)
+		if loin < pres:
+			pres = loin
+			mieux = {etage = -1, point = origine + dir * loin, m = b.m}
 	if carton:
-		var c := BOITE.position
-		var b := AABB(Vector3(c.x, 0, c.y), Vector3(BOITE.size.x, CARTON_HAUT, BOITE.size.y))
-		p = b.intersects_ray(origine, dir)
+		var t := Vector3(boite.size.x, CARTON_HAUT, boite.size.y)
+		var b := AABB(Vector3(boite.position.x, 0, boite.position.y), t)
+		var p: Variant = b.intersects_ray(origine, dir)
 		if p != null and origine.distance_to(p) < pres:
 			pres = origine.distance_to(p)
 			mieux = {etage = CARTON, point = p}
 	if dir.y < -0.01:
 		var s := origine - dir * (origine.y / dir.y)
-		if absf(s.x) < 2.4 and s.z > -2.0 and s.z < 2.6 and origine.distance_to(s) < pres:
-			mieux = {etage = SOL, point = s}
+		if bornes().has_point(Vector2(s.x, s.z)) and origine.distance_to(s) < pres:
+			return {etage = SOL, point = s}
+	if mieux.get("etage", SOL) == -1:
+		_ou_monter(mieux)
 	return mieux
+
+
+## Le doigt est sur un meuble : le dessus le plus proche, ou le sol devant lui.
+static func _ou_monter(t: Dictionary) -> void:
+	var mieux := INF
+	var p: Vector3 = t.point
+	t.etage = SOL
+	for id: int in perches:
+		var h: Dictionary = perches[id]
+		var note := p.distance_to(h.ou) + (0.0 if h.m == t.m else 0.6)
+		if (h.m == t.m or h.y > p.y - 0.12) and note < minf(mieux, 1.3):
+			mieux = note
+			t.etage = id
+
+
+## À quelle distance ce rayon entre dans cette boîte ; INF s'il la manque.
+static func coupe(b: Dictionary, o: Vector3, d: Vector3) -> float:
+	var q: Vector3 = o - b.c
+	var ici := Vector3(q.x * b.cs - q.z * b.sn, q.y, q.x * b.sn + q.z * b.cs)
+	var va := Vector3(d.x * b.cs - d.z * b.sn, d.y, d.x * b.sn + d.z * b.cs)
+	var p: Variant = AABB(-b.d, b.d * 2.0).intersects_ray(ici, va)
+	return ici.distance_to(p) if p != null else INF

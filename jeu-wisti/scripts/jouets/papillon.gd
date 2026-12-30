@@ -7,9 +7,6 @@ signal sur_le_nez
 
 enum { PARTI, ARRIVE, DANSE, REMONTE, NEZ, SORT }
 
-const ENTRE := Vector3(-1.30, 1.75, -1.72)  ## il arrive par le haut du rideau
-const LANTERNE := Vector3(-0.52, 0.42, -1.10)
-const PLANTE := Vector3(0.10, 0.62, -1.05)
 const NEZ_OU := Vector3(0, -0.004, 0.1225)  ## où il se pose, dans le repère de sa tête
 const VOLE := 1.4  ## en l'air, on le voit de loin
 const AU_NEZ := 0.92  ## sur la truffe, il laisse voir ses yeux
@@ -19,6 +16,8 @@ var chat: Chat
 var etat := PARTI
 
 var _corps: Node3D
+var _porte := Vector3.ZERO  ## par où il est entré : le haut d'une fenêtre
+var _visite := Vector3.ZERO  ## autour de quoi il danse : une fleur, ou une lampe la nuit
 var _vit := Vector3.ZERO
 var _t := 0.0
 var _vie := 0.0
@@ -55,7 +54,8 @@ func entre() -> void:
 	var nuit := Heure.nuit() > 0.5
 	_corps = Bestioles.papillon(self, Bestioles.sorte())
 	_corps.scale = Vector3.ONE * VOLE
-	_corps.position = ENTRE
+	_repere()
+	_corps.position = _porte
 	_vit = Vector3(0.2, -0.1, 0.3)
 	_suite = true
 	_passe(ARRIVE)
@@ -129,16 +129,40 @@ func _process(delta: float) -> void:
 		NEZ:
 			_reste_au_nez()
 		SORT:
-			_vole(ENTRE + Vector3(-0.4, 0.9, -0.5), 1.6, 1.1, delta)
+			_vole(_porte + (_porte - Lieux.centre()) * 0.3, 1.6, 1.1, delta)
 			if _t > 3.2:
 				disparait()
 
 
+## Par où il entre, et ce qui l'attire dans cette pièce-ci.
+func _repere() -> void:
+	var s: Salle = Lieux.chez.salle
+	var vitres := s.vitres()
+	var ici := Lieux.centre()
+	if vitres.is_empty():
+		_porte = Vector3(ici.x - 1.2, s.haut - 0.7, s.bornes.position.y + 0.3)
+	else:
+		var v: Dictionary = vitres[0]
+		_porte = s.sur_le_mur(v.m, v.u - v.demi * 0.55, minf(v.haut, 1.75), 0.28)
+	_visite = ici + Vector3(0.1, 0.62, -0.9)
+	var pres := INF
+	if Heure.nuit() > 0.5:
+		for q in s.lampes():
+			if q.ou.y < 1.5 and ici.distance_to(q.ou) < pres:
+				pres = ici.distance_to(q.ou)
+				_visite = q.ou + (ici - q.ou).normalized() * 0.3
+	else:
+		for m in s.meubles:
+			if m.ce.rayon == "plantes" and ici.distance_to(m.position) < pres:
+				pres = ici.distance_to(m.position)
+				_visite = m.position + (ici - m.position).normalized() * 0.4
+				_visite.y = clampf(m.position.y + m.ce.taille[1], 0.35, 1.3)
+
+
 ## Autour de la lanterne ou des feuilles, en petits cercles fous.
 func _autour() -> Vector3:
-	var c := LANTERNE if Heure.nuit() > 0.5 else PLANTE
 	var r := 0.20 + 0.05 * sin(_vie * 1.9)
-	return c + Vector3(cos(_vie * 2.3) * r, 0.10 * sin(_vie * 3.1), sin(_vie * 2.3) * r)
+	return _visite + Vector3(cos(_vie * 2.3) * r, 0.10 * sin(_vie * 3.1), sin(_vie * 2.3) * r)
 
 
 func _descend() -> void:
@@ -165,8 +189,11 @@ func _danse(delta: float) -> void:
 		return
 	var devant := chat.global_basis.z
 	var tour := Vector3(sin(_vie * 1.7), 0, cos(_vie * 1.25)) * 0.32
-	var but := chat.position.lerp(Vector3(0.05, 0, -0.1), 0.45) + devant * 0.45 + tour
-	but = Vector3(clampf(but.x, -1.2, 0.95), 0.0, clampf(but.z, -0.95, 0.62))
+	var but := (
+		chat.position.lerp(Lieux.autour(Vector3(0.05, 0, -0.25)), 0.45) + devant * 0.45 + tour
+	)
+	but.y = 0.0
+	but = Coins.dedans(but, 0.9)
 	but = chat.lieux.accessible(but)
 	but.y = 0.14 + 0.20 * absf(sin(_vie * 0.85))
 	_vole(but, 5.0, 2.0, delta)

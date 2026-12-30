@@ -34,6 +34,7 @@ func _ouvre_le_salon() -> void:
 		salon.queue_free()
 		await _images(3)
 	_suivis = {}
+	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	duo = salon.duo
@@ -272,7 +273,7 @@ func _sortie() -> void:
 		salon._rentre()
 		await _images(20)
 		_verifie("de retour, ils sont là tous les deux", c.visible and l.visible)
-		_verifie("l'un par terre, l'autre au fauteuil", l.etage == Lieux.FAUTEUIL)
+		_verifie("l'un par terre, l'autre au fauteuil", Lieux.nom_de(l.etage) == "fauteuil")
 		salon.ui.maison()
 		var pres := INF
 		for i in 60 * 30:

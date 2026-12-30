@@ -32,6 +32,7 @@ func _ready() -> void:
 	var voit := a.size() > 3
 	if voit:
 		RenderingServer.render_loop_enabled = false
+	Foyer.depart = Foyer.salon_d_avant()
 	s = load("res://salon.tscn").instantiate()
 	add_child(s)
 	if voit:

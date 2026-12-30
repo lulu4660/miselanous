@@ -27,14 +27,6 @@ const HUMEURS := {
 	soir = {folie = 2.2, toi = 1.3, soleil = 0.8},
 	nuit = {fauteuil = 3.2, coussin = 2.0, soleil = 1.8, folie = 0.6, fenetre = 0.6, tapis = 0.6},
 }
-## Où est la tache de soleil sur le sol ; la nuit, la place au chaud près de la lanterne.
-const AU_CHAUD := {
-	"matin": Vector3(-0.06, 0, 0.42),
-	"jour": Vector3(-0.50, 0, -0.55),
-	"or": Vector3(-0.12, 0, 0.10),
-	"soir": Vector3(-0.20, 0, -0.88),
-	"nuit": Vector3(-0.20, 0, -0.88),
-}
 
 static var choix := ""  ## le réglage du joueur ; vide : la vraie heure
 static var forcee := -1.0  ## essais : l'heure qu'il est, au lieu de la vraie

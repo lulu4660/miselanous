@@ -42,24 +42,32 @@ func bientot(quoi: String) -> void:
 	_presse = quoi
 
 
+## L'autre y est déjà, ou il y va.
+func pris(e: Dictionary, c: Chat) -> bool:
+	var l := c.compagnon
+	if l == null or duo.salon.promenade:
+		return false
+	var va := Duo.cible(l)
+	if e.etage != Lieux.SOL:
+		return e.etage in [l.etage, va.etage]
+	for p: Vector3 in [l.position, va.ou]:
+		if Vector2(p.x - e.ou.x, p.z - e.ou.z).length() < Duo.PRES:
+			return true
+	return false
+
+
 ## Ce qu'il voulait faire, mais l'autre est là : la place prise ne le tente plus, et l'autre, si.
 func penche(c: Chat, envies: Dictionary) -> void:
 	var l := c.compagnon
 	if duo.salon.promenade:
 		return
-	var va := Duo.cible(l)
 	for lieu: String in envies.keys():
-		var chez := lieu if Lieux.ENDROITS.has(lieu) else ""
-		if lieu in ["lumiere", "rouleau"]:
-			chez = "buffet"
-		if chez == "":
-			continue
-		var e := Lieux.endroit(chez)
-		var pris: bool = e.etage != Lieux.SOL and e.etage in [l.etage, va.etage]
-		if e.etage == Lieux.SOL:
-			for p: Vector3 in [l.position, va.ou]:
-				pris = pris or Vector2(p.x - e.ou.x, p.z - e.ou.z).length() < Duo.PRES
-		if pris:
+		var la: Array = Lieux.les(lieu)
+		if lieu == "lumiere":
+			la = Lieux.les("lampe")
+		elif lieu == "rouleau":
+			la = [{etage = Lieux.bords.rouleau.get("id", Lieux.SOL), ou = Vector3.INF}]
+		if not la.is_empty() and la.all(pris.bind(c)):
 			envies.erase(lieu)
 	if l._caresse > 0.2 and envies.has("toi"):  # et lui, alors ?
 		envies.toi += 3.0
