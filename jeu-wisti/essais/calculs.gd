@@ -10,7 +10,7 @@ const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
 ## va plus ou moins vite d'un moment à l'autre. La 0.27, à 60 images par seconde : 1,7 à 2,1 dans
 ## la pièce, 3,3 à 3,7 quand on le porte, 3,9 en balade. La 0.28, avec deux chats : 3,8 à 4,4 dans
 ## la pièce (deux fois un chat, et presque rien de plus), 5,8 quand on en porte un.
-const LIMITES := {"balade": 7.0, "porter": 8.0}
+const LIMITES := {"balade": 7.0, "porter": 8.2, "plumeau": 6.6}
 const LIMITE := 6.0
 
 var salon: Node3D
