@@ -113,7 +113,7 @@ def a_neon(genre):
         elif genre=="lune": m(tube(courbe([(.03,.17,.02),(-.10,.12,.02),(-.14,0,.02),(-.10,-.12,.02),(.03,-.17,.02),(-.03,-.09,.02),(-.05,0,.02),(-.03,.09,.02)],8,True),.009,0,8,True)); m(tube([(.09+math.cos(a)*(.045 if i%2 else .018),.05+math.sin(a)*(.045 if i%2 else .018),.02) for i,a in enumerate(np.linspace(0,2*math.pi,10,endpoint=False)+.31)],.006,0,6,True))
         else: m(tube(courbe([(0,-.14,.02),(-.16,.02,.02),(-.13,.14,.02),(-.03,.12,.02),(0,.07,.02),(.03,.12,.02),(.13,.14,.02),(.16,.02,.02)],8,True),.010,0,8,True))
         for s in(-1,1): m(cylindre(.004,.018,1,6,0),s*.12,.06,0,tour(90))
-        m.lampe(0,0,.05,.10,.16,0,(1.,.42,.50) if genre!="lune" else (1.,.72,.34)); return m
+        m.lampe(0,0,.26,.10,.12,0,(1.,.42,.50) if genre!="lune" else (1.,.72,.34)); return m
     return f
 A=[["#FFE3B0","#4A3A34"],["#FFE3B0","#C9A15B"],["#FFE3B0","#F2ECE0"]]
 AB=[["#F6E3BE","#B98A4B","#3F7F86"],["#F3C7B0","#8A5A3A","#E9DFCB"],["#CFE0D2","#C9A15B","#7E9A6A"],["#F0D27C","#4A3A34","#B4533C"],["#E8D9F0","#C9A15B","#6A5284"],["#F7F1E4","#4A3A34","#2E3A4A"]]

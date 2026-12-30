@@ -51,6 +51,7 @@ var _presse := false
 func _init(s: Node3D) -> void:
 	salon = s
 	name = "Refuge"
+	Heure.choix = "or"  # on y va toujours par une belle fin d'après-midi
 
 
 ## Par où l'on commence : par le refuge, si c'est la première fois.
@@ -351,6 +352,8 @@ func _rentre(a: Accueil) -> void:
 ## Les autres restent là, et les deux nôtres reprennent leur vie.
 func _s_en_va() -> void:
 	salon.refuge = null
+	if Intro.vrai(salon):
+		Heure.choix = salon.partie.heure
 	for deux in _eux:
 		for c: Chat in deux:
 			if c in salon.duo.chats:
