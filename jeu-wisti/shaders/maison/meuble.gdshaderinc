@@ -1,0 +1,110 @@
+#define DEUX_CHATS
+#include "res://shaders/lumiere_piece.gdshaderinc"
+#include "res://shaders/rayons/lecture.gdshaderinc"
+uniform sampler2D matieres : filter_linear_mipmap_anisotropic, repeat_enable; // fil du bois, trame du tissu, osier, pierre
+uniform vec4 zones[8]; // couleur, et matière : 0 peint, 1 bois, 2 tissu, 3 métal, 4 osier, 5 pierre, 6 verni, 7 peluche, 8 miroir
+uniform vec4 finis[8]; // brillant ; ce qu'il éclaire quand la lampe est allumée ; motif (0 aucun, 1 rayures, 2 carreaux, 3 pois, 4 chevrons) ; couleur du motif (zone)
+uniform float allume = 0.0; // 1 : la lampe est allumée
+uniform float choisi = 0.0; // on est en train de le déplacer : 1 il va là, -1 il ne tient pas
+#ifdef IMAGE
+uniform sampler2D image : source_color, filter_linear_mipmap_anisotropic, repeat_disable; // sa peinture ; la transparence dit ce qui change de couleur
+uniform vec4 teinte = vec4(1.0, 1.0, 1.0, 0.0);
+#endif
+varying vec3 v_monde;
+varying vec3 v_n;
+varying vec3 v_peint; // zone, creux, arête
+
+mediump float motif(vec2 m, float quoi) {
+	if (quoi < 1.5) return smoothstep(-0.12, 0.12, sin(m.y * 52.0));
+	if (quoi < 2.5) return 0.5 * (step(0.0, sin(m.x * 42.0)) + step(0.0, sin(m.y * 42.0)));
+	if (quoi < 3.5) {
+		vec2 c = m * 11.0;
+		c.x += 0.5 * mod(floor(c.y), 2.0);
+		return smoothstep(0.24, 0.20, length(fract(c) - 0.5));
+	}
+	return smoothstep(-0.1, 0.1, sin((m.y + abs(fract(m.x * 5.0) - 0.5) * 0.2) * 60.0));
+}
+
+void vertex() {
+	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_peint = COLOR.rgb;
+}
+
+void fragment() {
+	vec3 n = normalize(v_n);
+	int z = int(v_peint.r * 8.0);
+	mediump vec4 couleur = zones[z];
+	mediump vec4 fini = finis[z];
+	mediump float brillant = fini.x;
+	mediump vec3 c = couleur.rgb;
+	mediump vec3 g = texture(coup, UV * 2.6 + float(z) * 0.37).rgb;
+	mediump float creuse = v_peint.g;
+	mediump float relief = 1.0;
+#ifdef IMAGE
+	mediump vec4 peint = texture(image, UV2 + (g.rg - 0.5) * 0.0016);
+	c = mix(peint.rgb, teinte.rgb * dot(peint.rgb, vec3(0.45, 0.75, 0.30)), teinte.a * peint.a) * (0.92 + 0.16 * g.b);
+#else
+	int matiere = int(couleur.a + 0.5);
+	if (fini.z > 0.5) c = mix(c, zones[int(fini.w + 0.5)].rgb, motif(UV, fini.z));
+	if (matiere == 1) { // le fil du bois suit la planche
+		mediump float fil = texture(matieres, UV * vec2(0.55, 1.9)).r - 0.5;
+		c *= 1.0 + 0.42 * fil + 0.24 * (g.b - 0.5);
+		c *= mix(vec3(0.95, 0.93, 0.93), vec3(1.05, 1.03, 0.97), g.r);
+	} else if (matiere == 2) {
+		mediump float trame = texture(matieres, UV * 7.0).g - 0.5;
+		c *= 1.0 + 0.20 * trame + 0.26 * (g.b - 0.5);
+	} else if (matiere == 4) {
+		mediump float tresse = texture(matieres, UV * 4.2).b;
+		relief = mix(0.42, 1.0, smoothstep(0.08, 0.55, tresse));
+		c *= mix(vec3(0.62, 0.52, 0.46), vec3(1.08), smoothstep(0.1, 0.8, tresse)) * (0.9 + 0.2 * g.b);
+	} else if (matiere == 5) {
+		mediump float nuage = texture(matieres, UV * 0.9).a - 0.5;
+		c *= 1.0 + 0.30 * nuage + 0.12 * (g.b - 0.5);
+	} else if (matiere == 7) {
+		mediump float poil = texture(coup, UV * vec2(7.0, 3.5)).b;
+		c *= 0.78 + 0.44 * poil;
+	} else c *= 0.90 + 0.20 * g.b;
+	// une arête accroche la lumière : le peintre y passe un filet clair, un peu tremblé
+	c *= 1.0 + 0.22 * v_peint.b * smoothstep(0.25, 0.75, g.g + 0.25);
+#endif
+	mediump vec4 sr;
+	mediump vec4 sv;
+	mediump vec4 sb;
+	lit_sondes(v_monde + n * 0.05 + (g - 0.5) * 0.05, sr, sv, sb);
+	mediump vec3 jour = max(vec3(dot(sr.xyz, n) + sr.w, dot(sv.xyz, n) + sv.w, dot(sb.xyz, n) + sb.w), vec3(sr.w, sv.w, sb.w) * 0.22);
+	mediump float dessus = smoothstep(0.3, 0.8, n.y);
+	mediump float o = dessus > 0.0 ? mix(1.0, ombre_douce(v_monde), dessus) : 1.0;
+	mediump float sol = mix(0.55, 1.0, smoothstep(0.0, 0.05, v_monde.y)); // tout près du sol, la lumière entre moins
+	ALBEDO = c;
+	EMISSION = c * jour * REBONDS * ombre_peinte(min(o, 1.0)) * mix(vec3(0.16, 0.12, 0.17), vec3(1.0), pow(creuse, 1.25)) * relief * sol;
+	if (brillant > 0.01) {
+		vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
+		mediump float k = 1.0 - max(dot(vers, n), 0.0);
+		mediump float fresnel = 0.05 + 0.95 * k * k * k * k * k;
+#ifdef IMAGE
+		vec2 q = sur_le_tour(reflect(-vers, normalize(n + (g - 0.5) * 0.05)));
+#else
+		vec2 q = sur_le_tour(reflect(-vers, normalize(n + (g - 0.5) * (matiere == 8 ? 0.012 : 0.05))));
+#endif
+		mediump vec3 vu = min(brillant > 0.6 ? lit_tour(q) : lit_flou(q), vec3(3.0)) * smoothstep(0.25, 0.9, creuse);
+#ifndef IMAGE
+		if (matiere == 8) { // un miroir ne montre que la pièce
+			ALBEDO = vec3(0.02);
+			mediump float trait = smoothstep(0.55, 0.75, sin((UV.x + UV.y * 0.75) * 11.0 + 0.6)) * (0.6 + 0.6 * g.b); // deux coups de pinceau clairs en travers
+			vu = mix(vu, lit_flou(q), 0.45);
+			EMISSION = mix(vu * 1.25, jour * REBONDS * 0.85, 0.30) * vec3(0.90, 0.97, 0.96) + (jour + vu) * 0.13 * trait;
+		} else if (matiere == 3) EMISSION = mix(EMISSION, vu * c * 1.7, brillant * 0.75) + vu * fresnel * 0.4;
+		else
+#endif
+		EMISSION += vu * fresnel * brillant * 1.6;
+	}
+	EMISSION += c * fini.y * allume;
+	if (choisi != 0.0) EMISSION = mix(EMISSION, choisi > 0.0 ? vec3(0.42, 1.05, 0.50) : vec3(1.4, 0.20, 0.14), 0.22 + 0.10 * sin(TIME * 5.0));
+}
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		mediump float l = dot(normalize(v_n), vers_soleil);
+		if (l > 0.0) DIFFUSE_LIGHT += or_soleil * 2.9 * l * par_les_vitres(v_monde + v_n * 0.01, TIME) * ATTENUATION;
+	}
+}

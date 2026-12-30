@@ -1,0 +1,129 @@
+class_name Meubles
+extends RefCounted
+## Le grand catalogue de la maison : meubles, lampes, plantes, fenêtres et portes (maison/meubles.json,
+## fabriqué par atelier/maison/fait.py), papiers peints, sols et tapis (maison/revetements.json).
+
+const MODELES := "res://maison/modeles/%s.glb"
+const ZONES := 8
+const BLANC := Color(1, 1, 1)
+
+static var _tout := {}
+static var _rev := {}
+static var _mailles := {}  ## identifiant -> la maille, tant que quelqu'un s'en sert (WeakRef)
+
+
+static func tout() -> Dictionary:
+	if _tout.is_empty():
+		_tout = _lit("res://maison/meubles.json")
+	return _tout
+
+
+static func fiche(quoi: String) -> Dictionary:
+	return tout().get(quoi, {})
+
+
+## genre : « sols », « papiers » ou « tapis ».
+static func revetements(genre: String) -> Dictionary:
+	if _rev.is_empty():
+		_rev = _lit("res://maison/revetements.json")
+	return _rev[genre]
+
+
+static func revetement(genre: String, quoi: String) -> Dictionary:
+	return revetements(genre).get(quoi, {})
+
+
+static func recette(genre: String, quoi: String) -> Texture2D:
+	return load("res://maison/%s/%s.webp" % [genre, quoi])
+
+
+static func _lit(chemin: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(chemin))
+
+
+static func maille(quoi: String) -> Mesh:
+	var garde: WeakRef = _mailles.get(quoi)
+	if garde and garde.get_ref():
+		return garde.get_ref()
+	var scene: Node = (load(MODELES % quoi) as PackedScene).instantiate()
+	var m: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	scene.free()
+	_mailles[quoi] = weakref(m)
+	return m
+
+
+## Les couleurs d'une chose : c est le numéro d'un de ses jeux de couleurs, ou la liste choisie à la main.
+static func couleurs(ce: Dictionary, c: Variant) -> Array[Color]:
+	var l: Array[Color] = []
+	var jeux: Array = ce.get("couleurs", [])
+	var choix: Array = []
+	if c is Array:
+		choix = c
+	elif not jeux.is_empty():
+		choix = jeux[clampi(int(c), 0, jeux.size() - 1)]
+	for x: Variant in choix:
+		l.append(Color.html(str(x)) if Color.html_is_valid(str(x)) else BLANC)
+	# une couleur choisie à la main n'en dit pas toujours assez : le reste vient du modèle
+	if c is Array and not jeux.is_empty():
+		for i in range(l.size(), (jeux[0] as Array).size()):
+			l.append(Color.html(jeux[0][i]))
+	return l
+
+
+## La peinture d'un meuble, prête à poser.
+static func matiere(quoi: String, c: Variant) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	habille(m, quoi, c)
+	return m
+
+
+static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
+	var ce := fiche(quoi)
+	var image: String = ce.get("image", "")
+	var ombreur := "res://shaders/maison/meuble%s.gdshader" % ("" if image == "" else "_image")
+	if m.shader == null or m.shader.resource_path != ombreur:
+		m.shader = load(ombreur)
+		m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
+		m.set_shader_parameter("sa_boule", Salle.PERSONNE)
+	var l := couleurs(ce, c)
+	if image != "":
+		m.set_shader_parameter("image", load(image))
+		var t := l[0].srgb_to_linear() if not l.is_empty() else BLANC
+		m.set_shader_parameter("teinte", Vector4(t.r, t.g, t.b, 0.0 if l.is_empty() else l[0].a))
+	var z := PackedVector4Array()
+	var f := PackedVector4Array()
+	z.resize(ZONES)
+	f.resize(ZONES)
+	var zones: Array = ce.get("zones", [])
+	for i in ZONES:
+		var k: Color = l[mini(i, l.size() - 1)].srgb_to_linear() if not l.is_empty() else BLANC
+		var d: Array = zones[i] if i < zones.size() else [0, 0.0]
+		z[i] = Vector4(k.r, k.g, k.b, d[0])
+		f[i] = Vector4(
+			d[1], d[2] if d.size() > 2 else 0.0, d[3] if d.size() > 3 else 0.0, d[4] if d.size() > 4 else 0.0
+		)
+	m.set_shader_parameter("zones", z)
+	m.set_shader_parameter("finis", f)
+
+
+## La couleur moyenne d'un revêtement : ce que la lumière en renvoie.
+static func moyenne(genre: String, quoi: String, c: Variant) -> Vector3:
+	var ce := revetement(genre, quoi)
+	var l := couleurs(ce, c)
+	var r := Vector3.ZERO
+	for i in 4:
+		var k := (l[i] if i < l.size() else l[0]).srgb_to_linear()
+		r += Vector3(k.r, k.g, k.b) * (ce.poids[i] as float)
+	return r
+
+
+## Prépare un sol, un papier ou un tapis : son motif, ses quatre couleurs, sa taille.
+static func revet(m: ShaderMaterial, genre: String, quoi: String, c: Variant) -> void:
+	var ce := revetement(genre, quoi)
+	var l := couleurs(ce, c)
+	var q := PackedColorArray()
+	for i in 4:
+		q.append(l[i] if i < l.size() else l[0])
+	m.set_shader_parameter("recette", recette(genre, quoi))
+	m.set_shader_parameter("couleurs", q)
+	m.set_shader_parameter("metres", ce.metres if ce.metres is float else 1.0)

@@ -2,19 +2,24 @@
 // pour elles. Les places dans la pièce, elles, gardent toute leur précision.
 // Wisti est noir : on ne voit de lui que la lumière que son poil renvoie. Elle est calculée ici, rien n'est peint d'avance.
 #include "res://shaders/lumiere_piece.gdshaderinc"
+#include "res://shaders/rayons/lecture.gdshaderinc"
 
-// La lumière qui arrive de partout, rebonds compris, là où il se trouve (sondes lancées dans Blender, 19 x 18 x 8 points).
+// La lumière qui arrive de partout, rebonds compris, là où il se trouve : dans la pièce, les sondes que le téléphone vient de lancer
+// (rayons/lecture.gdshaderinc) ; dehors, celles du quartier, lancées dans Blender.
 global uniform sampler3D sondes_r : filter_linear, repeat_disable;
 global uniform sampler3D sondes_v : filter_linear, repeat_disable;
 global uniform sampler3D sondes_b : filter_linear, repeat_disable;
 varying vec4 v_sr; // pente selon x, y, z, puis moyenne (remplis par vertex())
 varying vec4 v_sv;
 varying vec4 v_sb;
-varying vec3 v_jour; // part du soleil, de la porte et de la fenêtre qui arrive jusqu'ici
-vec3 place_sonde(vec3 p) {
-	if (dehors > 0.5) return (vec3((p.x + 20.0) / 0.8, (p.z + 16.0) / 0.8, 1.56 * log((max(p.y, 0.0) + 0.10) / 0.14)) + 0.5) / vec3(51.0, 41.0, 4.0);
-	vec3 i = vec3((p.x + 2.25) * 4.0, (p.z + 1.85) * 4.04762, 3.8 * log((max(p.y, 0.0) + 0.25) / 0.27));
-	return (i + 0.5) / vec3(19.0, 18.0, 8.0);
+varying vec3 v_jour; // part du soleil, et de ses deux plus grandes vitres, qui arrive jusqu'ici
+void lit_la_lumiere(vec3 p, out vec4 r, out vec4 v, out vec4 b) {
+	if (dehors > 0.5) {
+		vec3 q = (vec3((p.x + 20.0) / 0.8, (p.z + 16.0) / 0.8, 1.56 * log((max(p.y, 0.0) + 0.10) / 0.14)) + 0.5) / vec3(51.0, 41.0, 4.0);
+		r = textureLod(sondes_r, q, 0.0);
+		v = textureLod(sondes_v, q, 0.0);
+		b = textureLod(sondes_b, q, 0.0);
+	} else lit_sondes(p, r, v, b);
 }
 mediump float jour_ici() {
 	mediump vec3 c = vec3(v_sr.w, v_sv.w, v_sb.w);
@@ -104,13 +109,23 @@ vec4 cache_ici(vec3 p, vec3 n) {
 	return vec4(normalize(vers + n * 0.001), combien);
 }
 mediump float cache(mediump vec3 l) { return 1.0 - 0.92 * clamp(v_cache.w * 2.2, 0.0, 1.0) * smoothstep(-0.25, 0.65, dot(l, v_cache.xyz)); }
-// La porte vitrée et la fenêtre de gauche, à leur vraie place et à leur vraie taille : dix morceaux de ciel.
+// Les deux plus grandes vitres de la pièce, à leur vraie place et à leur vraie taille : dix morceaux de ciel (mêmes nombres que soleil_1a, soleil_1b).
 // vu : ce que son propre corps en laisse voir (vitres_vues, aux points de la maille : cela varie doucement).
+global uniform vec4 vitre_1a;
+global uniform vec4 vitre_1b;
+global uniform vec4 vitre_2a;
+global uniform vec4 vitre_2b;
+bool en_face(vec4 a) { return a.x < 0.5 || a.x > 2.5; } // au fond ou devant ; sinon, à gauche ou à droite
+vec3 milieu_de(vec4 a, vec4 b) {
+	float y = (a.z + a.w) * 0.5;
+	return en_face(a) ? vec3(a.y, y, b.w) : vec3(b.w, y, a.y);
+}
 const vec3 COTE_CLAIR = vec3(-0.396, 0.660, -0.638);
 vec2 vitres_vues(vec3 p) {
 	if (dehors > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), lampe.w > 0.5 ? ombre_du_corps(p, normalize(lampe_ou - p)) : 1.0);
-	if (lampe.w > 0.5) return vec2(ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p)), ombre_du_corps(p, normalize(lampe_ou - p)));
-	return vec2(ombre_du_corps(p, normalize(vec3(-0.88, 1.10, -2.0) - p)), ombre_du_corps(p, normalize(vec3(-2.4, 1.45, 1.0) - p)));
+	float une = vitre_1b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_1a, vitre_1b) - p)) : 0.0;
+	if (lampe.w > 0.5) return vec2(une, ombre_du_corps(p, normalize(lampe_ou - p)));
+	return vec2(une, vitre_2b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_2a, vitre_2b) - p)) : 0.0);
 }
 mediump vec3 reflet_vitres(vec3 p, mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float ecart, mediump float b, mediump vec2 vu) {
 	mediump float tv = dot(t, v);
@@ -129,34 +144,41 @@ mediump vec3 reflet_vitres(vec3 p, mediump vec3 t, mediump vec3 n, mediump vec3 
 	}
 	mediump float somme = 0.0;
 	mediump vec3 chaud = vec3(0.0);
-	mediump vec3 dp = vec3(-0.88, 1.10, -2.0) - p;
-	if (lampe.w > 0.5) { // le lampadaire : une seule source, chaude, que chaque poil renvoie dans son sens
+	mediump vec3 dp = milieu_de(vitre_1a, vitre_1b) - p;
+	if (lampe.w > 0.5) { // la lampe : une seule source, chaude, que chaque poil renvoie dans son sens
 		vec3 d = lampe_ou - p;
 		float k = inversesqrt(dot(d, d));
 		mediump vec3 l = d * k;
 		chaud = lampe.rgb * (k * k) * eclat_poil(tv, dot(t, l), dot(v, l), dot(n, l), ecart, b) * cache(l) * vu.y;
-		if (ciel_vu.y < 0.7) return chaud + ciel_vu * 0.10 * reflet_poil(t, n, v, normalize(dp), ecart, b * 1.3) * vu.x;
+		if (ciel_vu.y < 0.7) return chaud + (vu.x > 0.0 ? ciel_vu * 0.10 * reflet_poil(t, n, v, normalize(dp), ecart, b * 1.3) * vu.x : vec3(0.0));
 	}
 	// Un poil tourné de l'autre côté n'en reçoit rien : on le voit d'un coup pour toute la vitre (son centre, puis de combien elle déborde),
 	// et rien ne se calcule. Presque toujours, c'est le cas d'une des deux.
 	mediump float lointain = length(dp);
-	if (vu.x > 0.0 && dot(n, dp) > -0.22 * lointain - 0.92) {
-		mediump float porte = carreau(dp + vec3(-0.38, -0.65, 0.0), t, n, v, tv, ecart, b) + carreau(dp + vec3(-0.38, 0.0, 0.0), t, n, v, tv, ecart, b)
-				+ carreau(dp + vec3(-0.38, 0.65, 0.0), t, n, v, tv, ecart, b) + carreau(dp + vec3(0.38, -0.65, 0.0), t, n, v, tv, ecart, b)
-				+ carreau(dp + vec3(0.38, 0.0, 0.0), t, n, v, tv, ecart, b) + carreau(dp + vec3(0.38, 0.65, 0.0), t, n, v, tv, ecart, b);
-		somme = vu.x * cache(dp / lointain) * 0.455 * max(-dp.z, 0.0) * porte;
+	if (vu.x > 0.0 && dot(n, dp) > -0.22 * lointain - vitre_1b.x - 0.20) {
+		mediump float h = (vitre_1a.w - vitre_1a.z) * 0.5;
+		mediump vec3 e = (en_face(vitre_1a) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0)) * vitre_1b.x * 0.528;
+		mediump vec3 y = vec3(0.0, h * 0.622, 0.0);
+		mediump float porte = carreau(dp - e - y, t, n, v, tv, ecart, b) + carreau(dp - e, t, n, v, tv, ecart, b) + carreau(dp - e + y, t, n, v, tv, ecart, b)
+				+ carreau(dp + e - y, t, n, v, tv, ecart, b) + carreau(dp + e, t, n, v, tv, ecart, b) + carreau(dp + e + y, t, n, v, tv, ecart, b);
+		somme = vu.x * cache(dp / lointain) * 0.605 * vitre_1b.x * h * abs(en_face(vitre_1a) ? dp.z : dp.x) * porte;
 	}
-	mediump vec3 df = vec3(-2.4, 1.45, 1.0) - p;
-	lointain = length(df);
-	mediump float fenetre = lampe.w > 0.5 ? vu.x : vu.y;
-	if (fenetre > 0.0 && dot(n, df) > -0.22 * lointain - 0.62) {
-		mediump float carreaux = carreau(df + vec3(0.0, -0.34, -0.37), t, n, v, tv, ecart, b) + carreau(df + vec3(0.0, -0.34, 0.37), t, n, v, tv, ecart, b)
-				+ carreau(df + vec3(0.0, 0.34, -0.37), t, n, v, tv, ecart, b) + carreau(df + vec3(0.0, 0.34, 0.37), t, n, v, tv, ecart, b);
-		somme += fenetre * cache(df / lointain) * 0.49 * max(-df.x, 0.0) * carreaux;
+	mediump float fenetre = vitre_2b.x > 0.0 ? (lampe.w > 0.5 ? vu.x : vu.y) : 0.0;
+	if (fenetre > 0.0) {
+		mediump vec3 df = milieu_de(vitre_2a, vitre_2b) - p;
+		lointain = length(df);
+		if (dot(n, df) > -0.22 * lointain - vitre_2b.x + 0.09) {
+			mediump float h = (vitre_2a.w - vitre_2a.z) * 0.5;
+			mediump vec3 e = (en_face(vitre_2a) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0)) * vitre_2b.x * 0.521;
+			mediump vec3 y = vec3(0.0, h * 0.507, 0.0);
+			mediump float carreaux = carreau(df - e - y, t, n, v, tv, ecart, b) + carreau(df + e - y, t, n, v, tv, ecart, b)
+					+ carreau(df - e + y, t, n, v, tv, ecart, b) + carreau(df + e + y, t, n, v, tv, ecart, b);
+			somme += fenetre * cache(df / lointain) * 1.03 * vitre_2b.x * h * abs(en_face(vitre_2a) ? df.z : df.x) * carreaux;
+		}
 	}
 	return ciel_vu * somme + chaud;
 }
-// Les murs, le plafond, le tapis au soleil, la lampe : la pièce entière vue par ce poil (decor/murs.hdr, lancée dans Blender, sans ses vitres).
+// Les murs, le plafond, le tapis au soleil, la lampe : la pièce entière vue par ce poil (sans ses vitres, qui sont comptées à part).
 // Un poil renvoie un cône : on suit trois de ses rayons.
 uniform vec3 teinte_autour = vec3(1.0); // dehors, l'heure qu'il est
 uniform float adapte = 1.0; // la nuit, celui qui regarde s'habitue au peu de lumière : plus de 1
@@ -164,7 +186,8 @@ uniform float adapte = 1.0; // la nuit, celui qui regarde s'habitue au peu de lu
 mediump float voit_dans_le_noir() { return 1.0 + (adapte - 1.0) * (1.0 - smoothstep(0.08, 0.40, jour_ici())); }
 uniform sampler2D murs : filter_linear_mipmap, repeat_enable;
 mediump vec3 mur(vec3 d) {
-	return textureLod(murs, sur_le_tour(d) + vec2(0.5, 0.0), 3.6).rgb * teinte_autour;
+	vec2 q = sur_le_tour(d);
+	return dehors > 0.5 ? textureLod(murs, q + vec2(0.5, 0.0), 3.6).rgb * teinte_autour : lit_murs(q);
 }
 mediump vec3 reflet_piece(mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float ecart) {
 	mediump float tv = dot(t, v);

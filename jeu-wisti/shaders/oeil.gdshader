@@ -16,28 +16,27 @@ uniform vec3 fond_pupille = vec3(0.0006, 0.0085, 0.0145); // bleu nuit : le ciel
 uniform float murs_vus = 1.0; // ce que la pupille renvoie des murs (les vitres, elles, y brillent toujours)
 uniform float larme = 0.15; // le filet clair sur la paupière du bas
 uniform float brille = 0.0; // dans le noir, le fond de l'œil renvoie la lumière de l'écran
-uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // la pièce entière, lancée dans Blender (decor/salon.hdr)
+uniform sampler2D piece_autour : filter_linear_mipmap, repeat_enable; // dehors, le quartier entier
 
+// Ce que l'on voit par cette vitre depuis p en regardant vers d : 0 le mur, 1 le ciel, entre les petits bois.
+float par_ce_carreau(vec3 p, vec3 d, vec4 a, vec4 b) {
+	bool face = en_face(a);
+	float vite = face ? d.z : d.x;
+	float loin = (b.w - (face ? p.z : p.x)) / (abs(vite) < 0.001 ? 0.001 : vite);
+	vec3 m = p + d * max(loin, 0.0);
+	vec2 q = vec2(((face ? m.x : m.z) - a.y) / b.x * 0.5 + 0.5, (m.y - a.z) / (a.w - a.z));
+	vec2 c = abs(fract(q * b.yz) - 0.5);
+	// au bord de la cornée, l'image se tasse : les croisillons s'y fondent au lieu de scintiller
+	vec2 f = fwidth(q) * b.yz;
+	float flou = max(f.x, f.y);
+	vec2 bord = smoothstep(vec2(0.5) + f * 0.25 + 0.005, vec2(0.5) - f * 0.25 - 0.005, abs(q - 0.5));
+	return step(0.0, loin) * step(0.0, b.x - 0.01) * bord.x * bord.y * mix(smoothstep(0.475 + flou, 0.42 - flou, max(c.x, c.y)), 0.78, smoothstep(0.15, 0.5, flou)) * smoothstep(3.0, 0.8, flou);
+}
 // Ce que l'on voit de la pièce depuis p en regardant vers d. Dehors, le ciel est bien plus clair que les murs.
 vec3 vu_de_la_piece(vec3 p, vec3 d) {
-	vec3 c = textureLod(piece_autour, sur_le_tour(d) + vec2(0.5, 0.0), dehors > 0.5 ? 1.5 : 0.5).rgb * teinte_autour * 1.5 * murs_vus;
-	if (dehors > 0.5) return c;
-	vec3 a = p + d * ((-2.0 - p.z) / min(d.z, -0.001));
-	vec3 b = p + d * ((-2.4 - p.x) / min(d.x, -0.001));
-	vec2 q = vec2((a.x + 1.64) / 1.52, (a.y - 0.06) / 2.06); // la porte : quatre carreaux sur quatre
-	vec2 w = vec2((b.z - 0.27) / 1.46, (b.y - 0.78) / 1.34); // la fenêtre : deux sur trois
-	vec2 cq = abs(fract(q * 4.0) - 0.5);
-	vec2 cw = abs(fract(w * vec2(2.0, 3.0)) - 0.5);
-	// au bord de la cornée, l'image se tasse : les croisillons s'y fondent au lieu de scintiller
-	vec2 fq = fwidth(q) * 4.0;
-	vec2 fw = fwidth(w) * vec2(2.0, 3.0);
-	float flou_q = max(fq.x, fq.y);
-	float flou_w = max(fw.x, fw.y);
-	vec2 bq = smoothstep(vec2(0.5) + fq * 0.2 + 0.005, vec2(0.5) - fq * 0.2 - 0.005, abs(q - 0.5));
-	vec2 bw = smoothstep(vec2(0.5) + fw * 0.3 + 0.005, vec2(0.5) - fw * 0.3 - 0.005, abs(w - 0.5));
-	float porte = step(d.z, -0.001) * bq.x * bq.y * mix(smoothstep(0.47 + flou_q, 0.41 - flou_q, max(cq.x, cq.y)), 0.75, smoothstep(0.15, 0.5, flou_q)) * smoothstep(3.0, 0.8, flou_q);
-	float fenetre = step(d.x, -0.001) * bw.x * bw.y * mix(smoothstep(0.48 + flou_w, 0.43 - flou_w, max(cw.x, cw.y)), 0.8, smoothstep(0.15, 0.5, flou_w)) * smoothstep(3.0, 0.8, flou_w);
-	return mix(c, ciel_vu * mix(4.0, 1.6, lampe.w), max(porte, fenetre));
+	if (dehors > 0.5) return textureLod(piece_autour, sur_le_tour(d) + vec2(0.5, 0.0), 1.5).rgb * teinte_autour * 1.5 * murs_vus;
+	vec3 c = lit_tour(sur_le_tour(d)) * 1.5 * murs_vus;
+	return mix(c, ciel_vu * mix(4.0, 1.6, lampe.w), max(par_ce_carreau(p, d, vitre_1a, vitre_1b), par_ce_carreau(p, d, vitre_2a, vitre_2b)));
 }
 
 // longueurs en rayons de l'œil
@@ -80,10 +79,7 @@ vec3 couleur_iris(vec2 p) {
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_jour = vec3(soleil_ici(monde, TIME), 1.0, 1.0);
-	vec3 sonde = place_sonde(monde);
-	v_sr = textureLod(sondes_r, sonde, 0.0);
-	v_sv = textureLod(sondes_v, sonde, 0.0);
-	v_sb = textureLod(sondes_b, sonde, 0.0);
+	lit_la_lumiere(monde, v_sr, v_sv, v_sb);
 }
 
 void fragment() {

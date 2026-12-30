@@ -8,30 +8,54 @@ global uniform vec3 vers_soleil; // vers lui, longueur 1
 global uniform vec3 or_soleil; // sa couleur et sa force : (1, 0.74, 0.42) en fin d'après-midi
 mediump vec3 soleil(mediump float a) { return or_soleil * a * a * 2.9; }
 
-// D'un moment de la journée au suivant, deux peintures de la lumière se fondent l'une dans l'autre. Le soleil, lui, change de fenêtre :
-// au milieu du passage il est éteint (lumieres.gd), et l'on change d'image à cet instant.
+// D'un moment de la journée au suivant, deux peintures du jardin se fondent l'une dans l'autre.
 global uniform float melange;
-mediump vec4 entre_deux(mediump vec4 a, mediump vec4 b) { return vec4(mix(a.rgb, b.rgb, melange), melange < 0.5 ? a.a : b.a); }
 
 global uniform sampler2D feuillage : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D coup : filter_linear_mipmap_anisotropic, repeat_enable;
 
-// On remonte le rayon jusqu'à la vitre : la branche du dehors le coupe-t-elle ?
-mediump float entre_les_feuilles(vec3 p, float t) {
-	// le matin il vient de la fenêtre de gauche, ensuite de la porte
-	vec3 q = vers_soleil.x < -0.7 ? (p + vers_soleil * ((-2.4 - p.x) / vers_soleil.x)).zyx : p + vers_soleil * ((-2.0 - p.z) / vers_soleil.z);
-	float vent = sin(t * 0.7 + q.x * 1.3) + 0.5 * sin(t * 1.9 + q.y * 3.0);
-	vec2 uv = vec2(q.x + 2.0, 2.25 - q.y) / 2.4 + vec2(vent * 0.0042, sin(t * 1.1 + q.x * 5.0) * 0.0025);
-	return textureLod(feuillage, vec2(uv.x, clamp(uv.y, 0.002, 0.998)), 0.0).r;
+// Les vitres par où le soleil entre en ce moment (scripts/maison/salle.gd), deux nombres à quatre chacune :
+// le mur (0 au fond, 1 à gauche, 2 à droite, 3 devant), le milieu, le bas, le haut ; la demi-largeur, les carreaux en large, en haut, le plan du mur.
+global uniform vec4 soleil_1a;
+global uniform vec4 soleil_1b;
+global uniform vec4 soleil_2a;
+global uniform vec4 soleil_2b;
+global uniform vec4 soleil_3a;
+global uniform vec4 soleil_3b;
+global uniform vec4 soleil_4a;
+global uniform vec4 soleil_4b;
+// On remonte le rayon jusqu'à cette vitre : y passe-t-il, entre les petits bois et les branches du dehors ? (0 : il tape dans un mur)
+float par_la_vitre(vec3 p, vec4 a, vec4 b, float t) {
+	bool face = a.x < 0.5 || a.x > 2.5; // au fond, ou devant
+	float loin = face ? (b.w - p.z) / vers_soleil.z : (b.w - p.x) / vers_soleil.x;
+	if (loin < -0.01) return 0.0;
+	vec3 q = p + vers_soleil * loin;
+	float u = (face ? q.x : q.z) - a.y;
+	float haut = (a.w - a.z) * 0.5;
+	float y = q.y - a.z - haut;
+	vec2 dans = smoothstep(vec2(0.03), vec2(-0.03), vec2(abs(u) - b.x, abs(y) - haut));
+	if (dans.x * dans.y <= 0.0) return 0.0;
+	// l'ombre des petits bois s'adoucit en s'éloignant
+	float flou = 0.010 + 0.007 * min(loin, 4.0);
+	vec2 c = vec2((u / b.x * 0.5 + 0.5) * b.y, (y / haut * 0.5 + 0.5) * b.z);
+	vec2 bois = (0.5 - abs(fract(c) - 0.5)) * vec2(2.0 * b.x / b.y, 2.0 * haut / b.z); // du trait le plus proche, en mètres
+	vec2 passe = smoothstep(vec2(0.017 - flou), vec2(0.017 + flou), bois);
+	float vent = sin(t * 0.7 + u * 1.3) + 0.5 * sin(t * 1.9 + q.y * 3.0);
+	vec2 uv = vec2(u + 1.12 + a.x * 0.7, 2.25 - q.y) / 2.4 + vec2(vent * 0.0042, sin(t * 1.1 + u * 5.0) * 0.0025);
+	return dans.x * dans.y * mix(0.12, 1.0, passe.x * passe.y) * textureLod(feuillage, vec2(uv.x, clamp(uv.y, 0.002, 0.998)), 0.0).r;
 }
-
-// Le rayon passe-t-il par la porte ou par la fenêtre de gauche ? (0 : il tape dans un mur)
-float par_les_vitres(vec3 p) {
-	vec3 a = p + vers_soleil * ((-2.0 - p.z) / vers_soleil.z);
-	vec3 b = p + vers_soleil * ((-2.4 - p.x) / vers_soleil.x);
-	vec2 porte = smoothstep(vec2(0.76, 1.10), vec2(0.70, 1.03), abs(a.xy - vec2(-0.88, 1.09)));
-	vec2 fenetre = smoothstep(vec2(0.79, 0.74), vec2(0.73, 0.67), abs(b.zy - vec2(1.0, 1.45)));
-	return max(porte.x * porte.y * step(vers_soleil.z, -0.02), fenetre.x * fenetre.y);
+float par_les_vitres(vec3 p, float t) {
+	float r = 0.0;
+	if (soleil_1b.x > 0.0) r += par_la_vitre(p, soleil_1a, soleil_1b, t);
+	if (soleil_2b.x > 0.0) r += par_la_vitre(p, soleil_2a, soleil_2b, t);
+	if (soleil_3b.x > 0.0) r += par_la_vitre(p, soleil_3a, soleil_3b, t);
+	if (soleil_4b.x > 0.0) r += par_la_vitre(p, soleil_4a, soleil_4b, t);
+	return min(r, 1.0);
+}
+// Dehors, au pied de la maison : l'ombre des branches sur l'herbe.
+float sous_les_branches(vec3 p, float t) {
+	vec2 q = p.xz - vers_soleil.xz * (p.y / max(vers_soleil.y, 0.2));
+	return textureLod(feuillage, q / 2.4 + vec2(sin(t * 0.7 + q.x) * 0.004, sin(t * 1.1 + q.y) * 0.003), 0.0).r;
 }
 
 // Dehors (scripts/balade/quartier.gd), le soleil passe entre les maisons et les branches : l'image du sol sait où (atelier/quartier).
@@ -39,7 +63,7 @@ global uniform float dehors; // 0 dans le salon, 1 en promenade
 global uniform sampler2D sol_dehors : filter_linear_mipmap, repeat_disable;
 // Part du soleil qui arrive en ce point. On suit le rayon jusqu'au sol, on regarde s'il y est éclairé.
 float soleil_ici(vec3 p, float t) {
-	if (dehors < 0.5) return entre_les_feuilles(p, t) * par_les_vitres(p);
+	if (dehors < 0.5) return par_les_vitres(p, t);
 	vec2 q = p.xz - vers_soleil.xz * (max(p.y, 0.0) / vers_soleil.y);
 	float a = textureLod(sol_dehors, (q + vec2(20.0, 16.0)) / vec2(40.0, 32.0) + vec2(sin(t * 0.9 + q.x), cos(t * 0.75 + q.y)) * 0.00016, 0.6).a;
 	return min(a * a * 2.155, 1.1);

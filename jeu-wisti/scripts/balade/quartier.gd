@@ -119,7 +119,6 @@ func _exit_tree() -> void:
 	Lieux.dehors = Callable()
 	Lumieres.dehors = Callable()
 	RenderingServer.global_shader_parameter_set("dehors", 0.0)
-	RenderingServer.global_shader_parameter_set("lampe_ou", Lumieres.LAMPADAIRE_ICI)
 	# le reste, c'est la pièce qui le remet (Piece.reprend)
 
 

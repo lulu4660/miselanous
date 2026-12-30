@@ -42,6 +42,66 @@ lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
 
 [shader_globals]
 
+clarte_ici={
+"type": "sampler2D",
+"value": "res://decor/coup.png"
+}
+salle_ici={
+"type": "vec4",
+"value": Vector4(-2.4, -2, 2.4, 2.6)
+}
+plafond_ici={
+"type": "float",
+"value": 2.6
+}
+soleil_1a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_1b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_2a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_2b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_3a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_3b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_4a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+soleil_4b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vitre_1a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vitre_1b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vitre_2a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vitre_2b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 coup={
 "type": "sampler2D",
 "value": "res://decor/coup.png"
@@ -113,4 +173,15 @@ reverberes={
 lampe={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+
+[importer_defaults]
+
+scene={
+"animation/import": false,
+"meshes/create_shadow_meshes": true,
+"meshes/ensure_tangents": false,
+"meshes/generate_lods": true,
+"meshes/light_baking": 0,
+"skins/use_named_skins": true
 }

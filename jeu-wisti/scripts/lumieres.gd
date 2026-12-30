@@ -1,16 +1,11 @@
 class_name Lumieres
 extends Node3D
-## La lumière du salon, à toute heure : le soleil du matin par la fenêtre, celui du soir par la
-## porte, la lune, les lampes, l'air doré. Tout ce qui ne bouge pas est déjà calculé dans Blender
-## (atelier/piece) ; ici, on passe d'un moment à l'autre, et on ajoute ce que Wisti change.
+## La lumière de la maison, à toute heure : le soleil par les fenêtres, la lune, les lampes, l'air doré.
+## Ce qui rebondit d'un mur à l'autre se calcule en direct (maison/rayons.gd) ; ici, on passe d'un moment
+## à l'autre, et l'on dit à chacun d'où vient la lumière.
 
 const GRILLE := 14  ## les voiles d'air, en petits carreaux : ce qui varie doucement s'y calcule
 const VOILES := 9
-## La porte et la fenêtre de gauche : le bas d'un bord, l'autre bord, la hauteur, leurs petits bois.
-const PORTE := [Vector3(-1.60, 0.03, -1.98), Vector3(-0.16, 0.03, -1.98), 2.09]
-const FENETRE := [Vector3(-2.38, 0.78, 1.71), Vector3(-2.38, 0.78, 0.29), 1.34]
-const BOIS_PORTE := Vector3(0.62, 1.13, 1.64)
-const BOIS_FENETRE := Vector3(1.227, 1.673, 1.673)
 ## Chaque moment : vers où va le soleil (ou la lune), sa couleur, le ciel vu par les vitres,
 ## les lampes, l'éclat du jardin, la terrasse à l'ombre et au soleil, l'air où l'on voit les rayons.
 const MOMENTS := {
@@ -82,16 +77,26 @@ const MOMENTS := {
 		pose = 1.45,  # l'œil s'habitue au noir
 	},
 }
-const VITRE := Vector4(-0.88, 1.00, -2.0, 0.62)  ## la porte vitrée, et sa demi-largeur
-const LAMPADAIRE := Vector4(2.05, 1.37, -0.86, 0.235)
-const LAMPADAIRE_ICI := Vector3(2.05, 1.37, -0.86)
-const LAMPE := Vector3(3.4, 2.05, 1.02)  ## ce que le lampadaire envoie sur Wisti, à un mètre
+const CIEL := Vector3(2.5, 2.85, 3.3)  ## ce qu'envoie le ciel par une vitre, en fin d'après-midi
+const CIELS := {  ## et aux autres moments
+	"matin": Vector3(0.98, 0.86, 0.86),
+	"jour": Vector3(1.42, 1.34, 1.22),
+	"or": Vector3(1.0, 1.0, 1.0),
+	"soir": Vector3(0.36, 0.25, 0.40),
+	"nuit": Vector3(0.050, 0.075, 0.135),
+	"noire": Vector3(0.074, 0.108, 0.185),
+}
+const REBOND := 2.86  ## ce que vaut le soleil pour les rayons
+const LAMPE := 5.16  ## ce qu'une lampe envoie sur un chat à un mètre, pour une ampoule de 1
+const TOUTES := 4  ## les vitres où le soleil peut entrer à la fois
 
 const NUITS := ["nuit", "noire"]
 
 static var dehors := Callable()  ## en promenade, c'est le quartier qui sait
 static var vers := Vector3(0.52, -0.60, 1.0)  ## où va le soleil, en ce moment
 static var force := 1.0  ## et ce qu'il vaut : 1 en fin d'après-midi, presque rien la nuit
+static var _ouvertes: Array[Dictionary] = []  ## les vitres par où il entre
+static var _bornes := Rect2(-2.4, -2.0, 4.8, 4.6)
 
 var maintenant := {}  ## le moment affiché : {de, vers, k}
 
@@ -104,6 +109,8 @@ var _env: Environment
 var _vus := false
 var _lueurs: Lueurs
 var _lucioles: Lueurs
+var _salle: Salle
+var _lampes: Array[Dictionary] = []
 var _tetes := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
 var _corps := PackedVector3Array([Piece.AILLEURS, Piece.AILLEURS])
 
@@ -119,8 +126,6 @@ func _ready() -> void:
 	_soleil.directional_shadow_max_distance = 4.5
 	add_child(_soleil)
 	_fait_rayons()
-	_lueurs = Lueurs.salon()
-	add_child(_lueurs)
 	_lucioles = Lueurs.lucioles(16, Vector3(-1.1, 0.75, -3.1), Vector3(2.6, 1.1, 1.5))
 	add_child(_lucioles)
 
@@ -131,9 +136,11 @@ func _ambiance() -> void:
 	ciel.panorama = load("res://decor/salon.hdr")
 	_env.sky = Sky.new()
 	_env.sky.sky_material = ciel
-	_env.sky.radiance_size = Sky.RADIANCE_SIZE_256
-	_env.background_mode = Environment.BG_SKY
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.93, 0.87, 0.76)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(1.0, 0.92, 0.84)
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.25
@@ -165,16 +172,44 @@ static func soleil_de(m: Dictionary) -> Array:
 	return [MOMENTS[ici].vers, MOMENTS[ici].couleur * fort]
 
 
-## Règle tout ce qui vient d'ailleurs que des images : le soleil, le ciel des vitres, les lampes.
-func eclaire(m: Dictionary, autour: Dictionary) -> void:
+## La pièce a changé : ses vitres, ses lampes.
+func habite(salle: Salle) -> void:
+	_salle = salle
+	_bornes = salle.bornes
+	_lampes = salle.lampes()
+	if _lueurs:
+		_lueurs.queue_free()
+	_lueurs = Lueurs.de(salle)
+	add_child(_lueurs)
+	_vus = false
+
+
+## Le soleil tourne avec la maison : il cherche d'abord sa vitre habituelle (la gauche le matin, le fond ensuite),
+## et sinon la première où il peut entrer.
+func _par_ou(d: Vector3) -> Vector3:
+	var murs := {}
+	for v in _salle.vitres():
+		murs[v.m] = true
+	for quart: int in [0, 1, 3, 2]:
+		var q := d.rotated(Vector3.UP, quart * PI / 2.0)
+		for k: int in murs:
+			if q.dot(Salle.VERS[k]) > 0.45:
+				return q
+	return d
+
+
+## Règle tout : le soleil, le ciel des vitres, les lampes. Rend ce que les rayons doivent savoir.
+func eclaire(m: Dictionary) -> Dictionary:
 	maintenant = m
 	var s := soleil_de(m)
 	var couleur: Vector3 = s[1]
 	force = clampf(couleur.dot(Vector3(0.3, 0.59, 0.11)) / 0.783, 0.0, 1.3)
-	if s[0] != vers or not _vus:
-		vers = s[0]
+	var la := _par_ou(s[0])
+	if la != vers or not _vus:
+		vers = la
+		_ouvre_les_vitres()
 		_tourne_rayons()
-	_soleil.visible = couleur.length() > 0.004
+	_soleil.visible = couleur.length() > 0.004 and not _ouvertes.is_empty()
 	if _soleil.visible:
 		var fort := maxf(couleur.x, maxf(couleur.y, couleur.z))
 		var c := couleur / fort
@@ -183,27 +218,93 @@ func eclaire(m: Dictionary, autour: Dictionary) -> void:
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air"))
 	_montre_rayons()
-	(_env.sky.sky_material as PanoramaSkyMaterial).panorama = autour.tour
 	_env.tonemap_exposure = 1.25 * MOMENTS[m.de].get("pose", 1.0)
-	var lampes: float = entre(m, "lampes")
-	_lueurs.force = lampes
+	var allumees: float = entre(m, "lampes")
+	var ciel: Vector3 = CIELS[m.de].lerp(CIELS[m.vers], m.k)
+	_env.ambient_light_energy = clampf(ciel.y * 0.5 + allumees * 0.25, 0.05, 0.7)
+	_env.background_energy_multiplier = clampf(ciel.y + allumees * 0.25, 0.10, 1.0)
+	_lueurs.force = allumees
+	for l in _salle.meubles:
+		l.allume(allumees)
 	_lucioles.force = (1.0 if m.de in NUITS else 0.0) * (1.0 - m.k)
 	if m.vers in NUITS:
 		_lucioles.force += m.k
+	_dit_aux_ombreurs(m, couleur, allumees)
+	return _pour_les_rayons(ciel, couleur, allumees)
+
+
+func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void:
+	var toutes := _salle.vitres()
+	var source := Vector4(0, 2.4, 0, 0.3)
+	if not toutes.is_empty():
+		source = _vec4(toutes[0].ou, toutes[0].demi * 0.86)
+	var une := _celle_du_milieu()
+	if not une.is_empty() and (allumees > 0.0 or toutes.is_empty()):
+		var elle := _vec4(une.ou, 0.235 if une.abat > 0.0 else 0.08)
+		source = source.lerp(elle, smoothstep(0.0, 1.0, allumees))
 	var globales := {
 		vers_soleil = -vers.normalized(),
 		or_soleil = couleur,
 		melange = m.k,
-		lampe_ou = LAMPADAIRE_ICI,
-		source = VITRE.lerp(LAMPADAIRE, smoothstep(0.0, 1.0, lampes)),
+		source = source,
 		ciel_vu = entre(m, "ciel"),
-		lampe = _vec4(LAMPE * lampes, 1.0 if lampes > 0.02 else 0.0),
-		sondes_r = autour.sondes[0],
-		sondes_v = autour.sondes[1],
-		sondes_b = autour.sondes[2],
+		lampe = Vector4.ZERO,
 	}
+	if not une.is_empty():
+		globales.lampe_ou = une.ou
+		globales.lampe = _vec4(une.couleur * LAMPE * allumees, 1.0 if allumees > 0.02 else 0.0)
+	for i in 2:
+		var v: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+		if i < toutes.size():
+			v = _salle.nombres(toutes[i])
+		globales["vitre_%da" % (i + 1)] = v[0]
+		globales["vitre_%db" % (i + 1)] = v[1]
 	for g: String in globales:
 		RenderingServer.global_shader_parameter_set(g, globales[g])
+
+
+## La lampe qui compte le plus pour les chats : forte, et pas trop loin du milieu de la pièce.
+func _celle_du_milieu() -> Dictionary:
+	var mieux := {}
+	var plus := 0.0
+	for l in _lampes:
+		var loin := (l.ou as Vector3).distance_to(_salle.milieu())
+		var vaut: float = l.couleur.x / (1.0 + loin * 0.35)
+		if vaut > plus:
+			plus = vaut
+			mieux = l
+	return mieux
+
+
+func _pour_les_rayons(ciel: Vector3, couleur: Vector3, allumees: float) -> Dictionary:
+	var l := PackedVector4Array()
+	for q in _lampes.slice(0, Rayons.LAMPES):
+		l.append(_vec4(q.ou, q.rayon))
+		l.append(_vec4(q.couleur * allumees, q.abat))
+	var n := l.size() / 2 if allumees > 0.0 else 0
+	l.resize(Rayons.LAMPES * 2)
+	return {
+		vers_le_soleil = -vers.normalized(),
+		soleil_vaut = couleur * REBOND,
+		ciel_haut = CIEL * ciel,
+		ciel_bas = CIEL * ciel,
+		lampes = l,
+		lampes_combien = n,
+	}
+
+
+## Les vitres du côté du soleil, la plus grande d'abord.
+func _ouvre_les_vitres() -> void:
+	_ouvertes.clear()
+	for v in _salle.vitres():
+		if vers.dot(Salle.VERS[v.m]) > 0.15 and _ouvertes.size() < TOUTES:
+			_ouvertes.append(v)
+	for i in TOUTES:
+		var v: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
+		if i < _ouvertes.size():
+			v = _salle.nombres(_ouvertes[i])
+		RenderingServer.global_shader_parameter_set("soleil_%da" % (i + 1), v[0])
+		RenderingServer.global_shader_parameter_set("soleil_%db" % (i + 1), v[1])
 
 
 static func _vec4(v: Vector3, w: float) -> Vector4:
@@ -216,13 +317,26 @@ static func au_soleil(p: Vector3) -> float:
 		return dehors.call(p)
 	if force < 0.3:  # la lune ne chauffe pas
 		return 0.0
-	if vers.x > 0.8:  # le matin, par la fenêtre de gauche
-		var f := p - vers * ((p.x + 2.4) / vers.x)
-		var z := smoothstep(0.20, 0.34, f.z) * smoothstep(1.80, 1.66, f.z)
-		return z * smoothstep(0.72, 0.84, f.y) * smoothstep(2.18, 2.06, f.y)
-	var vitre := p - vers * ((p.z + 2.0) / vers.z)
-	var x := smoothstep(-1.66, -1.52, vitre.x) * smoothstep(-0.10, -0.24, vitre.x)
-	return x * smoothstep(2.20, 2.08, vitre.y) * smoothstep(-0.02, 0.10, vitre.y)
+	var mieux := 0.0
+	for v in _ouvertes:
+		var plan: float = [_bornes.position.y, _bornes.position.x, _bornes.end.x, _bornes.end.y][v.m]
+		var face := Salle.en_travers(v.m)
+		var q := p - vers * (((p.z if face else p.x) - plan) / (vers.z if face else vers.x))
+		var u: float = absf((q.x if face else q.z) - v.u)
+		var ici := smoothstep(v.demi + 0.03, v.demi - 0.11, u)
+		ici *= smoothstep(v.bas - 0.06, v.bas + 0.06, q.y) * smoothstep(v.haut + 0.06, v.haut - 0.06, q.y)
+		mieux = maxf(mieux, ici)
+	return mieux
+
+
+## Où le soleil tombe sur le sol, en ce moment : le milieu de la tache, ou INF.
+static func tache() -> Vector3:
+	if _ouvertes.is_empty() or force < 0.3:
+		return Vector3.INF
+	var v := _ouvertes[0]
+	var haut: float = (v.bas + v.haut) * 0.5
+	var p: Vector3 = v.ou + vers * (haut / absf(vers.y))
+	return Vector3(p.x, 0, p.z)
 
 
 ## L'air doré s'ouvre autour de chacun d'eux.
@@ -247,36 +361,44 @@ func _fait_rayons() -> void:
 		_voiles.append(mi)
 
 
-## Ils partent de la vitre par où le soleil entre : la porte, ou la fenêtre de gauche le matin.
+## Ils partent des vitres par où le soleil entre.
 func _tourne_rayons() -> void:
 	_vus = true
-	var par: Array = FENETRE if vers.x > 0.8 else PORTE
-	var haute: float = par[2]
-	_air.set_shader_parameter("trou", Vector2(par[0].y, haute))
-	_air.set_shader_parameter("bois", BOIS_FENETRE if vers.x > 0.8 else BOIS_PORTE)
-	var long: Vector3 = vers / absf(vers.y) * (par[0].y + haute)  # du haut de la vitre jusqu'au sol
 	for i in VOILES:
-		var bas: Vector3 = par[0].lerp(par[1], (i + 0.5) / VOILES)
-		var t := []
-		t.resize(Mesh.ARRAY_MAX)
-		var p := PackedVector3Array()
-		var uv := PackedVector2Array()
-		var faces := PackedInt32Array()
-		for l in GRILLE + 1:
-			for c in GRILLE + 1:
-				var ou := Vector2(c, l) / GRILLE
-				uv.append(ou)
-				p.append(bas + Vector3(0, haute * ou.y, 0) + long * ou.x)
-				if c < GRILLE and l < GRILLE:
-					var k := l * (GRILLE + 1) + c
-					var g := k + GRILLE + 1
-					faces.append_array([g, g + 1, k + 1, g, k + 1, k])
-		t[Mesh.ARRAY_VERTEX] = p
-		t[Mesh.ARRAY_TEX_UV] = uv
-		t[Mesh.ARRAY_INDEX] = faces
-		var voile := ArrayMesh.new()
-		voile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-		_voiles[i].mesh = voile
+		_voiles[i].visible = not _ouvertes.is_empty()
+		if _ouvertes.is_empty():
+			continue
+		var n := mini(_ouvertes.size(), 3)
+		var v := _ouvertes[i % n]
+		var rang := float(i / n)
+		var combien := ceilf(float(VOILES - i % n) / n)
+		var u: float = v.u + ((rang + 0.5) / combien * 2.0 - 1.0) * v.demi
+		var bas := _salle.sur_le_mur(v.m, u, v.bas, 0.02)
+		_voiles[i].mesh = _voile(bas, v.haut - v.bas)
+
+
+func _voile(bas: Vector3, haute: float) -> ArrayMesh:
+	var long: Vector3 = vers / absf(vers.y) * (bas.y + haute)  # du haut de la vitre jusqu'au sol
+	var t := []
+	t.resize(Mesh.ARRAY_MAX)
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var faces := PackedInt32Array()
+	for l in GRILLE + 1:
+		for c in GRILLE + 1:
+			var ou := Vector2(c, l) / GRILLE
+			uv.append(ou)
+			p.append(bas + Vector3(0, haute * ou.y, 0) + long * ou.x)
+			if c < GRILLE and l < GRILLE:
+				var k := l * (GRILLE + 1) + c
+				var g := k + GRILLE + 1
+				faces.append_array([g, g + 1, k + 1, g, k + 1, k])
+	t[Mesh.ARRAY_VERTEX] = p
+	t[Mesh.ARRAY_TEX_UV] = uv
+	t[Mesh.ARRAY_INDEX] = faces
+	var voile := ArrayMesh.new()
+	voile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	return voile
 
 
 ## Un téléphone modeste garde la lumière et les ombres, mais pas l'air doré.
