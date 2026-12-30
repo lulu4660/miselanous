@@ -4,7 +4,36 @@ extends RefCounted
 ## Le coin de la petite table, contre lequel il frotte sa joue, et ses manières de se lever,
 ## de s'asseoir et de se laver viennent de ses propres vidéos.
 
+const LOIN := 3.2
 const AU_BOL := 0.362  ## du milieu de son corps au bol, quand il mange
+
+
+## Ce qui lui dit, à cet instant : chaque envie, et combien.
+static func gouts(chat: Chat) -> Dictionary:
+	var e := {
+		"toi": 2.0 + 2.5 * chat._loin,
+		"soleil": 1.3,
+		"folie": 1.0 if chat.energie > 0.55 else 0.0,
+		"carton": 2.4 if Lieux.carton and chat.etage != Lieux.CARTON else 0.0,
+		"toilette": 1.6 if chat.etage == Lieux.SOL else 0.0,
+	}
+	var endroits := {
+		"fenetre": 1.6,
+		"coin": 1.0,
+		"coussin": 1.1,
+		"plante": 1.4 if Lieux.au_jardin() else 0.8,
+		"tapis": 0.9,
+		"fauteuil": 0.7 + 2.0 * (1.0 - chat.energie),
+		"buffet": 1.0 * chat.energie,
+		"porte": 0.9,
+		"eau": 1.3,
+		"roule": 1.1,
+		"cloture": 1.1,
+	}
+	for quoi: String in endroits:
+		if Lieux.a(quoi):
+			e[quoi] = endroits[quoi]
+	return e
 
 
 static func pose(nom: String, fondu: float, dure: float) -> Dictionary:
@@ -150,6 +179,8 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 		l = Lieux.tire(lieu, chat.position, pris)
 	if l.is_empty():
 		return vers_toi(chat, vitesse)
+	if chat.position.distance_to(l.ou) > LOIN:  # le jardin est grand : il presse le pas
+		vitesse = maxf(vitesse, 0.9)
 	var suite: Array[Dictionary] = []
 	if l.etage != Lieux.SOL and l.etage != chat.etage:
 		suite.append_array(monte(chat, l.etage, lieu, l, vitesse))
@@ -183,6 +214,23 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 		"plante":
 			suite.append(pose("renifle", 0.7, randf_range(2, 3.5)))
 			suite.append(pose("debout", 0.6, randf_range(0.8, 1.6)))
+		"porte":  # il attend qu'on lui ouvre
+			suite.append(pose("assis", 1.3, randf_range(9, 15)))
+		"eau":  # il boit au bord, puis regarde les poissons
+			if l.get("boire", false):
+				var bois := pose("mange", 0.7, randf_range(4, 7))
+				chat.allure.gestes.boit = true
+				suite.append(bois)
+			suite.append(pose("assis", 1.3, randf_range(7, 13)))
+		"cloture":  # il surveille le chemin
+			suite.append(pose("assis", 1.3, randf_range(6, 12)))
+			if randf() < 0.4:
+				suite.append(pose("pain", 1.4, randf_range(8, 14)))
+		"roule":  # il se roule dans l'herbe
+			suite.append(pose("renifle", 0.6, randf_range(1.2, 2.2)))
+			suite.append(pose("couche", 1.1, 0.5))
+			suite.append(pose("ventre", 1.2, randf_range(5.0, 9.0)))
+			suite.append(pose("couche", 1.1, randf_range(1.0, 5.0)))
 		"tapis":  # il fait ses griffes, puis s'étire
 			suite.append(pose("gratte", 0.8, randf_range(2.6, 4)))
 			suite.append(pose("etire", 0.6, 1.3))
@@ -289,6 +337,10 @@ static func regarde(chat: Chat) -> Vector3:
 	if chat.endroit == "fenetre":  # un oiseau, une feuille qui bouge dans le jardin
 		var la := devant.rotated(Vector3.UP, randf_range(-0.6, 0.6)) * 2.6
 		return chat.global_position + la + Vector3(0, randf_range(0.10, 1.0), 0)
+	if chat.endroit in ["cloture", "eau", "porte"] and randf() < 0.75:
+		var vu := Lieux.chez.salle.a_voir(chat.global_position, chat.endroit)
+		if vu.is_finite():
+			return vu
 	if chat.endroit == "buffet" and randf() < 0.7:
 		return Lieux.centre() + Vector3(randf_range(-1.4, 1.2), 0, randf_range(-1, 1.4))
 	if randf() < 0.38:

@@ -68,7 +68,7 @@ func _portrait(i: String, ce: Dictionary, ou: String, taille: int) -> void:
 	var y: float = {"mur": 1.3, "plafond": 2.6}.get(ce.get("pose", "sol"), 0.0)
 	var m := Meuble.new({i = i, c = 0, x = 0.0, y = y, z = 1.5, a = 0.0})
 	add_child(m)
-	if ce.rayon == "lumieres":
+	if ce.rayon in ["lumieres", "lueurs"]:
 		m.allume(0.8)
 	var de := (
 		Vector3(0.52, 0.42, 1.0) if ce.get("pose", "sol") != "mur" else Vector3(0.34, 0.10, 1.0)
@@ -77,6 +77,10 @@ func _portrait(i: String, ce: Dictionary, ou: String, taille: int) -> void:
 		de = Vector3(0.4, -0.06, 1.0)
 	var b := Basis.looking_at(-de.normalized(), Vector3.UP)
 	var pts := (m.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	if m.vert:  # son feuillage aussi
+		pts = pts.duplicate()
+		for k in m.vert.mesh.get_surface_count():
+			pts.append_array(m.vert.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX])
 	var mn := Vector3.INF
 	var mx := -Vector3.INF
 	for p in pts:
@@ -85,6 +89,8 @@ func _portrait(i: String, ce: Dictionary, ou: String, taille: int) -> void:
 		mx = mx.max(v)
 	var c := (mn + mx) * 0.5
 	var demi := maxf(mx.x - mn.x, mx.y - mn.y) * 0.5
+	if ce.has("feuilles"):  # les feuilles dépassent des boules
+		demi += 0.07
 	var loin := demi / tan(deg_to_rad(cam.fov * 0.5)) * 1.06 + (mx.z - mn.z) * 0.5
 	c.z += loin
 	cam.global_transform = Transform3D(b, b * c + Vector3(0, y, 1.5))

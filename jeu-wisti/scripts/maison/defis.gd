@@ -129,6 +129,8 @@ static func _tapis(p: Partie) -> int:
 static func _murs(p: Partie) -> int:
 	var n := 0
 	for q in p.foyer.pieces:
+		if q.genre == Foyer.JARDIN:
+			continue
 		for x: Dictionary in q.papiers:
 			n += int(x.i != "uni" or x.c is Array or int(x.c) != 2)
 	return n
@@ -137,7 +139,8 @@ static func _murs(p: Partie) -> int:
 static func _sols(p: Partie) -> int:
 	var n := 0
 	for q in p.foyer.pieces:
-		n += int(q.sol.i != "chevrons" or q.sol.c is Array or int(q.sol.c) != 0)
+		var nu: String = "gazon" if q.genre == Foyer.JARDIN else "chevrons"
+		n += int(q.sol.i != nu or q.sol.c is Array or int(q.sol.c) != 0)
 	return n
 
 
@@ -154,7 +157,7 @@ static func _confort(p: Partie) -> int:
 
 
 static func _pieces(p: Partie) -> int:
-	return p.foyer.pieces.size()
+	return p.foyer.pieces.size() - 1  # le jardin était déjà là
 
 
 static func _balades(p: Partie) -> int:

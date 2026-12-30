@@ -38,7 +38,10 @@ var _depart := Vector2.ZERO
 var _geste := ""  ## touche, tourne, glisse, pince
 var _ecart := Vector2.ZERO  ## du doigt au pied de la chose qu'il tient
 var _sauf: Array = []  ## elle, et ce qu'elle porte
-var _portes: Array = []  ## ce qu'elle porte : [chose, où dessus]
+var _portes: Array = []:  ## ce qu'il emmène avec lui, et où : [sa fiche, sa place, son angle]
+	set(v):
+		_portes = v
+		poser.charge = v
 var _tenait := {}  ## là où elle était quand on l'a prise
 var _libre := false  ## on l'a tournée soi-même
 var _t_lumiere := -1.0
@@ -207,6 +210,8 @@ func _choisit(p: Vector2) -> void:
 	if surface != "":
 		var q := salle.mur_sous(r[0], r[1])
 		mur = q.m if not q.is_empty() and salle.mur_visible(q.m) and mur != q.m else -1
+		if (surface == "clotures") == (mur == Jardin.FACADE) and salle.a_ciel_ouvert():
+			mur = -1
 		_encadre()
 		change.emit()
 		return
@@ -285,12 +290,7 @@ func _prend() -> void:
 		_photographie()
 	_tenait = o.duplicate()
 	_ecart = (salon.camera as Camera3D).unproject_position(_pied()) - _depart
-	_sauf = [o]
-	_portes = []
-	for q in poser.portes(o):
-		_sauf.append(q)
-		var d := Poser.tourne(Vector2(q.x - o.x, q.z - o.z), -(o.get("a", 0.0) as float))
-		_portes.append([q, Vector3(d.x, q.y - o.get("y", 0.0), d.y), q.a - o.get("a", 0.0)])
+	_prend_ses_choses()
 	Bruits.joue("prend")
 
 
@@ -304,10 +304,7 @@ func _glisse(p: Vector2) -> void:
 ## Il est là où dit sa fiche ; vert s'il y tient, rouge sinon.
 func _replace(mur_d_avant := -1) -> void:
 	for q: Array in _portes:
-		var d := Poser.tourne(Vector2(q[1].x, q[1].z), o.get("a", 0.0))
-		q[0].merge(
-			{x = o.x + d.x, y = o.get("y", 0.0) + q[1].y, z = o.z + d.y, a = o.a + q[2]}, true
-		)
+		q[0].merge(Poser.emmene(o, q), true)
 	var va := poser.tient(o, _sauf)
 	if o.has("u"):
 		if mur_d_avant >= 0 and mur_d_avant != int(o.m):
@@ -361,7 +358,7 @@ func _encadre(va := true) -> void:
 	var k := int(o.get("m", mur if o.is_empty() else -1))
 	if k >= 0:
 		var b := salle.bouts(k)
-		r = Rect2(b.x, 0, b.y - b.x, salle.haut).grow(-0.03)
+		r = Rect2(b.x, 0, b.y - b.x, salle.haut_du_mur(k)).grow(-0.03)
 		if not o.is_empty():
 			r = Poser.sur_le_mur(o).grow(0.05)
 		var u := Vector3.RIGHT if Salle.en_travers(k) else Vector3.BACK
@@ -415,6 +412,11 @@ func sort(quoi: String) -> void:
 	if Foyer.pour_toujours(quoi):
 		_revet(quoi)
 		return
+	var non := poser.refuse(quoi)
+	if non != "":
+		Bruits.joue("refuse")
+		salon.ui.message(non)
+		return
 	var neuf := _neuve(quoi)
 	var a_nous := foyer.en_reserve(quoi) > 0
 	if a_nous:
@@ -444,6 +446,7 @@ func sort(quoi: String) -> void:
 	if a_nous:
 		foyer.prend(quoi)
 	_libre = false
+	regarde_le_mur(int(o.get("m", -1)))
 	_regarde(_milieu())
 	_fini()
 
@@ -452,13 +455,19 @@ func _neuve(quoi: String) -> Dictionary:
 	if quoi.begins_with("tapis/"):
 		return {t = quoi.get_slice("/", 1), c = 0, x = 0.0, z = 0.0, a = 0.0, g = 1.0}
 	if Meubles.fiche(quoi).rayon == "ouvertures":
-		return {i = quoi, c = 0, m = 0, u = 0.0}
+		return {i = quoi, c = 0, m = salle.vrais_murs()[0], u = 0.0}
 	var neuf := {i = quoi, c = 0, x = 0.0, y = 0.0, z = 0.0, a = 0.0}
 	if Meubles.fiche(quoi).pose == "mur":
-		neuf.m = 0
+		neuf.m = salle.vrais_murs()[0]
 	elif Meubles.fiche(quoi).pose == "sol":  # il regarde vers toi
 		neuf.a = snappedf(wrapf(_lacet, -PI, PI), PI * 0.5)
 	return neuf
+
+
+## La vue tourne jusqu'à voir ce mur, s'il est caché.
+func regarde_le_mur(k: int) -> void:
+	if k >= 0 and not salle.mur_visible(k):
+		_lacet_voulu = _lacet + wrapf(Salle.TOURS[k] + 0.4 - _lacet, -PI, PI)
 
 
 ## La vue glisse vers là, si l'on est tout près.
@@ -678,13 +687,27 @@ func _revet(quoi: String) -> void:
 			salle.plan.sol = {i = nom, c = 0}
 			salle.peint_le_sol()
 		"papiers":
-			for k in 4:
-				if mur < 0 or k == mur:
-					salle.plan.papiers[k] = {i = nom, c = 0}
-					salle.peint_le_mur(k)
+			for k in _murs_choisis():
+				salle.plan.papiers[k] = {i = nom, c = 0}
+				salle.peint_le_mur(k)
+		"clotures":
+			for k in _clotures_choisies():
+				salle.plan.clotures[k] = {i = nom, c = 0}
+				salle.refait_le_mur(k)
 		"rideaux":
 			_met_les_rideaux({i = nom, c = 0})
 	_fini("clic")
+
+
+func _murs_choisis() -> Array[int]:
+	var l := salle.vrais_murs()
+	if mur in l:
+		return [mur]
+	return l
+
+
+func _clotures_choisies() -> Array[int]:
+	return [mur] if mur in [0, 1, 2] else [0, 1, 2]
 
 
 ## Aux fenêtres : celle qui est choisie, ou toutes. {} : on les enlève.
@@ -713,7 +736,9 @@ func revetement(genre: String) -> Dictionary:
 		"sols":
 			return salle.plan.sol
 		"papiers":
-			return salle.plan.papiers[maxi(mur, 0)]
+			return salle.plan.papiers[_murs_choisis()[0]]
+		"clotures":
+			return salle.plan.clotures[_clotures_choisies()[0]]
 		"rideaux":
 			for t: Dictionary in salle.plan.trous:
 				if t.has("r") and (not o.has("u") or is_same(t, o)):
@@ -728,10 +753,13 @@ func repeint(c: Variant, genre: String) -> void:
 			salle.plan.sol.c = c
 			salle.peint_le_sol()
 		"papiers":
-			for k in 4:
-				if mur < 0 or k == mur:
-					salle.plan.papiers[k].c = c
-					salle.peint_le_mur(k)
+			for k in _murs_choisis():
+				salle.plan.papiers[k].c = c
+				salle.peint_le_mur(k)
+		"clotures":
+			for k in _clotures_choisies():
+				salle.plan.clotures[k].c = c
+				salle.refait_le_mur(k)
 		"rideaux":
 			var r := revetement(genre).duplicate()
 			if not r.is_empty():

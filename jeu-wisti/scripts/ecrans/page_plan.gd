@@ -5,13 +5,14 @@ extends Page
 
 ## Où elles sont sur le plan, en points d'époque.
 const OU := {
-	chambre = Rect2(6, 34, 70, 54),
-	salon = Rect2(78, 34, 98, 54),
-	veranda = Rect2(178, 34, 72, 54),
-	bain = Rect2(6, 90, 50, 48),
-	cuisine = Rect2(58, 90, 70, 48),
-	bureau = Rect2(130, 90, 52, 48),
-	jeux = Rect2(184, 90, 66, 48),
+	chambre = Rect2(6, 34, 52, 52),
+	salon = Rect2(60, 34, 72, 52),
+	veranda = Rect2(134, 34, 48, 52),
+	bain = Rect2(6, 88, 44, 50),
+	cuisine = Rect2(52, 88, 46, 50),
+	bureau = Rect2(100, 88, 38, 50),
+	jeux = Rect2(140, 88, 42, 50),
+	jardin = Rect2(186, 34, 66, 104),
 }
 
 var m: Maisonnee
@@ -97,6 +98,8 @@ func _chez_nous(p: Dictionary, i: int) -> void:
 		var va := Maisonnee.peut_grandir(p, large) and partie.pieces >= cout
 		var c := Color("f0952c") if va else Color("c9bfae")
 		var mots := "Plus large" if large else "Plus profonde"
+		if _genre == "jardin" and not large:
+			mots = "Plus long"
 		var t := Ui.bouton(_contenu, mots, Ui.r(x, 141, 78, 19), c, _agrandit.bind(large))
 		(t.get_child(1) as Label).add_theme_font_size_override("font_size", 38)
 		t.bruit = ""
@@ -180,6 +183,19 @@ class Dessin:
 			draw_colored_polygon(bout, c)
 			bout.append(bout[0])
 			draw_polyline(bout, c.darkened(0.35), 2.0, true)
+		if p.has("clotures"):
+			_autour(Rect2(o + Vector2(p.bornes[0], p.bornes[1]) * k, Vector2(large, long) * k))
+
+	## Ses clôtures, chacune de sa couleur, et le mur de la maison.
+	func _autour(r: Rect2) -> void:
+		var b := r.position + Vector2(r.size.x, 0)
+		var l := [[r.position, b], [r.position, r.position + Vector2(0, r.size.y)], [b, r.end]]
+		for i in mini(l.size(), p.clotures.size()):
+			var ce := Meubles.fiche("cloture_" + str(p.clotures[i].i))
+			var c := Meubles.couleurs(ce, p.clotures[i].c)
+			draw_line(l[i][0], l[i][1], c[0] if not c.is_empty() else Color.WHITE, 6.0, true)
+		var mur := PagePlan._teinte("papiers", p.papiers[Jardin.FACADE])
+		draw_line(r.end - Vector2(r.size.x, 0), r.end, mur, 10.0, true)
 
 	func _haut(q: Dictionary) -> float:
 		return -1.0 if q.has("t") else q.get("y", 0.0) + Meubles.fiche(q.i).taille[1]

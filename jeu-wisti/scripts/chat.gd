@@ -138,6 +138,7 @@ func _init(memes: Lieux = null) -> void:
 
 
 func _ready() -> void:
+	add_to_group("chats")
 	modele = load("res://modeles/wisti.glb").instantiate()
 	add_child(modele)
 	squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
@@ -418,23 +419,7 @@ func _choisit() -> void:
 		return
 	if etat in COUCHEES:
 		_plan.append_array(Envies.se_leve(self))
-	var envies := {
-		"toi": 2.0 + 2.5 * _loin,
-		"fenetre": 1.6,
-		"soleil": 1.3,
-		"coin": 1.0,
-		"coussin": 1.1,
-		"plante": 0.8,
-		"tapis": 0.9,
-		"fauteuil": 0.7 + 2.0 * (1.0 - energie),
-		"buffet": 1.0 * energie,
-		"folie": 1.0 if energie > 0.55 else 0.0,
-		"carton": 2.4 if Lieux.carton and etage != Lieux.CARTON else 0.0,
-		"toilette": 1.6 if etage == Lieux.SOL else 0.0,
-	}
-	for quoi: String in ["fenetre", "coin", "coussin", "plante", "tapis", "fauteuil", "buffet"]:
-		if not Lieux.a(quoi):
-			envies.erase(quoi)
+	var envies := Envies.gouts(self)
 	Heure.penche(envies)
 	if farces:
 		farces.tente(self, envies)

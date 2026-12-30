@@ -21,6 +21,21 @@ SOLS={
  "tatami":("Tatami",260,["#D9CF9C","#3F5A46"],["#CFC79B","#6B3F3A"],["#E0D8B0","#2E3B57"]),
  "beton":("Béton ciré",210,["#BDB8B0","#A7A199"],["#8E9596","#7C8485"],["#CDBBA8","#B9A590"],["#5D6468","#4E5559"]),
 }
+# ceux du jardin
+SOLS|={
+ "gazon":("Gazon",0,["#6FA046","#477F3A","#F3EFE0","#F0C94A"],["#92A848","#688637","#F3EFE0","#F0C94A"],["#5FA065","#3F7F58","#F3EFE0","#E9A3B8"],["#C9B85A","#A08E45","#F3EFE0","#E7A04A"]),
+ "prairie":("Prairie fleurie",180,["#78A248","#4C7E3A","#FBF6EA","#E8553C"],["#9CB552","#6E9444","#8D9CE0","#F2C84A"],["#7FB160","#4F8A50","#F2A9C0","#FBF6EA"]),
+ "trefle":("Trèfle",140,["#6FAF5A","#4C8E4A","#F7EFE4","#EFB9C8"],["#8DB85A","#639544","#EFB9C8","#F7EFE4"]),
+ "mousse":("Mousse",160,["#92AE4C","#64883C"],["#7FA55E","#4F7D4A"],["#B3B057","#87883E"]),
+ "gravier":("Gravier",150,["#E9DDC8","#CDBBA0","#A8957C"],["#DADCDA","#B4B9BA","#8C9394"],["#EBCFB4","#D0A88A","#9C7660"]),
+ "galets":("Galets",190,["#D9D3C8","#AEB3B4","#8B8B8A","#C9A98A"],["#EDE6DA","#CFC5B4","#A99B88","#DDB9A0"],["#7E8A92","#5F6B74","#49535B","#9AA39F"]),
+ "sable":("Sable",130,["#F0DDB4","#E0C48F"],["#F3E6D2","#E0CDB2"],["#E3B68C","#CC9668"]),
+ "copeaux":("Copeaux d'écorce",120,["#B07A50","#8F5B3A","#C99A6C"],["#8A5A40","#6B4230","#A87A58"],["#C9A070","#A67C50","#E0C29A"]),
+ "terre":("Terre",90,["#8A6246","#6E4B36","#A98A6C"],["#5E463A","#463229","#7F6A5A"],["#A8704C","#8A5538","#C49A78"]),
+ "dalles_herbe":("Dalles et herbe",260,["#DCCFB8","#BDAD94","#6FA648","#4F8A3C"],["#BFC6C4","#9AA4A4","#7FA84C","#5A8A40"],["#D3A988","#B0866A","#86AE4E","#5F9040"]),
+ "paves":("Pavés",230,["#C9BBA6","#A3937E","#7D6F5E"],["#A9B0B4","#868F95","#5F676D"],["#C48A6C","#A46A50","#6E4838"]),
+ "terrasse":("Terrasse en bois",250,["#C99865","#A87546","#5E402A"],["#B9AFA2","#968B7E","#5A524A"],["#8F5E42","#70452F","#3A251A"],["#E0C39A","#C4A274","#80613F"]),
+}
 UNIS=[("Pêche","#EDB48C","#E3A27B"),("Crème","#F3E4C6","#EBD8B4"),("Blanc doux","#F4EFE6","#E9E2D5"),("Terre cuite","#D98A66","#CB7752"),("Moutarde","#E5B650","#D9A43B"),("Sauge","#B4C49A","#A3B587"),("Vert d'eau","#A9CFC4","#95C0B4"),("Sarcelle","#4F9296","#3F8086"),("Bleu ciel","#AFCDE2","#9BBDD6"),("Bleu nuit","#3D4F7A","#324268"),("Lavande","#C6B7DB","#B5A4CE"),("Rose thé","#E9BBB8","#DEA7A5"),("Framboise","#C4607A","#B24F69"),("Olive","#8C9160","#7B8050"),("Gris perle","#C9CBC9","#B9BCBA"),("Chocolat","#7E5A47","#6D4B3A"),("Anthracite","#4C5259","#40464C"),("Prune","#75507C","#65426C")]
 PAPIERS={
  "uni":("Peinture",0,*[[a,b] for _,a,b in UNIS]),
@@ -65,6 +80,19 @@ TAPIS={
  "pasteque":("Tapis pastèque",260,["#E8685E","#F6F0DE","#4F8F5C","#3A2F33"],["#F0C24E","#F8F2DC","#5F9A62","#4A3A2E"]),
  "mandala":("Tapis mandala",330,["#F4E8D2","#C9604A","#E3A941","#2F7F86"],["#F1E9EE","#8E5F96","#E29AAE","#4C5F96"],["#EEF0E2","#5F8F6B","#E0B25C","#2F5F62"]),
  "peluche":("Peau de peluche",280,["#F6F0E4","#E6DCCB"],["#E9BBC4","#DDA5B0"],["#C9BBA8","#B4A38D"],["#8FA9B8","#7A95A5"]),
+}
+TAPIS|={
+ "allee_gravier":("Allée de gravier",60,*[c for c in SOLS["gravier"][2:]]),
+ "allee_paves":("Allée de pavés",90,*[c for c in SOLS["paves"][2:]]),
+ "allee_dalles":("Allée de dalles",90,*[c for c in SOLS["dalles_herbe"][2:]]),
+ "allee_copeaux":("Allée de copeaux",45,*[c for c in SOLS["copeaux"][2:]]),
+ "terrasse_bois":("Terrasse en bois",160,*[c for c in SOLS["terrasse"][2:]]),
+ "terrasse_carreaux":("Terrasse carrelée",150,["#F1E6D3","#E2D3BC","#B9A88F"],["#C9764F","#B56040","#7A4430"],["#B9C2C2","#A0ABAC","#717C7E"]),
+ "parterre":("Parterre",30,*[c for c in SOLS["terre"][2:]]),
+ "parterre_rond":("Parterre rond",30,*[c for c in SOLS["terre"][2:]]),
+ "cour_paves":("Rond de pavés",130,*[c for c in SOLS["paves"][2:]]),
+ "cour_gravier":("Rond de gravier",90,*[c for c in SOLS["gravier"][2:]]),
+ "bac_a_sable":("Carré de sable",80,*[c for c in SOLS["sable"][2:]]),
 }
 if __name__=="__main__":
     F=json.load(open(W+"../out/revetements.json")); R={}

@@ -1,0 +1,62 @@
+shader_type spatial;
+// La pelouse vivante : des touffes d'herbe et des fleurs des prés, à la couleur du gazon choisi. Le vent les couche, les chats aussi.
+// INSTANCE_CUSTOM = (case de verdure.png, hasard, hauteur, 1 si c'est une fleur).
+render_mode cull_disabled, ambient_light_disabled, specular_disabled, world_vertex_coords, alpha_to_coverage;
+#define DEUX_CHATS
+#include "res://shaders/dehors/dehors.gdshaderinc"
+#include "res://shaders/rayons/lecture.gdshaderinc"
+#include "res://shaders/maison/vert.gdshaderinc"
+uniform sampler2D image : filter_linear_mipmap, repeat_disable;
+uniform vec3 couleurs[4] : source_color; // celles du sol : l'herbe claire, la foncée, puis deux fleurs
+uniform float portee = 7.0;
+varying mediump vec3 v_vert;
+varying mediump vec3 v_fleur;
+varying mediump vec3 v_clarte;
+varying mediump float v_soleil;
+varying float v_h;
+varying float v_loin;
+
+void vertex() {
+	vec3 pied = MODEL_MATRIX[3].xyz;
+	float h = VERTEX.y - pied.y;
+	float tout = INSTANCE_CUSTOM.z;
+	float d = distance(pied, CAMERA_POSITION_WORLD);
+	float reste = 1.0 - smoothstep(portee * 0.62, portee, d + INSTANCE_CUSTOM.y * 1.5) * (1.0 - INSTANCE_CUSTOM.w);
+	vec3 p = pied + (VERTEX - pied) * reste * smoothstep(0.10, 0.28, d);
+	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
+	v_h = h / max(tout, 0.01);
+	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.30) * v_h * v_h * tout;
+	for (int i = 0; i < 10; i++) { // leur corps couche l'herbe
+		vec2 e = p.xz - boules[i].xz;
+		float l = length(e) + 0.001;
+		float force = step(0.01, boules[i].w) * smoothstep(boules[i].w * 2.0, boules[i].w * 0.5, l) * smoothstep(0.0, 0.05, h) * step(boules[i].y, 0.45);
+		p.xz += e / l * force * 0.045;
+		p.y -= force * h * 0.55;
+	}
+	VERTEX = p;
+	float k = floor(INSTANCE_CUSTOM.x + 0.5);
+	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (1.0 + floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.25);
+	mediump float tache = textureLod(coup, pied.xz * 0.075, 1.0).b;
+	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(0.9, 1.1, INSTANCE_CUSTOM.y);
+	v_fleur = INSTANCE_CUSTOM.y > 0.5 ? couleurs[2] : couleurs[3];
+	vec2 dedans = clamp(pied.xz, salle_ici.xy + 0.05, salle_ici.zw - 0.05);
+	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS;
+	vec3 vue = normalize(p - CAMERA_POSITION_WORLD);
+	v_soleil = vers_soleil.y * 0.95 + 0.55 * pow(clamp(dot(vue, vers_soleil), 0.0, 1.0), 2.0) * v_h;
+	v_loin = d;
+}
+
+void fragment() {
+	mediump vec4 t = texture(image, UV);
+	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
+	mediump float creuse = mix(0.80, 1.06, smoothstep(0.0, 0.8, v_h)); // au pied, on se confond avec le sol
+	mediump float voile = voile_d_air(v_loin);
+	ALBEDO = c * creuse * (1.0 - voile);
+	EMISSION = mix(c * creuse * v_clarte, air_dehors.rgb, voile);
+	ALPHA = clamp((t.a - 0.40) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.2;
+}
+
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += or_soleil * 2.9 * v_soleil * ATTENUATION;
+}

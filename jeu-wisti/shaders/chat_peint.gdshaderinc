@@ -122,14 +122,14 @@ vec3 milieu_de(vec4 a, vec4 b) {
 }
 const vec3 COTE_CLAIR = vec3(-0.396, 0.660, -0.638);
 vec2 vitres_vues(vec3 p) {
-	if (dehors > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), lampe.w > 0.5 ? ombre_du_corps(p, normalize(lampe_ou - p)) : 1.0);
+	if (dehors + plein_air > 0.5) return vec2(ombre_du_corps(p, COTE_CLAIR), lampe.w > 0.5 ? ombre_du_corps(p, normalize(lampe_ou - p)) : 1.0);
 	float une = vitre_1b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_1a, vitre_1b) - p)) : 0.0;
 	if (lampe.w > 0.5) return vec2(une, ombre_du_corps(p, normalize(lampe_ou - p)));
 	return vec2(une, vitre_2b.x > 0.0 ? ombre_du_corps(p, normalize(milieu_de(vitre_2a, vitre_2b) - p)) : 0.0);
 }
 mediump vec3 reflet_vitres(vec3 p, mediump vec3 t, mediump vec3 n, mediump vec3 v, mediump float ecart, mediump float b, mediump vec2 vu) {
 	mediump float tv = dot(t, v);
-	if (dehors > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
+	if (dehors + plein_air > 0.5) { // dehors, le grand ciel : très clair du côté du soleil, bleu ailleurs
 		mediump float ouvert = smoothstep(0.04, 0.42, jour_ici());
 		mediump vec3 clair = vec3(2.9, 2.6, 2.2) * reflet_poil(t, n, v, COTE_CLAIR, ecart, b * 1.5) * vu.x;
 		mediump vec3 bleu = vec3(1.25, 1.5, 1.8) * (reflet_poil(t, n, v, vec3(0.640, 0.704, -0.307), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(-0.707, 0.606, 0.364), ecart, b * 1.7) + reflet_poil(t, n, v, vec3(0.305, 0.711, 0.634), ecart, b * 1.7));
@@ -211,13 +211,13 @@ mediump vec3 reflet_piece(mediump vec3 t, mediump vec3 n, mediump vec3 v, medium
 	return somme * aide * clamp(ici / 0.40, 0.15, 2.0) * GAIN_PIECE * mix(0.45, 1.0, r * r); // un poil vu par la pointe laisse voir le fond sombre de la robe
 }
 // Dehors, l'œil se règle sur le grand jour : un chat noir y reste noir.
-mediump float grand_jour(mediump float k) { return mix(1.0, k, dehors); }
+mediump float grand_jour(mediump float k) { return mix(1.0, k, max(dehors, plein_air)); }
 // h : place du poil dans la mèche (0 au fond, 1 dessus) ; teinte : couleur du poil (1 = noir neutre) ; vitres : reflet_vitres()
 mediump vec3 poil_dans_la_piece(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump float ecart, mediump vec3 vitres) {
 	mediump float dessus = exp((h - 0.5) * 1.25); // un poil enfoui voit moins de lumière que celui du dessus
 	mediump vec3 c = (NOIR * teinte * clarte(n) * cache(n) + (reflet_piece(t, n, v, ecart) + vitres * dessus) * mix(vec3(1.0), teinte, 0.45)) * dessus * grand_jour(0.50) * voit_dans_le_noir();
 	// sous une lampe toute proche, le reflet s'arrondit au lieu de percer
-	return c / (1.0 + 5.0 * lampe.w * (1.0 - dehors) * dot(c, vec3(0.3, 0.5, 0.2)));
+	return c / (1.0 + 5.0 * lampe.w * (1.0 - max(dehors, plein_air)) * dot(c, vec3(0.3, 0.5, 0.2)));
 }
 mediump vec3 poil_au_soleil(mediump vec3 n, mediump vec3 v, mediump vec3 l, mediump vec3 t, mediump float h, mediump vec3 teinte, mediump float ecart, mediump float b) {
 	mediump float dessus = exp((h - 0.5) * 2.4) * smoothstep(-0.05, 0.90, dot(n, l)); // un soleil rasant ne touche que quelques pointes
@@ -235,7 +235,7 @@ mediump vec3 poil_colore(mediump vec3 n, mediump vec3 v, mediump vec3 t, mediump
 	mediump float w = blancheur(robe);
 	mediump float dessus = exp((h - 0.5) * mix(1.25, 0.42, w));
 	mediump vec3 eclat = (reflet_piece(t, n, v, 0.0) + vitres * dessus) * dessus * mix(vec3(0.76, 0.72, 0.66), vec3(0.45), w); // contre du blanc, son noir paraît plus noir
-	eclat /= 1.0 + 5.0 * lampe.w * (1.0 - dehors) * dot(eclat, vec3(0.3, 0.5, 0.2));
+	eclat /= 1.0 + 5.0 * lampe.w * (1.0 - max(dehors, plein_air)) * dot(eclat, vec3(0.3, 0.5, 0.2));
 	mediump vec3 fond = (NOIR * BRUN + robe) * clarte(n) * cache(n) * dessus;
 	return (eclat + fond) * grand_jour(mix(0.50, 0.92, w)) * mix(voit_dans_le_noir(), 1.0, w);
 }

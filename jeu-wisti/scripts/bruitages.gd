@@ -47,6 +47,7 @@ var _ficelle := Vector3.ZERO  ## l'élan du plumeau, un instant plus tôt
 var _t_grelot := 0.0
 var _air: AudioStreamPlayer
 var _nuit: AudioStreamPlayer
+var _dehors: AudioStreamPlayer
 
 
 func _init(s: Node3D) -> void:
@@ -66,6 +67,7 @@ func _init(s: Node3D) -> void:
 		_voulu[nom] = 0.0
 	_air = _fil("dedans", &"Air")
 	_nuit = _fil("nuit", &"Air")
+	_dehors = _fil("dehors", &"Air")
 
 
 ## Trois canaux : sa vie, l'air de la pièce, et la musique, qui peut s'étouffer.
@@ -139,6 +141,8 @@ func sol(p: Vector3, chat: Chat) -> String:
 		return salon.promenade.quartier.sol_pour_ses_pas(p)
 	if chat.etage >= Lieux.PREMIER:
 		return "tapis" if Lieux.mou(chat.etage) else "bois"
+	if Lieux.au_jardin():
+		return Jardin.pas(Lieux.chez.salle, p)
 	return "tapis" if Relief.sur_un_tapis(p) else "bois"
 
 
@@ -149,8 +153,10 @@ func _process(delta: float) -> void:
 	_jouets(delta)
 	var dedans := 0.0 if salon.promenade else 1.0
 	var nuit := Heure.nuit()
-	_monte(_air, dedans * 0.13 * (1.0 - 0.8 * nuit), delta, 1.2)
-	_monte(_nuit, dedans * 0.10 * nuit, delta, 1.2)  # les grillons, derrière la vitre
+	var jardin := dedans if Lieux.au_jardin() else 0.0
+	_monte(_air, (dedans - jardin) * 0.13 * (1.0 - 0.8 * nuit), delta, 1.2)
+	_monte(_nuit, (dedans * 0.10 + jardin * 0.16) * nuit, delta, 1.2)  # les grillons
+	_monte(_dehors, jardin * 0.30 * (1.0 - nuit), delta, 1.2)
 	for nom: String in FILS:
 		_monte(_fils[nom], _voulu[nom] * (0.5 if nom != "mecanique" else 0.32), delta, 11.0)
 		_voulu[nom] = move_toward(_voulu[nom], 0.0, delta * 7.0)

@@ -110,7 +110,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 30.0
 	camera.near = 0.05
-	camera.far = 14.0
+	maison.regarde_au_loin.call_deferred()
 	ui.vue.add_child(camera)
 	for c in duo.chats:
 		c.camera = camera
@@ -323,6 +323,7 @@ func _rentre() -> void:
 	piece.visible = true
 	piece.process_mode = Node.PROCESS_MODE_INHERIT
 	piece.reprend()
+	maison.regarde_au_loin()
 	chat.va("debout")
 	chat.place(Lieux.centre(), 0.45)
 	chat.energie = 0.35
@@ -477,7 +478,7 @@ func _leve(p: Vector2) -> void:
 	if _mode == "tourne" and _appui < bref and _ecart < Porter.TENU * 1.5:
 		if ui.avec:
 			_appelle(p)
-		elif not farces.touche_une_lampe(p):
+		elif not farces.touche_une_lampe(p) and not maison.sorties.touche(p):
 			ui.avec_wisti()
 	elif _mode == "objet":
 		objets.lache()
@@ -573,7 +574,7 @@ func _appelle(p: Vector2) -> void:
 		if la.distance_to(p) < 70.0 and not camera.is_position_behind(gobelet.ou()):
 			gobelet.ramasse()
 			return
-	if farces.touche(p):
+	if farces.touche(p) or maison.sorties.touche(p):
 		return
 	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
 	if ou.is_empty():

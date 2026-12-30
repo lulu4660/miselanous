@@ -3,20 +3,21 @@ python3 fait.py [morceau de nom ...]   (rien : tout)"""
 import json,os,sys,time,importlib,glob; import numpy as np,cv2
 W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W); from formes import *; from formes import _creux
 MOD=W+"../../maison/modeles/"; OUT=W+"../out/meubles/"; os.makedirs(OUT,exist_ok=True); os.makedirs(MOD,exist_ok=True)
-MODULES=["ouvertures","assises","tables","rangements","lits","lumieres","plantes","decors","cuisine","bain","chats","rideaux"]
+MODULES=["ouvertures","assises","tables","rangements","lits","lumieres","plantes","decors","cuisine","bain","chats","rideaux","jardin_vert","jardin_dur"]
 def tout():
     l=[]
     for n in MODULES:
         if os.path.exists(W+n+".py"): l+=importlib.import_module(n).liste()
     return l
 def fabrique(d):
-    np.random.seed(abs(hash(d["id"]))%2**31 if False else sum(map(ord,d["id"]))); m=d["fait"](); P,N,U,Z,ao,A,T=m.maille(72,sol=d.get("pose","sol")=="sol"); C=np.stack([(Z*32+16),ao*255,np.clip(A,0,1)*255,np.full(len(Z),255)],1).clip(0,255); q=soude(P,N,U,C,T); ecrit_glb(MOD+d["id"]+".glb",*q); mn,mx=P.min(0),P.max(0)
+    np.random.seed(abs(hash(d["id"]))%2**31 if False else sum(map(ord,d["id"]))); m=d["fait"](); P,N,U,Z,ao,A,T=m.maille(72,sol=d.get("pose","sol")=="sol"); C=np.stack([(Z*32+16),ao*255,np.clip(A,0,1)*255,np.full(len(Z),255)],1).clip(0,255); q=soude(P,N,U,C,T); ecrit_glb(MOD+d["id"]+".glb",*q); mn,mx=P.min(0),P.max(0); E=m.etendue()
+    if len(E): mn,mx=np.minimum(mn,E.min(0)),np.maximum(mx,E.max(0))
     f={k:v for k,v in d.items() if k!="fait"}; f.update(taille=[round(float(x),3) for x in mx-mn],coin=[round(float(x),3) for x in mn],tris=len(q[4]),boites=m.boites,places=m.places,dessus=m.dessus,lampes=m.lampes,**m.plus)
     # ce que la lumière en sait : une couleur par boîte, prise à la surface qui domine
     a,b,c=(P[T[:,i]] for i in range(3)); s=np.linalg.norm(np.cross(b-a,c-a),axis=1)/2; z=Z[T[:,0]].astype(int); g=(a+b+c)/3
     for k in f["boites"]:
         x,y,w,hx,hy,hz,an=k["b"]; e=g-(x,y,w); an=math.radians(an); e=np.stack([e[:,0]*math.cos(an)-e[:,2]*math.sin(an),e[:,1],e[:,0]*math.sin(an)+e[:,2]*math.cos(an)],1); i=(np.abs(e)<=np.array([hx,hy,hz])+.03).all(1); k.setdefault("zone",int(np.bincount(z[i],s[i]).argmax()) if i.any() else 0)
-    if d.get("pose","sol") in("sol","dessus"): f["empreinte"]=empreinte(d["id"],P,T,mn,mx)
+    if d.get("pose","sol") in("sol","dessus"): f["empreinte"]=empreinte(d["id"],P,T,P.min(0),P.max(0))
     json.dump(f,open(OUT+d["id"]+".json","w"),ensure_ascii=False); return f
 CASE=64; BORD=.14
 def empreinte(i,P,T,mn,mx):

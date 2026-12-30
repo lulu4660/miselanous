@@ -5,6 +5,7 @@ extends Node
 
 const PAS := 0.6  ## ce qu'on gagne en poussant un mur (m)
 const GRAND := 9.0  ## pas plus loin que ça
+const IMMENSE := 13.2  ## et le jardin
 const BOURSE := 600  ## pour commencer
 const ETRENNES := 300  ## pour ceux qui étaient déjà là
 const BIENVENUE := ["panier_chat", "griffoir_poteau", "pothos", "boule_papier", "tapis/simple"]
@@ -14,12 +15,15 @@ const JOUR := 30
 var salon: Node3D
 var foyer: Foyer
 var amenage: Amenage
+var sorties: Sorties
 
 
 func _init(s: Node3D) -> void:
 	name = "Maisonnee"
 	salon = s
 	foyer = s.partie.foyer
+	sorties = Sorties.new(self)
+	add_child(sorties)
 
 
 # ---------------------------------------------------------------- aménager
@@ -36,12 +40,13 @@ func commence() -> void:
 	_les_chats(false)
 	amenage = Amenage.new(salon)
 	add_child(amenage)
-	salon.camera.far = 40.0
+	regarde_au_loin()
 	salon.ui.guide.fait("amenager")
 	salon.ui.en_amenagement(true)
 	if not salon.partie.sait.has("poser"):
 		salon.partie.sait["poser"] = true
-		var mots := "Choisis en bas, puis fais glisser dans la pièce."
+		var ou := "le jardin" if amenage.salle.a_ciel_ouvert() else "la pièce"
+		var mots := "Choisis en bas, puis fais glisser dans %s." % ou
 		salon.ui.bulle(mots, "amenager", 6.0)
 
 
@@ -57,13 +62,19 @@ func finit() -> void:
 	amenage.finit()
 	amenage.queue_free()
 	amenage = null
-	salon.camera.far = 14.0
+	regarde_au_loin()
 	salon.piece.refait_la_lumiere()
 	salon.piece.amenagee()
 	_les_chats(true)
 	salon.ui.en_amenagement(false)
 	salon._place_camera(1.0)
 	salon.sauve()
+
+
+## Jusqu'où l'on voit : dehors, l'horizon.
+func regarde_au_loin() -> void:
+	var au_jardin: bool = salon.piece.salle.a_ciel_ouvert()
+	salon.camera.far = 130.0 if au_jardin else 40.0 if amenage else 14.0
 
 
 func _les_chats(oui: bool) -> void:
@@ -84,8 +95,12 @@ func _les_chats(oui: bool) -> void:
 
 
 ## Ils rentrent découvrir ce qui a changé.
-func _reviennent() -> void:
+func _reviennent(par_la_porte := false) -> void:
 	var c: Chat = salon.chat
+	var t := Sorties.la_porte(foyer.ici()) if par_la_porte else {}
+	if not t.is_empty():
+		_entrent(t)
+		return
 	Duo.met(c, "debout", c.lieux.accessible(Lieux.centre()), 0.45)
 	c.energie = maxf(c.energie, 0.6)
 	var l: Chat = salon.duo.autre()
@@ -95,11 +110,29 @@ func _reviennent() -> void:
 	salon.duo.commence()
 
 
+## Ils passent le seuil l'un après l'autre, et font quelques pas.
+func _entrent(t: Dictionary) -> void:
+	var s: Salle = salon.piece.salle
+	var n: Vector3 = Salle.VERS[int(t.m)]
+	var cote := n.rotated(Vector3.UP, PI * 0.5)
+	var l: Array = salon.duo.chats
+	for i in l.size():
+		var c: Chat = l[i]
+		var premier: bool = c == salon.chat
+		var de := (
+			Sorties.devant(s, t, 0.75 if premier else 0.42) + cote * (0.0 if premier else 0.30)
+		)
+		Duo.met(c, "debout", c.lieux.accessible(de), atan2(n.x, n.z))
+		c.energie = maxf(c.energie, 0.6)
+		c.appelle(Lieux.SOL, de + n * (1.5 if premier else 1.0) + cote * (0.0 if premier else 0.5))
+	salon.duo.commence()
+
+
 # ---------------------------------------------------------------- les pièces
 
 
 ## On passe dans une autre pièce : le rideau cache le voyage.
-func va_dans(i: int) -> void:
+func va_dans(i: int, par_la_porte := false) -> void:
 	if i == foyer.ou or i < 0 or i >= foyer.pieces.size():
 		return
 	if amenage:
@@ -107,18 +140,21 @@ func va_dans(i: int) -> void:
 	else:
 		salon.range_objet()
 		salon.farces.range_tout()
-	salon.ui.rideau.change(foyer.pieces[i].nom, Callable(), _y_va.bind(i))
+	salon.ui.rideau.change(foyer.pieces[i].nom, Callable(), _y_va.bind(i, par_la_porte))
 
 
-func _y_va(i: int) -> void:
+func _y_va(i: int, par_la_porte := false) -> void:
+	if foyer.ici().genre != Foyer.JARDIN:
+		foyer.dernier = foyer.ou
 	foyer.ou = i
 	salon._oublie_les_doigts()
 	salon.piece.habite(foyer.ici())
+	regarde_au_loin()
 	if amenage:
 		amenage.entre()
 	else:
 		salon.piece.sans_personne()
-		_reviennent()
+		_reviennent(par_la_porte)
 		salon._place_camera(1.0)
 	salon.ui.arrive_dans_la_piece()
 	salon.sauve()
@@ -153,7 +189,8 @@ static func prix_du_mur(p: Dictionary) -> int:
 
 static func peut_grandir(p: Dictionary, en_large: bool) -> bool:
 	var i := 0 if en_large else 1
-	return p.bornes[i + 2] - p.bornes[i] + PAS < GRAND + 0.01
+	var limite := IMMENSE if p.genre == Foyer.JARDIN else GRAND
+	return p.bornes[i + 2] - p.bornes[i] + PAS < limite + 0.01
 
 
 ## Le mur de droite, ou celui de devant, recule ; ce qui le touchait le suit.
@@ -238,7 +275,7 @@ func cadeau_du_jour() -> String:
 	for quoi: String in tout:
 		var ce: Dictionary = tout[quoi]
 		if (
-			ce.rayon == "ouvertures"
+			ce.rayon in ["ouvertures", "clotures"]
 			or ce.prix < 10
 			or ce.prix > au_plus
 			or ce.prix < au_plus * 0.25
@@ -257,6 +294,15 @@ func offre(quoi: String, mots: String) -> void:
 
 ## « Le poser » : on entre dans le mode Aménager avec lui dans les mains.
 func pose(quoi: String) -> void:
+	var la := foyer.rang(Foyer.JARDIN)
+	if Foyer.fiche(quoi).get("jardin", false) and foyer.ou != la:
+		salon.ui.maison()
+		var fais := func() -> void:
+			_y_va(la)
+			commence()
+			amenage.sort(quoi)
+		salon.ui.rideau.change(foyer.pieces[la].nom, Callable(), fais)
+		return
 	if amenage == null:
 		salon.ui.maison()
 		commence()

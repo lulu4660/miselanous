@@ -211,7 +211,7 @@ func touche_une_lampe(p: Vector2) -> bool:
 	var c: Camera3D = salon.camera
 	for q in salon.piece.salle.lampes():
 		var l: Vector3 = q.ou
-		if c.is_position_behind(l) or not q.meuble.visible:
+		if q.has("fenetre") or c.is_position_behind(l) or not q.meuble.visible:
 			continue
 		var t: Array = q.meuble.ce.taille
 		var bord := l + c.global_basis.x * clampf(minf(t[0], t[2]) * 0.5, 0.09, 0.22)

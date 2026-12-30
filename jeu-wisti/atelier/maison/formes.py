@@ -139,6 +139,7 @@ def _creux(P,N,A,B,C,D,loin,sol,mn,mx):
             s+=c*(t/loin)**.6
         r[i]=s/max(w,1e-6)
     return r
+CASES=["herbe","herbe_haute","graminee","marguerite","tulipe","cosmos","lavande","lupin","tournesol","rose_tremiere","rosier","hortensia","narcisse","salade","carotte","tomate","roseau","menthe","geranium","fougere","mais","pensee","pampa","pivoine"]   # verdure.py
 class Meuble:
     """Des formes, ce qu'il faut savoir pour vivre avec (boîtes, places, surfaces, lampes), et l'export."""
     def __init__(s): s.f=[]; s.boites=[]; s.places=[]; s.dessus=[]; s.lampes=[]; s.plus={}
@@ -147,6 +148,18 @@ class Meuble:
     def corps(s,x0,y0,z0,x1,y1,z1,a=0.,**k): s.boites.append(dict(b=[round(float(q),3) for q in((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,(x1-x0)/2,(y1-y0)/2,(z1-z0)/2,a)],**k)); return s
     def place(s,genre,y,x0,z0,x1,z1,**k): s.places.append(dict(genre=genre,y=round(float(y),3),r=[round(float(q),3) for q in(x0,z0,x1,z1)],**k)); return s
     def pose(s,y,x0,z0,x1,z1): s.dessus.append([round(float(q),3) for q in(y,x0,z0,x1,z1)]); return s
+    def touffes(s,espece,c,r,n,taille,f=2,fl=3,co=4):
+        """Du feuillage : n touffes dans un ovale (centre c, rayons r). Le jeu les fait pousser (scripts/maison/verdure.gd), rien n'est dans la maille."""
+        r=(r,)*3 if np.isscalar(r) else r; L=s.plus.setdefault("feuilles",[]); L.append([espece,*(round(float(q),3) for q in(*c,*r)),n,round(float(taille),3),f,fl,co,len(L)+1]); return s
+    def cartes(s,case,x,z,n,h,l,lx=0.,lz=0.,y=0.,f=2,fl=3,co=4):
+        """Des plantes peintes, debout : n cartes de l x h, éparpillées dans un rectangle de demi-côtés lx, lz. case : son nom dans verdure.py."""
+        L=s.plus.setdefault("plantes",[]); L.append([CASES.index(case),*(round(float(q),3) for q in(x,y,z,lx,lz)),n,round(float(h),3),round(float(l),3),f,fl,co,len(L)+1]); return s
+    def etendue(s):
+        """Les coins de tout ce qui pousse."""
+        p=[]
+        for q in s.plus.get("feuilles",[]): c,r,t=np.array(q[1:4]),np.array(q[4:7]),q[8]*.42; p+=[c-r-t,c+r+t]
+        for q in s.plus.get("plantes",[]): x,y,z,lx,lz=q[1:6]; h,l=q[7:9]; p+=[np.array((x-lx-l*.40,y,z-lz-l*.40)),np.array((x+lx+l*.40,y+h*.92,z+lz+l*.40))]
+        return np.array(p).reshape(-1,3)
     def lampe(s,x,y,z,r=.04,force=1.,abat=0,couleur=(1.,.60,.30)): s.lampes.append(dict(ou=[round(float(q),3) for q in(x,y,z)],r=r,force=force,abat=abat,couleur=couleur)); return s
     def maille(s,rayons=72,sol=True,loin=.55):
         P=[];N=[];U=[];Z=[];A=[];T=[];b=0

@@ -132,7 +132,6 @@ func _exit_tree() -> void:
 	_harnais.porte(false)
 	_harnais.queue_free()
 	camera.fov = 30.0
-	camera.far = 14.0
 
 
 # ---------------------------------------------------------------- ce que les autres demandent

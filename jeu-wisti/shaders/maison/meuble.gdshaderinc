@@ -2,7 +2,7 @@
 #include "res://shaders/lumiere_piece.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 uniform sampler2D matieres : filter_linear_mipmap_anisotropic, repeat_enable; // fil du bois, trame du tissu, osier, pierre
-uniform vec4 zones[8]; // couleur, et matière : 0 peint, 1 bois, 2 tissu, 3 métal, 4 osier, 5 pierre, 6 verni, 7 peluche, 8 miroir
+uniform vec4 zones[8]; // couleur, et matière : 0 peint, 1 bois, 2 tissu, 3 métal, 4 osier, 5 pierre, 6 verni, 7 peluche, 8 miroir, 9 eau (motif 5 : avec ses poissons)
 uniform vec4 finis[8]; // brillant ; ce qu'il éclaire quand la lampe est allumée ; motif (0 aucun, 1 rayures, 2 carreaux, 3 pois, 4 chevrons) ; couleur du motif (zone)
 uniform float allume = 0.0; // 1 : la lampe est allumée
 uniform float choisi = 0.0; // on est en train de le déplacer : 1 il va là, -1 il ne tient pas
@@ -13,6 +13,7 @@ uniform vec4 teinte = vec4(1.0, 1.0, 1.0, 0.0);
 varying vec3 v_monde;
 varying vec3 v_n;
 varying vec3 v_peint; // zone, creux, arête
+varying vec2 v_ici; // vu du dessus, dans son repère
 
 mediump float motif(vec2 m, float quoi) {
 	if (quoi < 1.5) return smoothstep(-0.12, 0.12, sin(m.y * 52.0));
@@ -29,6 +30,27 @@ void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_peint = COLOR.rgb;
+	v_ici = VERTEX.xz;
+}
+
+// Trois poissons rouges qui tournent sans se presser.
+mediump vec3 poissons(mediump vec3 eau, vec2 p) {
+	for (int i = 0; i < 3; i++) {
+		float k = float(i);
+		float t = TIME * (0.22 + 0.05 * k) * (i == 1 ? -1.0 : 1.0) + k * 2.1;
+		vec2 r = vec2(0.20 + 0.10 * k, 0.12 + 0.07 * k);
+		vec2 la = vec2(cos(t) * r.x, sin(t * 1.0) * r.y) + 0.03 * vec2(sin(TIME * 0.5 + k), cos(TIME * 0.4 + k * 2.0));
+		vec2 d = normalize(vec2(-sin(t) * r.x, cos(t) * r.y)) * (i == 1 ? -1.0 : 1.0);
+		vec2 q = p - la;
+		q = vec2(dot(q, d), dot(q, vec2(-d.y, d.x)));
+		q.y += sin(TIME * 5.0 + k * 2.0 + q.x * 38.0) * 0.007 * smoothstep(0.03, -0.09, q.x);
+		float corps = length(q / vec2(0.062, 0.021));
+		float queue = max(abs(q.x + 0.075) / 0.026, abs(q.y) / max(0.004 + (-0.052 - q.x) * 0.55, 0.0001));
+		mediump float la_dessus = max(smoothstep(1.12, 0.86, corps), smoothstep(1.15, 0.8, queue));
+		mediump vec3 robe = mix(vec3(0.95, 0.32, 0.06), vec3(1.0, 0.90, 0.78), smoothstep(0.45, 0.60, texture(coup, q * 5.0 + k * 0.3).r + (i == 2 ? 0.2 : -0.05)));
+		eau = mix(eau, robe * 0.80, la_dessus * 0.78);
+	}
+	return eau;
 }
 
 void fragment() {
@@ -46,7 +68,7 @@ void fragment() {
 	c = mix(peint.rgb, teinte.rgb * dot(peint.rgb, vec3(0.45, 0.75, 0.30)), teinte.a * peint.a) * (0.92 + 0.16 * g.b);
 #else
 	int matiere = int(couleur.a + 0.5);
-	if (fini.z > 0.5) c = mix(c, zones[int(fini.w + 0.5)].rgb, motif(UV, fini.z));
+	if (fini.z > 0.5 && matiere != 9) c = mix(c, zones[int(fini.w + 0.5)].rgb, motif(UV, fini.z));
 	if (matiere == 1) { // le fil du bois suit la planche
 		mediump float fil = texture(matieres, UV * vec2(0.55, 1.9)).r - 0.5;
 		c *= 1.0 + 0.42 * fil + 0.24 * (g.b - 0.5);
@@ -64,6 +86,14 @@ void fragment() {
 	} else if (matiere == 7) {
 		mediump float poil = texture(coup, UV * vec2(7.0, 3.5)).b;
 		c *= 0.78 + 0.44 * poil;
+	} else if (matiere == 9) { // l'eau : de lentes rides, et le fond qui se devine
+		vec2 m = v_ici;
+		mediump vec2 r1 = texture(coup, m * 0.55 + vec2(TIME * 0.011, TIME * 0.007)).rg;
+		mediump vec2 r2 = texture(coup, m * 0.83 - vec2(TIME * 0.009, -TIME * 0.012)).gr;
+		n = normalize(n + vec3(r1.x + r2.x - 1.0, 0.0, r1.y + r2.y - 1.0) * 0.17);
+		mediump float ride = r1.x + r2.y;
+		if (fini.z > 4.5) c = poissons(c, m + (r1 - 0.5) * 0.02);
+		c = c * (0.72 + 0.5 * ride) + smoothstep(1.16, 1.30, ride) * vec3(0.20, 0.26, 0.26);
 	} else c *= 0.90 + 0.20 * g.b;
 	// une arête accroche la lumière : le peintre y passe un filet clair, un peu tremblé
 	c *= 1.0 + 0.22 * v_peint.b * smoothstep(0.25, 0.75, g.g + 0.25);
@@ -82,6 +112,9 @@ void fragment() {
 		vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
 		mediump float k = 1.0 - max(dot(vers, n), 0.0);
 		mediump float fresnel = 0.05 + 0.95 * k * k * k * k * k;
+#ifndef IMAGE
+		if (matiere == 9) fresnel = 0.16 + 0.70 * k * k * k;
+#endif
 #ifdef IMAGE
 		vec2 q = sur_le_tour(reflect(-vers, normalize(n + (g - 0.5) * 0.05)));
 #else

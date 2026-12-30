@@ -67,6 +67,11 @@ static func autour(p: Vector3) -> Vector3:
 	return Vector3(x, p.y, clampf(chez.centre.z - 0.12 + p.z, r.position.y, r.end.y))
 
 
+## Est-on au jardin ?
+static func au_jardin() -> bool:
+	return chez != null and chez.salle.a_ciel_ouvert()
+
+
 ## Est-ce que ça existe, ici ?
 static func a(nom: String) -> bool:
 	return nom in ["soleil", "carton"] or not (coins.tous.get(nom, []) as Array).is_empty()

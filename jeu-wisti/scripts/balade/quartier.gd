@@ -111,6 +111,7 @@ func _globales() -> void:
 		RenderingServer.global_shader_parameter_set(nom, g[nom])
 	RenderingServer.global_shader_parameter_set("sol_dehors", load(D + "sol_lumiere.png"))
 	RenderingServer.global_shader_parameter_set("dehors", 1.0)
+	RenderingServer.global_shader_parameter_set("plein_air", 0.0)
 	Lieux.dehors = air
 	Lumieres.dehors = au_soleil
 

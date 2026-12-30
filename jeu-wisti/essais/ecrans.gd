@@ -69,9 +69,10 @@ func _ready() -> void:
 					s.ui._page._genre = q[1]
 					s.ui._page._remplit()
 			"piece":  # construit celle-là, et y va
-				s.partie.foyer.pieces.append(Foyer.piece_vide(q[1]))
+				if not s.partie.foyer.a_la_piece(q[1]):
+					s.partie.foyer.pieces.append(Foyer.piece_vide(q[1]))
 				if q.size() > 2:
-					s.maison._y_va(s.partie.foyer.pieces.size() - 1)
+					s.maison._y_va(s.partie.foyer.rang(q[1]))
 			"defis":
 				s.ui.va(PageDefis.new.bind(s.ui))
 			"cadeau":

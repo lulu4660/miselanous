@@ -7,6 +7,7 @@ extends RefCounted
 
 const JOUE := 0.13  ## il longe le meuble à cette distance
 const NEZ := 0.275  ## du milieu de son corps à ce qu'il sent
+const VERTS := ["plantes", "fleurs", "potager"]  ## ce qui sent bon
 const VITRE := 0.63  ## assis devant, il a la place de regarder
 const PAR_MEUBLE := 2
 const ASSIS := Vector3(0.135, 0, 0.147)  ## il s'assoit à côté de ce qu'il pousse, et en retrait
@@ -29,7 +30,10 @@ func _init(habitat: Habitat) -> void:
 		"tapis": _tapis(),
 		"rideau": _rideaux(),
 		"lampe": _lampes(),
+		"porte": _portes(),
 	}
+	if salle.a_ciel_ouvert():
+		tous.merge({"eau": _eaux(), "roule": _herbes(), "cloture": _clotures()})
 
 
 func _sol(p: Vector3, marge := 0.0) -> bool:
@@ -151,11 +155,79 @@ func _autour(ou: Vector3, loin: float, gout := 1.0) -> Dictionary:
 	return _au_sol(la, cap(la, ou), gout) if la.is_finite() else {}
 
 
+## Là où on lui ouvre : assis, le nez contre la porte.
+func _portes() -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for t: Dictionary in salle.plan.trous:
+		var ou := Sorties.devant(salle, t, 0.55)
+		if Sorties.s_ouvre(t) and _sol(ou, 0.02):
+			var n: Vector3 = Salle.VERS[int(t.m)]
+			l.append(_au_sol(ou, atan2(-n.x, -n.z) - 0.10))
+	return l
+
+
+## Au bord d'un étang, d'un bassin : le nez au-dessus de l'eau.
+func _eaux() -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for m in salle.meubles:
+		if not m.ce.get("boire", false) and not m.ce.get("poissons", false):
+			continue
+		var bas: bool = m.ce.get("poissons", false)  # à ras de terre : il peut boire
+		var demi := Vector2(m.ce.taille[0], m.ce.taille[2]) * 0.5
+		var mieux := INF
+		var elu := {}
+		for k in 16:
+			var d := Vector2.from_angle(TAU * k / 16.0)
+			var r := 1.0 / sqrt(pow(d.x / demi.x, 2.0) + pow(d.y / demi.y, 2.0))
+			var p := m.vers(Vector3(d.x, 0, d.y) * (r + (0.20 if bas else 0.30)))
+			p.y = 0.0
+			var note := p.distance_to(h.centre)
+			if note < mieux and _sol(p):
+				mieux = note
+				elu = _au_sol(p, cap(p, m.position))
+				elu.boire = bas
+		if not elu.is_empty():
+			l.append(elu)
+	return l
+
+
+## De la place pour se rouler, loin des bords.
+func _herbes() -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	var r := salle.bornes.grow(-0.9)
+	for k in 24:
+		var p := Vector3(
+			r.position.x + r.size.x * fposmod(k * 0.7549 + 0.3, 1.0),
+			0,
+			r.position.y + r.size.y * fposmod(k * 0.5698 + 0.1, 1.0)
+		)
+		if _sol(p, 0.32):
+			l.append(_au_sol(p, 0.6 - 0.05 * k))
+			if l.size() >= 5:
+				break
+	return l
+
+
+## Le long des clôtures : de là, il voit passer le monde.
+func _clotures() -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for m in 3:
+		var n: Vector3 = Salle.VERS[m]
+		var b := salle.bouts(m)
+		for k: float in [0.5, 0.3, 0.7, 0.15, 0.85]:
+			var ou := salle.sur_le_mur(m, lerpf(b.x, b.y, k), 0.0, 0.5)
+			ou.y = 0.0
+			if _sol(ou, 0.02):
+				l.append(_au_sol(ou, atan2(-n.x, -n.z) + 0.12))
+				break
+	return l
+
+
 func _plantes() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
 	for m in salle.meubles:
 		var herbe: bool = m.ce.get("herbe", false)
-		if m.ce.rayon != "plantes" and not herbe or m.o.get("y", 0.0) > 0.03:
+		if m.ce.rayon not in VERTS and not herbe or m.o.get("y", 0.0) > 0.03:
 			continue
 		var r: float = clampf(maxf(m.ce.taille[0], m.ce.taille[2]) * 0.5, 0.06, 0.30)
 		var d := _autour(Vector3(m.o.x, 0, m.o.z), r + NEZ, 2.0 if herbe else 1.0)
@@ -245,6 +317,8 @@ func _rideaux() -> Array[Dictionary]:
 func _lampes() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
 	for q in salle.lampes():
+		if q.has("fenetre"):
+			continue
 		var m: Meuble = q.meuble
 		if m.ce.get("pose", "") != "dessus" or q.flamme:
 			continue

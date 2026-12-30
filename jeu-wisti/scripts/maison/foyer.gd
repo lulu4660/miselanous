@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name Foyer
 extends RefCounted
 ## Ta maison : ses pièces, ce que chacune contient, et ce qui attend dans la réserve. Rien que des
@@ -7,6 +8,8 @@ extends RefCounted
 ## Un trou dans un mur : {i, m, u, bas?, c, r?} (quelle fenêtre ou porte, quel mur, où, ses rideaux)
 ## Un objet : {i, c, x, y, z, a, m?}, ou un tapis {t, c, x, z, a, g?} (m : le mur où il est
 ## accroché)
+## Le jardin est une pièce comme une autre, avec trois clôtures {i, c} au lieu de murs ; le
+## quatrième (devant) est la façade.
 
 ## Les pièces qu'on peut avoir : leur taille (m), leur prix, et le confort qu'il faut déjà chez toi.
 const PIECES := {
@@ -17,16 +20,19 @@ const PIECES := {
 	jeux = {nom = "Salle de jeux", taille = Vector2(7.2, 6.4), prix = 1800, confort = 320},
 	bureau = {nom = "Bureau", taille = Vector2(5.4, 5.0), prix = 1300, confort = 420},
 	veranda = {nom = "Véranda", taille = Vector2(7.0, 5.6), prix = 2400, confort = 560},
+	jardin = {nom = "Jardin", taille = Vector2(9.6, 7.8), prix = 0, confort = 0},
 }
+const JARDIN := "jardin"  ## derrière la maison : il est là dès le début
 const PEINTURE := "#F4EFE6"
 ## Ce que tout le monde a dès le début : on repeint et on change le sol autant de fois qu'on veut.
-const OFFERTS := ["sols/chevrons", "papiers/uni"]
+const OFFERTS := ["sols/chevrons", "papiers/uni", "sols/gazon", "clotures/piquets"]
 const PLEIN := 99  ## pas plus de meubles que ça dans une pièce
 
 static var depart := {}  ## pour les essais : une pièce déjà meublée, au lieu de la pièce vide
 
 var pieces: Array[Dictionary] = []
 var ou := 0  ## la pièce où l'on est
+var dernier := 0  ## celle d'où l'on est sorti au jardin
 var reserve := {}  ## ce qu'on a et qui n'est posé nulle part : nom -> combien
 var faits := {}  ## les défis réussis
 var acquis := {}  ## les sols, papiers et rideaux qu'on a : on s'en sert autant qu'on veut
@@ -34,6 +40,20 @@ var acquis := {}  ## les sols, papiers et rideaux qu'on a : on s'en sert autant 
 
 func _init() -> void:
 	pieces = [piece_vide() if depart.is_empty() else depart.duplicate(true)]
+	_ouvre_le_jardin()
+
+
+func _ouvre_le_jardin() -> void:
+	if not a_la_piece(JARDIN):
+		pieces.append(piece_vide(JARDIN))
+
+
+## Son rang parmi les pièces ; -1 : on ne l'a pas.
+func rang(genre: String) -> int:
+	for i in pieces.size():
+		if pieces[i].genre == genre:
+			return i
+	return -1
 
 
 ## La pièce où l'on est.
@@ -47,6 +67,8 @@ func a_la_piece(genre: String) -> bool:
 
 ## Une pièce nue : quatre murs blancs, un parquet, une ampoule.
 static func piece_vide(genre := "salon") -> Dictionary:
+	if genre == JARDIN:
+		return _jardin_neuf()
 	var ce: Dictionary = PIECES[genre]
 	var t: Vector2 = ce.taille
 	var trous := []
@@ -67,7 +89,7 @@ static func piece_vide(genre := "salon") -> Dictionary:
 		_:
 			trous = [{i = "fenetre_campagne", c = 0, m = 0, u = -t.x * 0.5 + 1.35}]
 			if t.x > 5.5:
-				trous.append({i = "fenetre_campagne", c = 0, m = 0, u = t.x * 0.5 - 1.35})
+				trous.append({i = "porte_fenetre", c = 0, m = 0, u = t.x * 0.5 - 1.35})
 	var papiers := []
 	for k in 4:
 		papiers.append({i = "uni", c = 2})
@@ -82,6 +104,39 @@ static func piece_vide(genre := "salon") -> Dictionary:
 		papiers = papiers,
 		trous = trous,
 		objets = [{i = "ampoule", c = 0, x = 0.0, y = 2.6, z = t.y * 0.5 - 2.0, a = 0.0}],
+	}
+
+
+## De l'herbe, des piquets blancs, un pommier, et quelques planches devant la porte.
+static func _jardin_neuf() -> Dictionary:
+	var t: Vector2 = PIECES[JARDIN].taille
+	var papiers := []
+	var clotures := []
+	for k in 4:
+		papiers.append({i = "uni", c = 1})
+		if k < 3:
+			clotures.append({i = "piquets", c = 0})
+	return {
+		genre = JARDIN,
+		nom = PIECES[JARDIN].nom,
+		bornes = [-t.x * 0.5, -2.8, t.x * 0.5, t.y - 2.8],
+		haut = 2.7,
+		sol = {i = "gazon", c = 0},
+		plafond = "#F6F0E4",
+		boiserie = PEINTURE,
+		papiers = papiers,
+		clotures = clotures,
+		trous =
+		[
+			{i = "fenetre_campagne", c = 0, m = 3, u = -3.2},
+			{i = "porte_fenetre", c = 0, m = 3, u = -0.88},
+			{i = "fenetre_campagne", c = 0, m = 3, u = 1.7},
+		],
+		objets =
+		[
+			{t = "terrasse_bois", c = 0, x = -0.5, z = t.y - 2.8 - 0.82, a = 0.0, g = 1.0},
+			{i = "pommier", c = 0, x = -2.9, y = 0.0, z = -1.3, a = 0.4},
+		],
 	}
 
 
@@ -120,6 +175,8 @@ static func fiche(quoi: String) -> Dictionary:
 	if "/" not in quoi:
 		return Meubles.fiche(quoi)
 	var q := quoi.split("/")
+	if q[0] == "clotures":
+		return Meubles.fiche("cloture_" + q[1])
 	if q[0] == "rideaux":
 		return Rideaux.fiche(q[1]) if Rideaux.MODELES.has(q[1]) else {}
 	return Meubles.revetement(q[0], q[1])
@@ -127,7 +184,7 @@ static func fiche(quoi: String) -> Dictionary:
 
 ## Ce qu'on achète une fois pour toutes : un sol, un papier peint, des rideaux.
 static func pour_toujours(quoi: String) -> bool:
-	return quoi.get_slice("/", 0) in ["sols", "papiers", "rideaux"]
+	return quoi.get_slice("/", 0) in ["sols", "papiers", "rideaux", "clotures"]
 
 
 func en_reserve(quoi: String) -> int:
@@ -230,6 +287,8 @@ static func confort(p: Dictionary) -> int:
 		deja[quoi] = deja.get(quoi, 0) + 1
 	for x: Dictionary in p.papiers:
 		total += sqrt(fiche("papiers/" + str(x.i)).get("prix", 0.0)) * 0.3
+	for x: Dictionary in p.get("clotures", []):
+		total += sqrt(fiche("clotures/" + str(x.i)).get("prix", 0.0)) * 0.3
 	total += sqrt(fiche("sols/" + str(p.sol.i)).get("prix", 0.0)) * 0.6
 	for t: Dictionary in p.trous:
 		if t.has("r"):
@@ -262,6 +321,7 @@ func lit(d: Dictionary) -> void:
 	if l.is_empty():
 		return
 	pieces = l
+	_ouvre_le_jardin()
 	ou = clampi(int(d.get("ou", 0)), 0, l.size() - 1)
 	reserve = {}
 	acquis = {}
@@ -305,13 +365,18 @@ static func _repare(p: Dictionary) -> Dictionary:
 		var x := _dico(papiers[k])
 		if not Meubles.revetement("papiers", str(x.get("i", ""))).is_empty():
 			bon.papiers[k] = x
+	var clotures := _liste(p.get("clotures"))
+	for k in mini(clotures.size(), _liste(bon.get("clotures")).size()):
+		var x := _dico(clotures[k])
+		if not fiche("clotures/" + str(x.get("i", ""))).is_empty():
+			bon.clotures[k] = x
 	if p.get("trous") is Array:
 		bon.trous = []
 		for t: Variant in p.trous:
 			var ce := Meubles.fiche(str(_dico(t).get("i", "")))
 			if ce.get("rayon", "") != "ouvertures":
 				continue
-			t.m = clampi(int(_nombre(t, "m")), 0, 3)
+			t.m = clampi(int(_nombre(t, "m")), 3 if p.genre == JARDIN else 0, 3)
 			t.u = _nombre(t, "u")
 			if t.has("r") and not Rideaux.MODELES.has(str(_dico(t.r).get("i", ""))):
 				t.erase("r")

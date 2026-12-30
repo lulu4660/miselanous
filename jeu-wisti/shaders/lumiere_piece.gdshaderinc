@@ -44,7 +44,9 @@ float par_la_vitre(vec3 p, vec4 a, vec4 b, float t) {
 	vec2 uv = vec2(u + 1.12 + a.x * 0.7, 2.25 - q.y) / 2.4 + vec2(vent * 0.0042, sin(t * 1.1 + u * 5.0) * 0.0025);
 	return dans.x * dans.y * mix(0.12, 1.0, passe.x * passe.y) * textureLod(feuillage, vec2(uv.x, clamp(uv.y, 0.002, 0.998)), 0.0).r;
 }
+global uniform float plein_air; // 1 dans le jardin : ni murs ni vitres, le soleil est partout où rien ne fait d'ombre
 float par_les_vitres(vec3 p, float t) {
+	if (plein_air > 0.5) return 1.0;
 	float r = 0.0;
 	if (soleil_1b.x > 0.0) r += par_la_vitre(p, soleil_1a, soleil_1b, t);
 	if (soleil_2b.x > 0.0) r += par_la_vitre(p, soleil_2a, soleil_2b, t);

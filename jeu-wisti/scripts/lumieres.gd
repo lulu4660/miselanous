@@ -1,8 +1,8 @@
 class_name Lumieres
 extends Node3D
-## La lumière de la maison, à toute heure : le soleil par les fenêtres, la lune, les lampes, l'air doré.
-## Ce qui rebondit d'un mur à l'autre se calcule en direct (maison/rayons.gd) ; ici, on passe d'un moment
-## à l'autre, et l'on dit à chacun d'où vient la lumière.
+## La lumière de la maison, à toute heure : le soleil par les fenêtres, la lune, les lampes, l'air
+## doré. Ce qui rebondit d'un mur à l'autre se calcule en direct (maison/rayons.gd) ; ici, on passe
+## d'un moment à l'autre, et l'on dit à chacun d'où vient la lumière.
 
 const GRILLE := 14  ## les voiles d'air, en petits carreaux : ce qui varie doucement s'y calcule
 const VOILES := 9
@@ -91,12 +91,17 @@ const LAMPE := 5.16  ## ce qu'une lampe envoie sur un chat à un mètre, pour un
 const TOUTES := 4  ## les vitres où le soleil peut entrer à la fois
 
 const NUITS := ["nuit", "noire"]
+const REBONDS := Vector3(1.42, 1.56, 1.86)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
+const CIEL_OUVERT := 0.55  ## au jardin, le ciel laisse le soleil faire ses ombres
+const OMBRES := [4.5, 11.0]  ## jusqu'où l'on voit les ombres : dans la maison, au jardin (m)
 
 static var dehors := Callable()  ## en promenade, c'est le quartier qui sait
 static var vers := Vector3(0.52, -0.60, 1.0)  ## où va le soleil, en ce moment
 static var force := 1.0  ## et ce qu'il vaut : 1 en fin d'après-midi, presque rien la nuit
 static var _ouvertes: Array[Dictionary] = []  ## les vitres par où il entre
 static var _bornes := Rect2(-2.4, -2.0, 4.8, 4.6)
+static var _au_jardin: Salle  ## si l'on est dehors, chez nous
+static var _tache := Vector3.INF  ## là, un coin de soleil au jardin
 
 var maintenant := {}  ## le moment affiché : {de, vers, k}
 
@@ -126,8 +131,7 @@ func _ready() -> void:
 	_soleil.directional_shadow_max_distance = 4.5
 	add_child(_soleil)
 	_fait_rayons()
-	_lucioles = Lueurs.lucioles(16, Vector3(-1.1, 0.75, -3.1), Vector3(2.6, 1.1, 1.5))
-	add_child(_lucioles)
+	_place_les_lucioles()
 
 
 func _ambiance() -> void:
@@ -177,6 +181,11 @@ func habite(salle: Salle) -> void:
 	_salle = salle
 	_bornes = salle.bornes
 	_lampes = salle.lampes()
+	var dedans := _au_jardin == null
+	_au_jardin = salle if salle.a_ciel_ouvert() else null
+	_soleil.directional_shadow_max_distance = OMBRES[int(_au_jardin != null)]
+	if dedans != (_au_jardin == null):
+		_place_les_lucioles()
 	if _lueurs:
 		_lueurs.queue_free()
 	_lueurs = Lueurs.de(salle)
@@ -184,8 +193,21 @@ func habite(salle: Salle) -> void:
 	_vus = false
 
 
-## Le soleil tourne avec la maison : il cherche d'abord sa vitre habituelle (la gauche le matin, le fond ensuite),
-## et sinon la première où il peut entrer.
+## Derrière les vitres, ou tout autour de nous.
+func _place_les_lucioles() -> void:
+	if _lucioles:
+		_lucioles.queue_free()
+	if _au_jardin:
+		var t := _bornes.size
+		var c := _bornes.get_center()
+		_lucioles = Lueurs.lucioles(46, Vector3(c.x, 0.8, c.y - 0.6), Vector3(t.x, 1.3, t.y))
+	else:
+		_lucioles = Lueurs.lucioles(16, Vector3(-1.1, 0.75, -3.1), Vector3(2.6, 1.1, 1.5))
+	add_child(_lucioles)
+
+
+## Le soleil tourne avec la maison : il cherche d'abord sa vitre habituelle (la gauche le matin, le
+## fond ensuite), et sinon la première où il peut entrer.
 func _par_ou(d: Vector3) -> Vector3:
 	var murs := {}
 	for v in _salle.vitres():
@@ -204,12 +226,12 @@ func eclaire(m: Dictionary) -> Dictionary:
 	var s := soleil_de(m)
 	var couleur: Vector3 = s[1]
 	force = clampf(couleur.dot(Vector3(0.3, 0.59, 0.11)) / 0.783, 0.0, 1.3)
-	var la := _par_ou(s[0])
+	var la: Vector3 = s[0] if _au_jardin else _par_ou(s[0])
 	if la != vers or not _vus:
 		vers = la
 		_ouvre_les_vitres()
 		_tourne_rayons()
-	_soleil.visible = couleur.length() > 0.004 and not _ouvertes.is_empty()
+	_soleil.visible = couleur.length() > 0.004 and (_au_jardin != null or not _ouvertes.is_empty())
 	if _soleil.visible:
 		var fort := maxf(couleur.x, maxf(couleur.y, couleur.z))
 		var c := couleur / fort
@@ -218,7 +240,7 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air"))
 	_montre_rayons()
-	_env.tonemap_exposure = 1.25 * MOMENTS[m.de].get("pose", 1.0)
+	_env.tonemap_exposure = (0.98 if _au_jardin else 1.25) * MOMENTS[m.de].get("pose", 1.0)
 	var allumees: float = entre(m, "lampes")
 	var ciel: Vector3 = CIELS[m.de].lerp(CIELS[m.vers], m.k)
 	_env.ambient_light_energy = clampf(ciel.y * 0.5 + allumees * 0.25, 0.05, 0.7)
@@ -230,7 +252,29 @@ func eclaire(m: Dictionary) -> Dictionary:
 	if m.vers in NUITS:
 		_lucioles.force += m.k
 	_dit_aux_ombreurs(m, couleur, allumees)
-	return _pour_les_rayons(ciel, couleur, allumees)
+	RenderingServer.global_shader_parameter_set("plein_air", 1.0 if _au_jardin else 0.0)
+	if not _au_jardin:
+		return _pour_les_rayons(CIEL * ciel, couleur, allumees)
+	_tache = _au_plus_chaud()
+	return _pour_les_rayons(_sous_le_ciel(m, allumees) * CIEL_OUVERT / REBONDS, couleur, allumees)
+
+
+## Dehors, le même ciel qu'en promenade. Rend ce qu'il envoie.
+func _sous_le_ciel(m: Dictionary, allumees: float) -> Vector3:
+	var h := HeureDehors.new(m)
+	if m.de in NUITS or m.vers in NUITS:  # lampes éteintes ou non, c'est la même nuit
+		h = HeureDehors.new({de = _nuit(m.de), vers = _nuit(m.vers), k = m.k})
+	_au_jardin.jardin.dit(h, allumees)
+	for g: String in ["jour_dehors", "or_dehors", "air_dehors"]:
+		RenderingServer.global_shader_parameter_set(
+			g, h.vaut(g.get_slice("_", 0).replace("or", "soleil"))
+		)
+	RenderingServer.global_shader_parameter_set("reverberes", 0.0)
+	return h.vaut("jour")
+
+
+static func _nuit(etat: String) -> String:
+	return "nuit" if etat == "noire" else etat
 
 
 func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void:
@@ -238,6 +282,8 @@ func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void
 	var source := Vector4(0, 2.4, 0, 0.3)
 	if not toutes.is_empty():
 		source = _vec4(toutes[0].ou, toutes[0].demi * 0.86)
+	elif _au_jardin:
+		source = _vec4(_salle.milieu() - vers.normalized() * 9.0, 1.7)
 	var une := _celle_du_milieu()
 	if not une.is_empty() and (allumees > 0.0 or toutes.is_empty()):
 		var elle := _vec4(une.ou, 0.235 if une.abat > 0.0 else 0.08)
@@ -276,7 +322,7 @@ func _celle_du_milieu() -> Dictionary:
 	return mieux
 
 
-func _pour_les_rayons(ciel: Vector3, couleur: Vector3, allumees: float) -> Dictionary:
+func _pour_les_rayons(du_ciel: Vector3, couleur: Vector3, allumees: float) -> Dictionary:
 	var l := PackedVector4Array()
 	for q in _lampes.slice(0, Rayons.LAMPES):
 		l.append(_vec4(q.ou, q.rayon))
@@ -286,8 +332,8 @@ func _pour_les_rayons(ciel: Vector3, couleur: Vector3, allumees: float) -> Dicti
 	return {
 		vers_le_soleil = -vers.normalized(),
 		soleil_vaut = couleur * REBOND,
-		ciel_haut = CIEL * ciel,
-		ciel_bas = CIEL * ciel,
+		ciel_haut = du_ciel,
+		ciel_bas = du_ciel,
 		lampes = l,
 		lampes_combien = n,
 	}
@@ -317,20 +363,63 @@ static func au_soleil(p: Vector3) -> float:
 		return dehors.call(p)
 	if force < 0.3:  # la lune ne chauffe pas
 		return 0.0
+	if _au_jardin:
+		return 1.0 if _voit_le_soleil(p + Vector3(0, 0.06, 0)) else 0.0
 	var mieux := 0.0
 	for v in _ouvertes:
-		var plan: float = [_bornes.position.y, _bornes.position.x, _bornes.end.x, _bornes.end.y][v.m]
+		var plan: float = [_bornes.position.y, _bornes.position.x, _bornes.end.x, _bornes.end.y][
+			v.m
+		]
 		var face := Salle.en_travers(v.m)
 		var q := p - vers * (((p.z if face else p.x) - plan) / (vers.z if face else vers.x))
 		var u: float = absf((q.x if face else q.z) - v.u)
 		var ici := smoothstep(v.demi + 0.03, v.demi - 0.11, u)
-		ici *= smoothstep(v.bas - 0.06, v.bas + 0.06, q.y) * smoothstep(v.haut + 0.06, v.haut - 0.06, q.y)
+		ici *= (
+			smoothstep(v.bas - 0.06, v.bas + 0.06, q.y)
+			* smoothstep(v.haut + 0.06, v.haut - 0.06, q.y)
+		)
 		mieux = maxf(mieux, ici)
 	return mieux
 
 
+## Au jardin : ni clôture, ni feuillage, ni meuble entre ce point et le soleil.
+static func _voit_le_soleil(p: Vector3) -> bool:
+	var d := -vers.normalized()
+	var h := Jardin.hauteurs(_au_jardin)
+	for k in 4:
+		var n: Vector3 = Salle.VERS[k]
+		var va := -d.dot(n)
+		if va > 0.001:
+			var t := (p - _au_jardin.sur_le_mur(k, 0.0, 0.0)).dot(n) / va
+			if p.y + d.y * t < h[k]:
+				return false
+	for m in _au_jardin.meubles:
+		for b in m.boites():
+			if not b[3].get("vide", false):
+				var q: Vector3 = (p - b[0]).rotated(Vector3.UP, -b[2])
+				if AABB(-b[1], b[1] * 2.0).intersects_ray(q, d.rotated(Vector3.UP, -b[2])) != null:
+					return false
+	return true
+
+
+## Le coin de pelouse au soleil le plus près du milieu.
+func _au_plus_chaud() -> Vector3:
+	var c := _salle.milieu()
+	for i in 40:
+		var r := 0.42 * sqrt(i as float)
+		var p := Vector3(c.x + r * cos(i * 2.39996), 0.0, c.z + r * sin(i * 2.39996))
+		if (
+			_bornes.grow(-0.5).has_point(Vector2(p.x, p.z))
+			and _voit_le_soleil(p + Vector3(0, 0.1, 0))
+		):
+			return p
+	return Vector3.INF
+
+
 ## Où le soleil tombe sur le sol, en ce moment : le milieu de la tache, ou INF.
 static func tache() -> Vector3:
+	if _au_jardin:
+		return _tache if force >= 0.3 else Vector3.INF
 	if _ouvertes.is_empty() or force < 0.3:
 		return Vector3.INF
 	var v := _ouvertes[0]

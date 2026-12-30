@@ -26,6 +26,7 @@ var dalles: Array[ShaderMaterial] = []
 var tapis: Array[MeshInstance3D] = []
 var au_sol: Array[ShaderMaterial] = []  ## les sols et tapis, où tombent les ombres des chats
 var rideaux: Array[Rideaux] = []
+var jardin: Jardin  ## dehors, tout ce qui est autour ; null dans la maison
 
 var _pelouse: MeshInstance3D
 var _cotes: Array[Node3D] = []
@@ -34,6 +35,7 @@ var _murs: Array[MeshInstance3D] = []
 var _sol: MeshInstance3D
 var _plafond: MeshInstance3D
 var _vue: SubViewport
+var _d_en_haut := false
 var _pieds: Node2D
 
 
@@ -62,9 +64,10 @@ func monte(p: Dictionary) -> void:
 		for n: Node in q:
 			n.queue_free()
 		q.clear()
-	for n: Node in [_sol, _plafond] + _bords:
+	for n: Node in [_sol, _plafond, jardin] + _bords:
 		if n:
 			n.queue_free()
+	jardin = null
 	_cotes.clear()
 	_murs.clear()
 	au_sol.clear()
@@ -79,6 +82,16 @@ func monte(p: Dictionary) -> void:
 	for o: Dictionary in p.objets:
 		pose(o, false)
 	ombres_au_sol()
+	if a_ciel_ouvert():
+		jardin = Jardin.new(self)
+		add_child(jardin)
+		_plafond.visible = false
+		refait_le_mur(Jardin.FACADE)
+
+
+## Le jardin : des clôtures au lieu des murs, et le ciel au lieu du plafond.
+func a_ciel_ouvert() -> bool:
+	return plan.get("genre", "") == Foyer.JARDIN
 
 
 # ---------------------------------------------------------------- le sol, le plafond
@@ -163,6 +176,9 @@ func _fait_le_rebord(k: int) -> void:
 
 ## On regarde d'en haut : plus de plafond, et l'on voit la tranche des murs.
 func montre_le_rebord(oui: bool) -> void:
+	_d_en_haut = oui
+	if a_ciel_ouvert():
+		return
 	_plafond.visible = not oui
 	for c in _cotes:
 		for n in c.get_children():
@@ -223,6 +239,28 @@ func sur_le_mur(k: int, u: float, y: float, s := 0.0) -> Vector3:
 	return (Vector3(u, y, p) if en_travers(k) else Vector3(p, y, u)) + VERS[k] * s
 
 
+## Ce qu'un chat posté là regarde, au jardin ou devant une porte ; INF : rien de spécial.
+func a_voir(ici: Vector3, endroit: String) -> Vector3:
+	if jardin == null:
+		return Vector3.INF
+	if endroit == "eau":
+		for m in meubles:
+			if m.ce.get("poissons", false) and ici.distance_to(m.position) < 2.0:
+				return m.position + Vector3(randf_range(-0.3, 0.3), 0.02, randf_range(-0.3, 0.3))
+	return jardin.passants.a_voir(ici)
+
+
+## Ceux où l'on peut accrocher, percer, peindre : au jardin, la façade seulement.
+func vrais_murs() -> Array[int]:
+	if a_ciel_ouvert():
+		return [Jardin.FACADE]
+	return [0, 1, 2, 3]
+
+
+func haut_du_mur(k: int) -> float:
+	return Jardin.hauteurs(self)[k] if a_ciel_ouvert() and k != Jardin.FACADE else haut
+
+
 func refait_les_murs() -> void:
 	rideaux.clear()
 	jardins.clear()
@@ -242,6 +280,9 @@ func refait_le_mur(k: int) -> void:
 	for n in _cotes[k].get_children():
 		if n is not Meuble:
 			n.queue_free()
+	if a_ciel_ouvert() and k != Jardin.FACADE:
+		Jardin.cloture(self, k, _cotes[k])
+		return
 	var m := ombreur("mur")
 	m.set_shader_parameter("mur", k)
 	var mi := MeshInstance3D.new()
@@ -251,8 +292,11 @@ func refait_le_mur(k: int) -> void:
 	_cotes[k].add_child(mi)
 	_murs[k] = mi
 	peint_le_mur(k)
-	_fait_la_plinthe(k)
-	_fait_le_rebord(k)
+	if not a_ciel_ouvert():
+		_fait_la_plinthe(k)
+		_fait_le_rebord(k)
+	elif jardin:
+		jardin.facade(_cotes[k])
 	var vitre := false
 	for t: Dictionary in trous(k):
 		var ce := Meubles.fiche(t.i)
@@ -269,11 +313,13 @@ func refait_le_mur(k: int) -> void:
 				var r := Rideaux.new(self, k, t)
 				_cotes[k].add_child(r)
 				rideaux.append(r)
-	if vitre:
+	if vitre and not a_ciel_ouvert():
 		_fait_le_jardin(k)
 
 
 func peint_le_mur(k: int) -> void:
+	if _murs[k] == null:
+		return
 	var m: ShaderMaterial = _murs[k].material_override
 	var p: Dictionary = plan.papiers[k]
 	var ce := Meubles.revetement("papiers", p.i)
@@ -415,18 +461,19 @@ func regarde_de(oeil: Vector3, eux: Array[Chat] = [], tout := false, vers := Vec
 	for k in _cotes.size():
 		var devant := (oeil - sur_le_mur(k, 0.0, 0.0)).dot(VERS[k])
 		_cotes[k].visible = devant > -0.02
-		_bords[k].visible = not _cotes[k].visible and _plafond.visible
+		_bords[k].visible = not _cotes[k].visible and not _d_en_haut
 		caches |= int(not _cotes[k].visible) << k
 	for m in meubles:
 		if m.o.has("m"):
 			m.visible = _cotes[int(m.o.m)].visible
 		elif not m.place.is_empty():
 			m.efface = 24 if vers.is_finite() and _gene(m, oeil, vers) else maxi(m.efface - 1, 0)
-			m.visible = tout or m.murs & caches == 0 and m.efface == 0
+			var oui := tout or m.murs & caches == 0 and m.efface == 0
 			for c in eux:
 				var loin := Vector2(c.position.x - m.o.x, c.position.z - m.o.z).length()
-				if c.position.y > 0.1 and loin < m.ce.taille[0] * 0.5 + 0.3:
-					m.visible = true
+				if c.position.y > 0.1 and loin < m.ce.taille[0] * 0.5 + 0.3 and m.vert == null:
+					oui = true
+			m.montre(oui)
 	for m in meubles:
 		if m.porteur:
 			m.visible = m.porteur.visible
@@ -447,7 +494,7 @@ func adosse() -> void:
 		m.place = {}
 		m.porteur = null
 	for m in meubles:
-		if m.o.has("m") or m.ce.pose != "sol" or m.ce.taille[1] < 0.6:
+		if m.o.has("m") or m.ce.pose != "sol" or m.ce.taille[1] < 0.6 or m.ce.get("ajoure", false):
 			continue
 		var t: Array = m.ce.taille
 		var a: float = m.o.get("a", 0.0)
@@ -457,6 +504,10 @@ func adosse() -> void:
 			cs = cos(a),
 			sn = sin(a)
 		}
+		var houppe := m.houppe()
+		if houppe.has_volume():  # sous un arbre, on voit
+			m.place.c = m.vers(houppe.get_center())
+			m.place.d = houppe.size * 0.5
 		for autre in meubles:
 			if autre.ce.pose != "dessus" or autre.o.get("y", 0.0) < 0.05:
 				continue
@@ -643,6 +694,8 @@ func ombres_au_sol() -> void:
 		s.transform = Transform2D(0.0, echelle, 0.0, Vector2.ZERO) * t
 		_pieds.add_child(s)
 	_vue.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if jardin:
+		jardin.a_semer = true
 
 
 # ---------------------------------------------------------------- ce qu'en sait la lumière
@@ -651,6 +704,8 @@ func ombres_au_sol() -> void:
 ## Les vitres : {m, u, bas, haut, demi, carreaux, passe, ou}, la plus grande d'abord.
 func vitres() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
+	if a_ciel_ouvert():  # celles de la façade donnent sur la maison
+		return l
 	for t: Dictionary in plan.trous:
 		var ce := Meubles.fiche(t.i)
 		if ce.get("porte", false):
@@ -706,6 +761,8 @@ func lampes() -> Array[Dictionary]:
 					}
 				)
 			)
+	if jardin:
+		l.append_array(jardin.fenetres_allumees())
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.couleur.x > b.couleur.x)
 	return l
 
@@ -779,6 +836,8 @@ func decrit() -> Dictionary:
 		tapis_combien = n[1],
 		vitres = v,
 		vitres_combien = n[2],
+		plein_air = a_ciel_ouvert(),
+		clotures = Jardin.hauteurs(self) if a_ciel_ouvert() else Vector4.ONE * haut,
 	}
 
 

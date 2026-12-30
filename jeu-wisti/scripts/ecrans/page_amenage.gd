@@ -20,8 +20,34 @@ const ORDRE := [
 	["ouvertures", "Fenêtres et portes"],
 	["cuisine", "Cuisine"],
 	["bain", "Salle de bain"],
+	["du_jardin", "Du jardin"],
 ]
-const REVETUS := ["papiers", "sols", "rideaux"]
+const DEHORS := [
+	["reserve", "Chez toi"],
+	["arbres", "Arbres et buissons"],
+	["fleurs", "Fleurs"],
+	["potager", "Potager"],
+	["salon_jardin", "Meubles de jardin"],
+	["eau", "Eau et bassins"],
+	["jeux_dehors", "Pour les chats"],
+	["lueurs", "Lumières du jardin"],
+	["decors_jardin", "Décorations du jardin"],
+	["clotures", "Clôtures"],
+	["sols", "Herbe et sols"],
+	["tapis", "Allées et massifs"],
+	["papiers", "La façade"],
+	["ouvertures", "Fenêtres et portes"],
+	["assises", "Fauteuils et canapés"],
+	["tables", "Tables"],
+	["chats", "Arbres à chat, paniers"],
+	["plantes", "Plantes en pot"],
+	["decors", "Décorations"],
+]
+const REVETUS := ["papiers", "sols", "rideaux", "clotures"]
+## Ce qui va aussi bien dans une pièce.
+const DU_JARDIN := [
+	"salon_jardin", "fleurs", "arbres", "lueurs", "decors_jardin", "jeux_dehors", "eau", "potager"
+]
 ## Les couleurs qu'on peut donner à n'importe quoi, une par une.
 const NUANCIER := [
 	"#FBF6EA",
@@ -91,6 +117,7 @@ const NUANCIER := [
 ]
 
 static var _rayon := "assises"
+static var _ici := ""  ## la pièce où on l'a ouverte la dernière fois
 static var _la := {}  ## où l'on s'était arrêté, dans chaque rayon
 
 var a: Amenage
@@ -107,6 +134,11 @@ var _reste := ""  ## on peint le plafond, ou les boiseries
 func _init(i: Interface) -> void:
 	super(i, "fond_liste")
 	a = ui.salon.maison.amenage
+	if _ici != a.salle.plan.genre:  # ailleurs : ses rayons, depuis le début
+		if a.salle.a_ciel_ouvert() or _ici == Foyer.JARDIN:
+			_rayon = _ordre()[1][0]
+			_la.erase("onglets")
+		_ici = a.salle.plan.genre
 	bandeau("corail", "Aménager", Color("b5472f"), false)
 	Ui.touche(corps, "fini", Ui.r(3, 1, 27, 27), ui.salon.maison.finit).bruit = "ouvre"
 	_annule = Ui.touche(corps, "annuler", Ui.r(36, 2, 25, 25), a.annule)
@@ -117,6 +149,11 @@ func _init(i: Interface) -> void:
 	pastille(d, Defis.prets(partie))
 	a.change.connect(_remplit)
 	_remplit()
+
+
+## Les rayons d'ici : ceux de la maison, ou ceux du jardin.
+func _ordre() -> Array:
+	return DEHORS if a.salle.a_ciel_ouvert() else ORDRE
 
 
 func _ailleurs(page: GDScript) -> void:
@@ -137,7 +174,7 @@ func _remplit() -> void:
 	_contenu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corps.add_child(_contenu)
 	_annule.modulate.a = 1.0 if a.peut_annuler() else 0.35
-	a.surface = "papiers" if _rayon == "papiers" else ""
+	a.surface = _rayon if _rayon in ["papiers", "clotures"] else ""
 	if not a.o.is_empty() and not (_rayon == "rideaux" and a.o.has("u")):
 		_son_panneau()
 	else:
@@ -154,7 +191,7 @@ func _remplit() -> void:
 
 func _les_rayons() -> void:
 	var l: Array[Dictionary] = []
-	for q: Array in ORDRE:
+	for q: Array in _ordre():
 		l.append({quoi = q[0], prix = 0, n = 0, image = _image_du_rayon(q[0])})
 	_onglets = Etagere.new(Ui.r(0, 31, 256, 26), 1, true)
 	_contenu.add_child(_onglets)
@@ -162,7 +199,7 @@ func _les_rayons() -> void:
 	_onglets.montre(l, _la.get("onglets", 0.0))
 	_onglets.choisi.connect(_change_de_rayon)
 	var nom := ""
-	for q: Array in ORDRE:
+	for q: Array in _ordre():
 		if q[0] == _rayon:
 			nom = q[1]
 	if _reste != "":
@@ -189,6 +226,8 @@ func _change_de_rayon(quoi: String) -> void:
 	_palette = false
 	_reste = ""
 	a.mur = -1
+	if a.salle.a_ciel_ouvert() and quoi in ["papiers", "ouvertures"]:
+		a.regarde_le_mur(Jardin.FACADE)
 	_remplit()
 
 
@@ -200,7 +239,16 @@ static func _image_du_rayon(quoi: String) -> String:
 		tapis = "tapis_soleil",
 		papiers = "papiers_feuillage",
 		sols = "sols_damier",
-		rideaux = "rideaux_velours"
+		rideaux = "rideaux_velours",
+		arbres = "pommier",
+		fleurs = "m_champetre",
+		potager = "carre_tomates",
+		salon_jardin = "banc_jardin",
+		eau = "etang",
+		lueurs = "reverbere",
+		decors_jardin = "brouette_fleurie",
+		clotures = "cloture_piquets",
+		du_jardin = "vasque_tulipes",
 	}
 	var n: String = enseigne.get(quoi, "")
 	if n == "" or not ResourceLoader.exists("res://maison/vignettes/%s.webp" % n):
@@ -212,25 +260,35 @@ static func _image_du_rayon(quoi: String) -> String:
 
 
 static func vignette(quoi: String) -> String:
-	return "res://maison/vignettes/%s.webp" % quoi.replace("/", "_")
+	return (
+		"res://maison/vignettes/%s.webp" % quoi.replace("/", "_").replace("clotures_", "cloture_")
+	)
 
 
 ## Ce que montre ce rayon : ce qu'on a d'abord, puis du moins cher au plus cher.
 func _choses() -> Array[Dictionary]:
 	var f := partie.foyer
+	var dehors := a.salle.a_ciel_ouvert()
 	var noms: Array[String] = []
 	if _rayon == "reserve":
 		for quoi: String in f.reserve:
 			noms.append(quoi)
-	elif _rayon in REVETUS or _rayon == "tapis":
-		var l: Dictionary = Rideaux.MODELES if _rayon == "rideaux" else Meubles.revetements(_rayon)
-		for i: String in l:
-			noms.append(_rayon + "/" + i)
+	elif _rayon == "rideaux":
+		for i: String in Rideaux.MODELES:
+			noms.append("rideaux/" + i)
+	elif _rayon in ["papiers", "sols", "tapis"]:
+		var tous := Meubles.revetements(_rayon)
+		for i: String in tous:
+			if _rayon == "papiers" or tous[i].get("dehors", false) == dehors:
+				noms.append(_rayon + "/" + i)
 	else:
 		var tout := Meubles.tout()
 		for i: String in tout:
-			if tout[i].rayon == _rayon:
+			var r: String = tout[i].rayon
+			if _rayon == "du_jardin" and r in DU_JARDIN and not tout[i].get("jardin", false):
 				noms.append(i)
+			elif r == _rayon and (dehors or not tout[i].get("jardin", false)):
+				noms.append(i.replace("cloture_", "clotures/"))
 	var l: Array[Dictionary] = []
 	for quoi in noms:
 		var prix := int(Foyer.fiche(quoi).get("prix", 0))
@@ -262,7 +320,7 @@ func _la_reserve() -> void:
 	if a.salle.plan.objets.size() > 1:
 		x -= 62.0
 		_petit("Tout ranger", Ui.r(x, 57, 58, 13), _tout_ranger)
-	if partie.foyer.garde_l_ancien_salon():
+	if partie.foyer.garde_l_ancien_salon() and not a.salle.a_ciel_ouvert():
 		x -= 74.0
 		_petit("Le salon d'avant", Ui.r(x, 57, 70, 13), a.remet_le_salon_d_avant)
 
@@ -274,7 +332,8 @@ func _petit(mots: String, place: Rect2, action: Callable, c := Color("6fa8c4")) 
 
 
 func _tout_ranger() -> void:
-	ui.demande("Tout ranger dans la réserve ?\nLa pièce sera vide.", a.vide_tout)
+	var la := "Le jardin" if a.salle.a_ciel_ouvert() else "La pièce"
+	ui.demande("Tout ranger dans la réserve ?\n%s sera vide." % la, a.vide_tout)
 
 
 # ---------------------------------------------------------------- murs, sols, rideaux
@@ -295,7 +354,10 @@ func _les_revetements() -> void:
 		_etagere.marque = _rayon + "/" + str(r.i)
 	_etagere.montre(_choses(), _la.get(_rayon, 0.0))
 	_etagere.choisi.connect(_prend)
-	if _rayon == "papiers":
+	if _rayon == "clotures":
+		var mots := "Tout autour" if a.mur < 0 else "Ce côté seulement"
+		Ui.texte(_contenu, mots, Ui.r(60, 58, 90, 12), 34, Ui.OR, Ui.ROND, 0)
+	elif _rayon == "papiers" and not a.salle.a_ciel_ouvert():
 		var mots := "Tous les murs" if a.mur < 0 else "Ce mur seulement"
 		Ui.texte(_contenu, mots, Ui.r(60, 58, 60, 12), 34, Ui.OR, Ui.ROND, 0)
 		_petit("Plafond", Ui.r(150, 57, 46, 13), _peint_le_reste.bind("plafond"))

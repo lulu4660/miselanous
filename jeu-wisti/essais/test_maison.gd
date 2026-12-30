@@ -1,7 +1,7 @@
 extends Node
 ## Test automatique de la maison : on aménage au doigt et au hasard, on annule, on vend, on
 ## construit ; puis les chats vivent dans des pièces meublées n'importe comment.
-## Parties : regles doigt pieces neuf vie0 vie1 vie2 vie3
+## Parties : regles doigt pieces neuf jardin vie0 à vie3, et vie4 à vie7 au jardin
 
 const SALON := preload("res://salon.tscn")
 const MAINS := preload("res://essais/test_mains.gd")
@@ -17,7 +17,9 @@ func _ready() -> void:
 	seed(11 + int(OS.get_environment("GRAINE")))
 	var quoi := OS.get_cmdline_user_args()
 	for q in (
-		quoi if not quoi.is_empty() else PackedStringArray(["regles", "doigt", "pieces", "neuf"])
+		quoi
+		if not quoi.is_empty()
+		else PackedStringArray(["regles", "doigt", "pieces", "neuf", "jardin"])
 	):
 		if q == "neuf":
 			await _neuf()
@@ -81,13 +83,28 @@ func _tout_tient() -> String:
 		if not a.poser._trou_tient(t):
 			return "%s déborde" % t.i
 	if a.salle.meubles.size() + a.salle.tapis.size() != a.salle.plan.objets.size():
-		return "%d montrés, %d notés" % [a.salle.meubles.size(), a.salle.plan.objets.size()]
+		var vus := a.salle.meubles.map(func(m: Meuble) -> Dictionary: return m.o)
+		vus.append_array(a.salle.tapis.map(func(t: Node3D) -> Dictionary: return t.get_meta("o")))
+		return (
+			"%s" % [a.salle.plan.objets.filter(func(o: Dictionary) -> bool: return not vus.has(o))]
+		)
 	return ""
 
 
 func _etat(p: Partie = salon.partie) -> String:
 	return JSON.stringify(
 		_rond([p.foyer.ici(), p.foyer.reserve, p.foyer.acquis, p.pieces]), "", true
+	)
+
+
+## Ce qu'on peut poser ici, sans les clôtures ni la façade.
+func _de_la_piece() -> Array:
+	return Meubles.tout().keys().filter(
+		func(i: String) -> bool:
+			var ce := Meubles.fiche(i)
+			if ce.rayon in ["clotures", "facade"]:
+				return false
+			return Lieux.au_jardin() or not ce.get("jardin", false)
 	)
 
 
@@ -112,7 +129,7 @@ func _regles() -> void:
 	a = salon.maison.amenage
 	_verifie("les chats sortent", not salon.chat.visible)
 	var etats: Array[String] = [_etat()]
-	var noms := Meubles.tout().keys()
+	var noms := _de_la_piece()
 	noms.shuffle()
 	var poses := 0
 	var refus := 0
@@ -358,15 +375,16 @@ func _pieces() -> void:
 	var p: Partie = salon.partie
 	p.pieces = 0
 	salon.maison.construit("chambre")
-	_verifie("sans argent, pas de chambre", p.foyer.pieces.size() == 1)
+	_verifie("sans argent, pas de chambre", p.foyer.rang("chambre") < 0)
 	p.pieces = 20000
 	p.foyer.pieces[0] = Foyer.salon_d_avant()
 	_verifie("sans confort non plus", salon.maison.manque("veranda") != "")
 	for quoi: String in Foyer.PIECES:
-		if quoi == "salon":
+		if quoi in ["salon", "jardin"]:
 			continue
-		p.foyer.pieces.append(Foyer.piece_vide(quoi))
-		salon.maison._y_va(p.foyer.ou + 1)
+		if p.foyer.rang(quoi) < 0:
+			p.foyer.pieces.append(Foyer.piece_vide(quoi))
+		salon.maison._y_va(p.foyer.rang(quoi))
 		await _images(8)
 		var b := Lieux.bornes()
 		var la: Vector3 = salon.chat.position
@@ -475,6 +493,100 @@ func _neuf() -> void:
 
 # ---------------------------------------------------------------- y vivre
 
+# ---------------------------------------------------------------- le jardin
+
+
+func _attend(quoi: Callable, au_plus := 600) -> bool:
+	for i in au_plus:
+		if quoi.call():
+			return true
+		await get_tree().process_frame
+	return quoi.call()
+
+
+func _dehors() -> bool:
+	return Lieux.au_jardin() and not salon.ui.rideau.ferme
+
+
+func _jardin() -> void:
+	var f: Foyer = salon.partie.foyer
+	var sorties: Sorties = salon.maison.sorties
+	_verifie("un jardin, dès le début", f.rang("jardin") > 0)
+	_verifie("le salon a une porte-fenêtre", not Sorties.la_porte(f.ici()).is_empty())
+	sorties.passe()
+	_verifie(
+		"ils courent à la porte",
+		salon.duo.chats.any(
+			func(c: Chat) -> bool: return not c._plan.is_empty() or c.etat == "marche"
+		)
+	)
+	_verifie("les voilà dehors", await _attend(_dehors))
+	await _images(90)
+	for c: Chat in salon.duo.chats:
+		var p := c.global_position
+		_verifie(
+			"%s est au jardin" % c.qui, c.visible and Lieux.bornes().has_point(Vector2(p.x, p.z))
+		)
+	for quoi: String in ["porte", "roule", "cloture"]:
+		_verifie("un coin pour « %s »" % quoi, Lieux.a(quoi))
+	_verifie("l'herbe sous les pattes", Jardin.pas(salon.piece.salle, Vector3(0, 0, -1)) == "herbe")
+	await _au_catalogue()
+	salon.ui._mots._ferme(true)
+	sorties.passe()
+	_verifie("et retour au salon", await _attend(func() -> bool: return not Lieux.au_jardin()))
+	_verifie("dans la même pièce", f.ou == f.dernier)
+	# une vieille partie n'avait pas de jardin
+	var d := f.ecrit()
+	d.pieces = d.pieces.filter(func(p: Dictionary) -> bool: return p.genre != "jardin")
+	var vieux := Foyer.new()
+	vieux.lit(d)
+	_verifie("les vieilles parties en ont un aussi", vieux.rang("jardin") >= 0)
+
+
+## Chaque rayon s'ouvre ; chaque chose se pose, ou dit pourquoi.
+func _au_catalogue() -> void:
+	salon.partie.pieces = 9999999
+	salon.maison.commence()
+	await _images(6)
+	a = salon.maison.amenage
+	var page: PageAmenage = salon.ui._page
+	for q: Array in PageAmenage.DEHORS:
+		page._change_de_rayon(q[0])
+		await _images(1)
+		if q[0] != "reserve" and page._choses().is_empty():
+			_verifie("le rayon %s n'est pas vide" % q[0], false)
+	var refuse := []
+	for quoi: String in Meubles.tout():
+		var ce := Meubles.fiche(quoi)
+		if not ce.get("jardin", false) or ce.rayon in ["clotures", "facade"]:
+			continue
+		a.vide_tout()
+		a.sort(quoi)
+		if a.essai:
+			a.achete()
+		elif Foyer.nom_de(a.o) != quoi:  # il était dans la réserve : posé tout de suite
+			refuse.append(quoi)
+	_verifie("tout ce qui est du jardin s'y pose %s" % [refuse], refuse.is_empty())
+	a.vide_tout()
+	a.sort("clotures/haie")
+	_verifie(
+		"une haie tout autour",
+		a.salle.plan.clotures.all(func(c: Dictionary) -> bool: return c.i == "haie")
+	)
+	a.mur = 1
+	a.sort("clotures/pierre")
+	var l: Array = a.salle.plan.clotures
+	_verifie("un mur de pierre d'un seul côté", l[0].i == "haie" and l[1].i == "pierre")
+	a.mur = -1
+	a.sort("sols/prairie")
+	_verifie("une prairie", a.salle.plan.sol.i == "prairie")
+	a.annule()
+	_verifie("on annule", a.salle.plan.sol.i == "gazon")
+	a.sort("lustre")
+	_verifie("pas de lustre dehors", not a.essai)
+	salon.maison.finit()
+	await _images(20)
+
 
 ## Une pièce meublée au hasard, comme quelqu'un qui aurait tout acheté sans réfléchir.
 func _au_hasard(combien: int) -> void:
@@ -482,7 +594,13 @@ func _au_hasard(combien: int) -> void:
 	salon.maison.commence()
 	a = salon.maison.amenage
 	var noms := Meubles.tout().keys().filter(
-		func(i: String) -> bool: return Meubles.fiche(i).rayon != "ouvertures"
+		func(i: String) -> bool:
+			var ce := Meubles.fiche(i)
+			if ce.rayon in ["ouvertures", "clotures", "facade"]:
+				return false
+			if Lieux.au_jardin():
+				return ce.rayon in PageAmenage.DU_JARDIN
+			return not ce.get("jardin", false)
 	)
 	noms.shuffle()
 	for quoi: String in ["tapis/soleil"] + noms.slice(0, combien):
@@ -529,6 +647,8 @@ func _qui_cache(c: Chat) -> String:
 
 func _vie(n: int) -> void:
 	seed(100 + n * 7 + int(OS.get_environment("GRAINE")))
+	if n >= 4:
+		salon.maison._y_va(salon.partie.foyer.rang("jardin"))
 	_au_hasard([14, 26, 40, 60][n % 4])
 	await _images(3)
 	var duree := (

@@ -130,6 +130,10 @@ dehors={
 "type": "float",
 "value": 0.0
 }
+plein_air={
+"type": "float",
+"value": 0.0
+}
 vers_soleil={
 "type": "vec3",
 "value": Vector3(-0.40723, 0.46988, -0.78314)

@@ -25,10 +25,14 @@ uniform vec3 vers_le_soleil = vec3(-0.40723, 0.46988, -0.78314);
 uniform vec3 soleil_vaut = vec3(0.0);
 uniform vec3 ciel_haut = vec3(1.75, 2.4, 3.35);
 uniform vec3 ciel_bas = vec3(1.2, 1.7, 1.6);
+uniform bool plein_air = false; // le jardin : pas de plafond, et le ciel passe au-dessus des clôtures
+uniform vec4 clotures = vec4(1.2); // la hauteur de chacune
+const vec3 PRES = vec3(0.32, 0.42, 0.20); // au ras des clôtures, on voit les prés d'à côté
 const float PI2 = 6.28318530718;
 
 vec2 suite(int i) { return fract(vec2(0.5) + float(i) * vec2(0.7548776662, 0.5698402910)); }
 vec3 ciel(vec3 d) { return mix(ciel_bas, ciel_haut, smoothstep(-0.25, 0.30, d.y)); }
+vec3 au_dehors(vec3 d) { return mix(PRES * ciel_haut * 0.6, ciel(d), smoothstep(0.0, 0.16, d.y)); }
 
 void repere(vec3 n, out vec3 a, out vec3 b) {
 	a = normalize(abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), n));
@@ -113,6 +117,7 @@ float au_soleil(vec3 p, vec3 n) {
 	float tz = (vers_le_soleil.z > 0.0 ? salle.w - p.z : p.z - salle.y) / max(abs(vers_le_soleil.z), 1e-5);
 	float t = min(tx, tz);
 	int k = tx < tz ? (vers_le_soleil.x > 0.0 ? 2 : 1) : (vers_le_soleil.z > 0.0 ? 3 : 0);
+	if (plein_air) return p.y + vers_le_soleil.y * t > clotures[k] && passe_t_il(p + n * 0.004, vers_le_soleil, 30.0) ? c : 0.0;
 	float v = vitre_ici(k, p + vers_le_soleil * t);
 	if (v <= 0.0) return 0.0;
 	return passe_t_il(p + n * 0.004, vers_le_soleil, t) ? c * v : 0.0;
@@ -133,7 +138,7 @@ vec3 des_sondes(vec3 p, vec3 n) {
 
 // Ce que voit un rayon parti de o vers d. vitre : 1 si l'on veut aussi voir le ciel (sinon il est compté à part).
 vec3 voit(vec3 o, vec3 d, float vitre) {
-	vec3 coin = vec3(d.x > 0.0 ? salle.z : salle.x, d.y > 0.0 ? plafond : 0.0, d.z > 0.0 ? salle.w : salle.y);
+	vec3 coin = vec3(d.x > 0.0 ? salle.z : salle.x, d.y > 0.0 ? (plein_air ? 99.0 : plafond) : 0.0, d.z > 0.0 ? salle.w : salle.y);
 	vec3 t = (coin - o) / (d + vec3(1.3e-6));
 	float loin = min(t.x, min(t.y, t.z));
 	int qui;
@@ -148,6 +153,7 @@ vec3 voit(vec3 o, vec3 d, float vitre) {
 		la = des_sondes(p + n * 0.06, n);
 	} else if (t.y <= loin) {
 		if (d.y > 0.0) {
+			if (plein_air) return ciel(d);
 			n = vec3(0.0, -1.0, 0.0);
 			teinte = teinte_plafond;
 			la = textureLod(avant, ou_plafond(p, salle), 0.0).rgb;
@@ -162,11 +168,12 @@ vec3 voit(vec3 o, vec3 d, float vitre) {
 		}
 	} else {
 		int k = t.x <= loin ? (d.x > 0.0 ? 2 : 1) : (d.z > 0.0 ? 3 : 0);
-		float v = vitre_ici(k, p);
+		if (plein_air && p.y > clotures[k]) return au_dehors(d);
+		float v = plein_air ? 0.0 : vitre_ici(k, p);
 		if (v > 0.0) return ciel(d) * v * vitre;
 		n = normale_mur(k);
 		teinte = teinte_murs[k];
-		la = textureLod(avant, ou_mur(k, p, salle), 0.0).rgb;
+		la = textureLod(avant, ou_mur(k, vec3(p.x, min(p.y, plafond), p.z), salle), 0.0).rgb;
 	}
 	return teinte * (la + soleil_vaut * au_soleil(p, n));
 }

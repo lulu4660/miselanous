@@ -6,9 +6,11 @@ extends RefCounted
 const JEU := 0.018  ## deux meubles qui se touchent à peine ne se gênent pas
 const AIMANT := 0.16  ## plus près du mur que ça, il s'y colle
 const TOURNE := 0.50  ## et là, il lui tourne le dos
+const LIBRES := ["plantes", "arbres", "fleurs", "potager"]  ## ce qui n'a ni devant ni dos
 const BOUT := 0.10  ## ce qu'on laisse au bout d'un mur, à côté d'une fenêtre
 
 var s: Salle
+var charge: Array = []  ## ce que le meuble qu'on déplace emmène : il faut que ça passe aussi
 
 
 func _init(salle: Salle) -> void:
@@ -30,6 +32,9 @@ static func rect(o: Dictionary) -> Rect2:
 		var g := Salle.taille_du_tapis(o)
 		return Rect2(-g * 0.5, g)
 	var ce := Meubles.fiche(o.i)
+	if ce.has("pied"):  # un arbre : son tronc ; ses branches passent au-dessus de tout
+		var p: Array = ce.pied
+		return Rect2(p[0], p[1], p[2] - p[0], p[3] - p[1])
 	return Rect2(ce.coin[0], ce.coin[2], ce.taille[0], ce.taille[2])
 
 
@@ -56,10 +61,13 @@ static func entoure(o: Dictionary) -> Rect2:
 	return r
 
 
-## Ses volumes : [milieu, demi-tailles, angle].
-static func volumes(o: Dictionary) -> Array:
+## Ses volumes : [milieu, demi-tailles, angle]. Le feuillage ne gêne personne ; tout : on veut aussi
+## pouvoir le montrer du doigt.
+static func volumes(o: Dictionary, tout := false) -> Array:
 	var ce := Meubles.fiche(o.i)
 	var l := Meuble.boites_de(o, ce)
+	if not tout:
+		l = l.filter(func(b: Array) -> bool: return not b[3].get("feuille", false))
 	if not l.is_empty():
 		return l
 	var c: Array = ce.coin
@@ -88,6 +96,22 @@ static func _portee(b: Array, axe: Vector2) -> float:
 
 ## Tient-il là où il est ? sauf : lui-même, et ce qu'il porte.
 func tient(o: Dictionary, sauf: Array = []) -> bool:
+	if not _tient(o, sauf):
+		return false
+	if not charge.is_empty() and not sauf.is_empty() and is_same(sauf[0], o):
+		for q: Array in charge:
+			if not _tient(q[0].merged(emmene(o, q), true), sauf):
+				return false
+	return true
+
+
+## Où va ce qu'il porte, quand lui est là.
+static func emmene(o: Dictionary, q: Array) -> Dictionary:
+	var d := tourne(Vector2(q[1].x, q[1].z), o.get("a", 0.0))
+	return {x = o.x + d.x, y = o.get("y", 0.0) + q[1].y, z = o.z + d.y, a = o.get("a", 0.0) + q[2]}
+
+
+func _tient(o: Dictionary, sauf: Array) -> bool:
 	match genre(o):
 		"tapis":
 			return s.bornes.has_point(Vector2(o.x, o.z))
@@ -99,7 +123,7 @@ func tient(o: Dictionary, sauf: Array = []) -> bool:
 		return false
 	var lui := volumes(o)
 	for m in s.meubles:
-		if m.o in sauf or m.ce.pose == "mur" and genre(o) != "sol":
+		if m.o in sauf:
 			continue
 		if (m.ce.pose == "plafond") != (genre(o) == "plafond"):
 			continue
@@ -168,6 +192,14 @@ func _au_mur_tient(o: Dictionary, sauf: Array) -> bool:
 	return true
 
 
+## Ce qui n'a rien à faire ici : un arbre au salon, un lustre au jardin. Vide : il est le bienvenu.
+func refuse(quoi: String) -> String:
+	var ce := Foyer.fiche(quoi)
+	if s.a_ciel_ouvert():
+		return "Dehors, il n'y a pas de plafond !" if ce.get("pose", "") == "plafond" else ""
+	return "Ça, c'est pour le jardin." if ce.get("jardin", false) else ""
+
+
 # ---------------------------------------------------------------- le mener quelque part
 
 
@@ -225,7 +257,7 @@ func aimante(o: Dictionary, libre: bool) -> void:
 			k = i
 	if k < 0:
 		return
-	if not libre and Meubles.fiche(o.i).rayon != "plantes":
+	if not libre and Meubles.fiche(o.i).rayon not in LIBRES:
 		o.a = Salle.TOURS[k]
 		rentre(o)
 		r = entoure(o)
@@ -280,7 +312,7 @@ func _mene_dessus(o: Dictionary, de: Vector3, dir: Vector3, sauf: Array) -> bool
 
 
 func _mene_au_mur(o: Dictionary, de: Vector3, dir: Vector3) -> bool:
-	for k in 4:
+	for k in s.vrais_murs():
 		var n := Salle.VERS[k] as Vector3
 		var plan := s.sur_le_mur(k, 0.0, 0.0)
 		if dir.dot(n) >= -1e-4 or (de - plan).dot(n) <= 0.0:
@@ -420,7 +452,7 @@ func _cherche_au_mur(o: Dictionary, pres: Vector3, sauf: Array) -> bool:
 	var ce := Meubles.fiche(o.i)
 	var mieux := INF
 	var bon := {}
-	for k in 4:
+	for k in s.vrais_murs():
 		var b := s.bouts(k)
 		for i in 60:
 			for y: float in [ce.get("y", 1.5), 1.0, 1.9]:
@@ -464,7 +496,7 @@ func sous(de: Vector3, dir: Vector3) -> Node3D:
 	for m in s.meubles:
 		if not m.visible:
 			continue
-		for b: Array in volumes(m.o):
+		for b: Array in volumes(m.o, true):
 			var gros := (b[1] as Vector3) + Vector3.ONE * (0.03 if m.ce.pose != "sol" else 0.012)
 			var a := Vector3.UP
 			var o: Vector3 = (de - b[0]).rotated(a, -b[2])

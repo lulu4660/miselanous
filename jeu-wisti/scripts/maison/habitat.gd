@@ -46,6 +46,8 @@ func _note_les_boites() -> void:
 		var au_mur: bool = m.ce.get("pose", "sol") == "mur"
 		var feuille: bool = m.ce.rayon == "plantes" or m.ce.taille[1] < 0.30
 		for b: Array in m.boites():
+			if b[3].get("feuille", false):  # on passe sous les branches
+				continue
 			var bas: float = b[0].y - b[1].y - m.o.get("y", 0.0)  # au-dessus de son propre pied
 			var vide: bool = b[3].get("vide", false) and (bas > 0.12 or au_mur)
 			_note(b[0], b[1], b[2], m, vide, b[3].get("mou", false), feuille)

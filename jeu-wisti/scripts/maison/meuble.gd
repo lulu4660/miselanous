@@ -5,6 +5,8 @@ extends MeshInstance3D
 var o: Dictionary  ## {i, c, x, y, z, a} : lequel, ses couleurs, où, tourné de combien (voir Foyer)
 var ce: Dictionary  ## sa fiche au catalogue
 var m := ShaderMaterial.new()
+var vert: MeshInstance3D  ## son feuillage, ses fleurs ; null : il n'en a pas
+var mv: ShaderMaterial
 var murs := 0  ## s'il est grand, ceux auxquels il tourne le dos : un bit par mur
 var efface := 0  ## il bouchait la vue : encore tant d'images avant qu'il revienne
 var place := {}  ## la boîte où il tient (voir Lieux.coupe)
@@ -16,15 +18,23 @@ func _init(objet: Dictionary) -> void:
 	ce = Meubles.fiche(o.i)
 	mesh = Meubles.maille(o.i)
 	material_override = m
+	if Verdure.en_a(ce):
+		vert = MeshInstance3D.new()
+		vert.mesh = Verdure.maille(o.i)
+		mv = Verdure.matiere()
+		vert.material_override = mv
+		add_child(vert)
 	recolore()
 	replace()
 	extra_cull_margin = 0.02
-	if ce.get("taille", [1, 1, 1])[1] < 0.03:
+	if (ce.get("taille", [1, 1, 1])[1] as float) < 0.03:
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func recolore() -> void:
 	Meubles.habille(m, o.i, o.get("c", 0))
+	if mv:
+		mv.set_shader_parameter("zones", m.get_shader_parameter("zones"))
 
 
 func replace() -> void:
@@ -39,11 +49,37 @@ func allume(force: float) -> void:
 ## 0 : posé ; 1 : on le déplace, et il va là ; -1 : là, il ne tient pas.
 func choisi(comment: float) -> void:
 	m.set_shader_parameter("choisi", comment)
+	if mv:
+		mv.set_shader_parameter("choisi", comment)
+
+
+## Un arbre qu'on efface parce qu'il bouche la vue garde son ombre.
+func montre(oui: bool) -> void:
+	if vert == null:
+		visible = oui
+		return
+	visible = true
+	var ombre := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if not oui:
+		ombre = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	cast_shadow = ombre
+	vert.cast_shadow = ombre
 
 
 ## D'un point du meuble à la pièce.
 func vers(p: Vector3) -> Vector3:
 	return Vector3(o.x, o.get("y", 0.0), o.z) + p.rotated(Vector3.UP, o.get("a", 0.0))
+
+
+## Son feuillage, dans son repère à lui.
+func houppe() -> AABB:
+	var r := AABB()
+	for b: Dictionary in ce.get("boites", []):
+		if b.get("feuille", false):
+			var d := Vector3(b.b[3], b.b[4], b.b[5])
+			var q := AABB(Vector3(b.b[0], b.b[1], b.b[2]) - d, d * 2.0)
+			r = r.merge(q) if r.has_volume() else q
+	return r
 
 
 ## Ses boîtes dans la pièce : [milieu, demi-tailles, angle, zone, sans ombre].
