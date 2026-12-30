@@ -4,7 +4,7 @@ extends Node
 ## les agrandir, et ce qu'on y reçoit.
 
 const PAS := 0.6  ## ce qu'on gagne en poussant un mur (m)
-const GRAND := 6.6  ## pas plus loin que ça
+const GRAND := 9.0  ## pas plus loin que ça
 const BOURSE := 600  ## pour commencer
 const ETRENNES := 300  ## pour ceux qui étaient déjà là
 const BIENVENUE := ["panier_chat", "griffoir_poteau", "pothos", "boule_papier", "tapis/simple"]
@@ -148,7 +148,7 @@ func construit(genre: String) -> void:
 static func prix_du_mur(p: Dictionary) -> int:
 	var t: Vector2 = Foyer.PIECES[p.genre].taille
 	var plus: float = p.bornes[2] - p.bornes[0] - t.x + p.bornes[3] - p.bornes[1] - t.y
-	return 200 + 100 * roundi(plus / PAS)
+	return 200 + 100 * maxi(roundi(plus / PAS), 0)
 
 
 static func peut_grandir(p: Dictionary, en_large: bool) -> bool:

@@ -1,10 +1,10 @@
 // Où est rangée la lumière d'une pièce, calculée en direct (scripts/maison/rayons.gd) : une seule image pour le sol, les quatre murs,
 // le plafond, les sondes et ce que l'on voit du milieu de la pièce.
 const vec2 ATLAS = vec2(512.0, 288.0);
-const float PAS = 0.05; // un point tous les 5 cm
+// Un point tous les 5 cm ; un peu plus écartés dans les très grandes pièces, pour que tout tienne.
+float pas_de(vec4 salle) { return max(0.05, max(salle.z - salle.x, salle.w - salle.y) / 146.0); }
 const vec2 COIN_SOL = vec2(1.0, 1.0);
 const vec2 COIN_PLAFOND = vec2(451.0, 1.0);
-const float PAS_PLAFOND = 0.20;
 const vec2 COIN_SONDES = vec2(260.0, 112.0);
 const vec3 SONDES = vec3(20.0, 20.0, 10.0); // x, z, hauteur
 const vec2 COIN_TOUR = vec2(1.0, 151.0);
@@ -16,9 +16,9 @@ const vec2 FLOU_VU = vec2(64.0, 32.0);
 // Les murs : 0 au fond (z le plus petit), 1 à gauche (x le plus petit), 2 à droite, 3 devant.
 vec2 coin_mur(int k) { return vec2(k == 1 || k == 3 ? 301.0 : 151.0, k > 1 ? 56.0 : 1.0); }
 
-vec2 ou_sol(vec3 p, vec4 salle) { return (COIN_SOL + (p.xz - salle.xy) / PAS) / ATLAS; }
-vec2 ou_plafond(vec3 p, vec4 salle) { return (COIN_PLAFOND + (p.xz - salle.xy) / PAS_PLAFOND) / ATLAS; }
-vec2 ou_mur(int k, vec3 p, vec4 salle) { return (coin_mur(k) + vec2(k == 0 || k == 3 ? p.x - salle.x : p.z - salle.y, p.y) / PAS) / ATLAS; }
+vec2 ou_sol(vec3 p, vec4 salle) { return (COIN_SOL + (p.xz - salle.xy) / pas_de(salle)) / ATLAS; }
+vec2 ou_plafond(vec3 p, vec4 salle) { return (COIN_PLAFOND + (p.xz - salle.xy) / (4.0 * pas_de(salle))) / ATLAS; }
+vec2 ou_mur(int k, vec3 p, vec4 salle) { return (coin_mur(k) + vec2(k == 0 || k == 3 ? p.x - salle.x : p.z - salle.y, p.y) / pas_de(salle)) / ATLAS; }
 
 // Les sondes : serrées près du sol, où vivent les chats.
 vec3 grille_sonde(vec3 p, vec4 salle) {

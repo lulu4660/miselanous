@@ -10,13 +10,13 @@ extends RefCounted
 
 ## Les pièces qu'on peut avoir : leur taille (m), leur prix, et le confort qu'il faut déjà chez toi.
 const PIECES := {
-	salon = {nom = "Salon", taille = Vector2(4.8, 4.6), prix = 0, confort = 0},
-	chambre = {nom = "Chambre", taille = Vector2(4.4, 4.2), prix = 900, confort = 60},
-	cuisine = {nom = "Cuisine", taille = Vector2(4.6, 4.2), prix = 1200, confort = 140},
-	bain = {nom = "Salle de bain", taille = Vector2(3.6, 3.6), prix = 1000, confort = 220},
-	jeux = {nom = "Salle de jeux", taille = Vector2(5.4, 4.8), prix = 1800, confort = 320},
-	bureau = {nom = "Bureau", taille = Vector2(4.0, 4.0), prix = 1300, confort = 420},
-	veranda = {nom = "Véranda", taille = Vector2(5.2, 4.4), prix = 2400, confort = 560},
+	salon = {nom = "Salon", taille = Vector2(6.6, 6.0), prix = 0, confort = 0},
+	chambre = {nom = "Chambre", taille = Vector2(5.6, 5.2), prix = 900, confort = 60},
+	cuisine = {nom = "Cuisine", taille = Vector2(6.0, 5.2), prix = 1200, confort = 140},
+	bain = {nom = "Salle de bain", taille = Vector2(4.8, 4.4), prix = 1000, confort = 220},
+	jeux = {nom = "Salle de jeux", taille = Vector2(7.2, 6.4), prix = 1800, confort = 320},
+	bureau = {nom = "Bureau", taille = Vector2(5.4, 5.0), prix = 1300, confort = 420},
+	veranda = {nom = "Véranda", taille = Vector2(7.0, 5.6), prix = 2400, confort = 560},
 }
 const PEINTURE := "#F4EFE6"
 ## Ce que tout le monde a dès le début : on repeint et on change le sol autant de fois qu'on veut.
@@ -54,17 +54,20 @@ static func piece_vide(genre := "salon") -> Dictionary:
 		"salon":
 			trous = [
 				{i = "porte_fenetre", c = 0, m = 0, u = -0.88},
+				{i = "fenetre_campagne", c = 0, m = 0, u = 1.7},
 				{i = "fenetre_campagne", c = 0, m = 1, u = 1.0},
 			]
 		"veranda":
 			trous = [
-				{i = "porte_fenetre", c = 0, m = 0, u = -1.45},
-				{i = "porte_fenetre", c = 0, m = 0, u = 1.45},
+				{i = "porte_fenetre", c = 0, m = 0, u = -1.9},
+				{i = "porte_fenetre", c = 0, m = 0, u = 1.9},
 				{i = "porte_fenetre", c = 0, m = 1, u = 0.2},
 				{i = "porte_fenetre", c = 0, m = 2, u = 0.2},
 			]
 		_:
 			trous = [{i = "fenetre_campagne", c = 0, m = 0, u = -t.x * 0.5 + 1.35}]
+			if t.x > 5.5:
+				trous.append({i = "fenetre_campagne", c = 0, m = 0, u = t.x * 0.5 - 1.35})
 	var papiers := []
 	for k in 4:
 		papiers.append({i = "uni", c = 2})
@@ -85,6 +88,9 @@ static func piece_vide(genre := "salon") -> Dictionary:
 ## Le salon de Wisti, comme il était avant qu'on puisse tout changer : ses meubles, à leur place.
 static func salon_d_avant() -> Dictionary:
 	var p := piece_vide()
+	p.bornes = [-2.4, -2.0, 2.4, 2.6]
+	p.trous.remove_at(1)
+	p.objets.clear()
 	for k in 4:
 		p.papiers[k] = {i = "uni", c = 0}
 	p.trous[0].r = {i = "lin", c = 0}
@@ -186,8 +192,18 @@ func remet_l_ancien_salon() -> void:
 		if t.i == "porte_fenetre" and int(t.m) == 0 and a("rideaux/lin"):
 			t.r = {i = "lin", c = 0}
 	for o: Dictionary in avant.objets:
-		if prend(nom_de(o)):
-			p.objets.append(o)
+		if not prend(nom_de(o)):
+			continue
+		p.objets.append(o)
+		if o.has("m"):  # une fenêtre à la place de ses tableaux : elle va en réserve
+			for t: Dictionary in p.trous.duplicate():
+				if int(t.m) == int(o.m) and absf(t.u - o.x) < _demi(t.i) + _demi(o.i):
+					p.trous.erase(t)
+					recoit(t.i)
+
+
+static func _demi(quoi: String) -> float:
+	return Meubles.fiche(quoi).taille[0] * 0.5
 
 
 ## Tout ce qui est posé dans cette pièce retourne dans la réserve.
