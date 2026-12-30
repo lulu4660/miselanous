@@ -178,12 +178,18 @@ static func montee(etage: int, depuis := SOL) -> Array[Dictionary]:
 		var s := {de = p.monte.de, vers = p.monte.vers, etage = e}
 		if p.monte.bord > 0.0:
 			s.sommet = p.monte.bord
-		if p.y < MARCHE and p.depuis == SOL:
+		if _a_pied(p):
 			s.marche = true
 			s.vers = p.ou
 		l.push_front(s)
 		e = p.depuis
 	return l
+
+
+## Un panier, une marche : il y entre d'un pas. Une baignoire, non : il saute par-dessus le bord.
+static func _a_pied(p: Dictionary) -> bool:
+	var rebord: float = p.y + p.monte.bord - 0.10
+	return p.y < MARCHE and p.depuis == SOL and rebord < 0.30
 
 
 ## Et pour redescendre.
@@ -199,7 +205,7 @@ static func descente(etage: int) -> Array[Dictionary]:
 		var s := {de = p.monte.vers, vers = p.monte.de, etage = p.depuis}
 		if p.monte.bord > 0.0:
 			s.sommet = p.monte.bord
-		if p.y < MARCHE and p.depuis == SOL:
+		if _a_pied(p):
 			s.marche = true
 		elif p.depuis == SOL and p.y > 0.3:  # il retombe un peu plus loin qu'il n'était parti
 			var plus: Vector3 = (s.vers - s.de) * Vector3(1, 0, 1)
@@ -347,6 +353,11 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 		_note_les_voisins(true)
 		pts = _carte.get_point_path(_case(a), _case(b))
 		_note_les_voisins(false)
+		if pts.is_empty():  # l'autre bouche le passage : il y va quand même, il aura bougé
+			pts = _carte.get_point_path(_case(a), _case(b))
+		if pts.is_empty():  # on n'y va pas à pied : au plus près, jamais à travers un meuble
+			pts = _carte.get_point_path(_case(a), _case(b), true)
+			b = pts[-1] if not pts.is_empty() else b
 	var net := PackedVector3Array()
 	var ici := a
 	var i := 0

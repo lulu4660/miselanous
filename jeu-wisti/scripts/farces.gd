@@ -195,6 +195,7 @@ func clic(allume: bool) -> void:
 		return
 	_noir = 0.0
 	Bruitages.joue("clic", 0.8, 1.05 if allume else 0.9)
+	Attention.bruit(salon.camera.global_position, 0.5, "clic")
 	if salon.partie.vibrations and salon.ui.avec:
 		Input.vibrate_handheld(18, 0.35)
 

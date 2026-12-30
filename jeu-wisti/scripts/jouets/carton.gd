@@ -113,11 +113,10 @@ func _process(delta: float) -> void:
 			position.y += _vit * delta
 			if position.y < 0.0:
 				position.y = 0.0
-				Bruitages.joue("carton", clampf(-_vit * 0.28, 0.15, 0.9), randf_range(0.92, 1.06))
+				var fort := clampf(-_vit * 0.28, 0.15, 0.9)
+				Bruitages.joue("carton", fort, randf_range(0.92, 1.06), centre())
 				if _vit < -1.2:
 					salon.effets.poussiere(Vector3(position.x, 0.01, position.z + 0.29), 0.5)
-					for c: Chat in salon.duo.chats:
-						c.folie.surprend(centre())
 				_vit = -_vit * 0.22 if _vit < -0.5 else 0.0
 				if _vit == 0.0:
 					ou_en_est = POSE

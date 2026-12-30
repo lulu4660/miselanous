@@ -702,7 +702,8 @@ func _vie(n: int) -> void:
 			if c.etat != "marche" or c.allure.place.distance_to(ancres[i]) > 0.30:
 				marche[i] = 0
 				ancres[i] = c.allure.place
-			marche[i] += 1
+			if c.allure.en_route() and c.allure._halte <= 0.0:  # les pauses, il les choisit
+				marche[i] += 1
 			if marche[i] == 30 * 6:
 				print(
 					(

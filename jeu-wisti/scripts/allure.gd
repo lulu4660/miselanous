@@ -378,7 +378,13 @@ var effort := 0.0  ## 0 calme, 1 il court
 var _par := 0.0  ## de quel côté il tourne, quand l'autre est bouché
 var _t_par := 0.0
 var _t_recule := 0.0
+var _t_sort := 0.0  ## depuis combien de temps il sort à reculons (s)
 var _etait_la := Vector3.ZERO
+var _cap_etait := 0.0
+var _t_degage := 0.0  ## coincé, il recule encore un instant (s)
+var _coince_la := Vector3.INF
+var _essais := 0  ## combien de fois il a été coincé là
+var _autour := 0.0  ## depuis combien de temps il est tout près du but sans y arriver (s)
 var _bloque := 0.0  ## depuis combien de temps il n'avance plus (s)
 var _arriere := 0.0  ## à quelle vitesse il recule (m/s)
 var _devie := Vector3.ZERO  ## en l'air, de combien il s'écarte de ce qu'il frôlerait (m)
@@ -727,6 +733,7 @@ func en_halte() -> bool:
 
 
 func stoppe() -> void:
+	_essais = 0
 	_halte = 0.0
 	_chemin.clear()
 	_cap_final = INF
@@ -798,7 +805,7 @@ func maj(delta: float) -> void:
 		_bondit(delta)
 	elif not porte:
 		_avance(delta)
-		_ou += solide.recul / taille
+		_ou += _bouscule(solide.recul) / taille
 		_se_faufile(delta)
 		var contre := -solide.recul.dot(Vector3(sin(cap), 0, cos(cap))) / _dt
 		if contre > 0.02:  # le nez sur un obstacle, il n'avance plus : ses pattes non plus
@@ -1016,6 +1023,9 @@ func _avance(delta: float) -> void:
 		# demi-tour : il ralentit, mais il tourne en avançant, le corps plié en arc
 		veut *= lerpf(1.0, 0.46, smoothstep(0.5, 1.5, absf(ecart)))
 		veut = minf(veut, 2.6 / maxf(absf(ecart) * 4.0, 0.4) + 0.15)
+		# c'est à une longueur de patte, mais sur le côté : il pivote sur place, puis il y va
+		if _chemin.size() == 1 and absf(ecart) > 0.6 and vitesse < 0.5 and not tourne_en_rond:
+			veut *= lerpf(0.25, 1.0, smoothstep(0.16, 0.42, l))
 		# trop près du but pour l'atteindre sans tourner autour : plus doucement, donc plus court
 		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
@@ -1044,7 +1054,10 @@ func _avance(delta: float) -> void:
 			_cap_final = INF
 			ecart = 0.0
 			arrive.emit()
-	ecart = _par_ou_tourner(ecart, delta)
+	if _a_reculons(ecart, delta):  # la croupe vers la sortie
+		ecart = clampf(wrapf(ecart - PI, -PI, PI), -0.5, 0.5)
+	else:
+		ecart = _par_ou_tourner(ecart, delta)
 	if _recule(delta):
 		veut = 0.0
 	if _halte > 0.0:
@@ -1099,26 +1112,95 @@ func _avance(delta: float) -> void:
 ## Quand quelque chose l'arrête alors qu'il veut avancer, il se fait mince et passe quand même,
 ## comme un vrai chat ; sans cela, il resterait là à pousser.
 func _se_faufile(delta: float) -> void:
+	if _chemin.is_empty() and _cap_final != INF and nom == "marche" and progres >= 1.0:
+		# arrivé, il finit de se tourner ; si sa tête bute, il en reste là
+		if absf(angle_difference(cap, _cap_etait)) > 0.12:
+			_cap_etait = cap
+			_bloque = 0.0
+		_bloque += delta
+		_autour += delta
+		if _bloque > 0.7 or _autour > 3.0:
+			_bloque = 0.0
+			_autour = 0.0
+			_cap_final = INF
+			arrive.emit()
+		return
 	if _chemin.is_empty() or _halte > 0.0 or passage:
 		_bloque = 0.0
-	elif _plat(_ou - _etait_la) > 0.07:
+	elif (
+		_plat(_ou - _etait_la) > 0.07 or (perche and absf(angle_difference(cap, _cap_etait)) > 0.3)
+	):
 		_etait_la = _ou
+		_cap_etait = cap
 		_bloque = maxf(_bloque - 0.6, 0.0)
 	elif nom == "marche" and progres >= 1.0:
 		_bloque += delta
 		if _bloque > 3.2 and _reste() < 0.20:  # c'est tout près : il s'arrête là
 			_chemin.clear()
 			arrive.emit()
-	solide.presse = smoothstep(1.2, 2.2, _bloque)
+	if _bloque > 1.6 and not perche:  # coincé : il se dégage en arrière, puis il réessaie
+		if _plat(_ou - _coince_la) > 0.6:
+			_essais = 0
+		_coince_la = _ou
+		_essais += 1
+		_t_degage = 0.9
+		_bloque = 0.0
+	# à deux pas du but, il tourne autour sans arriver à s'y mettre
+	var tourne := (
+		not _chemin.is_empty() and _chemin.size() < 4 and _reste() < 0.45 and _halte <= 0.0
+	)
+	_autour = _autour + delta if tourne and not passage else 0.0
+	solide.presse = maxf(smoothstep(0.8, 1.5, _bloque), 0.5 if _t_degage > 0.0 else 0.0)
+
+
+## Rien à faire, il ne passera pas : à lui de changer d'idée.
+func renonce() -> bool:
+	if perche:
+		return _bloque > 1.3 or _autour > 4.5
+	return _essais > (0 if _allure > 1.4 else 2) or _autour > 3.0
+
+
+## Il voulait tourner par ici, mais sa tête bute.
+func contrarie() -> bool:
+	return _t_par > 0.0
+
+
+func y_est_presque() -> bool:
+	return _autour > 0.0
 
 
 ## Coincé le nez contre un meuble, il fait quelques petits pas en arrière avant de tourner.
 func _recule(delta: float) -> bool:
 	_t_recule -= delta
 	var dos := Vector2(_ou.x, _ou.z) - Vector2(sin(cap), cos(cap)) * 0.27
-	var peut := _t_recule > 0.0 and _bloque < 1.0 and _loin(Lieux.air, dos) > 0.06
+	_t_degage -= delta
+	var veut := (
+		_t_degage > 0.0 or (_t_sort > 0.0 and _t_sort < 2.5) or (_t_recule > 0.0 and _bloque < 1.0)
+	)
+	var peut := veut and _loin(Lieux.air, dos) > 0.06
 	_arriere = lerpf(_arriere, 0.20 if peut else 0.0, 1.0 - exp(-delta * 6.0))
 	return peut
+
+
+## Au fond d'un recoin trop étroit pour un demi-tour, il ressort à reculons, puis il se tourne.
+func _a_reculons(ecart: float, delta: float) -> bool:
+	var devant := Vector2(sin(cap), cos(cap))
+	var ici := Vector2(_ou.x, _ou.z) + devant * 0.12
+	if (
+		(_chemin.is_empty() or perche or passage or _ou.y > 0.05 or absf(ecart) < 1.0)
+		or (_loin(Lieux.air, ici - devant * 0.39) < 0.06 or _t_sort > 2.5)
+	):
+		_t_sort = maxf(_t_sort - delta, 0.0) if _t_sort > 2.5 else 0.0
+		return false
+	if _t_sort > 0.0:  # il recule jusqu'à ce qu'il ait la place
+		_t_sort = 0.0 if _loin(Lieux.air, ici) > 0.30 else _t_sort + delta
+		return _t_sort > 0.0
+	var cote := Vector2(devant.y, -devant.x) * 0.22
+	var large := maxf(_loin(Lieux.air, ici + cote), _loin(Lieux.air, ici - cote))
+	var bute := absf(solide.couple) > 0.4 and _loin(Lieux.air, ici + devant * 0.23) < 0.12
+	if absf(ecart) > 1.4 and (large < 0.05 or (bute and large < 0.26)):
+		_t_sort = delta
+	return _t_sort > 0.0
 
 
 ## Un meuble l'empêche de tourner par là : il fait le tour par l'autre côté.
@@ -1190,6 +1272,17 @@ func _s_ecarte(delta: float) -> void:
 			_chemin.clear()
 	pousse = pousse.limit_length(0.06) * (1.0 - exp(-delta * 12.0))
 	_ou += Vector3(pousse.x, 0, pousse.y)
+
+
+## Poussé par l'autre, il glisse, mais pas dans un meuble : son bassin s'arrête contre lui.
+func _bouscule(d: Vector3) -> Vector3:
+	if perche or passage or solide.niche or _ou.y > 0.05 or d.length_squared() < 1e-8:
+		return d
+	for p: Vector3 in [_ou * taille, solide.boules[0]]:
+		var libre := _loin(Lieux.air, Vector2(p.x + d.x, p.z + d.z) / taille)
+		if libre < 0.07 and libre < _loin(Lieux.air, Vector2(p.x, p.z) / taille):
+			return Vector3.ZERO
+	return d
 
 
 ## Le point d'après est plus près, et rien ne l'en sépare.
@@ -1976,7 +2069,7 @@ func saute(la: Vector3, cap_vers: float, vite := false, sommet_a := 0.0) -> void
 func s_ajuste(vers: Vector3, cap_vers: float, dt: float) -> void:
 	var d := (vers / taille - _ou) * Vector3(1, 0, 1)
 	_ou += d.limit_length(minf(dt * 0.22, d.length() * dt * 5.0))
-	cap += angle_difference(cap, cap_vers) * minf(dt * 3.0, 1.0)
+	cap += clampf(angle_difference(cap, cap_vers) * minf(dt * 3.0, 1.0), -1.4 * dt, 1.4 * dt)
 
 
 ## Jusqu'où ses pattes montent pendant ce saut.

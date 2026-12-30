@@ -139,7 +139,7 @@ func _vit(b: Dictionary, dt: float, pattes: PackedVector3Array) -> bool:
 
 func _pop(b: Dictionary, par_lui: bool) -> void:
 	Bruitages.joue(
-		"pop", 0.6 if par_lui else 0.28, lerpf(1.25, 0.8, inverse_lerp(0.017, 0.038, b.r))
+		"pop", 0.6 if par_lui else 0.28, lerpf(1.25, 0.8, inverse_lerp(0.017, 0.038, b.r)), b.ou
 	)
 	_gouttes.position = b.ou
 	_gouttes.restart()

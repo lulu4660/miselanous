@@ -7,7 +7,7 @@ extends RefCounted
 const LAS := 70.0  ## le temps d'oublier qu'un bruit l'avait lassé (s)
 const PORTEE := 2.0  ## un bruit y est déjà deux fois moins fort (m)
 ## Ceux qui peuvent le faire sursauter ; les autres, il les connaît.
-const BRUSQUES := ["tombe", "heurt", "claque"]
+const BRUSQUES := ["tombe", "heurt", "claque", "carton", "gobelet"]
 const PAISIBLES := ["assis", "debout", "campe", "couche", "allonge", "pain", "pacha"]
 
 static var _bruits: Array[Dictionary] = []

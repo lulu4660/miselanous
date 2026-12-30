@@ -39,7 +39,7 @@ var _t := 0.0
 var _t_coup := 0.0
 var _interet := 0.0  ## combien de temps ce jouet l'amuse encore
 var _t_regain := 0.0  ## quand il s'en est lassé : l'envie lui revient plus tard
-var _pattes_avant := PackedVector3Array()  ## où étaient ses pattes à l'image d'avant
+var _pattes_avant := {}  ## où étaient les pattes de chacun à l'image d'avant
 var _t_appel := 0.0
 var _reflet: Reflet
 var _brins: MultiMesh  ## l'herbe à chat
@@ -314,9 +314,9 @@ func pousse(elan: Vector3) -> void:
 	_vit = elan if sorti != "plumeau" else _vit + elan * 1.6
 	if sorti == "souris":
 		_but = chat.lieux.accessible(_pos + Vector3(elan.x, 0, elan.z) * 0.6)
-	Bruitages.joue("tape", 0.5, 1.0)
+	Bruitages.joue("tape", 0.5, 1.0, _pos, chat)
 	if sorti == "souris":
-		Bruitages.joue("couic", 0.45, 1.0)
+		Bruitages.joue("couic", 0.45, 1.0, _pos, chat)
 
 
 ## Quand tu tires sur ce qu'il tient : la distance entre ton doigt et ses pattes.
@@ -425,7 +425,7 @@ func _bouge_balle(d: float) -> void:
 			var frein := 0.9 + 0.35 / maxf(Vector2(_vit.x, _vit.z).length(), 0.15)
 			_vit.x *= exp(-d * frein)
 			_vit.z *= exp(-d * frein)
-		_contre_lui(d)
+		_contre_eux(d)
 		_cogne()
 	_pos.y = maxf(_pos.y, SOL)
 	_objet.position = _pos
@@ -446,12 +446,23 @@ func _pose_l_ombre() -> void:
 	)
 
 
-## Ses pattes, quand il court, la poussent vraiment ; son corps l'arrête.
-func _contre_lui(d: float) -> void:
+## Leurs pattes, quand ils courent, la poussent vraiment ; leur corps l'arrête.
+func _contre_eux(d: float) -> void:
+	var eux: Array = chat.duo.chats if chat.duo else [chat]
+	for c: Chat in eux:
+		if c.visible and c.etage == Lieux.SOL and not c.porter.actif:
+			if c.position.distance_squared_to(_pos) < 0.5:
+				_contre_lui(c, d)
+				continue
+		_pattes_avant.erase(c)
+
+
+func _contre_lui(c: Chat, d: float) -> void:
 	var ici := PackedVector3Array()
 	for o: String in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
-		ici.append(chat._pres(o, Toucher.PATTE))
-	if _pattes_avant.size() == 4 and _t_coup <= 0.0 and chat.etage == Lieux.SOL:
+		ici.append(c._pres(o, Toucher.PATTE))
+	var avant: PackedVector3Array = _pattes_avant.get(c, ici)
+	if _t_coup <= 0.0:
 		for i in 4:
 			var n := _pos - ici[i]
 			var l := n.length()
@@ -459,30 +470,32 @@ func _contre_lui(d: float) -> void:
 				continue
 			n = (n * Vector3(1, 0.3, 1)).normalized()
 			_pos += n * (BALLE + 0.016 - l)
-			var elan := ((ici[i] - _pattes_avant[i]) / d - _vit).dot(n)
+			var elan := ((ici[i] - avant[i]) / d - _vit).dot(n)
 			if elan > 0.0:
 				_vit += n * minf(elan * 1.4, 2.2)
 				_interet = maxf(_interet, 8.0)
 				if elan > 0.35:
-					Bruitages.joue("tape", smoothstep(0.2, 1.8, elan) * 0.5, 1.1)
-	_pattes_avant = ici
-	var pose := chat.allure.saut <= 0.0 and not chat.porter.actif and chat.etage == Lieux.SOL
-	if not pose or _pos.y > 0.2 or chat.etat == "ventre":
+					Bruitages.joue("tape", smoothstep(0.2, 1.8, elan) * 0.5, 1.1, _pos, c)
+	_pattes_avant[c] = ici
+	if c.allure.saut > 0.0 or c.etat == "ventre":
 		return
-	var avant := chat.global_basis.z
-	for c: Vector2 in [Vector2(0.0, 0.10), Vector2(0.12, 0.075), Vector2(-0.12, 0.09)]:
-		var m := chat.position + avant * c.x
-		var e := Vector2(_pos.x - m.x, _pos.z - m.z)
-		if e.length() < c.y:
-			var n := e.normalized() if e.length() > 0.001 else Vector2(avant.x, avant.z)
-			_pos += Vector3(n.x, 0, n.y) * (c.y - e.length())
-			_renvoie(n)
+	for b: Vector4 in c._corps:  # son tronc et sa tête : des boules qui le suivent partout
+		var e := _pos - Vector3(b.x, b.y, b.z)
+		var trop := BALLE + b.w * 0.9 - e.length()
+		if trop <= 0.0:
+			continue
+		var plat := Vector2(e.x, e.z)
+		var devant := Vector2(c.global_basis.z.x, c.global_basis.z.z)
+		var n := plat.normalized() if plat.length() > 0.004 else devant
+		_pos += Vector3(n.x, 0, n.y) * trop
+		_renvoie(n)
 
 
 ## Sur le tapis ou sur le parquet, ce n'est pas le même bruit.
 func _rebondit(force: float, hauteur: float) -> void:
 	var mou := Relief.sur_un_tapis(_pos)
-	Bruitages.joue("rebond_tapis" if mou else "rebond_bois", clampf(force, 0.1, 0.9), hauteur)
+	var fort := clampf(force, 0.1, 0.9)
+	Bruitages.joue("rebond_tapis" if mou else "rebond_bois", fort, hauteur, _pos)
 
 
 ## Elle rebondit contre les meubles et les murs.
@@ -510,7 +523,7 @@ func _renvoie(n: Vector2) -> void:
 	var v := Vector2(_vit.x, _vit.z)
 	if v.dot(n) < 0.0:
 		if v.dot(n) < -0.35:  # contre un meuble
-			Bruitages.joue("rebond_bois", smoothstep(0.2, 2.0, -v.dot(n)) * 0.6, 1.1)
+			Bruitages.joue("rebond_bois", smoothstep(0.2, 2.0, -v.dot(n)) * 0.6, 1.1, _pos)
 		v = v.bounce(n) * 0.6
 		_vit = Vector3(v.x, _vit.y, v.y)
 
@@ -553,6 +566,7 @@ func _sert(nom: String) -> void:
 	niveau = 1.0
 	_pos = _le_poste()
 	_t_appel = 0.6
+	Attention.bruit(_pos, 0.6, "gamelle")
 	if not REPAS[nom].has("soif"):
 		partie.ajoute(nom, -1)
 

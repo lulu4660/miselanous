@@ -27,6 +27,10 @@ void vertex() {
 		p.x -= dx * prend * 0.45;
 		p.z += prend * 0.035;
 	}
+	v_monde = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	vec2 pousse = frole(v_monde) * 0.05;
+	p += vec3(pousse.x, 0.0, pousse.y) * mat3(MODEL_MATRIX) * bas; // un chat passe contre lui
+	p.z = max(p.z, 0.012);
 	VERTEX = p;
 	v_monde = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

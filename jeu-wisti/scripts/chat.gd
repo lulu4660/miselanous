@@ -24,10 +24,6 @@ const FORMES := [
 const OUVERTE := 14  ## la forme d'après : la mâchoire qui descend
 const NUQUE := 15  ## et la suivante : tête levée, la peau de la nuque file jusqu'aux épaules
 ## Sa voix : de tout petits miaulements, et des roucoulements quand il est content.
-const MIAOUS := ["miaou1", "miaou2", "miaou3", "miaou4"]
-const ROUCOULES := ["rrr1", "rrr2", "rrr3", "rrr4"]
-## Bibou est plus gros : sa voix est plus grave.
-const TIMBRES := {wisti = 1.0, bibou = 0.87, roux = 0.84, ecaille = 1.05, gris = 0.92, tigre = 1.08}
 ## Au repos ; Bibou a les yeux ronds.
 const PAUPIERES := {
 	wisti = 0.17, bibou = -0.18, roux = 0.12, ecaille = 0.0, gris = 0.10, tigre = -0.16
@@ -168,12 +164,9 @@ func _ready() -> void:
 	squelette.add_child(vivant)
 	Robe.habille(self)
 	_son = AudioStreamPlayer.new()
-	if ResourceLoader.exists("res://sons/ronron.wav"):
-		_son.stream = load("res://sons/ronron.wav")
-		_son.volume_db = -60.0
-		_son.pitch_scale = TIMBRES[qui]
-		add_child(_son)
-		_son.play()
+	Voix.ronron(_son, qui)
+	add_child(_son)
+	_son.play()
 	_voix = AudioStreamPlayer.new()
 	_voix.volume_db = -7.0
 	add_child(_voix)
@@ -204,8 +197,7 @@ func va(nom: String, fondu := -1.0) -> void:
 			if nom == "pacha":  # il se laisse aller contre le coussin
 				allure.pivote(chez.cap, chez.contre)
 			else:  # en boule, il montre son visage, et se cale au creux du fauteuil
-				var p := Lieux.perche(etage)
-				allure.pivote(rotation.y - 1.2, p.contre if Lieux.mou(etage) else Vector3.INF)
+				allure.solide.enroule(self)
 		elif nom == "couche" and etat in ["rond", "pacha"] and _lieu_couche.is_finite():
 			allure.pivote(_cap_couche, _lieu_couche)
 		_lieu_couche = garde
@@ -331,17 +323,17 @@ func _chair() -> void:
 func miaule(doux := false) -> void:
 	if _voix.playing or etat in ["toilette", "soin", "saut", "rond", "etale"]:
 		return
-	var choix: Array = (ROUCOULES if doux else MIAOUS).filter(
-		func(n: String) -> bool: return n != _dernier_cri
-	)
+	var c := Voix.cris(qui, doux)
+	var choix: Array = c.choix.filter(func(n: String) -> bool: return n != _dernier_cri)
 	_dernier_cri = choix.pick_random()
-	_voix.stream = load("res://sons/%s.wav" % _dernier_cri)
-	_voix.pitch_scale = randf_range(0.96, 1.07) * TIMBRES[qui] * voix
+	_voix.stream = load(_dernier_cri)
+	_voix.pitch_scale = randf_range(0.96, 1.07) * c.timbre * voix
 	_voix.play()
 	# il roucoule la bouche fermée
 	if not doux:
 		allure.gestes.miaule(_voix.stream.get_length() / _voix.pitch_scale)
 	_t_voix = randf_range(28.0, 65.0)
+	Attention.bruit(position, 0.25 if doux else 0.6, "voix", self)
 
 
 ## De temps en temps, assis devant toi, il te réclame quelque chose.
@@ -738,17 +730,38 @@ func _chemine(_delta: float) -> bool:
 		if _etape.get("allure", 0.0) > 1.6:
 			excitation = 1.0
 		return false
+	if allure.renonce() or (_etape.get("perdu", false) and not allure.en_route()):
+		# il ne passera pas par là : tant pis, il pense à autre chose ; tout près, il s'installe ici
+		if allure.y_est_presque() and not _plan.is_empty():
+			if etage != Lieux.SOL or (_plan[0].fais == "pose" and not _plan[0].has("la")):
+				allure.stoppe()
+				_y_est()
+				return true
+		if _etape.has("monte") and Lieux.meubles(Vector2(position.x, position.z)) > 0.0:
+			etage = Lieux.SOL
+		allure.stoppe()
+		oublie()
+		_t_etape = 0.0
+		return true
+	if _etape.fais == "tourne" and allure.contrarie():
+		while not _plan.is_empty() and _plan[0].fais == "tourne":  # pas la place de tourner en rond
+			_plan.pop_front()
+			allure.stoppe()
 	if allure.en_route():
 		_flane(_delta)
 		return false
 	if _etape.has("descend"):
 		etage = Lieux.SOL
-	if _etape.has("lieu"):
-		endroit = _etape.lieu
-		chez = _etape.get("chez", {})
+	_y_est()
 	if not _plan.is_empty() and _plan[0].fais != "va":
 		allure.queue_haute = 0.0
 	return true
+
+
+func _y_est() -> void:
+	if _etape.has("lieu"):
+		endroit = _etape.lieu
+		chez = _etape.get("chez", {})
 
 
 ## Le chemin part de là où il se retrouve : en se levant, il a déjà avancé d'une longueur de patte.
@@ -760,6 +773,8 @@ func _prend_le_chemin() -> void:
 			if etage == Lieux.SOL
 			else PackedVector3Array([_etape.vers])
 		)
+		var fin := (trajet[-1] - _etape.vers as Vector3) * Vector3(1, 0, 1)
+		_etape.perdu = etage == Lieux.SOL and fin.length() > 0.35
 	allure.suit(trajet, _etape.get("allure", 0.4), _etape.fin)
 
 

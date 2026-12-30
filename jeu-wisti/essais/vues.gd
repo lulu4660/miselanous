@@ -74,7 +74,7 @@ func _ready() -> void:
 				match p[0]:
 					"baille", "babines", "ebroue", "penche", "hume":
 						al.gestes.fait(p[0], {baille = 2.2, babines = 0.75}.get(p[0], 1.0))
-					"petrit", "reve", "sursaut", "sourit":
+					"petrit", "reve", "sursaut", "sourit", "caquette":
 						al.gestes.fait(p[0], _regle("GESTE", 8.0))
 					"entend":  # OREILLES : le point qu'elles écoutent, vu de lui
 						var o := OS.get_environment("OREILLES").split_floats(",")

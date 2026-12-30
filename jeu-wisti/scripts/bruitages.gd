@@ -107,8 +107,12 @@ func _son(nom: String) -> AudioStream:
 	return _sons[nom]
 
 
-## Un bruit bref. force : 0 à 1.
-static func joue(nom: String, force := 1.0, hauteur := 1.0) -> void:
+## Un bruit bref. force : 0 à 1. Avec sa place, les chats l'entendent aussi (de : celui qui l'a fait).
+static func joue(
+	nom: String, force := 1.0, hauteur := 1.0, ou := Vector3.INF, de: Chat = null
+) -> void:
+	if ou.is_finite():
+		Attention.bruit(ou, force, nom.get_slice("_", 0), de)
 	if is_instance_valid(_ici) and _ici.is_inside_tree():
 		_ici.bruit(nom, force, hauteur)
 

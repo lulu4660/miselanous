@@ -44,7 +44,7 @@ func pousse(sens: float, nez: float, croupe: float) -> void:
 	_pousse = k * sens
 	if k > 0.02:
 		if absf(_angle) < 0.03:
-			Bruitages.joue("chatiere", 0.55, randf_range(0.96, 1.06))
+			Bruitages.joue("chatiere", 0.55, randf_range(0.96, 1.06), global_position)
 		set_process(true)
 
 

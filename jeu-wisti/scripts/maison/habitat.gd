@@ -408,6 +408,16 @@ func _poses(m: Meuble, haut: float, p: Dictionary, r: Rect2, etage: bool) -> Arr
 	return poses
 
 
+## Ses montants, ses étagères et sa hotte, à hauteur de chat au-dessus de cette surface.
+func _montants(m: Meuble, haut: float) -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for b in boites:
+		if b.m == m and not (b.vide or b.mou or b.feuille or b.flou):
+			if b.t > haut + 0.12 and b.b < haut + 0.30:
+				l.append(b)
+	return l
+
+
 func _perche(m: Meuble, s: Dictionary) -> Dictionary:
 	var a: float = m.o.get("a", 0.0)
 	var haut: float = m.o.get("y", 0.0) + s.y
@@ -431,6 +441,7 @@ func _perche(m: Meuble, s: Dictionary) -> Dictionary:
 	}
 	var etage: bool = s.de.is_empty() or s.genre != "nid" and m.ce.rayon == "chats"
 	var poses := _poses(m, haut, p, r, etage)
+	p.fins = [] if s.genre == "nid" or m.ce.rayon == "chats" else _montants(m, haut)
 	var bon: Rect2 = s.get("bon", r)
 	var marge := Vector2(minf(bon.size.x * 0.5, 0.15), minf(r.size.y * 0.5, 0.12))
 	var dedans := Rect2(bon.position + marge, bon.size - marge * 2.0)
@@ -443,6 +454,8 @@ func _perche(m: Meuble, s: Dictionary) -> Dictionary:
 			var note := q.distance_to(vise)
 			var monde := vers2(p, q)
 			var serre := false
+			for b: Dictionary in p.fins:
+				serre = serre or loin_de(b, monde) < 0.04
 			for b in poses:
 				var l := loin_de(b, monde)
 				serre = serre or l < 0.10
@@ -544,6 +557,8 @@ func _elan(p: Dictionary, dir: Vector2) -> Dictionary:
 			if not (p.dedans as Rect2).grow(0.005).has_point(q) or _gene(p.poses, plus, 0.10):
 				break
 			va = plus
+	if p.fins.any(func(b: Dictionary) -> bool: return _croise(b, ou, va)):
+		return {}
 	var but: float = clampf(DEVANT, 0.0, 0.40 + p.y)
 	while de.distance_to(va) < but:
 		var plus := de + dir * 0.04
@@ -551,14 +566,26 @@ func _elan(p: Dictionary, dir: Vector2) -> Dictionary:
 			break
 		de = plus
 	for b in boites:
-		if b.vide or b.b > p.y + 0.5 or b.t < p.y + 0.06 or (b.m == p.m and p.genre == "nid"):
+		# un autre meuble presque aussi haut, sur la route : il saute par-dessus aussi
+		var assez: float = p.y + (0.06 if b.m == p.m else -0.18)
+		if (
+			b.vide
+			or b.b > p.y + 0.5
+			or b.t < maxf(assez, 0.10)
+			or (b.m == p.m and p.genre == "nid")
+		):
 			continue
 		if _croise(b, de, va):
 			bord = maxf(bord, b.t)
+			if p.y < Lieux.MARCHE and b.m != p.m:  # il y entre à pied : rien ne doit barrer la route
+				return {}
 	if bord > p.y + 0.42:
 		return {}
 	# là d'où il s'élance, sa croupe a la place ; et il ne vole pas au ras d'un autre meuble
-	var serre := 0.0 if lit(air, de + dir * 0.22) > 0.09 else 0.45
+	var place := lit(air, de + dir * 0.22)
+	if p.y > Lieux.MARCHE and lit(air, de + dir * 0.31) < 0.05:  # en redescendant, il se cognerait le nez
+		return {}
+	var serre := 0.0 if place > 0.09 else 0.45
 	for b in boites:
 		if b.m != p.m and not b.vide and b.t > 0.28 and b.t <= p.y + 0.06 and _croise(b, de, va):
 			serre = maxf(serre, 0.40)
@@ -567,7 +594,7 @@ func _elan(p: Dictionary, dir: Vector2) -> Dictionary:
 		de = Vector3(de.x, 0, de.y),
 		vers = Vector3(va.x, _haut(p, va), va.y),
 		loin = s,
-		bord = bord - p.y + 0.10 if bord > 0.0 else 0.0
+		bord = maxf(bord - p.y + 0.10, 0.06) if bord > 0.0 else 0.0
 	}
 
 

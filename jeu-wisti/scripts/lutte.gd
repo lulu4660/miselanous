@@ -111,7 +111,7 @@ func dessous(delta: float) -> bool:
 			c.va("couche", 0.5)
 		elif a.progres > 0.85 and vient:
 			c.va("ventre", 0.62)
-		return false
+		return _lache(c) if not vient and c._t_etape > 5.0 else false  # l'autre a la tête ailleurs
 	if a.progres < 0.55 or not _y_sont():
 		return false
 	# il l'attrape par les joues, et pédale

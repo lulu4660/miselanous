@@ -24,7 +24,7 @@ static func gouts(chat: Chat) -> Dictionary:
 		"plante": 1.4 if Lieux.au_jardin() else 0.8,
 		"tapis": 0.9,
 		"fauteuil": 0.7 + 2.0 * (1.0 - chat.energie),
-		"buffet": 1.0 * chat.energie,
+		"buffet": 0.5 + 0.9 * chat.energie,
 		"porte": 0.9,
 		"eau": 1.3,
 		"roule": 1.1,
@@ -65,6 +65,24 @@ static func toilette() -> Array[Dictionary]:
 
 ## Ses façons à lui de se coucher, celles de ses photos : le plus souvent les deux pattes avant
 ## allongées devant lui, parfois étalé à plat ventre, le nez par terre.
+## Il pétrit avant de se coucher, les yeux mi-clos.
+static func petrit() -> Dictionary:
+	var p := pose("assis", 1.25, randf_range(5.0, 9.5))
+	p.geste = {quoi = "petrit", dure = p.dure, sens = 1.0}
+	return p
+
+
+## Avant de se coucher par terre, il tourne sur lui-même : un tour, parfois deux.
+static func tourne_en_rond(chat: Chat, cap: float) -> Array[Dictionary]:
+	var suite: Array[Dictionary] = []
+	if chat.etage != Lieux.SOL or randf() < 0.5:
+		return suite
+	var sens := 1.0 if randf() < 0.5 else -1.0
+	for i in [3, 3, 6].pick_random():
+		suite.append({fais = "tourne", cap = cap + sens * TAU / 3.0 * (i + 1)})
+	return suite
+
+
 static func couche(dure: float, sommeil: float) -> Array[Dictionary]:
 	if randf() < 0.2:
 		return [pose("couche", 1.3, dure)]
@@ -206,9 +224,14 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 			if l.etage != Lieux.SOL:
 				suite.append({fais = "va", vers = l.ou, allure = 0.3, cap = l.cap})
 			suite.append(pose("assis", 1.3, randf_range(9, 16)))
+			if Heure.nuit() < 0.4 and randf() < 0.45:  # un oiseau, là, derrière la vitre !
+				suite[-1].dure = randf_range(2.0, 4.0)
+				suite.append(pose("assis", 1.0, randf_range(6, 11)))
+				suite[-1].geste = {quoi = "caquette", dure = randf_range(2.6, 5.0), sens = 1.0}
 			if randf() < 0.4:
 				suite.append(pose("pain", 1.4, randf_range(8, 14)))
 		"soleil":  # la sieste au chaud
+			suite.append_array(tourne_en_rond(chat, l.cap))
 			suite.append_array(couche(randf_range(7, 12), 0.0))
 			var dort: String = ["rond", "etale", "pain"].pick_random()
 			if chat.energie < 0.4:
@@ -222,6 +245,8 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 			suite.append(campe(randf_range(4.2, 6.8), l.cote))
 			suite.append(campe(randf_range(0.8, 1.6)))
 		"coussin":  # il se couche à côté, puis se laisse aller contre lui, le ventre à l'air
+			if randf() < 0.35:
+				suite.append(petrit())
 			suite.append(pose("couche", 1.3, randf_range(0.7, 1.4)))
 			suite.append(pose("pacha", 1.7, randf_range(14, 26) * Heure.sommeil()))
 		"plante":
@@ -250,6 +275,8 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 			suite.append(pose("debout", 0.7, 0.8))
 		"fauteuil":  # il se tourne, se couche, puis s'endort en rond
 			suite.append({fais = "tourne", cap = l.cap})
+			if randf() < 0.55:
+				suite.append(petrit())
 			suite.append(pose("couche", 1.4, randf_range(4, 7)))
 			suite.append(pose("rond", 1.8, randf_range(18, 32) * Heure.sommeil()))
 		"buffet":  # il surveille son royaume
@@ -310,6 +337,9 @@ static func se_leve(chat: Chat) -> Array[Dictionary]:
 	var suite: Array[Dictionary] = []
 	if chat.etat in Chat.PAR_COUCHE:
 		suite.append(pose("couche", 1.5, 1.2))
+		if randf() < 0.6:  # il bâille d'abord, un bon coup
+			suite[0].dure = 2.6
+			suite[0].geste = {quoi = "baille", dure = 2.3, sens = 1.0}
 	if randf() < 0.65 and chat.etage == Lieux.SOL:
 		suite.append(pose("etire", 1.1, 1.4))
 		suite.append(pose("debout", 0.8, 0.5))

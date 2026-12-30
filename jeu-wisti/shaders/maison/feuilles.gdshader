@@ -25,6 +25,7 @@ void vertex() {
 	vec3 c = VERTEX;
 	vec2 w = vent(c, TIME + COLOR.g * 0.8);
 	bool touffe = dot(UV2, UV2) > 0.0;
+	if (loin_de_tout < 0.5) c.xz += frole(c) * 0.055 * smoothstep(0.02, 0.14, c.y); // un chat les frôle
 	v_vert = zones[int(CUSTOM0.r * 255.0 + 0.5)].rgb;
 	v_fleur = zones[int(CUSTOM0.g * 255.0 + 0.5)].rgb;
 	v_coeur = zones[int(CUSTOM0.b * 255.0 + 0.5)].rgb;

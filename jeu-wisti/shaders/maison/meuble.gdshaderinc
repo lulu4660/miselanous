@@ -25,7 +25,12 @@ mediump float motif(vec2 m, float quoi) {
 	return smoothstep(-0.1, 0.1, sin((m.y + abs(fract(m.x * 5.0) - 0.5) * 0.2) * 60.0));
 }
 
+uniform float souple = 0.0; // une plante : d'ici jusqu'en haut, elle plie quand un chat la frôle (m)
 void vertex() {
+	if (souple > 0.0) {
+		vec2 w = frole((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * 0.06 * smoothstep(souple, souple + 0.16, VERTEX.y);
+		VERTEX += vec3(w.x, 0.0, w.y) * mat3(MODEL_MATRIX);
+	}
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_peint = COLOR.rgb;

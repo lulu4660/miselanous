@@ -292,7 +292,8 @@ func _roule(dt: float) -> void:
 		_calme = 0.0
 	if plat.length() > 0.25 and _t_bruit < 0.0 and _pts.size() < LONG:
 		_t_bruit = randf_range(0.22, 0.34)
-		Bruitages.joue("papier", clampf(plat.length() * 0.34, 0.08, 0.5), randf_range(0.9, 1.15))
+		var fort := clampf(plat.length() * 0.34, 0.08, 0.5)
+		Bruitages.joue("papier", fort, randf_range(0.9, 1.15), _ou)
 	if plat.length() > 0.02 or _ou.y > bas + 0.005:
 		_calme = 0.0
 	else:

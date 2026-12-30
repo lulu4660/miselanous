@@ -113,12 +113,12 @@ func _repart(ou := Vector3(-0.3, 0, 0.1)) -> void:
 func _pas() -> void:
 	salon.objets._process(DT)
 	salon.betises._process(DT)
-	salon.gobelet._process(DT)
 	salon.carton._process(DT)
 	salon.farces._process(DT)
 	salon.farces.rouleau._process(DT)
 	salon.farces.papillon._process(DT)
 	chat._process(DT)
+	salon.gobelet._process(DT)  # après lui, comme dans le jeu
 	_tete()
 	var tout_juste := not chat.allure.pantin.actif
 	salon._process(DT)  # le doigt peut le prendre à cet instant : il pèsera à l'image suivante
@@ -427,22 +427,6 @@ func _chutes() -> void:
 		chat.folie.call(sorte)
 		_verifie("%s : il tombe" % sorte, chat.cascade.actif())
 		_verifie("et se relève", _attend_que(_debout, 6.0))
-		print(
-			"T ",
-			sorte,
-			" etage ",
-			chat.etage,
-			" ",
-			Lieux.nom_de(chat.etage),
-			" ou ",
-			chat.position,
-			" ",
-			chat.etat,
-			" ",
-			chat._etape,
-			" ",
-			chat._plan.size()
-		)
 		_verifie("par terre", chat.etage == Lieux.SOL)
 		_tient_bon(sorte)
 	# rattrapé au vol

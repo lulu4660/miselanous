@@ -85,6 +85,13 @@ vec3 couche(vec2 p, vec4 c, float ou) {
 	return vec3(e / l, step(abs(ou), 0.3) * smoothstep(0.18, 0.045, l));
 }
 
+// Il frôle une feuille ou un rideau : de combien ça s'écarte (x, z), à cette hauteur.
+vec2 frole(vec3 p) {
+	vec3 a = couche(p.xz, corps_1, 0.0) * smoothstep(0.52, 0.26, abs(p.y - ombre_1.z));
+	vec3 b = couche(p.xz, corps_2, 0.0) * smoothstep(0.52, 0.26, abs(p.y - ombre_2.z));
+	return a.xy * a.z + b.xy * b.z;
+}
+
 // L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
 // Sous un ciel gris, dehors, elle s'efface presque.
 mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.30, 0.24, 0.40), vec3(0.66, 0.68, 0.74), temps.x * max(plein_air, dehors)), vec3(1.0), o); }

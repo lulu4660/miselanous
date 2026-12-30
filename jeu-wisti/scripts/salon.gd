@@ -611,6 +611,7 @@ func _appelle(p: Vector2) -> void:
 	if ou.is_empty():
 		return
 	chat.appelle(ou.etage, ou.point)
+	Attention.bruit(ou.point, 0.5, "toi", chat)
 	ui.guide.fait("appelle")
 	if ou.etage == Lieux.SOL:
 		effets.appelle(chat.lieux.accessible(ou.point))
@@ -755,7 +756,7 @@ func _vibre_s_il_ronronne(delta: float) -> void:
 	if chat.plaisir > 0.18 and _t_vibre < 0.0:
 		_t_vibre = 0.12
 		if partie.vibrations:
-			Input.vibrate_handheld(26, 0.10 + 0.22 * chat.plaisir)
+			Input.vibrate_handheld(26, (0.10 + 0.22 * chat.plaisir) * Voix.tremble(chat._son))
 
 
 ## Ce qui suit le doigt : la main qui caresse, la brosse, ou la main qui tient la balle.

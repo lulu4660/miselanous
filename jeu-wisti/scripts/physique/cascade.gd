@@ -402,5 +402,5 @@ func _ecoute_les_chocs(p: Pantin, dt: float) -> void:
 	_t_heurt = 0.16
 	var force := clampf((p.choc - 0.5) / 2.6, 0.08, 1.0)
 	var quoi := "tapis" if Relief.accroche(p.choc_ou) > 0.5 else "bois"
-	Bruitages.joue("tombe_" + quoi, lerpf(0.25, 0.95, force), 1.0)
+	Bruitages.joue("tombe_" + quoi, lerpf(0.25, 0.95, force), 1.0, p.choc_ou, chat)
 	heurt.emit(force, p.choc_ou)

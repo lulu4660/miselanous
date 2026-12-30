@@ -36,7 +36,7 @@ func _init(habitat: Habitat) -> void:
 		tous.merge({"eau": _eaux(), "roule": _herbes(), "cloture": _clotures()})
 	for nom: String in tous:
 		var bons: Array = tous[nom].filter(_a_la_place)
-		if not bons.is_empty():
+		if not bons.is_empty() or nom == "coin":
 			tous[nom].assign(bons)
 
 
@@ -46,7 +46,11 @@ func _a_la_place(c: Dictionary) -> bool:
 		return true
 	var ou := Vector2(c.ou.x, c.ou.z)
 	var dir := Vector2(sin(c.cap), cos(c.cap))
-	return h.lit(h.air, ou - dir * 0.24) > 0.08 and h.lit(h.air, ou + dir * 0.15) > 0.06
+	if h.lit(h.air, ou - dir * 0.24) <= 0.08 or h.lit(h.air, ou + dir * 0.15) <= 0.06:
+		return false
+	# il y arrive par-derrière, ou bien il a la place de se retourner
+	var derriere := ou - dir * 0.45
+	return h.lit(h.air, ou) > 0.22 or h.lit(h.air, derriere) > 0.10 and h.atteint(derriere)
 
 
 func _sol(p: Vector3, marge := 0.0) -> bool:
@@ -461,14 +465,14 @@ func bord(retrait: float, large: float, loin: Array[Vector3] = []) -> Dictionary
 		var rep := Transform3D(Basis(Vector3.UP, r.a), r.bord)
 		var saut := rep.affine_inverse() * (r.p.monte.vers as Vector3)  # là où il arrive et repart
 		var u: float = r.fin - ASSIS.x
-		while u >= r.de - 0.12:
+		while u >= r.de - 0.145:
 			var ou := rep * Vector3(u, 0, -retrait)
 			var siege := rep * Vector3(u + ASSIS.x, 0, -retrait - ASSIS.z)
 			if (
 				not h._gene(r.p.poses, Vector2(ou.x, ou.z), large + 0.03)
 				and not h._gene(r.p.poses, Vector2(siege.x, siege.z), 0.12)
-				and absf(u - saut.x) > 0.15
-				and loin.all(func(p: Vector3) -> bool: return ou.distance_to(p) > 0.24)
+				and absf(u - saut.x) > 0.19
+				and loin.all(func(p: Vector3) -> bool: return ou.distance_to(p) > 0.222)
 			):
 				return {
 					id = r.id,
@@ -480,5 +484,5 @@ func bord(retrait: float, large: float, loin: Array[Vector3] = []) -> Dictionary
 					de = r.p.r.position.x - r.p.r.get_center().x - u,
 					fin = r.p.r.end.x - r.p.r.get_center().x - u
 				}
-			u -= 0.05
+			u -= 0.025
 	return {}

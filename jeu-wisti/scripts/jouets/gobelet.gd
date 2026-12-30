@@ -63,6 +63,7 @@ func _init(c: Chat) -> void:
 			var a := TAU * i / 7.0
 			_points.append(Vector3(cos(a) * LARGE, y, sin(a) * LARGE))
 	_ombre = Formes.ombre(self, 0.11)
+	process_priority = 40  # après les chats : il voit leurs pattes là où elles sont
 	range_le()
 
 
@@ -85,7 +86,9 @@ func _sa_place() -> Vector3:
 
 
 func _la_haut(c: Chat) -> bool:
-	return visible and c.etage == _bord.id
+	if not visible:
+		return false
+	return c.etage == _bord.id or (c.allure.saut > 0.0 and c.position.distance_to(ou()) < 1.0)
 
 
 func par_terre() -> bool:
@@ -239,36 +242,55 @@ func _pose_l_ombre() -> void:
 ## est redescendu, il reprend sa place, si lentement qu'on ne le voit pas.
 func _s_ecarte(delta: float) -> void:
 	var p := _corps.position
-	if not _la_haut(chat):
+	var eux: Array[Chat] = []
+	for c: Chat in [chat, chat.compagnon]:
+		if c and _la_haut(c):
+			eux.append(c)
+	if eux.is_empty():
 		var la := _sa_place()
 		if p != la and chat.position.y < 0.3:
 			_corps.position = p.move_toward(la, delta * 0.02)
 		return
-	var os := ["doigts.L", "doigts.R", "pied.L", "pied.R"]
-	for o: String in os + os + os:  # trois fois : une patte peut le pousser vers l'autre
-		var ici := chat._pres(o, Toucher.PATTE)
-		if absf(ici.y - (_bord.y as float)) > HAUT:
-			continue
-		var d := Vector2(p.x - ici.x, p.z - ici.z)
-		var trop := AU_LARGE - d.length()
-		if trop <= 0.0:
-			continue
-		var n := d.normalized() if d.length() > 0.001 else Vector2(1, 0)
-		p.x += n.x * trop
-		p.z += n.y * trop
-		var rep: Transform3D = _bord.repere
-		var q := rep.affine_inverse() * p
-		var bord := -LARGE * 0.8
-		if q.z > bord:  # au ras du bord, il file de côté
-			q.z = bord
-			var i := rep.affine_inverse() * ici
-			var file := sqrt(maxf(AU_LARGE * AU_LARGE - (bord - i.z) * (bord - i.z), 0.0))
-			q.x = i.x + (file if q.x >= i.x else -file)
-		q.x = clampf(q.x, maxf(-0.30, _bord.de + LARGE), minf(0.26, _bord.fin - LARGE))
-		p = rep * q
-		if trop > 0.001:
-			_tinte(0.4)
-	_corps.position = p
+	var pres: Array[Vector3] = []  # où est la patte, et à combien il s'en tient
+	for c in eux:
+		for o: String in ["doigts.L", "doigts.R", "pied.L", "pied.R"]:
+			var ici := c._pres(o, Toucher.PATTE)
+			var haut := absf(ici.y - (_bord.y as float))
+			if haut < HAUT + 0.05:  # elle descend sur lui : il glisse à mesure
+				var q: Vector3 = _bord.repere.affine_inverse() * ici
+				pres.append(Vector3(q.x, q.z, 1.0 - smoothstep(HAUT, HAUT + 0.05, haut)))
+	var r: Vector3 = _bord.repere.affine_inverse() * p
+	var la := _ou_filer(Vector2(r.x, r.z), pres)
+	if la.distance_to(Vector2(r.x, r.z)) > 0.001:
+		_tinte(0.4)
+	_corps.position = _bord.repere * Vector3(la.x, r.y, la.y)
+
+
+## La place libre la plus proche : même pris entre deux pattes, il file devant ou derrière.
+func _ou_filer(p: Vector2, pattes: Array[Vector3]) -> Vector2:
+	var mieux := p
+	var note := _a_l_etroit(p, pattes)
+	if note <= 0.0:
+		return p
+	for k in 9:
+		for i in 16:
+			var la := p + Vector2.from_angle(TAU * i / 16.0) * 0.008 * (k + 1)
+			la.x = clampf(la.x, maxf(-0.30, _bord.de + LARGE), minf(0.26, _bord.fin - LARGE))
+			la.y = minf(la.y, -LARGE * 0.8)
+			var n := _a_l_etroit(la, pattes)
+			if n < note - 0.0005:
+				note = n
+				mieux = la
+		if note <= 0.002:
+			break
+	return mieux
+
+
+func _a_l_etroit(p: Vector2, pattes: Array[Vector3]) -> float:
+	var trop := 0.0
+	for o in pattes:
+		trop = maxf(trop, AU_LARGE * o.z - p.distance_to(Vector2(o.x, o.y)))
+	return trop
 
 
 ## Ses pattes l'envoient rouler quand il passe.
@@ -293,7 +315,8 @@ func _ses_pattes(delta: float) -> void:
 func _tinte(choc: float) -> void:
 	if _t_bruit < 0.0 and choc > 0.10:
 		_t_bruit = 0.05
-		Bruitages.joue("gobelet", clampf(choc * 0.34, 0.06, 0.85), randf_range(0.94, 1.10))
+		var fort := clampf(choc * 0.34, 0.06, 0.85)
+		Bruitages.joue("gobelet", fort, randf_range(0.94, 1.10), _corps.position)
 
 
 func _avance(dt: float) -> void:

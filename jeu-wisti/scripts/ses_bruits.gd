@@ -55,6 +55,7 @@ func _bond() -> void:
 	elif _volait and not vole and a._saut:
 		var chute := clampf((_haut - a._saut.vers.y) / 0.6, 0.0, 1.0)
 		_joue("tombe_" + _dur(_b.sol(a._saut.vers, chat)), lerpf(0.34, 0.9, chute), 1.0)
+		Attention.bruit(a._saut.vers, lerpf(0.15, 0.55, chute), "saute", chat)
 	_volait = vole
 
 

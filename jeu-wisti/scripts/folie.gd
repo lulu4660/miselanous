@@ -31,15 +31,6 @@ func actif() -> bool:
 	return _reste > 0.0
 
 
-## Un bruit : il tourne la tête d'un coup.
-func surprend(ou: Vector3) -> void:
-	chat._regard_libre = ou
-	chat._t_regard = 2.2
-	chat._curieux = ou
-	chat._t_curieux = 1.2
-	chat.excitation = maxf(chat.excitation, 0.6)
-
-
 ## Il est tout fou, là, maintenant. ratages : combien de fois il va perdre pied (hasard si négatif).
 func commence(ratages := -1, cause := "") -> void:
 	_reste = 30.0
@@ -267,7 +258,7 @@ func glisse(sens: float) -> void:
 		p.frappe(m, cote * -1.6)
 		p.frappe(m + Pantin.COTE, cote * -1.6)
 	c.s_affole(0.75)
-	Bruitages.joue("derape", 0.8, randf_range(0.92, 1.08))
+	Bruitages.joue("derape", 0.8, randf_range(0.92, 1.08), chat.position, chat)
 
 
 ## Cul par-dessus tête.

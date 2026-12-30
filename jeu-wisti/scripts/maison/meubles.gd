@@ -90,6 +90,15 @@ static func matiere(quoi: String, c: Variant) -> ShaderMaterial:
 	return m
 
 
+## À partir d'où une plante plie quand un chat la frôle (m) ; 0 si ce n'en est pas une.
+static func souple(ce: Dictionary) -> float:
+	var bas := INF
+	for b: Dictionary in ce.get("boites", []):
+		if b.get("feuille", false):
+			bas = minf(bas, b.b[1] - b.b[4])
+	return 0.0 if bas == INF else clampf(bas - 0.05, 0.03, 0.40)
+
+
 static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	var ce := fiche(quoi)
 	var image: String = ce.get("image", "")
@@ -97,6 +106,7 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	if m.shader == null or m.shader.resource_path != ombreur:
 		m.shader = load(ombreur)
 		m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
+		m.set_shader_parameter("souple", souple(ce))
 	var l := couleurs(ce, c)
 	if image != "":
 		m.set_shader_parameter("image", load(image))

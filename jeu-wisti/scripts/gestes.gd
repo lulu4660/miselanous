@@ -219,13 +219,20 @@ func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			f[Corps.TETE] -= 2.0 * env
 			yeux = maxf(yeux, 0.97 * env)
 		"sursaut":  # tout le corps se ramasse d'un coup, puis se déplie lentement
-			env = smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.30, 1.0, x))
+			env = smoothstep(0.0, 0.19, x) * (1.0 - smoothstep(0.30, 1.0, x))
 			v[Corps.BP] += Vector3(0, -0.020, -0.012) * env
 			f[Corps.COU] -= 13.0 * env
 			f[Corps.COU + 1] -= 5.0 * env
 			f[Corps.TETE] += 9.0 * env
 			for i in 3:
 				f[Corps.SP + i] -= 3.5 * env
+		"caquette":  # l'oiseau derrière la vitre : sa mâchoire tremble, par petites rafales
+			var rafale := smoothstep(-0.25, 0.05, sin(TAU * 0.75 * (_t - _debut))) * env
+			gueule = maxf(gueule, (0.36 + 0.20 * sin(TAU * 8.5 * (_t - _debut))) * rafale)
+			f[Corps.TETE] += (3.0 + 0.9 * sin(TAU * 8.5 * (_t - _debut))) * env
+			f[Corps.COU] += 6.0 * env
+			v[Corps.BP] += Vector3(0, 0.004, 0.010) * env
+			yeux = 0.0
 		"petrit":
 			_petrit(x, f, v)
 		"leche":  # il lèche l'autre : la langue sort, la tête remonte, à chaque coup

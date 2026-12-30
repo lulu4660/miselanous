@@ -58,6 +58,9 @@ var _pres_du_meuble := false
 var _pres_de_l_autre := false
 var _sens := 1.0  ## de quel côté sa queue se couche, le long d'un mur
 var _reste := Vector3.ZERO  ## ce que la tête n'a pas pu éviter
+var _vu := PackedVector3Array()  ## où était chaque boule quand on a cherché ce qui la gêne
+var _gene_la := PackedVector4Array()  ## et ce qu'on a trouvé : immobile, on ne cherche plus
+var _pour := []  ## dans quelles conditions
 var _places := {}  ## posture -> ses boules, dans son repère
 
 
@@ -66,6 +69,8 @@ func _init(c: Corps) -> void:
 	for b: Array in BOULES:
 		_repos.append((b[1] as Vector3) - c.repos(b[0]))
 	boules.resize(BOULES.size())
+	_vu.resize(BOULES.size())
+	_gene_la.resize(BOULES.size())
 
 
 ## Avant de poser ses os : ce qu'il y a autour de lui.
@@ -88,8 +93,27 @@ func regarde(ou: Vector3, vers: float, t: float, la_haut: bool) -> void:
 ## Une boule de chair contre les murs, les meubles et l'autre chat : d'où elle est repoussée, et de
 ## combien (w). Le dessus d'un siège où il est posé le porte : ce n'est pas un obstacle.
 func heurte(p: Vector3, r: float) -> Vector4:
+	return _pire(p, r, _contre_la_maison(p, r))
+
+
+func _pire(p: Vector3, r: float, pire: Vector4) -> Vector4:
+	if _pres_de_l_autre:
+		var o := autre.touche(p, r)
+		if o.w > pire.w:
+			return o
+	return pire
+
+
+## La même chose pour une de ses boules : tant qu'elle n'a pas bougé, la réponse ne change pas.
+func _heurte_la(i: int, r: float) -> Vector4:
+	if boules[i].distance_squared_to(_vu[i]) > 2.5e-6:
+		_vu[i] = boules[i]
+		_gene_la[i] = _contre_la_maison(boules[i], r)
+	return _pire(boules[i], r, _gene_la[i])
+
+
+func _contre_la_maison(p: Vector3, r: float) -> Vector4:
 	var pire := Vector4.ZERO
-	var gros := r
 	if _pres_du_meuble:
 		r *= 1.0 - 0.7 * presse
 		pire = Relief.mur(p, r)
@@ -107,10 +131,6 @@ func heurte(p: Vector3, r: float) -> Vector4:
 			var o := Relief._boite(p, r - 0.035 if b.mou else r, b)
 			if o.w > pire.w and (o.y < 0.6 or not perche):
 				pire = o
-	if _pres_de_l_autre:
-		var o := autre.touche(p, gros)
-		if o.w > pire.w:
-			pire = o
 	return pire
 
 
@@ -182,13 +202,17 @@ func releve(delta: float, vite := 0.0) -> void:
 	recul = Vector3.ZERO
 	if not (_pres_du_meuble or _pres_de_l_autre):
 		return
+	var pour := [Lieux.version, niche, sien, perche, _pres_du_meuble, snappedf(presse, 0.1), taille]
+	if pour != _pour:
+		_pour = pour
+		_vu.fill(Vector3.INF)
 	var trop := Vector3.ZERO
 	var combien := 0.0
 	for i in BOULES.size():
 		if i == CRANE or i == MUSEAU:
 			continue  # la tête sait se détourner toute seule (voir tete)
 		var r: float = BOULES[i][2] * taille
-		var o := heurte(boules[i], r)
+		var o := _heurte_la(i, r)
 		if o.w < 0.004:
 			continue
 		var n := Vector3(o.x, 0, o.z)
@@ -336,11 +360,56 @@ func voie(vite: float) -> float:
 ## Une posture à une place précise : s'il y rentrait dans quelque chose, il se met juste à côté.
 func ajuste(c: Chat) -> void:
 	var e := c._etape
-	if not e.has("la") or c.etage != Lieux.SOL or Lieux.dehors.is_valid() or not e.cap is float:
+	if Lieux.dehors.is_valid():
+		return
+	if c.etage != Lieux.SOL:
+		if e.nom in Chat.COUCHEES and not e.get("cap", 0.0) is String:
+			_cale(c, e)
+		return
+	if not e.has("la") or not e.cap is float:
 		return
 	var l := loge(c.allure, [e.nom], e.la, e.cap, false)
 	if l.ou.distance_to(e.la) < 0.2:
 		e.la = l.ou
+
+
+## Couché là-haut, un mur ou un dossier contre lui : il se tourne ou se décale, sans en tomber.
+func _cale(c: Chat, e: Dictionary) -> void:
+	var p := Lieux.perche(c.etage)
+	if p.is_empty() or p.get("genre", "") == "nid" or e.nom in ["pacha", "rond"]:
+		return
+	perche = true
+	var ou: Vector3 = e.get("la", c.position)
+	ou.y = c.position.y
+	var vers: float = e.get("cap", c.rotation.y)
+	var tel := loge(c.allure, [e.nom], ou, vers, false, false)
+	if tel.pire < 0.02:
+		return
+	var l := loge(c.allure, [e.nom], ou, vers)
+	var la := Lieux.chez.depuis2(p, Vector2(l.ou.x, l.ou.z))
+	if absf(angle_difference(vers, l.cap)) > 1.2:
+		return
+	if l.pire < tel.pire - 0.01 and (p.dedans as Rect2).grow(0.03).has_point(la):
+		e.la = l.ou
+		e.cap = l.cap
+
+
+## En boule, il montre son visage et se cale au creux du fauteuil ; mais jamais le dos dans le mur.
+func enroule(c: Chat) -> void:
+	if c._etape.get("nom", "") == "rond" and c._etape.has("la"):
+		return
+	var p := Lieux.perche(c.etage)
+	var ici := c.position
+	var creux: Vector3 = p.contre if Lieux.mou(c.etage) else ici
+	var essais := [[creux, -1.2], [ici, -1.2], [ici, 0.0], [creux, 0.0], [ici, 1.2], [creux, 1.2]]
+	var mieux := {pire = INF}
+	for e: Array in essais:
+		var l := loge(c.allure, ["rond"], e[0], c.rotation.y + e[1], false, false)
+		if l.pire < mieux.pire - 0.015:
+			mieux = l
+		if mieux.pire < 0.015 or Lieux.dehors.is_valid():
+			break
+	c.allure.pivote(mieux.cap, mieux.ou if mieux.ou != ici else Vector3.INF)
 
 
 ## Il va s'installer ici même : s'il n'y tient pas, il se place d'abord comme il faut.
