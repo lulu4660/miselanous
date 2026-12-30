@@ -45,6 +45,8 @@ func _ready() -> void:
 	Partie.efface()
 	load("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	Foyer.depart = Foyer.salon_d_avant()
+	if OS.has_environment("PLAN"):  # une autre pièce : un fichier .json
+		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PLAN")))
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	if salon.duo.deux():  # un seul chat ici ; QUI=bibou : l'autre

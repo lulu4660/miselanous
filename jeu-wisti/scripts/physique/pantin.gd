@@ -83,6 +83,7 @@ const VITE := 5.0  ## rien de lui ne va plus vite que ça (m/s)
 const GLISSE := 0.03  ## ce que son omoplate peut glisser sur ses côtes (m)
 const RAS := 0.014  ## le bout de ses pattes, posées à plat (m)
 const TOUPIE := 24.0  ## ni ne tourne plus vite (radians par seconde)
+const PEINE := Vector2(0.018 * 0.018, 0.30 * 0.30)  ## au-delà, il est coincé : écart², torsion²
 const MARGE := 0.03  ## on cherche les obstacles d'un peu plus loin, une fois par image
 
 var actif := false
@@ -134,6 +135,10 @@ var _bm := PackedInt32Array()  ## les boules : morceau, place, rayon
 var _bl := PackedVector3Array()
 var _br := PackedFloat32Array()
 var _plan := PackedVector4Array()  ## l'obstacle le plus proche de chacune (normale, distance)
+## Tenu, et coincé derrière un meuble : son corps forcerait. Il cède un instant, et le meuble avec.
+var _peine := Vector2.ZERO  ## l'écart (m²) et la torsion (rad²) de trop, au pire, à cette image
+var _coince := 0.0  ## depuis combien de temps
+var _cede := false
 var _mu := PackedFloat32Array()
 var _paires: Array = []
 var _ecart := PackedFloat32Array()
@@ -371,6 +376,8 @@ func avance(corps: Corps, place: Vector3, cap_voulu: float, dt: float) -> void:
 	var n := clampi(ceili(dt / (PAS if prises.is_empty() else PAS_TENU)), 1, 14)
 	var h := minf(dt, 0.034) / n
 	_cherche_les_obstacles(dt)
+	_cede_ou_pas(dt)
+	_peine = Vector2.ZERO
 	choc = 0.0
 	touches = 0
 	for i in n:
@@ -431,6 +438,25 @@ func _cherche_les_obstacles(dt: float) -> void:
 		_mu[i] = Relief.accroche(p) * glisse
 
 
+func _cede_ou_pas(dt: float) -> void:
+	var libre := true
+	for pl in _plan:
+		libre = libre and pl.w <= -8.0
+	if libre:
+		_cede = false
+		_coince = 0.0
+		return
+	_coince = _coince + dt if _peine.x > PEINE.x or _peine.y > PEINE.y else 0.0
+	if prises.is_empty():  # en tombant : à cheval sur un écran, il passe à côté
+		_cede = _cede or _coince > 0.12
+	else:
+		_cede = (_cede or _coince > 0.05 or _peine.x > PEINE.x * 2.0 or _peine.y > PEINE.y * 2.0)
+	if _cede:
+		for i in _plan.size():
+			if not prises.is_empty() or _plan[i].y < 0.8:
+				_plan[i] = Vector4(0, 0, 0, -9.0)
+
+
 func _pas(h: float, dernier: bool) -> void:
 	var ih := 1.0 / h
 	var demi := h * 0.5
@@ -489,6 +515,7 @@ func _articulations(h: float) -> void:
 			var r := a * (2.0 * atan2(sinus, rel.w) / sinus)
 			var b := r.clamp(_mini_ici[j], _maxi_ici[j]) - r
 			if b != Vector3.ZERO:
+				_peine.y = maxf(_peine.y, b.length_squared())
 				var ca := cos(r.length() * 0.25)
 				# à mi-chemin des deux os : c'est là que les trois axes se mesurent
 				var l := sqrt(maxf(1.0 - ca * ca, 0.0)) / maxf(r.length(), 1e-5)
@@ -504,6 +531,7 @@ func _articulations(h: float) -> void:
 		var v := lieu[j] + rb - lieu[p] - ra
 		var l2 := v.length_squared()
 		if l2 > 1e-14:
+			_peine.x = maxf(_peine.x, l2)
 			var mp := _im[p]
 			var mj := _im[j]
 			var ca := ra.cross(v)

@@ -214,12 +214,12 @@ static func sur_un_tapis(p: Vector3) -> bool:
 
 
 ## La hauteur de ce qu'il y a là, vu de dessus, jusqu'à celle-ci.
-static func dessus(p: Vector3, plafond := 1.35) -> float:
+static func dessus(p: Vector3, plafond := 1.35, sauf: Meuble = null) -> float:
 	var h := 0.0
 	var q := Vector2(p.x, p.z)
 	if Lieux.carton and Lieux.boite.has_point(q):
 		h = Lieux.CARTON_HAUT
 	for b in _pres(p):
-		if b.t > h and b.t < plafond and Habitat.loin_de(b, q) < 0.0:
+		if b.t > h and b.t < plafond and b.m != sauf and Habitat.loin_de(b, q) < 0.0:
 			h = b.t
 	return h

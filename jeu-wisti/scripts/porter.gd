@@ -173,15 +173,17 @@ func _pend() -> float:
 	return _long
 
 
-## Le plus haut des meubles qu'il survole, ou qu'il va rencontrer en allant là.
-func _sous_lui(vers: Vector3) -> float:
+## Le plus haut des meubles qu'il survole, ou qu'il va rencontrer en allant là. Au-dessus d'un
+## meuble où il va se poser (sur), seulement ce qu'on y a mis : une lampe, un écran.
+func _sous_lui(vers: Vector3, sur: Meuble = null) -> float:
 	var h := 0.0
+	var dessus := func(p: Vector3) -> float: return Relief.dessus(p, 1.45, sur)
 	for d: Vector2 in [Vector2.ZERO, Vector2(0.13, 0), Vector2(-0.13, 0), Vector2(0, -0.13)]:
-		h = maxf(h, Relief.dessus(ici + Vector3(d.x, 0, d.y)))
-	h = maxf(h, Relief.dessus(chat.allure.pantin.lieu[Pantin.BASSIN]))  # ses fesses suivent
+		h = maxf(h, dessus.call(ici + Vector3(d.x, 0, d.y)))
+	h = maxf(h, dessus.call(chat.allure.pantin.lieu[Pantin.BASSIN]))  # ses fesses suivent
 	var va := ((vers - ici) * Vector3(1, 0, 1)).limit_length(0.40)
 	for i in 3:
-		h = maxf(h, Relief.dessus(ici + va * (i + 1) / 3.0))
+		h = maxf(h, dessus.call(ici + va * (i + 1) / 3.0))
 	return h
 
 
@@ -281,11 +283,16 @@ func maj(dt: float) -> void:
 	var sol := Lieux.CARTON_HAUT if etage == Lieux.CARTON else 0.0
 	if etage >= Lieux.PREMIER:
 		sol = Lieux.perche(etage).y + (0.05 if Lieux.mou(etage) else 0.0)
-	if etage == Lieux.SOL:  # il passe au-dessus des meubles, pas à travers
+	var barre := etage == Lieux.SOL
+	if barre:  # il passe au-dessus des meubles, pas à travers
 		sol = _sous_lui(but)
-	but.y = clampf(but.y, sol + _pend() + (0.05 if sol > 0.05 else 0.0), 1.62)
+	elif etage >= Lieux.PREMIER:
+		var h := _sous_lui(but, Lieux.perche(etage).m)
+		barre = h > sol + 0.04
+		sol = maxf(sol, h)
+	but.y = clampf(but.y, sol + _pend() + (0.05 if sol > 0.05 else 0.0), 1.80 if barre else 1.62)
 	# un meuble barre la route : on le soulève d'abord, et on avance à mesure qu'il passe
-	if etage == Lieux.SOL and sol > 0.05:
+	if barre and sol > 0.05:
 		var passe := smoothstep(0.16, 0.05, sol + _pend() - ici.y)
 		but = Vector3(lerpf(ici.x, but.x, passe), but.y, lerpf(ici.z, but.z, passe))
 	if _la.is_finite() and _depose <= 0.0:
