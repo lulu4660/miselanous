@@ -124,8 +124,13 @@ float au_soleil(vec3 p, vec3 n) {
 	return passe_t_il(p + n * 0.004, vers_le_soleil, t) ? c * v : 0.0;
 }
 
+// À la première passe on ne sait encore rien : l'image d'avant n'a jamais été dessinée, et contient n'importe quoi,
+// parfois des nombres impossibles. En relire un seul brûlerait toute la pièce, pour toujours (essais/test_rayons).
+bool rien_encore() { return part > 0.999; }
+
 // Ce que l'on sait déjà de la lumière en un point de la pièce, tourné vers n.
 vec3 des_sondes(vec3 p, vec3 n) {
+	if (rien_encore()) return vec3(0.0);
 	vec2 a;
 	vec2 b;
 	float k;
@@ -138,6 +143,7 @@ vec3 des_sondes(vec3 p, vec3 n) {
 }
 
 vec3 range(vec2 uv) {
+	if (rien_encore()) return vec3(0.0);
 	vec4 c = textureLod(avant, uv, 0.0);
 	return lampe_maitre < 0 ? c.rgb : c.rgb + lampes[lampe_maitre * 2 + 1].rgb * c.a;
 }
@@ -237,4 +243,4 @@ void directe(vec3 p, vec3 n, bool sonde, inout vec3 somme, inout mat3 pente, ino
 		if (sonde) pente += mat3(d * 2.0 * e.r, d * 2.0 * e.g, d * 2.0 * e.b);
 	}
 }
-vec4 ajoute(vec2 ou, vec4 c) { return part > 0.999 ? c : mix(texelFetch(avant, ivec2(ou), 0), c, part); }
+vec4 ajoute(vec2 ou, vec4 c) { return rien_encore() ? c : mix(texelFetch(avant, ivec2(ou), 0), c, part); }

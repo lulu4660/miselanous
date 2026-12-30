@@ -77,6 +77,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir
 | `essais/test_base.tscn` | les sauvegardes (coupées, abîmées, venues d'une autre version), les ombreurs préparés, le repos de la batterie |
 | `essais/budget.tscn`, `essais/calculs.tscn` | ce que coûte chaque moment, avec une limite à ne pas dépasser |
 | `essais/exporte.sh` | fabrique l'application à envoyer et refuse de la rendre si quelque chose manque (il faut un Vulkan, même simulé, pour préparer les ombreurs) |
+| `essais/test_rayons.tscn` | la lumière reste juste même si la mémoire de la carte graphique est pleine de n'importe quoi au départ ; à voir aussi dans l'application fabriquée, où la mémoire n'est pas la même que depuis le projet |
 | `essais/fait_cuisson.py` | met à jour la liste des ombreurs à préparer à l'export |
 | `essais/fait_paliers.tscn` | refait `modeles/chat.scn`, le chat que le jeu charge (sa peau en trois finesses, son poil en parts), à partir de `modeles/wisti.glb` : à relancer quand on change ce dernier |
 | `essais/fait_silhouette.tscn` | refait `modeles/silhouette.res`, la forme légère qui dessine ses ombres |
