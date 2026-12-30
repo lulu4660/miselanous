@@ -118,7 +118,7 @@ func _rideau() -> void:
 		_verifie("il saute au rideau (%d)" % n, _fait("rideau", 30.0))
 		_laisse(0.9)
 		var haut := chat._os("tete").y
-		_verifie("ses griffes le tiennent (%.2f m)" % haut, haut > 0.55)
+		_verifie("ses griffes le tiennent (%.2f m)" % haut, haut > 0.55 * chat.taille)
 		var fini := _attend_que(_debout, 12.0)
 		_verifie("il redescend et se relève (%d)" % n, fini)
 		_ses_pattes_tiennent("au rideau %d" % n)

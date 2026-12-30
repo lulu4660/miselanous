@@ -65,11 +65,13 @@ static func propose(s: Node3D) -> void:
 		await s.get_tree().create_timer(1.2, false).timeout
 		if not is_instance_valid(s) or s.refuge or p.sait.has("refuge"):
 			return
-		if s.ui.en_jeu() and s.ui.a_la_maison() and not s.ui._mots.ouvert() and not s.maison.amenage:
+		var calme: bool = s.ui.en_jeu() and s.ui.a_la_maison() and not s.ui._mots.ouvert()
+		if calme and not s.maison.amenage:
 			break
 	p.sait["refuge"] = true
-	var mots := "Nouveau : l'histoire de leur adoption, quand ils étaient petits ! La vivre maintenant ?"
-	s.ui.demande(mots + "\nTa maison et tes affaires ne changent pas.", y_va.bind(s))
+	var mots := "Nouveau : l'histoire de leur adoption, quand ils étaient petits ! "
+	mots += "La vivre maintenant ?\nTa maison et tes affaires ne changent pas."
+	s.ui.demande(mots, y_va.bind(s))
 
 
 ## Le rideau tombe sur la maison, et se lève sur le refuge.

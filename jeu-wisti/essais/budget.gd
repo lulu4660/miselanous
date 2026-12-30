@@ -11,7 +11,12 @@ const IMAGES := 2
 ## chats ont moins de points de loin (la 0.30 : 307 000 dans la pièce, 158 000 d'ombre ;
 ## 274 000 en balade, 49 000 d'ombre). Le gros plan du visage est le plus cher. En balade, trois
 ## oiseaux posés dans l'allée ajoutent neuf dessins.
-const LIMITES := {"": [205000, 48, 90000], "balade": [205000, 52, 12000]}
+const LIMITES := {
+	"": [205000, 48, 90000],
+	"balade": [205000, 52, 12000],
+	"refuge": [205000, 48, 90000],
+	"enclos": [205000, 48, 90000],
+}
 const REDESSINE := 12  ## sur 60 images où rien ne presse, combien fabriquent de quoi redessiner
 const PASSES := {
 	"vu": RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
@@ -31,6 +36,7 @@ func _ready() -> void:
 	Heure.choix = OS.get_environment("HEURE")  # sans rien : la fin d'après-midi
 	var t := Time.get_ticks_usec()
 	Foyer.depart = Foyer.salon_d_avant()
+	Refuge.force = "refuge" in OS.get_cmdline_user_args() or "enclos" in OS.get_cmdline_user_args()
 	if OS.has_environment("PLAN"):  # une autre pièce : un fichier .json
 		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PLAN")))
 	var scene: PackedScene = load("res://salon.tscn")
@@ -69,6 +75,10 @@ func _ready() -> void:
 			nom, "objets refaits à chaque image", Engine.get_frames_drawn() - dessinees, REDESSINE
 		)
 		salon.regle_qualite(6)
+		if nom == "enclos":  # à mi-chemin : quatre chats à l'image
+			salon.refuge.va(1)
+			for i in 22:
+				await _image()
 		RenderingServer.render_loop_enabled = true
 		for i in 3:
 			await _image()
@@ -107,6 +117,8 @@ func _va(nom: String) -> void:
 			for i in 40:
 				await _image()
 			salon.ui.ouvre_affaires()
+		"enclos":  # la caméra glisse d'un enclos à l'autre
+			salon.refuge.va(2)
 		"balade":
 			salon.chat.porter.pose()
 			var t := Trajet.new()

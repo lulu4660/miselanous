@@ -57,7 +57,7 @@ balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "bala
 mesures() {
 	echo "calculs calculs tout 60" | ENSEMBLE=1 lance
 	command -v xvfb-run > /dev/null || { echo "note   pas d'écran virtuel : triangles et mémoire non mesurés"; return; }
-	for q in ${PARTIES:-avec porte balade}; do
+	for q in ${PARTIES:-avec porte refuge balade}; do
 		XDG_DATA_HOME="$D/partie_budget" timeout 120 xvfb-run -a -s "-screen 0 800x1400x24" godot --path . --rendering-method mobile --fixed-fps 60 --audio-driver Dummy --resolution 216x482 res://essais/budget.tscn -- "$q" > "$D/budget_$q.txt" 2>&1 < /dev/null
 		if grep -q "^ECHECS 0" "$D/budget_$q.txt"; then echo "ok     $(grep "^$q" "$D/budget_$q.txt")"
 		else echec "budget $q : $(grep "ECHEC \|ERROR" "$D/budget_$q.txt" | head -3)"; fi
