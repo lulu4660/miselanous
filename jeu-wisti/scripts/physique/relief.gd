@@ -130,7 +130,7 @@ static func _sort(p: Vector3, r: float, b: Dictionary, d: Vector4) -> Vector4:
 	if b.b > 0.10 and p.y - (b.b as float) < creux:
 		creux = p.y - b.b
 		n = Vector3.DOWN
-	var dedans := _murs.grow(-0.03)
+	var dedans := _murs.grow(-0.03).expand(Vector2(p.x, p.z))
 	for k in 4:
 		var en_x := k < 2
 		var s := (d.z if en_x else d.w) * (1.0 if k % 2 == 0 else -1.0)

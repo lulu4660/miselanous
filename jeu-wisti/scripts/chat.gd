@@ -199,7 +199,7 @@ func va(nom: String, fondu := -1.0) -> void:
 			else:  # en boule, il montre son visage, et se cale au creux du fauteuil
 				allure.solide.enroule(self)
 		elif nom == "couche" and etat in ["rond", "pacha"] and _lieu_couche.is_finite():
-			allure.pivote(_cap_couche, _lieu_couche)
+			allure.solide.deroule(self, _cap_couche, _lieu_couche)
 		_lieu_couche = garde
 	_fondu = maxf(fondu, 0.0)
 	etat = nom
@@ -740,7 +740,11 @@ func _chemine(_delta: float) -> bool:
 		if _etape.has("monte") and Lieux.meubles(Vector2(position.x, position.z)) > 0.0:
 			etage = Lieux.SOL
 		allure.stoppe()
+		if _etape.has("emoi"):  # trop content de te voir : il te fait la fête là où il est
+			return true
 		oublie()
+		if etage == Lieux.SOL:  # il s'assoit, l'air de rien, et réfléchit
+			_plan = [Envies.pose("assis", 1.0, randf_range(1.5, 4.0))]
 		_t_etape = 0.0
 		return true
 	if _etape.fais == "tourne" and allure.contrarie():

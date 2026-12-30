@@ -402,9 +402,23 @@ func enroule(c: Chat) -> void:
 	var ici := c.position
 	var creux: Vector3 = p.contre if Lieux.mou(c.etage) else ici
 	var essais := [[creux, -1.2], [ici, -1.2], [ici, 0.0], [creux, 0.0], [ici, 1.2], [creux, 1.2]]
+	_tourne_vers(c, "rond", essais.map(func(e: Array) -> Array: return [e[0], c.rotation.y + e[1]]))
+
+
+## Il se déroule et revient là où il était couché, si l'autre ne s'y est pas mis entre-temps.
+func deroule(c: Chat, vers: float, la: Vector3) -> void:
+	var ici := c.position
+	var ca := c.rotation.y
+	_tourne_vers(
+		c, "couche", [[la, vers], [ici, vers], [ici, lerp_angle(ca, vers, 0.5)], [ici, ca]]
+	)
+
+
+func _tourne_vers(c: Chat, nom: String, essais: Array) -> void:
+	var ici := c.position
 	var mieux := {pire = INF}
 	for e: Array in essais:
-		var l := loge(c.allure, ["rond"], e[0], c.rotation.y + e[1], false, false)
+		var l := loge(c.allure, [nom], e[0], e[1], false, false)
 		if l.pire < mieux.pire - 0.015:
 			mieux = l
 		if mieux.pire < 0.015 or Lieux.dehors.is_valid():

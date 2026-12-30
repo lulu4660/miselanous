@@ -383,6 +383,8 @@ var _etait_la := Vector3.ZERO
 var _cap_etait := 0.0
 var _t_degage := 0.0  ## coincé, il recule encore un instant (s)
 var _coince_la := Vector3.INF
+var _pietine_la := Vector3.INF
+var _pietine := 0.0  ## depuis combien de temps il va et vient au même endroit (s)
 var _essais := 0  ## combien de fois il a été coincé là
 var _autour := 0.0  ## depuis combien de temps il est tout près du but sans y arriver (s)
 var _bloque := 0.0  ## depuis combien de temps il n'avance plus (s)
@@ -734,6 +736,7 @@ func en_halte() -> bool:
 
 func stoppe() -> void:
 	_essais = 0
+	_pietine_la = Vector3.INF
 	_halte = 0.0
 	_chemin.clear()
 	_cap_final = INF
@@ -1135,7 +1138,8 @@ func _se_faufile(delta: float) -> void:
 		_bloque = maxf(_bloque - 0.6, 0.0)
 	elif nom == "marche" and progres >= 1.0:
 		_bloque += delta
-		if _bloque > 3.2 and _reste() < 0.20:  # c'est tout près : il s'arrête là
+		# c'est tout près : il s'arrête là ; là-haut, le nez au mur, il n'insiste pas
+		if _bloque > (0.6 if perche else 3.2) and _reste() < (0.24 if perche else 0.20):
 			_chemin.clear()
 			arrive.emit()
 	if _bloque > 1.6 and not perche:  # coincé : il se dégage en arrière, puis il réessaie
@@ -1150,6 +1154,11 @@ func _se_faufile(delta: float) -> void:
 		not _chemin.is_empty() and _chemin.size() < 4 and _reste() < 0.45 and _halte <= 0.0
 	)
 	_autour = _autour + delta if tourne and not passage else 0.0
+	if _chemin.is_empty() or passage or _plat(_ou - _pietine_la) > 0.30:
+		_pietine_la = _ou
+		_pietine = 0.0
+	elif _halte <= 0.0 and nom == "marche":
+		_pietine += delta
 	solide.presse = maxf(smoothstep(0.8, 1.5, _bloque), 0.5 if _t_degage > 0.0 else 0.0)
 
 
@@ -1157,7 +1166,7 @@ func _se_faufile(delta: float) -> void:
 func renonce() -> bool:
 	if perche:
 		return _bloque > 1.3 or _autour > 4.5
-	return _essais > (0 if _allure > 1.4 else 2) or _autour > 3.0
+	return _essais > (0 if _allure > 1.4 else 2) or _autour > 3.0 or _pietine > 4.5
 
 
 ## Il voulait tourner par ici, mais sa tête bute.

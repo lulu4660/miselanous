@@ -15,6 +15,7 @@ var axe := AXE
 var _titre: TextureRect
 var _mots: Label
 var _t := 0.0
+var _la := false  ## le rideau est ouvert : avant, rien ne s'écrit et rien ne s'écoute
 var _part := false
 var _arrive: Tween
 
@@ -40,6 +41,7 @@ func pose(taille: Vector2, marge: float) -> void:
 ## Le rideau vient de s'ouvrir : son nom arrive.
 func montre() -> void:
 	_t = 0.0
+	_la = true
 	_titre.scale = Vector2.ONE * 0.7
 	var t := create_tween()
 	_arrive = t
@@ -57,6 +59,8 @@ func montre() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _la:
+		return
 	_t += delta
 	_titre.rotation = sin(_t * 0.9) * 0.012
 	if not _part and _t > 2.0:
