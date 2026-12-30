@@ -185,7 +185,7 @@ func _glisse_un_rate(suite: Array[Dictionary]) -> void:
 ## dégringole. Rien si aucun ne s'y prête.
 func manque() -> Array[Dictionary]:
 	for r in Lieux.coins.rebords():
-		if r.y < 0.44 or r.y > 1.0:
+		if r.y < 0.44 or r.y > minf(1.0, ASaTaille.bond(chat)):
 			continue
 		var rep := Transform3D(Basis(Vector3.UP, r.a), r.bord)
 		for i in 9:
@@ -291,8 +291,8 @@ func _rate_son_saut(e: Dictionary) -> void:
 	var a := chat.allure
 	if e.fais != "saute" or a.saut <= 0.0 or not a.decolle():
 		return
-	var nez := a.place + Vector3(sin(a.cap), 0, cos(a.cap)) * 0.20
-	if (nez - e.bord).dot(e.vide) > 0.02 and a.place.y < e.bord.y - 0.157:
+	var nez := a.place + Vector3(sin(a.cap), 0, cos(a.cap)) * 0.20 * chat.taille
+	if (nez - e.bord).dot(e.vide) > 0.02 and a.place.y < e.bord.y - 0.157 * chat.taille:
 		return
 	chat.cascade.accroche(e.bord, e.vide, 0.2)
 
@@ -306,7 +306,7 @@ func _voltige() -> void:
 	if _saute:
 		return
 	_saute = true
-	if chat.plumeau.y - a.place.y > 0.44 and randf() < 0.15:
+	if chat.plumeau.y - a.place.y > 0.44 * chat.taille and randf() < 0.15:
 		voltige()
 
 

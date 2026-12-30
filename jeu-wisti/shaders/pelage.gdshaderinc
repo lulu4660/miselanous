@@ -37,13 +37,13 @@ varying mediump vec3 f_vu; // la même, telle que l'écran la montrera
 
 void vertex() {
 	vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz));
+	float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz) / taille);
 	vec3 sens = normalize(TANGENT + sens_caresse * appui * 1.4);
 	v_etat.x = COLOR.a;
 	v_genre = vec4(step(abs(UV2.x), 0.1), step(abs(UV2.x - 0.70), 0.1), step(UV2.x, -0.5), step(abs(UV2.x - 0.35), 0.1));
 	v_etat.y = mix(0.20, 1.0, smoothstep(0.20, 0.85, COLOR.r)) * sous_la_tete(monde) * entre_cuisses(monde) * sous_la_queue(monde) * pres_du_sol(monde, MODEL_MATRIX[3].y);
 #ifdef COULEURS
-	v_etat.y *= mix(0.10, 1.0, smoothstep(0.010, 0.050, distance(monde, entre_pattes)));
+	v_etat.y *= mix(0.10, 1.0, smoothstep(0.010, 0.050, distance(monde, entre_pattes) / taille));
 #endif
 	v_etat.w = (1.0 - COLOR.g) * (1.0 - COLOR.g); // sous sa mâchoire, la lumière n'entre presque pas
 	v_monde = monde;

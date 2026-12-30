@@ -148,16 +148,17 @@ func _pop(b: Dictionary, par_lui: bool) -> void:
 
 ## Celle qu'il peut avoir : basse, proche, et devant lui. Il n'en change pas sans raison.
 func _choisit(chat: Chat) -> void:
+	var portee := PORTEE * lerpf(chat.taille, 1.0, 0.15)  # petit, il n'attrape pas si haut
 	if cible >= 0 and cible < _bulles.size():
 		var b := _bulles[cible]
 		var loin := ((b.ou - chat.position) * Vector3(1, 0, 1)).length() as float
-		if b.ou.y < PORTEE + 0.12 and loin < 1.2 and _t_libre(b.ou):
+		if b.ou.y < portee + 0.12 * chat.taille and loin < 1.2 and _t_libre(b.ou):
 			return
 	cible = -1
 	var mieux := INF
 	for i in _bulles.size():
 		var b := _bulles[i]
-		if b.ou.y > PORTEE or b.ne < 0.5 or not _t_libre(b.ou):
+		if b.ou.y > portee or b.ne < 0.5 or not _t_libre(b.ou):
 			continue
 		var d: Vector3 = b.ou - chat.position
 		var note := (

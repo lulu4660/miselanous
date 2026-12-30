@@ -85,11 +85,12 @@ func tente(c: Chat, envies: Dictionary) -> void:
 func peut(quoi: String, c := chat) -> bool:
 	match quoi:
 		"rouleau":
-			return rouleau.etat == Rouleau.RANGE and rouleau.visible
+			var b := {etage = Lieux.bords.rouleau.get("id", Lieux.SOL)}
+			return rouleau.etat == Rouleau.RANGE and rouleau.visible and ASaTaille.atteint(c, b)
 		"papillon":
 			return not papillon.la() and salon.objets.sorti == ""
 		"lumiere":
-			return Piece.il_fait_nuit() and Lieux.a("lampe")
+			return Piece.il_fait_nuit() and ASaTaille.a(c, "lampe")
 		"rideau":
 			return c.energie > 0.5 and Lieux.a("rideau")
 	return false
@@ -107,16 +108,20 @@ func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
 		"rouleau":
 			var b: Dictionary = Lieux.bords.rouleau
 			var la := {ou = b.siege, cap = b.cap, etage = b.id, vue = Coins.vue(b.cap, 0.18)}
+			la = ASaTaille.place(c, "rouleau", la)
 			return _la_haut(la, "rouleau", rouleau.pousse, vitesse)
 		"lumiere":
 			var suite := _la_haut(
-				Lieux.tire("lampe", c.position), "lampe", _touche_la_lampe, vitesse
+				ASaTaille.place(c, "lampe", Lieux.tire("lampe", c.position)),
+				"lampe",
+				_touche_la_lampe,
+				vitesse
 			)
 			suite.append(Envies.pose("assis", 1.0, 2.5))
 			suite.append_array(Envies.vers_toi(chat, 0.7))
 			return suite
 		"rideau":
-			var l := Lieux.tire("rideau", c.position)
+			var l := ASaTaille.place(c, "rideau", Lieux.tire("rideau", c.position))
 			return [
 				{
 					fais = "va",
@@ -169,7 +174,7 @@ func _touche_la_lampe(delta: float) -> bool:
 		var u := _t - 2.7
 		var cote := vers.normalized()
 		var loin := 0.10 * (1.0 - smoothstep(0.10, 0.42, u))
-		var la := lampe + cote * ((chat.chez.large as float) + Prise.COUSSIN + loin)
+		var la := lampe + cote * ((chat.chez.large as float) + Prise.COUSSIN * chat.taille + loin)
 		_montre(lampe)
 		p.vise(
 			0, la + Vector3(0, 0.02 + loin * 0.5, 0), (cote + Vector3.UP * 0.5).normalized(), 24.0
@@ -244,7 +249,7 @@ func _au_rideau_de(_delta: float) -> bool:
 		chat.etat = "saut"
 		_ici_le_rideau = l
 		var vers: Vector3 = l.la + ((l.ou - l.la) * Vector3(1, 0, 1)).normalized() * 0.10
-		vers.y = 0.70
+		vers.y = 0.70 * chat.taille
 		a.saute(vers, Chat._cap(chat.position, vers), true)
 		return false
 	if a.saut <= 0.0:

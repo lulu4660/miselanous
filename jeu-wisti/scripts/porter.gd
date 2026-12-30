@@ -44,7 +44,7 @@ var _vit := Vector3.ZERO
 var _prise := {}  ## où la main le tient (voir Pantin.tient)
 var _bras := {}  ## la première main, qui le lâche peu à peu quand l'autre l'a redressé
 var _t_bras := 9.0  ## depuis quand
-var _long := 0.72  ## du creux de ses pattes à ses pieds, quand il pend (m)
+var _long := 0.72  ## du creux de ses pattes à ses pieds, quand il pend (m, à sa mesure)
 var _t := 0.0
 var _calme := 0.0
 var _agite := 0.0  ## avant qu'il en ait assez
@@ -104,7 +104,7 @@ func prend(ventre := false) -> void:
 		chat.etat = "tapi"
 		a.pose_net("tapi", a.place, a.cap)
 	elif not p.actif:
-		p.part(a.corps, a.place, a.cap)
+		p.part(a.corps, a._ou, a.cap)
 	p.prises.clear()
 	p.affole = 0.0
 	p.tonus = 5.0
@@ -170,7 +170,7 @@ func _longueur(posture: String) -> float:
 
 ## La hauteur qu'il lui faut sous la main pour ne pas traîner par terre.
 func _pend() -> float:
-	return _long
+	return _long * chat.taille
 
 
 ## Le plus haut des meubles qu'il survole, ou qu'il va rencontrer en allant là. Au-dessus d'un
@@ -180,7 +180,7 @@ func _sous_lui(vers: Vector3, sur: Meuble = null) -> float:
 	var dessus := func(p: Vector3) -> float: return Relief.dessus(p, 1.45, sur)
 	for d: Vector2 in [Vector2.ZERO, Vector2(0.13, 0), Vector2(-0.13, 0), Vector2(0, -0.13)]:
 		h = maxf(h, dessus.call(ici + Vector3(d.x, 0, d.y)))
-	h = maxf(h, dessus.call(chat.allure.pantin.lieu[Pantin.BASSIN]))  # ses fesses suivent
+	h = maxf(h, dessus.call(chat.allure.pantin.lieu[Pantin.BASSIN] * chat.taille))  # ses fesses suivent
 	var va := ((vers - ici) * Vector3(1, 0, 1)).limit_length(0.40)
 	for i in 3:
 		h = maxf(h, dessus.call(ici + va * (i + 1) / 3.0))
@@ -316,7 +316,7 @@ func maj(dt: float) -> void:
 		vers -= 0.75
 	a.cap = lerp_angle(a.cap, vers, 1.0 - exp(-dt * 4.5))
 	var tenu := Vector3(0, 0.24, 0) if par_le_ventre else a.pantin.aisselles
-	a.place = ici - Basis(Vector3.UP, a.cap) * tenu
+	a.place = ici - Basis(Vector3.UP, a.cap) * tenu * chat.taille
 
 
 ## Une main sous la poitrine, l'autre sous les fesses : on tient tout son corps. Il ne reste que son
@@ -344,7 +344,7 @@ func _tient(dt: float) -> void:
 	if not _bras.is_empty():
 		_prise.force = lerpf(0.02, 0.6, smoothstep(0.0, 0.5, _t_bras))
 		_bras.force = lerpf(0.4, 0.0, smoothstep(0.0, 0.4, _t_bras))
-		_bras.la = ici - Vector3(0, 0.22 * smoothstep(0.0, 0.4, _t_bras), 0)
+		_bras.la = ici - Vector3(0, 0.22 * chat.taille * smoothstep(0.0, 0.4, _t_bras), 0)
 		if _t_bras > 0.4:
 			p.prises.erase(_bras)
 			_bras = {}

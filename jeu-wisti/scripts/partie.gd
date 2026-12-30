@@ -15,6 +15,7 @@ const SOIF := 11.0
 const POIL := 60.0
 const ENNUI := 11.0
 const PLEIN := 100000
+const ATTENDENT := 3  ## sans toi, ils ne grandissent pas de plus de jours que ça : tu ne rates rien
 
 var foyer := Foyer.new()  ## la maison, et les meubles
 var vu := 0.0  ## la dernière fois que tu es venu
@@ -81,6 +82,7 @@ var ronde := true  ## l'horloge à aiguilles
 var nettete_dehors := 4
 var jours := 1
 var dernier_jour := ""
+var grandi := -1  ## les jours passés depuis l'adoption ; -1 : ils étaient déjà grands (Croissance)
 var dehors := {}  ## qui est passé au jardin par la chatière
 var journal: Array = []  ## ce qu'ils ont fait sans toi : {t = quand, q = qui, m = mots, i = image}
 var envies := {}  ## les trois envies du jour : {jour, l = [{i, q, n}]} (voir Aujourdhui)
@@ -145,6 +147,7 @@ func charge() -> bool:
 	dehors = _valeur(f, "moments", "dehors", {})
 	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
 	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
+	grandi = maxi(_valeur(f, "moments", "grandi", -1), -1)
 	journal = _valeur(f, "moments", "journal", []).filter(
 		func(l: Variant) -> bool: return l is Dictionary and l.has_all(["t", "q", "m", "i"])
 	)
@@ -193,6 +196,7 @@ func sauve() -> void:
 	f.set_value("moments", "envies", envies)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
+	f.set_value("moments", "grandi", grandi)
 	f.set_value("moments", "balades", balades)
 	f.set_value("moments", "repas", repas)
 	f.set_value("moments", "caresses", temps_cajole)
@@ -208,8 +212,11 @@ func sauve() -> void:
 	DirAccess.rename_absolute(BROUILLON, CHEMIN)
 
 
-## Tout oublier (pour les essais).
+## Tout oublier (pour les essais). AGES="3 6" : ils y sont petits.
 static func efface() -> void:
+	var ages := OS.get_environment("AGES").split_floats(" ", false)
+	if ages.size() == 2:
+		Croissance.forces = {wisti = ages[0], bibou = ages[1]}
 	for f: String in [CHEMIN, SECOURS, BROUILLON]:
 		DirAccess.remove_absolute(f)
 
@@ -284,17 +291,34 @@ func passe(secondes: float, fond := 0.0) -> void:
 		b.jeu = maxf(b.jeu - h / ENNUI, minf(b.jeu, fond))
 
 
+static func _jours_entre(a: String, b: String) -> int:
+	var d := Time.get_unix_time_from_datetime_string(b) - Time.get_unix_time_from_datetime_string(a)
+	return int(d / 86400)
+
+
 ## Vrai si c'est un nouveau jour ensemble.
 func nouveau_jour() -> bool:
 	var j := Time.get_date_string_from_system()
 	if j == dernier_jour:
 		return false
 	var premier := dernier_jour == ""
+	var passes := 1 if premier else _jours_entre(dernier_jour, j)
 	dernier_jour = j
 	if premier:
 		return false
 	jours += 1
+	if grandi >= 0:
+		grandi += clampi(passes, 1, ATTENDENT)
 	return true
+
+
+## Son âge, en mois.
+func mois(lui: String) -> float:
+	if Croissance.forces.has(lui):
+		return Croissance.forces[lui]
+	if grandi < 0:
+		return Croissance.ADULTE
+	return Croissance.ARRIVEE[lui] + grandi * Croissance.PAR_JOUR
 
 
 ## Ce qu'il peut marcher : un peu plus loin à chaque sortie (m).

@@ -31,7 +31,7 @@ static func gouts(chat: Chat) -> Dictionary:
 		"cloture": 1.1,
 	}
 	for quoi: String in endroits:
-		if Lieux.a(quoi):
+		if ASaTaille.a(chat, quoi):
 			e[quoi] = endroits[quoi]
 	return e
 
@@ -187,10 +187,12 @@ static func descend(etage: int) -> Array[Dictionary]:
 ## l : cet endroit-là ; vide, il choisit parmi tous ceux de ce nom.
 static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dictionary]:
 	if l.is_empty():
-		var pris := chat.duo.copains.pris.bind(chat) if chat.duo else Callable()
+		var pris := func(d: Dictionary) -> bool:
+			return not ASaTaille.atteint(chat, d) or chat.duo and chat.duo.copains.pris(d, chat)
 		l = Lieux.tire(lieu, chat.position, pris)
-	if l.is_empty():
+	if l.is_empty() or not ASaTaille.atteint(chat, l):
 		return vers_toi(chat, vitesse)
+	l = ASaTaille.place(chat, lieu, l)
 	vitesse = _presse(chat, l.ou, vitesse)
 	var suite: Array[Dictionary] = []
 	if l.etage != Lieux.SOL and l.etage != chat.etage:
@@ -290,8 +292,8 @@ static func dans_le_carton() -> Array[Dictionary]:
 
 
 ## L'herbe à chat : il la renifle longuement, se couche dessus, s'y roule... et part en folie.
-static func herbe(ou: Vector3, cap: float) -> Array[Dictionary]:
-	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL
+static func herbe(c: Chat, ou: Vector3, cap: float) -> Array[Dictionary]:
+	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL * c.taille
 	return [
 		{fais = "va", vers = place, allure = 1.0, cap = cap, queue = 1.0},
 		pose("renifle", 0.6, randf_range(2.4, 3.4)),
@@ -318,8 +320,8 @@ static func se_leve(chat: Chat) -> Array[Dictionary]:
 
 ## Son repas : il arrive la queue haute, renifle, mange, puis se lèche les babines.
 ## Il se place derrière le bol, le museau juste au-dessus.
-static func mange(ou: Vector3, cap: float, quoi: String, dure: float) -> Array[Dictionary]:
-	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL
+static func mange(c: Chat, ou: Vector3, cap: float, quoi: String, dure: float) -> Array[Dictionary]:
+	var place := ou - Vector3(sin(cap), 0, cos(cap)) * AU_BOL * c.taille
 	var vite := 1.15 if quoi == "friandise" else 0.8
 	var suite: Array[Dictionary] = [
 		{fais = "va", vers = place, allure = vite, cap = cap, queue = 1.0, bol = true},

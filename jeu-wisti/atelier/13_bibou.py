@@ -69,15 +69,8 @@ def dans_la_collerette(p):
 
 
 def main():
-    j, d = allege.ouvre(GLB)
-    e = allege.Ecrit()
+    j, d, lit = ouvre_le_modele()
     f = np.load(ICI / "bibou/forme.npz")
-    lit = {}
-    for maille in j["meshes"]:
-        prim = maille["primitives"][0]
-        lit[maille["name"]] = {k: allege.lit(j, d, i) for k, i in prim["attributes"].items()}, allege.lit(
-            j, d, prim["indices"]
-        ).reshape(-1, 3).astype(np.int64)
     at, faces = lit["Wisti"]
     p = at["POSITION"].astype(float)
     ecart, qui = cKDTree(f["p"].astype(float)).query(p)
@@ -91,6 +84,24 @@ def main():
         q = lit[nom][0]["POSITION"].astype(float)
         centre = np.array([0.0249 if nom.endswith("L") else -0.0249, 0.3951, 0.3735])
         neuf[nom] = (q - centre) * (YEUX - 1) + PLUS_BAS, np.zeros_like(q)
+    ecrit(j, d, lit, NOM, neuf)
+
+
+def ouvre_le_modele():
+    """Le fichier du modèle, et tout ce qu'il contient : attributs et faces de chaque maille."""
+    j, d = allege.ouvre(GLB)
+    lit = {}
+    for maille in j["meshes"]:
+        prim = maille["primitives"][0]
+        lit[maille["name"]] = {k: allege.lit(j, d, i) for k, i in prim["attributes"].items()}, allege.lit(
+            j, d, prim["indices"]
+        ).reshape(-1, 3).astype(np.int64)
+    return j, d, lit
+
+
+def ecrit(j, d, lit, forme, neuf):
+    """Range cette forme dans le modèle, à la place de l'ancienne s'il y en avait une. neuf : maille -> (déplacement, normale)."""
+    e = allege.Ecrit()
     decrit = {"componentType": 5126, "type": "VEC3"}
     for maille in j["meshes"]:
         nom, prim = maille["name"], maille["primitives"][0]
@@ -100,9 +111,9 @@ def main():
         cibles = [
             {k: e.pose(allege.lit(j, d, i), j["accessors"][i], creux=True) for k, i in t.items()}
             for n, t in zip(noms, prim.get("targets", []))
-            if n != NOM
+            if n != forme
         ]
-        noms = [n for n in noms if n != NOM]
+        noms = [n for n in noms if n != forme]
         if nom in neuf:
             u, dn = neuf[nom]
             dn = np.where(np.abs(dn).max(1, keepdims=True) < 0.004, 0, np.round(dn * 4096) / 4096).astype(np.float32)
@@ -111,7 +122,7 @@ def main():
                 t["NORMAL"] = e.pose(dn, decrit, creux=True)
                 t["TANGENT"] = e.pose(np.zeros_like(dn), decrit, creux=True)
             cibles.append(t)
-            noms.append(NOM)
+            noms.append(forme)
             maille["weights"] = [0.0] * len(noms)
             maille["extras"] = {"targetNames": noms}
             prim["targets"] = cibles

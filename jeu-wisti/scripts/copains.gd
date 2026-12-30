@@ -122,7 +122,7 @@ func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
 ## Là où leurs nez se touchent, ou INF si un meuble gêne.
 func _devant(c: Chat) -> Vector3:
 	var l := c.compagnon
-	var face := l.visage() + l.global_basis.z * NEZ
+	var face := l.visage() + l.basis.z.normalized() * NEZ * c.taille
 	var p := Vector3(face.x, 0, face.z)
 	return p if Lieux.meubles(Vector2(p.x, p.z)) > Lieux.LARGEUR else Vector3.INF
 
@@ -158,9 +158,10 @@ func _a_cote(c: Chat) -> Dictionary:
 	var l := c.compagnon
 	var milieu := l.position.lerp((l.croupe() + l.visage()) * 0.5, 0.7)
 	var mieux := {ou = Vector3.INF, cap = 0.0}
+	var ecart := COTE * (c.taille + l.taille) * 0.5
 	for i in 8:
 		var a := TAU * i / 8.0
-		var p := Vector3(milieu.x + sin(a) * COTE, 0, milieu.z + cos(a) * COTE)
+		var p := Vector3(milieu.x + sin(a) * ecart, 0, milieu.z + cos(a) * ecart)
 		if Lieux.meubles(Vector2(p.x, p.z)) < 0.20:
 			continue
 		if not mieux.ou.is_finite() or p.distance_to(c.position) < mieux.ou.distance_to(c.position):

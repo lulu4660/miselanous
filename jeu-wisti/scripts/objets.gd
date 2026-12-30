@@ -110,6 +110,7 @@ func sort(nom: String) -> void:
 		"croquettes", "patee", "eau":
 			var couleur := Color("4a97bd") if nom == "eau" else Color("d8432f")
 			_dedans = Formes.bol(_objet, couleur, nom)
+			_objet.scale = Vector3.ONE * chat.taille  # un petit bol pour un petit chat
 			_sert(nom)
 		"friandise":
 			_dedans = Node3D.new()
@@ -598,7 +599,7 @@ func _se_roule_dedans(delta: float) -> void:
 			chat._descend()
 		if chat.etat in Chat.PAR_COUCHE:
 			chat._plan.append(Envies.pose("couche", 1.1, 0.2))
-		chat._plan.append_array(Envies.herbe(_pos, CAP_REPAS))
+		chat._plan.append_array(Envies.herbe(chat, _pos, CAP_REPAS))
 		return
 	var dessus := chat.position.distance_to(_pos) < 0.5 and chat.etat in ["ventre", "renifle"]
 	if dessus and niveau > 0.0:

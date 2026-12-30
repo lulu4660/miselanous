@@ -58,7 +58,7 @@ void vertex() {
 		v_cache = vec4(0.0);
 	} else {
 		vec3 monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz));
+		float appui = main_caresse.w * smoothstep(0.075, 0.015, distance(monde, main_caresse.xyz) / taille);
 		float long = mix(0.0145, COLOR.a * 0.030, epi);
 		VERTEX += (NORMAL * (0.92 - 0.12 * a) - TANGENT * mix(0.42, 0.24, a) * mix(0.6, 0.35 + 1.1 * fract(COLOR.r * 7.0), epi)) * long * a * dresse;
 		float noir = mix(1.0, mix(0.35, mix(0.08, 0.26, a), epi), dresse);

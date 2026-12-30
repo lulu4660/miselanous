@@ -7,8 +7,9 @@ const PATTE := Vector3(0, -0.006, 0.020)  ## du bout de l'os au milieu du coussi
 
 ## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.
 static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
+	var grand := chat.taille
 	# sa tête telle qu'on la voit : tournée vers ce qu'il regarde
-	var br := chat.vivant.tete_monde
+	var br := chat.vivant.tete_monde * Basis.from_scale(Vector3.ONE * grand * chat.tete)
 	var nuque := chat.vivant.tete_ou if chat.vivant.tete_ou.is_finite() else chat._os("tete")
 	var crane := nuque + br * Vector3(0, 0.012, 0.055)
 	var museau := nuque + br * Vector3(0, -0.035, 0.125)
@@ -51,8 +52,9 @@ static func touche(chat: Chat, origine: Vector3, dir: Vector3) -> Dictionary:
 			origine, origine + dir * 6.0, f[1], f[2]
 		)
 		var ecart: float = pts[0].distance_to(pts[1])
-		if ecart < f[3]:
-			var t: float = (pts[0] - origine).dot(dir) - sqrt(f[3] * f[3] - ecart * ecart)
+		var rayon: float = f[3] * grand
+		if ecart < rayon:
+			var t: float = (pts[0] - origine).dot(dir) - sqrt(rayon * rayon - ecart * ecart)
 			if t < prof:
 				prof = t
 				meilleur = {zone = f[0], point = origine + dir * t}

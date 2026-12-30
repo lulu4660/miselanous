@@ -76,6 +76,10 @@ var camera: Camera3D
 var plumeau := Vector3.INF  ## position du jouet, INF si rangé
 var automatique := true
 var guide: Callable = _choisit  ## qui décide quand il n'a plus de plan : lui, ou la balade
+var mois := Croissance.ADULTE  ## son âge
+var taille := 1.0  ## 1 : adulte ; un chaton est plus petit (Croissance)
+var tete := 1.0  ## et sa tête, à côté du reste, plus grosse
+var voix := 1.0  ## plus aiguë
 var etage := Lieux.SOL  ## où il est : sol, fauteuil, buffet
 var endroit := ""  ## l'endroit où il est venu exprès
 var chez := {}  ## celui-là, tel que la pièce est meublée (Coins)
@@ -241,7 +245,8 @@ func _process(delta: float) -> void:
 		_decide(delta)
 	allure.perche = etage != Lieux.SOL
 	allure.affut = move_toward(allure.affut, jeu.rampe, delta * 2.2)
-	allure.maj(delta)
+	# petit, il fait tout plus vite : c'est ce qui rend ses sauts et ses chutes justes
+	allure.maj(delta / sqrt(taille))
 	ralenti.note(delta)
 	_applique()
 	_chair()
@@ -268,7 +273,7 @@ func _au_sol(delta: float) -> void:
 		var os := squelette.get_bone_global_pose(squelette.find_bone(p[0]))
 		bas = minf(bas, (squelette.global_transform * (os * p[1])).y)
 	# les poils s'écrasent un peu : il ne monte qu'au-delà, et sans à-coup
-	var creux := maxf(0.0, global_position.y - 0.006 - bas)
+	var creux := maxf(0.0, (global_position.y - bas) / taille - 0.006)
 	# à plat ventre, il s'enfonce un peu dans le tapis : cela part et revient en douceur
 	var pris := smoothstep(0.0, 0.25, _roule) * smoothstep(1.0, 0.85, _roule)
 	var veut := creux * creux / (creux + 0.004) * pris
@@ -316,7 +321,7 @@ func miaule(doux := false) -> void:
 	)
 	_dernier_cri = choix.pick_random()
 	_voix.stream = load("res://sons/%s.wav" % _dernier_cri)
-	_voix.pitch_scale = randf_range(0.96, 1.07) * TIMBRES[qui]
+	_voix.pitch_scale = randf_range(0.96, 1.07) * TIMBRES[qui] * voix
 	_voix.play()
 	# il roucoule la bouche fermée
 	if not doux:
@@ -514,7 +519,7 @@ func va_manger(ou: Vector3, cap: float, quoi: String, dure: float) -> void:
 	if etage != Lieux.SOL:
 		_descend()
 	allure.gestes.boit = quoi == "eau"
-	_plan.append_array(Envies.mange(ou, cap, quoi, dure))
+	_plan.append_array(Envies.mange(self, ou, cap, quoi, dure))
 
 
 func va_au_bol() -> bool:
@@ -875,8 +880,8 @@ func _visage(delta: float) -> void:
 		delta * lerpf(1.5 if etat in DORMEUSES else 2.1, 4.2, maxf(excitation * 0.6, allure.effort))
 	)
 	var souffle := sin(_respire) * 0.0016
-	var crane := visage() + Vector3(0, 0.005, -0.01)
-	var tete := Vector4(crane.x, crane.y, crane.z, 0.056)
+	var crane := visage() + Vector3(0, 0.005, -0.01) * taille
+	var tete := Vector4(crane.x, crane.y, crane.z, 0.056 * taille)
 	var genoux := (_os("jambe.L") + _os("jambe.R")) * 0.5
 	var talons := (_os("meta.L") + _os("meta.R")) * 0.5
 	var cuisses := Vector4(
@@ -887,7 +892,7 @@ func _visage(delta: float) -> void:
 	var pli := _os("queue1").lerp(_os("queue2"), 0.4) + croupe
 	var soleil := Lumieres.au_soleil(crane)
 	# ce qui, de lui-même, peut lui cacher une fenêtre
-	_corps = PackedVector4Array([Vector4(crane.x, crane.y, crane.z, 0.045)])
+	_corps = PackedVector4Array([Vector4(crane.x, crane.y, crane.z, 0.045 * taille)])
 	var boules := [
 		["cou1", "cou2", 0.045],
 		["dos4", "dos4", 0.062],
@@ -896,7 +901,7 @@ func _visage(delta: float) -> void:
 	]
 	for c: Array in boules:
 		var p := _os(c[0]).lerp(_os(c[1]), 0.5)
-		_corps.append(Vector4(p.x, p.y, p.z, c[2]))
+		_corps.append(Vector4(p.x, p.y, p.z, c[2] * taille))
 	_crete = joie
 	_robe[1].set_shader_parameter("crete", joie)
 	for m in _robe:
@@ -940,7 +945,7 @@ func croupe() -> Vector3:
 
 
 func visage() -> Vector3:
-	return _os("tete") + Vector3(0, 0.0, 0.03)
+	return _os("tete") + Vector3(0, 0.0, 0.03) * taille
 
 
 ## Cherche où le doigt touche Wisti. Renvoie {} ou {zone, point}.

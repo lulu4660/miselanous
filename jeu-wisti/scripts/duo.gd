@@ -70,8 +70,17 @@ func installe(qui: String) -> void:
 		if qui == "bibou":
 			salon.chat = b
 		met(b, "couche", b.lieux.accessible(Lieux.autour(Vector3(0.62, 0, -0.50))), -0.35)
+	grandit()
 	nom = NOMS[salon.chat.qui]
 	salon.add_child(self)
+
+
+## Ils ont l'âge de cette partie : petits au début, un peu plus grands chaque jour.
+func grandit() -> void:
+	for c in chats:
+		var mois: float = salon.partie.mois(c.qui)
+		if absf(mois - c.mois) > 0.001:
+			Croissance.grandit(c, mois)
 
 
 func deux() -> bool:
@@ -473,7 +482,8 @@ func pose_pour_le_titre(ou: Vector3, cap: float) -> void:
 		return
 	l.automatique = false
 	var cote := 1.0 if l.qui == "bibou" else -1.0
-	var la := ou + Vector3(cos(cap), 0, -sin(cap)) * 0.36 * cote + Vector3(0, 0, -0.03)
+	var pres := 0.36 * (l.taille + l.compagnon.taille) * 0.5
+	var la := ou + Vector3(cos(cap), 0, -sin(cap)) * pres * cote + Vector3(0, 0, -0.03)
 	met(l, "couche", l.lieux.accessible(la), cap - 0.30 * cote)
 	l._regard_libre = Vector3.INF
 	l._t_regard = 6.0

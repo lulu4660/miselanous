@@ -17,6 +17,7 @@ const BAISSE_COUCHE := Vector3(-46.0, -26.0, -48.0)
 ## Le crâne et le museau : centre dans le repère de la tête, rayon avec l'épaisseur d'une patte (m).
 const TETE := [[Vector3(0, -0.004, 0.045), 0.078], [Vector3(0, -0.034, 0.105), 0.046]]
 
+var taille := 1.0  ## la sienne : voir Allure.taille
 var force := PackedFloat32Array([0.0, 0.0])  ## 0 : la patte fait sa vie, 1 : elle est sur sa cible
 var pedale := 0.0  ## sur le dos : 1, il donne des coups de pattes arrière
 var pli := 26.0  ## les doigts se referment sur ce qu'ils touchent (degrés)
@@ -37,14 +38,14 @@ var _t := 0.0
 ## La patte k (0 : gauche) va poser sa paume là. dessus : où regarde le dos de sa main.
 ## vite : à quel point elle colle à la cible (1/s).
 func vise(k: int, point: Vector3, dessus: Vector3, vite := 30.0) -> void:
-	_but[k] = point
+	_but[k] = point / taille
 	_dessus[k] = dessus
 	_vite[k] = vite
 
 
 ## Elle vient se plaquer contre un objet rond, du côté donné.
 func touche(k: int, centre: Vector3, cote: Vector3, rayon: float, vite := 30.0) -> void:
-	vise(k, centre + cote * (rayon + COUSSIN), cote, vite)
+	vise(k, centre + cote * (rayon + COUSSIN * taille), cote, vite)
 
 
 func lache(k := -1) -> void:
@@ -77,7 +78,7 @@ func applique(al: Allure, dt: float) -> void:
 		var w := smoothstep(0.0, 1.0, force[k])
 		var epaule := al.corps.lieu[17 + 10 * k]
 		if tient(k):
-			_ici[k] = _ici[k].lerp(inv * (_but[k] - al.place), 1.0 - exp(-dt * _vite[k]))
+			_ici[k] = _ici[k].lerp(inv * (_but[k] - al._ou), 1.0 - exp(-dt * _vite[k]))
 		var d := _devant_lui(al.corps, _ici[k] - epaule, k)
 		manque = maxf(manque, (d.length() - LONG) * w)
 		var but := _hors_de_la_tete(al.corps, epaule + d.limit_length(LONG))
@@ -128,13 +129,14 @@ func _devant_lui(c: Corps, d: Vector3, k: int) -> Vector3:
 ## Ses pattes passent autour de sa tête, pas au travers.
 func _hors_de_la_tete(c: Corps, p: Vector3) -> Vector3:
 	for b: Array in TETE:
-		var centre := c.lieu[8] + c.tour[8] * (b[0] as Vector3)
+		var centre := c.lieu[8] + c.tour[8] * (b[0] as Vector3) * c.tete
 		var v := p - centre
 		var l := v.length()
-		if l < b[1]:
+		var rayon: float = b[1] * c.tete
+		if l < rayon:
 			# par le bas plutôt que par le haut
-			v += c.tour[8] * Vector3(0, -0.035, 0.010) * (1.0 - l / b[1])
-			p = centre + v.normalized() * b[1]
+			v += c.tour[8] * Vector3(0, -0.035, 0.010) * (1.0 - l / rayon)
+			p = centre + v.normalized() * rayon
 	return p
 
 

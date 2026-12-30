@@ -192,7 +192,7 @@ func _commence(r: Dictionary) -> void:
 	match r.quoi:
 		"fontaine":
 			_p.chat.allure.gestes.boit = true
-			plan = Envies.mange(PLAT, PI * 0.5, "eau", 1.5)
+			plan = Envies.mange(_p.chat, PLAT, PI * 0.5, "eau", 1.5)
 		"etang":
 			var cap := atan2(Quartier.ETANG.x - ou.x, Quartier.ETANG.y - ou.z)
 			plan = [_va(ou, 0.42, cap), Envies.pose("assis", 1.1, 3.2)]

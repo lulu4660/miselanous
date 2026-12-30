@@ -66,7 +66,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_t += delta
 	var it := _os_id("tete")
 	var gt := s.get_bone_global_pose(it)
-	var tour := gt.basis * s.get_bone_global_rest(it).basis.inverse()
+	var tour := gt.basis.orthonormalized() * s.get_bone_global_rest(it).basis.inverse()
 	var avant := tour * Vector3.BACK
 	var d := s.global_transform.affine_inverse() * cible - gt.origin
 	var veut := Vector2.ZERO

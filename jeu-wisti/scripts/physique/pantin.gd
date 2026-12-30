@@ -86,6 +86,7 @@ const TOUPIE := 24.0  ## ni ne tourne plus vite (radians par seconde)
 const PEINE := Vector2(0.018 * 0.018, 0.30 * 0.30)  ## au-delà, il est coincé : écart², torsion²
 const MARGE := 0.03  ## on cherche les obstacles d'un peu plus loin, une fois par image
 
+var taille := 1.0  ## la sienne (voir Allure.taille) : ici, tout se calcule en mètres d'adulte
 var actif := false
 var poids := 0.0  ## 1 : son corps suit la physique, 0 : l'animation
 var tonus := 3.0  ## la force de ses muscles : combien de fois par seconde ils le ramèneraient
@@ -231,6 +232,7 @@ func note(corps: Corps, place: Vector3, cap: float, dt: float) -> void:
 
 
 ## La physique prend la suite, exactement là où il est, avec la vitesse qu'il avait.
+## place : en mètres d'adulte (Allure._ou).
 func part(corps: Corps, place: Vector3, cap: float) -> void:
 	var b := Basis(Vector3.UP, cap)
 	var h := _hier
@@ -306,10 +308,10 @@ func _de(m: int, p: Vector3) -> Vector3:
 
 ## Où est, dans la pièce, un point du corps debout au repos porté par le morceau m.
 func ou(m: int, p: Vector3) -> Vector3:
-	return _de(m, _dans(m, p))
+	return _de(m, _dans(m, p)) * taille
 
 
-## Il est tenu là. p : un point du corps debout au repos ; force : à quel point la main serre.
+## Il est tenu là (dans la pièce). p : un point du corps debout au repos ; force : à quel point la main serre.
 func tient(m: int, p: Vector3, la: Vector3, force := 0.5) -> Dictionary:
 	var prise := {m = m, p = _dans(m, p), la = la, force = force}
 	prises.append(prise)
@@ -318,7 +320,7 @@ func tient(m: int, p: Vector3, la: Vector3, force := 0.5) -> Dictionary:
 
 ## Tout son corps prend cet élan (m/s), et tourne sur lui-même (radians par seconde).
 func pousse(elan: Vector3, tourne_de := Vector3.ZERO) -> void:
-	var c := milieu()
+	var c := _milieu()
 	for j in N:
 		vit[j] = (vit[j] + elan + tourne_de.cross(lieu[j] - c)).limit_length(VITE)
 		spin[j] += tourne_de
@@ -332,6 +334,10 @@ func frappe(m: int, elan: Vector3) -> void:
 
 
 func milieu() -> Vector3:
+	return _milieu() * taille
+
+
+func _milieu() -> Vector3:
 	return (lieu[BASSIN] * 1.6 + lieu[VENTRE] * 1.4 + lieu[POITRINE] * 2.0) / 5.0
 
 
@@ -427,7 +433,7 @@ func _cherche_les_obstacles(dt: float) -> void:
 		var r := tour[m] * _bl[i]
 		var p := lieu[m] + r
 		var loin := MARGE + minf(vit[m].length(), VITE) * dt
-		var o := Relief.obstacle(p, _br[i] + loin)
+		var o := _obstacle(p, _br[i] + loin)
 		# un plan : normale, et distance à l'origine, rayon compris
 		if o.w > 0.0:
 			var n := Vector3(o.x, o.y, o.z)
@@ -435,7 +441,14 @@ func _cherche_les_obstacles(dt: float) -> void:
 		else:
 			o = Vector4(0, 0, 0, -9.0)
 		_plan[i] = o
-		_mu[i] = Relief.accroche(p) * glisse
+		_mu[i] = Relief.accroche(p * taille) * glisse
+
+
+## Relief compte en mètres de la pièce, lui en mètres d'adulte.
+func _obstacle(p: Vector3, r: float) -> Vector4:
+	var o := Relief.obstacle(p * taille, r * taille)
+	o.w /= taille
+	return o
 
 
 func _cede_ou_pas(dt: float) -> void:
@@ -565,7 +578,7 @@ func _tenu(p: Dictionary, h: float) -> void:
 	var r: Vector3 = tour[m] * p.p
 	# des bras, pas un étau : coincé contre un meuble, il leur résiste
 	var fort: float = p.get("fort", FORCE)
-	_tire(m, r, ((p.la - lieu[m] - r) * (p.force as float)).limit_length(fort * h * h))
+	_tire(m, r, ((p.la / taille - lieu[m] - r) * (p.force as float)).limit_length(fort * h * h))
 
 
 func _contacts(h: float, dernier: bool) -> void:
@@ -587,7 +600,7 @@ func _contacts(h: float, dernier: bool) -> void:
 		var vers := -bouge.dot(n)
 		if vers > choc * h:
 			choc = vers / h
-			choc_ou = p
+			choc_ou = p * taille
 		# s'il était déjà enfoncé, il ressort en douceur
 		var pousse_de := minf(creux, maxf(vers, 0.0) + 0.0008)
 		var cale := bouge + n * vers
@@ -693,7 +706,7 @@ func _agite_la_queue(corps: Corps, cap_voulu: float, dt: float) -> void:
 	var hanche := Basis(tour[BASSIN]) * (b * corps.tour[1]).transposed()
 	var racine := (corps.lieu[9] - corps.lieu[1]) * corps.tour[1]
 	var de := lieu[BASSIN] + tour[BASSIN] * (racine - _centre[BASSIN])
-	var bute := Relief.obstacle(_q[4], 0.24).w > 0.0
+	var bute := _obstacle(_q[4], 0.24).w > 0.0
 	for i in ANNEAUX:
 		_q_veut[i] = (
 			(corps.bouts[i] - (corps.bouts[i - 1] if i > 0 else corps.lieu[9])).normalized()
@@ -721,7 +734,7 @@ func _agite_la_queue(corps: Corps, cap_voulu: float, dt: float) -> void:
 				p.y = r
 				_q_de[i] = _q_de[i].lerp(p, 0.35)
 			if bute:
-				var o := Relief.obstacle(p, r)
+				var o := _obstacle(p, r)
 				if o.w > 0.0:
 					p += Vector3(o.x, o.y, o.z) * o.w
 			_q[i] = p

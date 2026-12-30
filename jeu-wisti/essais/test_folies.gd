@@ -100,6 +100,7 @@ func _repart(ou := Vector3(-0.3, 0, 0.1)) -> void:
 	chat.place(ou, 0.6)
 	chat._plan.append({fais = "reste", dure = 1.0})
 	salon._t_vue = 9.0
+	salon._place_camera(1.0)  # on l'a déplacé d'un coup : la vue aussi
 	_laisse(0.5)
 	_ecart = 0.0
 	_tordu = 0.0

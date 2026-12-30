@@ -775,9 +775,9 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	if chat.porter.actif:
 		_filme_le_porter(k, delta)
 		return
-	var haut := 0.255
+	var haut := 0.255 * chat.taille
 	if chat.etat in Chat.COUCHEES:
-		haut = 0.13
+		haut = 0.13 * chat.taille
 	var avant := chat.global_basis.z
 	var tete := chat.visage()
 	var croupe := chat.croupe()
@@ -786,7 +786,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	# elle regarde un peu devant lui quand il avance
 	but += avant * chat.allure.vitesse * 0.36
 	if chat.etat in ["gratte", "etire", "renifle", "mange"]:
-		but.y -= 0.05
+		but.y -= 0.05 * chat.taille
 	var saute := chat.allure.saut > 0.0
 	if saute:  # et elle anticipe l'endroit où il va retomber
 		but = but.lerp(chat.allure.cible_du_saut() + Vector3(0, haut, 0), 0.65)
@@ -810,7 +810,10 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_vise = but
 		_vit_vise = Vector3.ZERO
 	_recul = lerpf(_recul, _recul_voulu, k)
-	var veut := maxf(_pour_tout_voir(tete + avant * 0.135, croupe - avant * 0.07) - _recul, 0.0)
+	# un chaton : on s'approche, sans cacher qu'il est petit
+	var petit := lerpf(lerpf(chat.taille, 1.0, 0.3), 1.0, smoothstep(AVEC, LOIN, _recul))
+	var veut := _pour_tout_voir(tete + avant * 0.135, croupe - avant * 0.07) / petit
+	veut = maxf(veut - _recul, 0.0)
 	if chat.etat == "marche":  # il se met en route : on lui laisse déjà de la place
 		veut = maxf(veut, 0.60 if _recul > 1.2 else 0.0)
 	veut = maxf(veut, 0.55 if tombe else 0.0)
@@ -827,7 +830,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_large = veut
 		_vit_large = Vector3.ZERO
 	_montre(k)
-	var recul := _recul + _large
+	var recul := (_recul + _large) * petit
 	var lui := tete.lerp(croupe, 0.3)
 	_t_detour -= 1
 	if _t_detour <= 0 or k >= 1.0:  # chercher coûte cher : pas à chaque image

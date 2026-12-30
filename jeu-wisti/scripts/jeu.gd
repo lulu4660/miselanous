@@ -31,7 +31,9 @@ var _ou := Vector3.ZERO  ## le milieu du jouet
 var _hier := Vector3.INF
 var _elan := Vector3.ZERO  ## où va le jouet, et à quelle vitesse
 var _file := 0.0
+## À sa mesure à lui : ce qui est loin ou haut pour un chaton ne l'est pas pour un grand.
 var _dist := 0.0
+var _ou_haut := 0.0
 var _cap := 0.0
 var _angle := 0.0
 var _patte := 0  ## 0 : la gauche
@@ -155,13 +157,14 @@ func _mesure(delta: float) -> void:
 	_hier = _ou
 	var v := _ou - chat.position
 	v.y = 0.0
-	_dist = v.length()
+	_dist = v.length() / chat.taille
+	_ou_haut = _ou.y / chat.taille
 	_cap = atan2(v.x, v.z)
 	_angle = absf(angle_difference(chat.rotation.y, _cap))
 
 
 func _en_l_air() -> bool:
-	return _ou.y > HAUT
+	return _ou_haut > HAUT
 
 
 ## Il se relève d'abord, s'il était couché ou occupé. Vrai quand il est prêt.
@@ -178,7 +181,7 @@ func _debout() -> bool:
 
 ## Un point autour de lui : à sa gauche, au-dessus, devant.
 func _autour(x: float, y: float, z: float) -> Vector3:
-	return Basis(Vector3.UP, chat.rotation.y) * Vector3(x, y, z)
+	return Basis(Vector3.UP, chat.rotation.y) * Vector3(x, y, z) * chat.taille
 
 
 # ---------------------------------------------------------------- il s'approche
@@ -187,10 +190,10 @@ func _autour(x: float, y: float, z: float) -> Vector3:
 func _choisit_une_idee() -> void:
 	var envies := {}
 	if _en_l_air():
-		var bas := _ou.y < 0.40
+		var bas := _ou_haut < 0.40
 		envies = {
-			dresse = 4.0 if _ou.y < TROP_HAUT else 0.4,
-			vole = 2.4 if _ou.y > 0.34 else 0.0,
+			dresse = 4.0 if _ou_haut < TROP_HAUT else 0.4,
+			vole = 2.4 if _ou_haut > 0.34 else 0.0,
 			assis = 2.2 if bas else 0.0,
 			bond = 2.0 if bas else 0.0,
 		}
@@ -305,6 +308,7 @@ func _ajuste(garde: float, delta: float) -> void:
 ## Où se mettre pour avoir le jouet juste à la bonne distance devant soi.
 func position_pour(cible: Vector3, garde: float) -> Vector3:
 	var v := (cible - chat.position) * Vector3(1, 0, 1)
+	garde *= chat.taille
 	var l := v.length()
 	if l < garde:
 		return chat.position
@@ -415,7 +419,7 @@ func _tape_assis(delta: float) -> void:
 		return
 	if a.progres < 0.8:
 		return
-	_hors = _hors + delta if _dist > 0.44 or _angle > 0.9 or _ou.y > 0.52 else 0.0
+	_hors = _hors + delta if _dist > 0.44 or _angle > 0.9 or _ou_haut > 0.52 else 0.0
 	if _hors > 0.5 or _t > _dure or _suite < 0:
 		_repos = randf_range(0.2, 0.9)
 		_passe("")
@@ -467,20 +471,20 @@ func _guette(delta: float) -> void:
 	if _angle > 0.75 or chat.main_dessus:  # il l'attend bien en face, et sans une main sur le dos
 		return
 	a.prise.fretille = 0.0
-	var haut := _ou.y > 0.30
+	var haut := _ou_haut > 0.30
 	var cible := _ou + _elan * 0.35
 	var v := (cible - chat.position) * Vector3(1, 0, 1)
-	var l := maxf(v.length(), 0.01)
+	var l := maxf(v.length() / chat.taille, 0.01)
 	# en l'air, c'est au sommet du bond, à mi-chemin, que ses pattes doivent y être
 	var va := clampf((l - 0.20) * 1.9, 0.04, 0.95) if haut else maxf(l - 0.27, 0.02)
-	var arrive := chat.position + v / l * va
+	var arrive := chat.position + v / l * va  # v / l : un pas à lui
 	_adroit = randf() < 0.65
 	_passe("")
 	_idee = "saisit" if not haut else ""
 	chat.bondit(
 		chat.lieux.accessible(arrive),
 		atan2(v.x, v.z),
-		clampf(_ou.y - 0.33, 0.20, 0.42) if haut else 0.0
+		clampf(_ou_haut - 0.33, 0.20, 0.42) * chat.taille if haut else 0.0
 	)
 	vus["vole" if haut else "bond"] = true
 
@@ -503,13 +507,13 @@ func en_vol(delta: float) -> void:
 		objets.va_en(_ou.lerp(porte.lerp(bas, pose), 1.0 - exp(-delta * 12.0)))
 		_serre(30.0)
 		return
-	if a.va_toucher() and _ou.y > 0.24:  # manqué : ses pattes avant le reçoivent
+	if a.va_toucher() and _ou_haut > 0.24:  # manqué : ses pattes avant le reçoivent
 		a.prise.lache()
 		return
 	var r := objets.rayon()
-	if _ou.y > 0.24:
+	if _ou_haut > 0.24:
 		var e := a.place + _autour(0, a.corps.lieu[17].y, a.corps.lieu[17].z)
-		if _ou.distance_to(e) > 0.36 or (_ou - e).dot(_autour(0, 0.4, 1)) < 0.0:
+		if _ou.distance_to(e) > 0.36 * chat.taille or (_ou - e).dot(_autour(0, 0.4, 1)) < 0.0:
 			a.prise.lache()  # manqué
 			return
 		var ferme := 0.0
@@ -540,7 +544,7 @@ func _se_dresse(delta: float) -> void:
 		return
 	if a.progres > 0.7:
 		_ajuste(PORTEE.dresse, delta)
-	var atteint := _ou.y < TROP_HAUT + 0.10 and _ou.y > 0.24 and _dist < 0.40 and _angle < 1.0
+	var atteint := _ou_haut < TROP_HAUT + 0.10 and _ou_haut > 0.24 and _dist < 0.40 and _angle < 1.0
 	_hors = 0.0 if atteint else _hors + delta
 	if _t > _dure or _hors > 0.45:
 		chat.va("debout", 0.42)

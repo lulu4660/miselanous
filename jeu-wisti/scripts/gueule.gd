@@ -12,12 +12,14 @@ var _matiere: ShaderMaterial
 var _machoire: Node3D
 var _fixe: Node3D
 var _crocs: Array[Node3D] = []
+var _tete := Transform3D()
 
 
 func _init(s: Skeleton3D) -> void:
 	bone_name = "tete"
 	_fixe = Node3D.new()
-	_fixe.transform = s.get_bone_global_rest(s.find_bone("tete")).affine_inverse()
+	_tete = s.get_bone_global_rest(s.find_bone("tete")).affine_inverse()
+	_fixe.transform = _tete
 	add_child(_fixe)
 	_machoire = Node3D.new()
 	_machoire.position = CHARNIERE
@@ -37,6 +39,13 @@ func _init(s: Skeleton3D) -> void:
 		_dent(_fixe, Vector3(0.0118 * c, 0.3478, 0.3985), 0.0125, -1.0, ivoire)
 		_dent(_machoire, Vector3(0.0092 * c, 0.3405, 0.3995) - CHARNIERE, 0.0070, 1.0, ivoire)
 	regle(0.0, 0.0, 0.0)
+
+
+## Un chaton a le museau plus court et plus étroit (atelier/14_chaton.py, visage). 1 : trois mois.
+func rapetisse(chaton: float) -> void:
+	var grand := Vector3.ONE - Vector3(0.13, 0.12, 0.28) * chaton
+	var de := Vector3(0, 0.374, 0.376)
+	_fixe.transform = _tete * Transform3D(Basis.from_scale(grand), de - de * grand)
 
 
 func _dent(ou: Node3D, pos: Vector3, haut: float, sens: float, m: Material) -> void:

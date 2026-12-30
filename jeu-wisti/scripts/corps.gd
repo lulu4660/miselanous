@@ -117,6 +117,10 @@ var bouts := PackedVector3Array()  ## bout de chaque anneau de la queue
 var _s: Skeleton3D
 var _muscles: Muscles  ## la chair suit les articulations
 var _id := PackedInt32Array()
+## Sa tête à côté du reste (1 : adulte). Une patte qui va vers son visage le trouve quand même là
+## où il est ; au_visage : 1 si elle est libre d'y aller.
+var tete := 1.0
+var au_visage := PackedFloat32Array([0.0, 0.0])
 var _parent := PackedInt32Array()
 var _repos: Array[Basis] = []
 var _repos_inv: Array[Basis] = []
@@ -169,6 +173,15 @@ func _init(s: Skeleton3D) -> void:
 			_long[a] = u.length()
 			_long[a + 1] = w.length()
 	_muscles = Muscles.new(self, s)
+
+
+## Un chaton a le cou et la queue plus courts, à côté du reste. 1 : comme un adulte.
+func proportions(de_tete: float, cou: float, queue: float) -> void:
+	tete = de_tete
+	for i: int in [7, 8, 10, 11, 12, 13, 14, 15]:
+		var p := _parent[i]
+		_bras[i] = (_depart[i] - _depart[p]) * (cou if i < 9 else queue)
+		_s.set_bone_pose_position(_id[i], _repos_inv[p] * _bras[i])
 
 
 static func _repere(d: Vector3, p: Vector3) -> Basis:
@@ -395,6 +408,8 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		if articule[k].size() == 4:
 			_tourne_patte(k)
 		else:
+			if tete != 1.0 and au_visage[k] > 0.0:
+				v[g + PAUME] = _vers_le_visage(v[g + PAUME], au_visage[k])
 			if garde[k] > 0.0:
 				v[g + PAUME] = v[g + PAUME].lerp(
 					lieu[c + 1] + _devant(v[g + PAUME] - lieu[c + 1], r), garde[k]
@@ -410,6 +425,18 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			_vise(c + 8, v[g + ORTEIL], v[g + ORTEILP])
 		_pose(c + 9, tour[8] * leve(f[OREILLE]) * tourne(-s * f[OREILLE + 1]))
 	tension = maxf(maxf(tensions[0], tensions[1]), maxf(tensions[2], tensions[3]))
+
+
+## Les gestes sont réglés sur une tête d'adulte : le même endroit, sur la sienne.
+func _vers_le_visage(p: Vector3, force: float) -> Vector3:
+	var cou := lieu[6] + tour[6] * (_depart[7] - _depart[6])
+	var adulte := cou + tour[7] * (_depart[8] - _depart[7])
+	var d := p - adulte
+	force *= 1.0 - smoothstep(0.15, 0.26, d.length())
+	d = tour[8].transposed() * d * Vector3(tete, tete, lerpf(1.0, tete, 0.72))
+	var la := lieu[8] + tour[8] * d
+	la.y = maxf(la.y, minf(p.y, 0.05))
+	return p.lerp(la, force)
 
 
 ## Les quatre os d'une patte (avant gauche, avant droite, arrière gauche, arrière droite).

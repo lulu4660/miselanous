@@ -182,7 +182,7 @@ func pousse(delta: float) -> bool:
 		_de = _ou
 	var va: float = 0.016 if _coup == 0 else 0.045
 	var avance := va * smoothstep(0.34, 0.50, u)
-	var contre := _de - _vers * (PLEIN + Prise.COUSSIN + 0.004) + Vector3(0, 0.014, 0)
+	var contre := _de - _vers * (PLEIN + Prise.COUSSIN * chat.taille + 0.004) + Vector3(0, 0.014, 0)
 	contre += Vector3(0, 0.055 * (1.0 - smoothstep(0.05, 0.30, u)), 0)
 	p.vise(1, contre + _vers * avance, (Vector3(0, 0.75, 0) - _vers * 0.4).normalized(), 22.0)
 	if etat == POUSSE and u > 0.34:

@@ -239,17 +239,18 @@ float sous_la_tete(vec3 monde) {
 // Entre ses cuisses, quand il est assis, la lumière n'entre pas (axe genoux -> talons, monde ; w = force).
 uniform vec4 creux_haut = vec4(0.0, -9.0, 0.0, 0.0);
 uniform vec3 creux_bas = vec3(0.0, -9.0, 0.0);
+uniform float taille = 1.0; // la sienne : un chaton est plus petit, et tout ce qui se mesure autour de lui aussi
 float entre_cuisses(vec3 monde) {
 	vec3 d = creux_bas - creux_haut.xyz;
 	float t = clamp(dot(monde - creux_haut.xyz, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
-	float e = distance(monde, creux_haut.xyz + d * t);
+	float e = distance(monde, creux_haut.xyz + d * t) / taille;
 	return 1.0 - creux_haut.w * 0.90 * (1.0 - smoothstep(0.034, 0.066, e));
 }
 
 // Sous la base de la queue, le pli reste dans l'ombre même quand la queue part sur le côté.
 uniform vec3 queue_monde = vec3(0.0, -9.0, 0.0);
 float sous_la_queue(vec3 monde) {
-	return mix(0.30, 1.0, smoothstep(0.012, 0.036, distance(monde, queue_monde)));
+	return mix(0.30, 1.0, smoothstep(0.012, 0.036, distance(monde, queue_monde) / taille));
 }
 // Près du sol, son corps se cache à lui-même la lumière de la pièce.
-float pres_du_sol(vec3 monde, float sol) { return mix(0.55, 1.0, smoothstep(0.0, 0.10, monde.y - sol)); }
+float pres_du_sol(vec3 monde, float sol) { return mix(0.55, 1.0, smoothstep(0.0, 0.10, (monde.y - sol) / taille)); }

@@ -355,7 +355,15 @@ static var _formes := {}
 
 var corps: Corps
 var articule: Articule  ## ses pattes quand il roule d'une position couchée à l'autre
-var place := Vector3.ZERO  ## milieu du corps, au niveau du sol sous lui
+## Son corps se calcule toujours à sa taille d'adulte. taille : ce qu'il mesure vraiment, encore
+## petit (1 : adulte). Tout ce qui entre et sort d'ici est en mètres de la pièce, sauf vitesse.
+var taille := 1.0:
+	set = _change_de_taille
+var place: Vector3:  ## milieu du corps, au niveau du sol sous lui
+	get:
+		return _ou * taille
+	set(la):
+		_ou = la / taille
 var cap := 0.0
 var vitesse := 0.0
 var rotation := 0.0  ## radians par seconde
@@ -375,6 +383,7 @@ var tout_droit := false  ## la voie est libre devant lui : assis, il peut partir
 var perche := false  ## il est sur un meuble : plus de murs à éviter
 var hauteur := func(_p: Vector3) -> float: return 0.0  ## hauteur du sol ou du meuble sous un point
 
+var _ou := Vector3.ZERO  ## place, en mètres d'adulte
 var gestes := Gestes.new()
 var prise := Prise.new()
 var pantin: Pantin  ## son corps physique : porté, ou quand il tombe
@@ -473,6 +482,29 @@ func _init(s: Skeleton3D) -> void:
 	corps.calcule(_base("assis")[0], _base("assis")[1])
 
 
+func _change_de_taille(t: float) -> void:
+	var la := place
+	taille = t
+	place = la
+	prise.taille = t
+	pantin.taille = t
+	pose_net(nom, la, cap)
+
+
+## La hauteur du sol sous un point, et la place libre autour (Lieux), en mètres d'adulte.
+func _haut_sous(q: Vector3) -> float:
+	return hauteur.call(q * taille) / taille
+
+
+func _loin(de: Callable, p: Vector2) -> float:
+	return de.call(p * taille) / taille
+
+
+## Où est posée sa patte i, dans la pièce.
+func patte(i: int) -> Vector3:
+	return _sol[i] * taille
+
+
 ## Le met d'un coup dans une posture, à un endroit.
 func pose_net(posture: String, ou := Vector3.ZERO, vers := 0.0) -> void:
 	nom = posture
@@ -557,7 +589,7 @@ func change(posture: String, duree: float) -> void:
 	gestes.posture(posture)
 	# le repère du corps avance d'un coup, la posture recule d'autant : rien ne bouge à l'image
 	var d := Vector3(0, 0, avance)
-	place += Basis(Vector3.UP, cap) * d
+	_ou += Basis(Vector3.UP, cap) * d
 	for i: int in LIEUX:
 		_sorti_v[i] -= d
 		_hier_v[i] -= d
@@ -586,7 +618,7 @@ func change(posture: String, duree: float) -> void:
 func pivote(vers: float, la := Vector3.INF) -> void:
 	_pivot = Vector2(cap, vers)
 	if la.is_finite():
-		_glisse = PackedVector3Array([place, la])
+		_glisse = PackedVector3Array([_ou, la / taille])
 
 
 static func _oriente(d: Vector3, dessus: Vector3) -> Quaternion:
@@ -664,7 +696,10 @@ static func _base(posture: String) -> Array:
 ## Suit un chemin (points au sol), à une vitesse en m/s, puis se tourne vers cap_final.
 func suit(chemin: PackedVector3Array, allure: float, cap_final := INF) -> void:
 	_chemin = chemin
-	_depuis = place
+	if taille != 1.0:
+		for i in chemin.size():
+			_chemin[i] = chemin[i] / taille
+	_depuis = _ou
 	_allure = allure
 	_cap_final = cap_final
 	_vire = 0.0
@@ -695,8 +730,12 @@ func immobile() -> bool:
 
 
 func reste() -> float:
+	return _reste() * taille
+
+
+func _reste() -> float:
 	var l := 0.0
-	var p := place
+	var p := _ou
 	for q in _chemin:
 		l += Vector2(q.x - p.x, q.z - p.z).length()
 		p = q
@@ -705,13 +744,13 @@ func reste() -> float:
 
 ## Le point du chemin un peu devant lui. S'il a débordé dans un virage, il revient sur sa ligne.
 func _devant(avance: float) -> Vector3:
-	var p := place
+	var p := _ou
 	if not _chemin.is_empty():
 		var ligne := _chemin[0] - _depuis
 		ligne.y = 0.0
 		var long2 := ligne.length_squared()
 		if long2 > 1e-4:
-			p = _depuis + ligne * clampf((place - _depuis).dot(ligne) / long2, 0.0, 1.0)
+			p = _depuis + ligne * clampf((_ou - _depuis).dot(ligne) / long2, 0.0, 1.0)
 	for q in _chemin:
 		var l := Vector2(q.x - p.x, q.z - p.z).length()
 		if l >= avance:
@@ -723,8 +762,8 @@ func _devant(avance: float) -> Vector3:
 
 func regarde_devant() -> Vector3:
 	if _chemin.is_empty():
-		return place + Basis(Vector3.UP, cap) * Vector3(0, 0.25, 0.8)
-	return _devant(0.7) + Vector3(0, 0.12, 0)
+		return (_ou + Basis(Vector3.UP, cap) * Vector3(0, 0.25, 0.8)) * taille
+	return (_devant(0.7) + Vector3(0, 0.12, 0)) * taille
 
 
 ## De combien son ventre se balance (m).
@@ -751,7 +790,7 @@ func maj(delta: float) -> void:
 	if _pivot != Vector2.ZERO and progres < 1.0:
 		cap = lerp_angle(_pivot.x, _pivot.y, smoothstep(0.0, 1.0, progres))
 		if _glisse:
-			place = _glisse[0].lerp(_glisse[1], smoothstep(0.0, 1.0, progres))
+			_ou = _glisse[0].lerp(_glisse[1], smoothstep(0.0, 1.0, progres))
 	# elle monte en dernier : pas avant qu'il soit levé
 	var dressee := queue_haute if nom in DEBOUTS and (progres > 0.6 or not _d_en_bas) else 0.0
 	_queue_haute = lerpf(_queue_haute, dressee, 1.0 - exp(-delta * 2.5))
@@ -781,13 +820,14 @@ func maj(delta: float) -> void:
 	corps.vise_haut = -0.22 if saut > 0.0 else 0.45
 	for k in 2:
 		corps.garde[k] = 0.0 if porte else _libre[k] * (1.0 - prise.force[k]) * hisse
+		corps.au_visage[k] = _libre[k] * (1.0 - prise.force[k])
 	corps.garrot = -1.0
 	if saut > 0.0 and saut > _saut.pret + _saut.te + _saut.vol - 0.08:
-		corps.garrot = _saut.vers.y - place.y + _relief.x + 0.122
+		corps.garrot = _saut.vers.y - _ou.y + _relief.x + 0.122
 	if corps.bouts.size() == 7:  # le sol sous la queue, là où elle était à l'image d'avant
 		var muret := 0.18 if nom in ROULES else 0.10  # couché, elle suit le bombé de l'assise
 		for i in 7:
-			var sol: float = hauteur.call(_queue_monde[i]) - place.y if _queue_monde else 0.0
+			var sol: float = _haut_sous(_queue_monde[i]) - _ou.y if _queue_monde else 0.0
 			# un dossier ou un accoudoir n'est pas un sol ; et le sol ne monte jamais d'un coup
 			sol = (-0.4 if saut > 0.0 else 0.0) if sol > muret else sol
 			var vite := 2.0 if saut > 0.0 else 0.6
@@ -797,9 +837,9 @@ func maj(delta: float) -> void:
 	corps.calcule(f, v)
 	articule.note(corps)
 	if pantin.actif:
-		pantin.avance(corps, place, cap, _dt)
+		pantin.avance(corps, _ou, cap, _dt)
 	else:
-		pantin.note(corps, place, cap, _dt)
+		pantin.note(corps, _ou, cap, _dt)
 	_suivi(delta)
 	if saut <= 0.0:
 		_tasse = lerpf(_tasse, 0.0, 1.0 - exp(-delta * 3.0))
@@ -837,7 +877,7 @@ func _tombe_vraiment(delta: float) -> void:
 	corps.tour = (e.tour as Array[Basis]).duplicate()
 	corps.lieu = (e.lieu as PackedVector3Array).duplicate()
 	corps.bouts = (e.bouts as PackedVector3Array).duplicate()
-	pantin.avance(corps, place, cap, _dt)
+	pantin.avance(corps, _ou, cap, _dt)
 	_suivi(delta)
 	corps.applique()
 
@@ -847,8 +887,8 @@ func _suivi(delta: float) -> void:
 	var b := Basis(Vector3.UP, cap)
 	_queue_monde.resize(7)
 	for i in 7:
-		_queue_monde[i] = place + b * corps.bouts[i]
-	_souple.poids(place + b * corps.lieu[Corps.MILIEU], cap, delta)
+		_queue_monde[i] = _ou + b * corps.bouts[i]
+	_souple.poids(_ou + b * corps.lieu[Corps.MILIEU], cap, delta)
 
 
 ## D'une position couchée à l'autre, ses pattes suivent leurs articulations (voir articule.gd).
@@ -878,7 +918,7 @@ func _suit_le_relief(delta: float) -> void:
 	if not porte and (nom in DEBOUTS or nom == "tapi"):
 		for i in 4:
 			if _etat[i] != LIBRE and (_libre[i] < 0.5 or saut > 0.0):
-				but[i >> 1] += clampf(_sol[i].y - place.y, -0.09, 0.09) * 0.5
+				but[i >> 1] += clampf(_sol[i].y - _ou.y, -0.09, 0.09) * 0.5
 	_relief = _relief.lerp(but, 1.0 - exp(-delta * 14.0))
 	if _relief.length() > 0.001:
 		v[Corps.BP].y += _relief.y
@@ -926,8 +966,8 @@ func _avance(delta: float) -> void:
 			_chemin.remove_at(0)
 			_vire = 0.0
 		_vire += rotation * delta
-		var l := reste()
-		var d := _devant(0.13 + 0.16 * vitesse) - place
+		var l := _reste()
+		var d := _devant(0.13 + 0.16 * vitesse) - _ou
 		ecart = angle_difference(cap, atan2(d.x, d.z))
 		veut = minf(_allure, sqrt(2.0 * (1.0 + _allure) * vif * maxf(l - 0.015, 0.0)) + 0.05)
 		# demi-tour : il ralentit, mais il tourne en avançant, le corps plié en arc
@@ -937,9 +977,9 @@ func _avance(delta: float) -> void:
 		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
-		if not perche and place.y < 0.05 and absf(ecart) > 0.15 and not passage:
-			var nez := place + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
-			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, Lieux.air(Vector2(nez.x, nez.z))))
+		if not perche and _ou.y < 0.05 and absf(ecart) > 0.15 and not passage:
+			var nez := _ou + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
+			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, _loin(Lieux.air, Vector2(nez.x, nez.z))))
 		# sans endroit précis où se poser, frôler le but suffit
 		var frole := 0.10 if _cap_final != INF else 0.24
 		if l < 0.035 or (l < frole and absf(ecart) > 1.2):
@@ -985,39 +1025,39 @@ func _avance(delta: float) -> void:
 	rotation += _elan.y * delta
 	var milieu := cap + rotation * delta * 0.5
 	cap = wrapf(cap + rotation * delta, -PI, PI)
-	var etait := Vector2(place.x, place.z)
-	place += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
+	var etait := Vector2(_ou.x, _ou.z)
+	_ou += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
 	var bouge := vitesse > 0.05 and not _chemin.is_empty()
 	if (
 		not perche
 		and not passage
-		and place.y < 0.05
+		and _ou.y < 0.05
 		and (bouge or (absf(rotation) > 0.3 and not Lieux.dehors.is_valid()))
 	):
 		_s_ecarte(delta)
-	if vitesse > 0.0 and not perche and not passage and place.y < 0.05:
+	if vitesse > 0.0 and not perche and not passage and _ou.y < 0.05:
 		_glisse_le_long(etait, delta)
-	place.y = lerpf(place.y, hauteur.call(place), 1.0 - exp(-delta * 9.0))
+	_ou.y = lerpf(_ou.y, _haut_sous(_ou), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))
 
 
 ## Il s'installe, la croupe ou les épaules contre un meuble : il se met un peu plus loin.
 func _se_fait_de_la_place(delta: float) -> void:
-	if passage or place.y > 0.05 or Lieux.dehors.is_valid():
+	if passage or _ou.y > 0.05 or Lieux.dehors.is_valid():
 		return
 	for z: float in [-0.13, 0.02]:
-		var p := Vector2(place.x, place.z) + Vector2(sin(cap), cos(cap)) * z
-		var trop := 0.07 - Lieux.meubles(p)
+		var p := Vector2(_ou.x, _ou.z) + Vector2(sin(cap), cos(cap)) * z
+		var trop := 0.07 - _loin(Lieux.meubles, p)
 		if trop > 0.0:
 			var n := _loin_du_meuble(p) * minf(trop, 0.18 * delta)
-			place += Vector3(n.x, 0, n.y)
+			_ou += Vector3(n.x, 0, n.y)
 
 
-static func _loin_du_meuble(p: Vector2) -> Vector2:
+func _loin_du_meuble(p: Vector2) -> Vector2:
 	return (
 		Vector2(
-			Lieux.meubles(p + Vector2(0.03, 0)) - Lieux.meubles(p - Vector2(0.03, 0)),
-			Lieux.meubles(p + Vector2(0, 0.03)) - Lieux.meubles(p - Vector2(0, 0.03))
+			_loin(Lieux.meubles, p + Vector2(0.03, 0)) - _loin(Lieux.meubles, p - Vector2(0.03, 0)),
+			_loin(Lieux.meubles, p + Vector2(0, 0.03)) - _loin(Lieux.meubles, p - Vector2(0, 0.03))
 		)
 		. normalized()
 	)
@@ -1026,17 +1066,17 @@ static func _loin_du_meuble(p: Vector2) -> Vector2:
 ## Contre un meuble, il glisse le long : il ne s'en rapproche jamais plus que la largeur de son
 ## corps.
 func _glisse_le_long(etait: Vector2, delta: float) -> void:
-	var p := Vector2(place.x, place.z)
-	var assez := minf(0.075, Lieux.meubles(etait) + 0.12 * delta)  # trop près : il s'en écarte
+	var p := Vector2(_ou.x, _ou.z)
+	var assez := minf(0.075, _loin(Lieux.meubles, etait) + 0.12 * delta)  # trop près : il s'en écarte
 	for i in 2:
-		var manque := assez - Lieux.meubles(p)
+		var manque := assez - _loin(Lieux.meubles, p)
 		if manque <= 0.0:
 			break
 		p += _loin_du_meuble(p) * manque
 		# s'il n'avance plus, ses pattes ne courent pas dans le vide
 		var va := maxf(p.distance_to(etait) / delta, 0.12)
 		vitesse = lerpf(vitesse, minf(vitesse, va), 1.0 - exp(-delta * 10.0))
-	place = Vector3(p.x, place.y, p.y)
+	_ou = Vector3(p.x, _ou.y, p.y)
 
 
 ## Ni la croupe, ni les épaules, ni la tête n'entrent dans un mur ou un meuble qu'il longe.
@@ -1044,37 +1084,39 @@ func _s_ecarte(delta: float) -> void:
 	var devant := Vector2(sin(cap), cos(cap))
 	var pousse := Vector2.ZERO
 	for z: float in [-0.14, 0.0, 0.13, 0.28]:
-		var p := Vector2(place.x, place.z) + devant * z
+		var p := Vector2(_ou.x, _ou.z) + devant * z
 		var air := Lieux.air if z < 0.2 else Lieux.dur
-		var trop: float = (0.075 if z < 0.2 else 0.035) - air.call(p)
+		var trop: float = (0.075 if z < 0.2 else 0.035) - _loin(air, p)
 		if trop <= 0.0:
 			continue
 		var n := Vector2(
-			air.call(p + Vector2(0.05, 0)) - air.call(p - Vector2(0.05, 0)),
-			air.call(p + Vector2(0, 0.05)) - air.call(p - Vector2(0, 0.05))
+			_loin(air, p + Vector2(0.05, 0)) - _loin(air, p - Vector2(0.05, 0)),
+			_loin(air, p + Vector2(0, 0.05)) - _loin(air, p - Vector2(0, 0.05))
 		)
 		pousse += n.normalized() * trop
 		# presque arrivé, le nez contre un meuble : il n'ira pas plus loin
-		if z > 0.2 and _chemin.size() == 1 and _plat(_chemin[0] - place) < 0.25:
+		if z > 0.2 and _chemin.size() == 1 and _plat(_chemin[0] - _ou) < 0.25:
 			_chemin.clear()
 	pousse = pousse.limit_length(0.06) * (1.0 - exp(-delta * 12.0))
-	place += Vector3(pousse.x, 0, pousse.y)
+	_ou += Vector3(pousse.x, 0, pousse.y)
 
 
 ## Le point d'après est plus près, et rien ne l'en sépare.
 func _coupe(point: Vector3, suivant: Vector3) -> bool:
-	if _plat(suivant - place) >= _plat(point - place):
+	if _plat(suivant - _ou) >= _plat(point - _ou):
 		return false
-	return Lieux.voit(Vector2(place.x, place.z), Vector2(suivant.x, suivant.z))
+	return Lieux.voit(
+		Vector2(_ou.x, _ou.z) * taille, Vector2(suivant.x, suivant.z) * taille
+	)
 
 
 ## Il a atteint ce point du chemin, ou il l'a passé en coupant un peu le virage.
 func _depasse(point: Vector3) -> bool:
-	if _plat(point - place) < 0.07 + 0.05 * vitesse:
+	if _plat(point - _ou) < 0.07 + 0.05 * vitesse:
 		return true
 	var ligne := point - _depuis
 	ligne.y = 0.0
-	return _plat(point - place) < 0.22 and (place - _depuis).dot(ligne) >= ligne.length_squared()
+	return _plat(point - _ou) < 0.22 and (_ou - _depuis).dot(ligne) >= ligne.length_squared()
 
 
 ## La patte qui allait partir reste pliée, la main pendante, tant qu'il est aux aguets.
@@ -1317,8 +1359,8 @@ func _moment(i: int) -> float:
 
 
 func _au_sol(p: Vector3) -> Vector3:
-	var q := place + Basis(Vector3.UP, cap) * Vector3(p.x, 0, p.z)
-	q.y = hauteur.call(q)
+	var q := _ou + Basis(Vector3.UP, cap) * Vector3(p.x, 0, p.z)
+	q.y = _haut_sous(q)
 	return q
 
 
@@ -1326,7 +1368,7 @@ func _au_sol(p: Vector3) -> Vector3:
 func _dans(t: float) -> Array:
 	var c := cap + rotation * t
 	var m := cap + rotation * t * 0.5
-	return [place + Vector3(sin(m), 0, cos(m)) * vitesse * t, c]
+	return [_ou + Vector3(sin(m), 0, cos(m)) * vitesse * t, c]
 
 
 func _pas(delta: float) -> void:
@@ -1397,7 +1439,7 @@ func _cadence(delta: float, agite: float) -> void:
 		neutre.x *= 1.0 - (0.42 if i < 2 else 0.30) * smoothstep(0.15, 0.6, vitesse)
 		var but: Vector3 = d[0] + Basis(Vector3.UP, d[1]) * Vector3(neutre.x, 0, neutre.z)
 		but = _a_sa_portee(i, but, _dans((1.0 - _s[i]) * (1.0 - a) * duree))
-		but.y = hauteur.call(but)
+		but.y = _haut_sous(but)
 		_vole(i, but, d[1])
 		var grand := smoothstep(0.15, 1.3, agite)
 		_hausse[i] = lerpf(0.013, 0.034, grand) if i < 2 else lerpf(0.017, 0.034, grand)
@@ -1499,7 +1541,7 @@ func _pattes(delta: float) -> void:
 			if _but_f[Corps.APPUI + i] < 0.5 or prete or nom == "marche":
 				_libre[i] = move_toward(_libre[i], 1.0 - _but_f[Corps.APPUI + i], delta / 0.24)
 		var tient := 1.0 - smoothstep(0.0, 1.0, _libre[i])
-		var ici := inv * (_sol[i] - place)
+		var ici := inv * (_sol[i] - _ou)
 		var tourne := Basis(Vector3.UP, wrapf(_sol_cap[i] - cap, -PI, PI) * tient)
 		if i < 2:
 			_patte_avant(i, ici, tourne, tient, delta)
@@ -1650,7 +1692,7 @@ func _appuis(delta: float) -> void:
 	var part := _selon(vitesse, 2)
 	var course := clampf(_selon(vitesse, 1) * part * 0.5, 0.06, 0.17)
 	for i in 4:
-		var p := inv * (_sol[i] - place)
+		var p := inv * (_sol[i] - _ou)
 		var recul := clampf((_but_v[APPUIS[i]].z - p.z) / course, -1.4, 1.4)
 		# quand il s'arrête pour s'asseoir, sa place change d'un coup : les épaules suivent en douceur
 		_recul[i] = lerpf(_recul[i], recul, 1.0 if nom == "marche" else 1.0 - exp(-delta * 6.0))
@@ -1686,7 +1728,7 @@ func _corps_en_marche(delta: float) -> void:
 	# couché sur un coussin bombé, son poitrail monte avec ses pattes
 	var bosse := 0.0
 	if nom not in DEBOUTS and nom != "assis":
-		bosse = clampf(_au_sol(Vector3(0, 0, 0.26)).y - place.y, 0.0, 0.05)
+		bosse = clampf(_au_sol(Vector3(0, 0, 0.26)).y - _ou.y, 0.0, 0.05)
 	_bosse = lerpf(_bosse, bosse, 1.0 - exp(-delta * 5.0))
 	v[Corps.BP].y += _bosse * 0.35
 	f[Corps.B] += _bosse * 120.0
@@ -1792,9 +1834,11 @@ func _flotte() -> void:
 
 
 ## Saute vers un point (sol ou meuble). vite : bond de chasse, sans prendre son temps.
-func saute(vers: Vector3, cap_vers: float, vite := false, sommet := 0.0) -> void:
-	var haut := vers.y - place.y
-	var plat := _plat(vers - place)
+func saute(la: Vector3, cap_vers: float, vite := false, sommet_a := 0.0) -> void:
+	var vers := la / taille
+	var sommet := sommet_a / taille
+	var haut := vers.y - _ou.y
+	var plat := _plat(vers - _ou)
 	var bas := haut < -0.1
 	var marge := sommet if sommet > 0.0 else (0.05 if haut > 0.1 else 0.10)
 	var h := maxf(haut, 0.0) + marge  # sommet du vol, au-dessus du départ
@@ -1806,7 +1850,7 @@ func saute(vers: Vector3, cap_vers: float, vite := false, sommet := 0.0) -> void
 	var monte := vy * te * 0.5
 	var vol := (vy + sqrt(vy * vy + 2.0 * G * (monte - haut))) / G
 	_saut = {
-		de = place,
+		de = _ou,
 		vers = vers,
 		cap = cap_vers,
 		pret = 0.22 if vite else (0.62 if haut > 0.1 else 0.50),
@@ -1837,14 +1881,14 @@ func saute(vers: Vector3, cap_vers: float, vite := false, sommet := 0.0) -> void
 
 ## Arrivé à peu près, il finit de se placer à tout petits pas.
 func s_ajuste(vers: Vector3, cap_vers: float, dt: float) -> void:
-	var d := (vers - place) * Vector3(1, 0, 1)
-	place += d.limit_length(minf(dt * 0.22, d.length() * dt * 5.0))
+	var d := (vers / taille - _ou) * Vector3(1, 0, 1)
+	_ou += d.limit_length(minf(dt * 0.22, d.length() * dt * 5.0))
 	cap += angle_difference(cap, cap_vers) * minf(dt * 3.0, 1.0)
 
 
 ## Jusqu'où ses pattes montent pendant ce saut.
 func sommet() -> float:
-	return _saut.monte + _saut.vy * _saut.vy / (2.0 * G) if saut > 0.0 else 0.0
+	return (_saut.monte + _saut.vy * _saut.vy / (2.0 * G)) * taille if saut > 0.0 else 0.0
 
 
 ## Vrai dès que ses pattes ont quitté le sol.
@@ -1859,7 +1903,7 @@ func va_toucher() -> bool:
 
 ## Où il atterrit, ou INF.
 func cible_du_saut() -> Vector3:
-	return _saut.vers if saut > 0.0 else Vector3.INF
+	return _saut.vers * taille if saut > 0.0 else Vector3.INF
 
 
 func _bondit(delta: float) -> void:
@@ -1879,13 +1923,13 @@ func _bondit(delta: float) -> void:
 		change("vol", 0.17)
 	if x < s.te:
 		var k: float = x / s.te
-		place = s.de + d * s.vx * s.te * 0.5 * k * k + Vector3.UP * s.monte * k * k
+		_ou = s.de + d * s.vx * s.te * 0.5 * k * k + Vector3.UP * s.monte * k * k
 	elif x < s.te + s.vol:
 		var t: float = x - s.te
-		place = s.de + d * s.vx * (s.te * 0.5 + t)
-		place.y = s.de.y + s.monte + s.vy * t - 0.5 * G * t * t
+		_ou = s.de + d * s.vx * (s.te * 0.5 + t)
+		_ou.y = s.de.y + s.monte + s.vy * t - 0.5 * G * t * t
 	else:
-		place = s.vers
+		_ou = s.vers
 	if s.etape == 1 and x > s.te + s.vol - 0.05:
 		s.etape = 2
 		change(atterrit, 0.16 if atterrit == "tapi" else 0.24)
@@ -1902,9 +1946,9 @@ func _bondit(delta: float) -> void:
 func _ou_retomber(i: int) -> Vector3:
 	var q: Vector3 = _base("debout")[1][APPUIS[i]]
 	var p: Vector3 = _saut.vers + Basis(Vector3.UP, _saut.cap) * Vector3(q.x, 0, q.z)
-	p.y = hauteur.call(p) if saut > _saut.pret + _saut.te + _saut.vol * 0.5 else _saut.vers.y
+	p.y = _haut_sous(p) if saut > _saut.pret + _saut.te + _saut.vol * 0.5 else _saut.vers.y
 	p.y += q.y
-	return Basis(Vector3.UP, -cap) * (p - place)
+	return Basis(Vector3.UP, -cap) * (p - _ou)
 
 
 ## En l'air, le corps bascule d'un bloc : les pattes libres tournent avec lui.
@@ -1956,7 +2000,7 @@ func _corps_en_saut() -> void:
 				# l'endroit où il se pose est compté depuis l'arrivée, pas depuis le corps encore en l'air
 				var q: Vector3 = _base("debout")[1][APPUIS[i]]
 				_sol[i] = s.vers + Basis(Vector3.UP, s.cap) * Vector3(q.x, 0, q.z)
-				_sol[i].y = hauteur.call(_sol[i])
+				_sol[i].y = _haut_sous(_sol[i])
 				_sol_cap[i] = s.cap
 			_libre[i] = move_toward(_libre[i], 0.0, _dt * 9.0)
 		else:

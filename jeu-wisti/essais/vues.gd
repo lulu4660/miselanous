@@ -1,7 +1,7 @@
 extends Node
 ## Wisti sous plusieurs angles à des instants donnés, sur fond uni.
 ## Arguments : dossier, plan « posture:instant … », instants.
-## Réglages : VUES CADRE HAUT AVANT DUREE VITESSE VIRAGE GRAINE.
+## Réglages : VUES CADRE HAUT AVANT DUREE VITESSE VIRAGE GRAINE AGE QUI.
 
 const VUES := {
 	cote = Vector3(1, 0.10, 0),
@@ -30,7 +30,13 @@ func _ready() -> void:
 	s.set_process(false)
 	s.regle_qualite(int(_regle("QUALITE", 1)))
 	PleinEcran.montre(s)
+	if OS.get_environment("QUI") == "bibou":
+		s.duo.prend(s.duo.autre())
 	var chat: Chat = s.chat
+	if s.duo.deux():  # un seul à la fois
+		s.duo.autre().visible = false
+		s.duo.autre().process_mode = PROCESS_MODE_DISABLED
+		s.duo.process_mode = PROCESS_MODE_DISABLED
 	var al := chat.allure
 	chat.automatique = false
 	var mat := StandardMaterial3D.new()
@@ -53,6 +59,8 @@ func _ready() -> void:
 	var quand := []
 	for m in a[2].split(" ", false):
 		quand.append(int(float(m) * 60.0))
+	if OS.has_environment("AGE"):  # en mois : un chaton
+		Croissance.grandit(chat, _regle("AGE", 12.0))
 	var debut: String = plan[0][0]
 	chat.position = Vector3(-0.6, 0, 0.6)
 	al.pose_net("debout" if debut == "marche" else debut, chat.position, PI / 2)

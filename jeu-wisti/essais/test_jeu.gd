@@ -306,7 +306,7 @@ func _siestes() -> void:
 		_verifie("il se couche « %s »" % nom, await _attend_que(installe, 12.0))
 		await _attend(1.0)
 		var devant := chat._os("main.L") - chat._os("tete")
-		var bas := chat._os("tete").y < 0.14
+		var bas := chat._os("tete").y < 0.14 * chat.taille
 		_verifie("la tête à sa place (%s)" % nom, bas == (nom == "etale"))
 		_verifie("une patte devant lui (%s)" % nom, devant.dot(chat.global_basis.z) > 0.0)
 	if salon.duo.deux():  # l'autre dort au fauteuil : le coussin est libre
@@ -703,7 +703,7 @@ func _balle() -> void:
 			bouge = maxf(bouge, o._pos.distance_to(de))
 			court = court or chat.etat in ["marche", "tapi", "saut"]
 			var p := Vector2(o._pos.x, o._pos.z)
-			var perdue := not o._pos.is_finite() or Lieux.air(p) < -0.02 or o._pos.y < 0.0
+			var perdue := not o._pos.is_finite() or Lieux.meubles(p) < -0.02 or o._pos.y < 0.0
 			if perdue and not dehors:
 				print("      perdue : ", o._pos, " ", Lieux.meubles(p), " ", chat.etat)
 			dehors = dehors or perdue
@@ -853,7 +853,7 @@ func _prises() -> void:
 	if salon.duo.deux():  # l'autre dort au fauteuil : c'est bien le tapis qu'on touche
 		var f := Lieux.tire("fauteuil")
 		Duo.met(salon.duo.autre(), "rond", f.contre, f.cap, f.etage)
-	var tapis := _point(Vector3(chat.position.x + 0.26, 0.0, chat.position.z + 0.1))
+	var tapis := _point(chat.position + Vector3(0.26, 0.0, 0.1) * chat.taille)
 	await _pose_un_doigt(tapis, Vector2(14, 12), 0.2)
 	_appuie(tapis, false)
 	_verifie("un petit coup l'appelle", salon.effets.marque.visible)
@@ -965,6 +965,7 @@ func _hors_de_portee() -> void:
 ## On pose un bol : il vient, mange, et son ventre se remplit.
 func _repas() -> void:
 	var p: Partie = salon.partie
+	chat = salon.chat  # en jouant, le doigt a pu choisir l'autre
 	for nom: String in ["croquettes", "eau"]:
 		p.ventre = 0.2
 		p.soif = 0.2
