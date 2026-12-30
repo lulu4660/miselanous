@@ -33,7 +33,7 @@ def catalogue():
     E=[i for i in R if "empreinte" in R[i] and np.load(OUT+i+".npy").shape==(CASE,CASE)]; at=np.full((max(1,math.ceil(len(E)/16))*CASE,16*CASE),255,np.uint8)
     for k,i in enumerate(E): y,x=k//16*CASE,k%16*CASE; at[y:y+CASE,x:x+CASE]=np.load(OUT+i+".npy"); R[i]["empreinte"]["ou"]=[x+1,y+1]
     cv2.imwrite(W+"../../maison/empreintes.png",at)
-    json.dump(R,open(W+"../../maison/meubles.json","w"),ensure_ascii=False,separators=(",",":")); return R
+    json.dump(R,open(W+"../../maison/meubles.json","w"),ensure_ascii=False,separators=(",",":")); import coussins; coussins.tout(); return R  # sans les hauteurs d'assise mesurées, ils flottent sur les canapés
 if __name__=="__main__":
     t=time.time(); q=sys.argv[1:]; n=0; s=0
     for d in tout():

@@ -56,6 +56,7 @@ func _ready() -> void:
 	_sauvegardes()
 	_abimees()
 	_prepare_d_avance()
+	_assises()
 	await _sieste()
 	Partie.efface()
 	print("ECHECS %d" % echecs)
@@ -168,6 +169,15 @@ func _prepare_d_avance() -> void:
 		if not ResourceLoader.exists(f) and not f.begins_with("res://prive/"):
 			perdus.append(f)
 	_verifie("tout ce qu'on lit d'avance existe %s" % str(perdus), perdus.is_empty())
+
+
+## Refaire le catalogue sans remesurer les assises : ils flottaient sur les canapés.
+func _assises() -> void:
+	var n := 0
+	for i: String in Meubles.tout():
+		for l: Dictionary in Meubles.fiche(i).get("places", []):
+			n += 1 if l.has("h") else 0
+	_verifie("les assises sont mesurées (%d)" % n, n > 100)
 
 
 func _passe(secondes: float) -> void:

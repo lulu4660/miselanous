@@ -9,8 +9,9 @@ const IMAGES := 2
 ## À ne pas dépasser : triangles vus, appels de dessin, triangles d'ombre. Une nouveauté qui dépasse
 ## doit s'alléger, ou on relève la limite en sachant pourquoi. La 0.31 est à 10 % en dessous : les
 ## chats ont moins de points de loin (la 0.30 : 307 000 dans la pièce, 158 000 d'ombre ;
-## 274 000 en balade, 49 000 d'ombre). Le gros plan du visage est le plus cher.
-const LIMITES := {"": [205000, 48, 90000], "balade": [205000, 45, 12000]}
+## 274 000 en balade, 49 000 d'ombre). Le gros plan du visage est le plus cher. En balade, trois
+## oiseaux posés dans l'allée ajoutent neuf dessins.
+const LIMITES := {"": [205000, 48, 90000], "balade": [205000, 52, 12000]}
 const REDESSINE := 12  ## sur 60 images où rien ne presse, combien fabriquent de quoi redessiner
 const PASSES := {
 	"vu": RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
@@ -26,6 +27,7 @@ func _ready() -> void:
 	seed(3)
 	Engine.max_fps = 0
 	Partie.efface()
+	Meteo.forcee = OS.get_environment("CIEL") if OS.has_environment("CIEL") else "soleil"
 	Heure.choix = OS.get_environment("HEURE")  # sans rien : la fin d'après-midi
 	var t := Time.get_ticks_usec()
 	Foyer.depart = Foyer.salon_d_avant()

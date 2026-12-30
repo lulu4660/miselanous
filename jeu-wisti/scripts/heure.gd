@@ -131,3 +131,9 @@ static func penche(envies: Dictionary) -> void:
 	for e: String in h:
 		if envies.has(e):
 			envies[e] *= h[e]
+	if not sous_le_ciel():
+		return
+	var ciel: String = Meteo.ici().genre
+	if ciel in ["pluie", "neige"]:  # rien de tel que de regarder tomber la pluie, bien au sec
+		for e: String in envies:
+			envies[e] *= {fenetre = 2.4, soleil = 0.2, coussin = 1.4}.get(e, 1.0)

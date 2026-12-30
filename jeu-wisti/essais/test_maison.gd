@@ -13,6 +13,7 @@ var echecs := 0
 
 func _ready() -> void:
 	Partie.efface()
+	Meteo.forcee = "soleil"
 	MAINS.ecran_du_telephone(get_window())
 	seed(11 + int(OS.get_environment("GRAINE")))
 	var quoi := OS.get_cmdline_user_args()
@@ -659,6 +660,7 @@ func _vie(n: int) -> void:
 	var pres := [INF, INF]
 	var marche := [0, 0]
 	var longue := 0
+	var ancres := [Vector3.INF, Vector3.INF]
 	var vole := 0.0
 	var hier := [Vector3.ZERO, Vector3.ZERO]
 	var depuis := [0, 0]
@@ -694,8 +696,12 @@ func _vie(n: int) -> void:
 		for i in eux.size():
 			var c := eux[i]
 			var libre := c.allure.saut <= 0.0 and not c.cascade.actif() and c.endroit != "coussin"
-			marche[i] = marche[i] + 1 if c.etat == "marche" else 0
-			if marche[i] == 30 * 25:
+			# un détour peut être long, quand l'autre bouche le passage ; mais il avance
+			if c.etat != "marche" or c.allure.place.distance_to(ancres[i]) > 0.30:
+				marche[i] = 0
+				ancres[i] = c.allure.place
+			marche[i] += 1
+			if marche[i] == 30 * 6:
 				print(
 					(
 						"      %s n'arrive pas : à %s vers %s, %s"
@@ -741,7 +747,7 @@ func _vie(n: int) -> void:
 	_verifie("on le voit presque toujours (%.0f %%)" % part, part > (90 if n % 4 < 2 else 85))
 	_verifie("ils vivent leur vie", fait.size() >= 6)
 	_verifie("ils grimpent", monte.size() >= mini(1, Lieux.perches.size() / 3))
-	_verifie("ils arrivent où ils vont (%.0f s au plus)" % (longue / 30.0), longue < 30 * 30)
+	_verifie("ils avancent vers leur but (%.0f s de surplace)" % (longue / 30.0), longue < 30 * 8)
 	_verifie("posés, ils restent où ils sont (%.2f m/s)" % vole, vole < 0.70)
 	_verifie(
 		"ils ne traversent aucun meuble (%.3f m)" % minf(pres[0], pres[1]),

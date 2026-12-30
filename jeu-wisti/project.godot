@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.31.0"
+config/version="0.32.0"
 run/main_scene="res://salon.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.086, 0.078, 0.102, 1)
@@ -26,6 +26,10 @@ window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/carillon/plugin.cfg")
 
 [input_devices]
 

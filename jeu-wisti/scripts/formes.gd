@@ -19,6 +19,28 @@ static func pose(ou: Node3D, maille: Mesh, m: Material, place := Vector3.ZERO) -
 	return i
 
 
+## Toutes ces pièces en une seule maille, posée à leur place : un seul dessin au lieu de dix.
+static func soude(n: Node3D, des: int, brille := 0.25) -> ArrayMesh:
+	var a := SurfaceTool.new()
+	a.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: MeshInstance3D in n.get_children().slice(des):
+		var teinte: Color = (i.material_override as ShaderMaterial).get_shader_parameter("teinte")
+		var l := i.mesh.surface_get_arrays(0)
+		var c: Variant = l[Mesh.ARRAY_COLOR]
+		var suite: Variant = l[Mesh.ARRAY_INDEX]
+		for k in suite.size() if suite else l[Mesh.ARRAY_VERTEX].size():
+			var v: int = suite[k] if suite else k
+			a.set_color(teinte * (c[v] if c else Color.WHITE))
+			a.set_normal((i.basis.inverse().transposed() * l[Mesh.ARRAY_NORMAL][v]).normalized())
+			a.add_vertex(i.transform * l[Mesh.ARRAY_VERTEX][v])
+		n.remove_child(i)
+		i.free()
+	a.index()
+	var m := a.commit()
+	pose(n, m, matiere(Color.WHITE, brille))
+	return m
+
+
 ## profil : (rayon, hauteur), de bas en haut ; couleurs : une par segment.
 static func tour(profil: PackedVector2Array, couleurs: Array, n := 40) -> ArrayMesh:
 	var s := SurfaceTool.new()
@@ -51,10 +73,9 @@ static func _n(profil: PackedVector2Array, i: int, t: float) -> Vector3:
 
 
 ## Une boule rayée ; bandes : [jusqu'à quelle hauteur (de -1 à 1), couleur].
-static func boule(r: float, bandes: Array) -> ArrayMesh:
+static func boule(r: float, bandes: Array, n := 28, autour := 36) -> ArrayMesh:
 	var p := PackedVector2Array()
 	var c := []
-	var n := 28
 	for i in n + 1:
 		var a := PI * i / n
 		p.append(Vector2(sin(a), -cos(a)) * r)
@@ -63,7 +84,7 @@ static func boule(r: float, bandes: Array) -> ArrayMesh:
 			if y < b[0]:
 				c.append(b[1])
 				break
-	return tour(p, c, 36)
+	return tour(p, c, autour)
 
 
 static func ombre(ou: Node3D, taille: float) -> MeshInstance3D:

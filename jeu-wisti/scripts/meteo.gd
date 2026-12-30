@@ -65,6 +65,14 @@ static func _au_sol(t: float) -> float:
 	return reste
 
 
+## Le petit dessin de ce temps-là.
+static func image() -> String:
+	var g: String = ici().genre
+	if g == "soleil":
+		return "vu_lune" if Heure.nuit() > 0.6 else "vu_soleil"
+	return {nuages = "vu_nuage", pluie = "vu_goutte", neige = "vu_flocon"}[g]
+
+
 static func _force(quoi: String) -> Dictionary:
 	match quoi:
 		"nuages":

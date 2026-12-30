@@ -26,9 +26,9 @@ const VOISINS := [
 
 var s: Salle
 var passants: Passants
-var _averse: Averse
 var a_semer := false  ## un meuble a bougé : l'herbe repousse là où il était
 
+var _averse: Averse
 var _ciel := ShaderMaterial.new()
 var _pieces: Array[ShaderMaterial] = []  ## ce qu'on voit derrière chaque vitre
 var _heure: HeureDehors

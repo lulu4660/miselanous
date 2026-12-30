@@ -7,6 +7,8 @@ var ui: Interface
 var manche: Manche  ## dehors, le rond sous le doigt qui guide Wisti
 var _avec: Control  ## les boutons, quand on est avec lui
 var _heure: Label  ## la petite heure, quand on est à la maison
+var _degres: Label  ## et le temps qu'il fait
+var _ciel: TextureRect
 var _ampoule: Touche
 var _objet: Touche
 var _nom := ""
@@ -55,6 +57,12 @@ func pose() -> void:
 	)
 	_heure.add_theme_font_size_override("font_size", 54)
 	_heure.add_theme_color_override("font_color", Color("3a7fb5"))
+	_degres = Ui.etiquette(
+		self, "", Rect2(size.x - 330, size.y - 84, 110, 60), HORIZONTAL_ALIGNMENT_LEFT
+	)
+	_degres.add_theme_font_size_override("font_size", 44)
+	_degres.add_theme_color_override("font_color", Color("3a7fb5"))
+	_ciel = Ui.image(self, "vu_soleil", Rect2(size.x - 402, size.y - 88, 64, 64))
 	_main = Ui.image(self, "main", Rect2(0, 0, 150, 150))
 	_main.pivot_offset = Vector2(75, 75)
 	_main.visible = false
@@ -72,7 +80,8 @@ func _icone(nom: String, mots: String, y: float, action: Callable) -> Touche:
 func regle(k: float) -> void:
 	_avec.modulate.a = k
 	_avec.visible = k > 0.02
-	_heure.modulate.a = 1.0 - k
+	for n: Control in [_heure, _degres, _ciel]:
+		n.modulate.a = 1.0 - k
 
 
 func ferme() -> void:
@@ -82,6 +91,11 @@ func ferme() -> void:
 func rafraichit() -> void:
 	var h := Time.get_time_dict_from_system()
 	_heure.text = "%02d:%02d" % [h.hour, h.minute]
+	_ciel.visible = Heure.sous_le_ciel()
+	_degres.visible = _ciel.visible
+	if _ciel.visible:
+		_degres.text = "%d°" % roundi(Meteo.ici().degres)
+		_ciel.texture = Ui.image_de(Meteo.image())
 	var allume: bool = ui.salon.promenade != null or ui.veut_quelque_chose()
 	var nom := "ampoule" if allume else "ampoule_eteinte"
 	(_ampoule.get_child(0) as TextureRect).texture = Ui.image_de(nom)

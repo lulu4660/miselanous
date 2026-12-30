@@ -43,6 +43,7 @@ var _au_nez := 0.0  ## du papillon à sa truffe (m)
 
 func _ready() -> void:
 	Partie.efface()
+	Meteo.forcee = "soleil"
 	load("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	Foyer.depart = Foyer.salon_d_avant()
 	if OS.has_environment("PLAN"):  # une autre pièce : un fichier .json

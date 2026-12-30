@@ -9,6 +9,7 @@ var echecs := 0
 func _ready() -> void:
 	Partie.efface()
 	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
+	Meteo.forcee = "soleil"
 	seed(4 + int(OS.get_environment("GRAINE")))
 	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
@@ -394,7 +395,10 @@ func _appel() -> void:
 	chat.appelle(Lieux.tire("fauteuil").etage, Vector3.ZERO)
 	var perche := func() -> bool: return Lieux.mou(chat.etage) and chat.allure.saut <= 0.0
 	_verifie("il saute sur le fauteuil", await _attend_que(perche, 20.0))
-	_verifie("il est posé dessus", absf(chat.position.y - 0.45) < 0.07)
+	_verifie(
+		"il est posé dessus (%s, %d)" % [chat.position.snappedf(0.01), chat.etage],
+		absf(chat.position.y - 0.45) < 0.07
+	)
 	chat.appelle(Lieux.tire("buffet").etage, Vector3.ZERO)
 	var buffet := func() -> bool: return Lieux.bois(chat.etage) and chat.allure.saut <= 0.0
 	_verifie("il change de meuble", await _attend_que(buffet, 30.0))
@@ -467,7 +471,8 @@ func _vie_libre() -> void:
 	_verifie("il grimpe sur les meubles", etages.size() >= 2)
 	_verifie("il arrive toujours où il va, sans tourner en rond", longue < 30 * 25)
 	_verifie("posé, il reste où il est (%.2f m/s au plus)" % vole, vole < 0.6)
-	_verifie("il ne traverse aucun meuble", pres > 0.10 and chat.position.is_finite())
+	# son dos en reste à 7 cm : à moins, son flanc entrerait dedans
+	_verifie("il ne traverse aucun meuble", pres > 0.07 and chat.position.is_finite())
 
 
 func _sauvegarde() -> void:

@@ -5,6 +5,8 @@ class_name Bestioles
 ## Trois papillons de jour, et le papillon de nuit du salon.
 const AILES := [Color("f2a53a"), Color("7fb8e6"), Color("f7f0dc"), Color("f3e2b8")]
 
+static var _oiseau: ArrayMesh  ## son corps, d'une seule pièce
+
 
 ## Lequel volerait à cette heure-ci ?
 static func sorte() -> int:
@@ -103,18 +105,25 @@ static func oiseau(ou: Node3D) -> Node3D:
 				a.add_vertex(bord[q])
 		var aile := Formes.pose(n, a.commit(), Formes.matiere(Color.WHITE, 0.05))
 		aile.position = Vector3(0.020 * s, 0.052, 0)
+	if _oiseau:
+		Formes.pose(n, _oiseau, Formes.matiere())
+		return n
 	var corps := Formes.pose(
-		n, Formes.boule(0.030, [[-0.45, clair], [0.1, roux], [2.0, brun]]), Formes.matiere()
+		n, Formes.boule(0.030, [[-0.45, clair], [0.1, roux], [2.0, brun]], 14, 18), Formes.matiere()
 	)
 	corps.position = Vector3(0, 0.044, 0)
 	corps.scale = Vector3(0.92, 0.95, 1.35)
 	corps.rotation.x = -0.25
-	var tete := Formes.pose(n, Formes.boule(0.020, [[0.15, roux], [2.0, brun]]), Formes.matiere())
+	var tete := Formes.pose(
+		n, Formes.boule(0.020, [[0.15, roux], [2.0, brun]], 12, 16), Formes.matiere()
+	)
 	tete.position = Vector3(0, 0.078, 0.028)
 	var bec := CylinderMesh.new()
 	bec.top_radius = 0.0
 	bec.bottom_radius = 0.0045
 	bec.height = 0.013
+	bec.radial_segments = 8
+	bec.rings = 0
 	Formes.pose(n, bec, Formes.matiere(Color("4c4038")), Vector3(0, 0.077, 0.052)).rotation.x = (
 		PI / 2
 	)
@@ -126,14 +135,19 @@ static func oiseau(ou: Node3D) -> Node3D:
 	patte.top_radius = 0.0012
 	patte.bottom_radius = 0.0012
 	patte.height = 0.022
+	patte.radial_segments = 5
+	patte.rings = 0
 	for s: float in [1.0, -1.0]:
 		Formes.pose(n, patte, Formes.matiere(Color("6b5546")), Vector3(0.009 * s, 0.011, 0.002))
 		var oeil := SphereMesh.new()
 		oeil.radius = 0.0028
 		oeil.height = 0.0056
+		oeil.radial_segments = 8
+		oeil.rings = 4
 		Formes.pose(
 			n, oeil, Formes.matiere(Color("17120f"), 0.9), Vector3(0.0155 * s, 0.083, 0.038)
 		)
+	_oiseau = Formes.soude(n, 2)
 	return n
 
 

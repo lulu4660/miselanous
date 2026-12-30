@@ -12,6 +12,7 @@ var _suivis := {}
 
 func _ready() -> void:
 	Partie.efface()
+	Meteo.forcee = "soleil"
 	ecran_du_telephone(get_window())
 	if not Duo.possible():
 		print("ECHECS 0 (Bibou n'est pas là : sa robe est hors du dépôt)")

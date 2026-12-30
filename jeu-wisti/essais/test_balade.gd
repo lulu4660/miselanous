@@ -13,6 +13,7 @@ var _avant := Vector3.INF
 
 func _ready() -> void:
 	Partie.efface()
+	Meteo.forcee = "soleil"
 	preload("res://essais/test_mains.gd").ecran_du_telephone(get_window())
 	seed(11 + int(OS.get_environment("GRAINE")))
 	Foyer.depart = Foyer.salon_d_avant()
@@ -186,6 +187,16 @@ func _carte() -> void:
 	_verifie("on peut renoncer", salon.promenade == null and ui.page() is PageSortir)
 
 
+## Rien entre lui et ce que montre le doigt.
+func _degage(p: Promenade) -> bool:
+	var la := p._sous_le_doigt()
+	for k in 12:
+		var q := chat.position.lerp(la, (k + 1) / 12.0)
+		if q.distance_to(chat.position) < 3.0 and p.quartier.air(Vector2(q.x, q.z)) < 0.30:
+			return false
+	return p._geste == "laisse"
+
+
 func _conduite() -> void:
 	await _sors([1, 4, 6])
 	var p: Promenade = salon.promenade
@@ -205,6 +216,12 @@ func _conduite() -> void:
 				break
 			_doigt(ui.depuis_piece(la), false)
 			await _attend(0.7)
+			_doigt(ui.depuis_piece(la), true)
+		for k in 10:  # une haie juste là : il s'arrêterait, c'est voulu ; on reprend plus loin
+			if _degage(p):
+				break
+			_doigt(ui.depuis_piece(la), false)
+			await _attend(1.5)
 			_doigt(ui.depuis_piece(la), true)
 		await _attend(1.6)
 		var but := p._sous_le_doigt()

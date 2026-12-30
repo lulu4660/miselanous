@@ -21,6 +21,7 @@ var _ici: Array[Transform3D] = []
 
 func _ready() -> void:
 	Partie.efface()
+	Meteo.forcee = "soleil"
 	ecran_du_telephone(get_window())
 	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()

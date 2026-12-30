@@ -26,6 +26,11 @@ func _ready() -> void:
 		h.position = Vector3(-0.62 + 0.31 * i, -0.09, 0)
 		h.rotation.y = [1.57, 0.4, 1.57, 2.4, 0.9][i]
 		PetitesBetes.marche_herisson(h, [0.0, 1.0, 2.5, 4.0, 0.0][i], [0.0, 0.0, 0.0, 0.0, 1.0][i])
+	for i in 4:
+		var o := Bestioles.oiseau(self)
+		o.position = Vector3(-0.3 + 0.2 * i, 0.02, 0.35)
+		o.rotation.y = [1.57, 0.4, 2.6, -0.8][i]
+		Bestioles.ailes(o, 0.02, [1.0, 1.0, 1.0, 0.0][i])
 	var oeil := Camera3D.new()
 	oeil.fov = 24.0
 	add_child(oeil)

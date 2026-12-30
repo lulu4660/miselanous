@@ -162,6 +162,11 @@ static func salon_d_avant() -> Dictionary:
 		if tout[i].pose == "mur":
 			o.m = 0
 		p.objets.append(o)
+	# la chatière, là où ses meubles laissent la place de passer
+	p.trous = p.trous.filter(func(t: Dictionary) -> bool: return t.i != CHATIERE)
+	var t := _ou_percer(p, [0, 1, 2, 3])
+	if not t.is_empty():
+		p.trous.append(t)
 	return p
 
 
