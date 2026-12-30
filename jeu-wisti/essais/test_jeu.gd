@@ -565,6 +565,7 @@ func _boutons() -> void:
 	}
 	var tout := 0
 	var muets := PackedStringArray()
+	var coupes := {}
 	for nom: String in pages:
 		var k := 0
 		while true:
@@ -578,6 +579,7 @@ func _boutons() -> void:
 			await _attend(0.65)
 			while ui._mots.ouvert():
 				ui._mots.passe()
+			Lecture.coupes(ui, coupes)
 			var l := _touches()
 			if k >= l.size():
 				break
@@ -586,10 +588,12 @@ func _boutons() -> void:
 			var vu := [false]
 			t.pressed.connect(func() -> void: vu[0] = true)
 			await _clique(t.get_global_rect().get_center())
+			Lecture.coupes(ui, coupes)
 			tout += 1
 			if not vu[0]:
 				muets.append("%s : %s" % [nom, qui])
 			k += 1
+	_verifie("aucun texte n'est coupé %s" % [coupes], coupes.is_empty())
 	ui.maison()
 	salon.partie.tresors = {}
 	while ui._mots.ouvert():

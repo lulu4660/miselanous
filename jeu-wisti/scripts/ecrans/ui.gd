@@ -72,7 +72,19 @@ static func texte(
 static func recit(ou: Control, mots: String, place: Rect2, taille := 40, couleur := BRUN) -> Label:
 	var l := texte(ou, mots, place, taille, couleur, FIN, HORIZONTAL_ALIGNMENT_LEFT, true)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	while taille > 26 and hauteur_de(l) > place.size.y:  # trop long pour sa place : un peu plus petit
+		taille -= 1
+		l.add_theme_font_size_override("font_size", taille)
 	return l
+
+
+## La hauteur qu'il faut pour lire tout ce texte. On demande à la police : une étiquette qui
+## n'est pas encore à l'écran ne sait pas compter ses lignes.
+static func hauteur_de(l: Label) -> float:
+	var police := l.get_theme_font("font")
+	var gros := l.get_theme_font_size("font_size")
+	var haut := police.get_multiline_string_size(l.text, 0, l.size.x, gros).y
+	return haut * (1.0 + 3.0 / police.get_height(gros)) + 6.0
 
 
 ## Blanc, avec son ombre : les titres des bandeaux.

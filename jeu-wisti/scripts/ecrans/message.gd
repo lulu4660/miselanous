@@ -3,6 +3,7 @@ extends Control
 ## La boîte de texte : on touche pour continuer, ou on répond oui ou non.
 
 const HAUTE := 330.0
+const TEXTE := Rect2(58, 38, 884, 230)  ## la place des mots ; elle grandit s'il y en a plus
 
 var _file: Array[Dictionary] = []
 var _boite: Control
@@ -42,22 +43,26 @@ func _ouvre() -> void:
 	visible = true
 	_t = 0.0
 	Bruits.joue("message")
-	var haute := HAUTE + (110.0 if m.question else 0.0)
 	_boite = Control.new()
 	_boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_boite)
+	var l := Ui.recit(_boite, m.mots, Rect2(TEXTE.position, Vector2(TEXTE.size.x, 1200)), 46)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var plus := maxf(0.0, Ui.hauteur_de(l) - TEXTE.size.y)
+	l.size.y = TEXTE.size.y + plus
+	var haute := HAUTE + plus + (110.0 if m.question else 0.0)
 	_boite.size = Vector2(1000, haute)
 	_boite.position = Vector2((size.x - 1000.0) * 0.5, size.y - haute - _marge - 30.0)
 	var s := Ui.boite(Color("fffdf7"), 46, Color("e0a83a"), 9)
 	s.shadow_color = Color(0.1, 0.08, 0.1, 0.35)
 	s.shadow_size = 18
 	Ui.plaque(_boite, Rect2(Vector2.ZERO, _boite.size), s)
-	var place := Rect2(58, 38, 884, 230)
-	var l := Ui.recit(_boite, m.mots, place, 46)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.move_to_front()
 	if m.question:
-		Ui.bouton(_boite, "Oui", Rect2(110, 290, 360, 108), Color("6fbf46"), _ferme.bind(true))
-		var non := Rect2(530, 290, 360, 108)
+		Ui.bouton(
+			_boite, "Oui", Rect2(110, 290 + plus, 360, 108), Color("6fbf46"), _ferme.bind(true)
+		)
+		var non := Rect2(530, 290 + plus, 360, 108)
 		Ui.bouton(_boite, "Non", non, Color("ee8a6c"), _ferme.bind(false)).bruit = "retour"
 		_patte = null
 	else:

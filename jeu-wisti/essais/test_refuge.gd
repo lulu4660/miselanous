@@ -117,9 +117,12 @@ func _debut() -> void:
 	await _chez_nous()
 	_verifie("la pièce est vide", salon.partie.foyer.ici().objets.size() < 3)
 	_verifie("on nous accueille", salon.ui._mots.ouvert())
+	var coupes := {}
 	while salon.ui._mots.ouvert():
+		Lecture.coupes(salon.ui, coupes)
 		salon.ui._mots.passe()
 		await _attend(0.5)
+	_verifie("on lit tout %s" % [coupes], coupes.is_empty())
 	_verifie("c'est gardé aussitôt", Partie.new().charge())
 	await _attend(20.0)  # et leur vie commence
 	_verifie("tout continue", salon.duo.chats.all(func(c: Chat) -> bool: return c.taille < 0.9))
@@ -203,6 +206,9 @@ func _anciens() -> void:
 	salon.ui.maison()
 	await _attend_que(func() -> bool: return p.sait.has("refuge"), 6.0)
 	_verifie("puis on propose l'adoption", salon.ui._mots.ouvert())
+	var coupes := {}
+	Lecture.coupes(salon.ui, coupes)
+	_verifie("on lit tout %s" % [coupes], coupes.is_empty())
 	salon.ui._mots.passe()
 	await _attend(0.5)
 	_verifie("non, c'est non", p.grandi == -1 and salon.refuge == null and p.sait.has("refuge"))
