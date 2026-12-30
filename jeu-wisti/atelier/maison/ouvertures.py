@@ -44,10 +44,28 @@ def porte(genre):
                 for x0,x1 in((-.32,-.035),(.035,.32)): m.planche(x0,y0,z+.012,x1,y1,z+.030,0,.013)
         poignee(m,l/2-.075,.98,z+.024,1,-1); m.plus=dict(large=l,haut=h,bas=0.,porte=True); return m
     return f
+CL_,CH_,CB_=.26,.31,.035      # la chatière : large, haute, et son seuil
+def arche(l,h,r,n=8): return [(-l/2,0),(l/2,0)]+[(l/2-r+r*math.cos(a),h-r+r*math.sin(a)) for a in np.linspace(0,math.pi/2,n)]+[(-l/2+r-r*math.sin(a),h-r+r*math.cos(a)) for a in np.linspace(0,math.pi/2,n)]
+def chatiere():
+    """Un cadre à sa taille, dans l'épaisseur du mur. Le battant est une pièce à part : il se balance."""
+    m=Meuble(); l,h,b=CL_,CH_,CB_; tableau(m,l,h,b)
+    for s in(-1,1): m.planche(s*l/2-(.05 if s<0 else 0),b-.03,0,s*l/2+(.05 if s>0 else 0),b+h+.05,.020,0,.008); m(boule(.007,1,10,6,(1,1,.5)),s*(l/2+.025),b+.02,.020); m(boule(.007,1,10,6,(1,1,.5)),s*(l/2+.025),b+h+.02,.020)
+    m.planche(-l/2-.05,b+h,0,l/2+.05,b+h+.05,.024,0,.010); m.planche(-l/2-.05,b-.03,-.01,l/2+.05,b,.034,0,.009)
+    m.plus=dict(large=l,haut=h,bas=b,porte=True,battant="chatiere_battant",gond=round(h-.012,3)); return m
+def battant():
+    """Origine : ses gonds. Il pend, une patte en relief de chaque côté."""
+    m=Meuble(); l,h=CL_-.014,CH_-.026; m(plaque(arche(l,h,.004),.010,0,.003),0,-h,0)
+    m.planche(-l/2,-h-.004,-.007,l/2,-h+.014,.007,2,.004); m(cylindre(.006,l,2,10),-l/2,0,0,tour(0,0,-90))
+    for z in(-1,1):
+        m(boule(1,1,18,10,(.034,.027,.005)),0,-h*.60,z*.005)
+        for x,y,a in((-.040,.020,.4),(-.015,.040,.12),(.015,.040,-.12),(.040,.020,-.4)): m(boule(1,1,14,8,(.0115,.016,.0045)),x,-h*.60+y,z*.005,tour(0,0,math.degrees(a)))
+    m.plus=dict(large=l,haut=h); return m
 B,P,M_=1,0,3      # bois, peint, métal
 FE=dict(zones=[[6,.35],[3,.7]])
 CL=[["#F4EFE4","#C9A15B"],["#C98B50","#8A7A68"],["#6E4433","#C9A15B"],["#7FA9A3","#C9A15B"],["#3E4A52","#B9B4AA"],["#C4607A","#D9C08A"]]
+CH=[["#F4EFE4","#C9A15B","#EE9E4E","#C9702F","#F6E3C2"],["#C98B50","#8A7A68","#F4E3C4","#A9774A","#C98B50"],["#6E4433","#C9A15B","#8FB8A8","#F1EADC","#5F8A7E"],["#7FA9A3","#C9A15B","#F1EADC","#7FA9A3","#C9A15B"],["#3E4A52","#B9B4AA","#C9D3D6","#5A6A74","#8E9596"],["#C4607A","#D9C08A","#F6D3DA","#C4607A","#F1EADC"]]
 def liste():
     r=[("fenetre_campagne","Fenêtre à six carreaux",120,fenetre(1.42,1.34,.78,2,3)),("porte_fenetre","Porte-fenêtre",320,fenetre(1.44,2.09,.03,4,4)),("fenetre_simple","Fenêtre à deux battants",90,fenetre(1.0,1.2,.88,2,2)),("fenetre_haute","Haute fenêtre",180,fenetre(.80,1.86,.34,2,5)),("fenetre_bandeau","Fenêtre en bandeau",140,fenetre(2.0,.72,1.24,4,1,nb=1)),("petite_fenetre","Petite fenêtre",60,fenetre(.70,.80,1.12,2,2,nb=1)),("grande_baie","Grande baie vitrée",560,fenetre(2.6,2.1,.03,4,1)),("verriere","Verrière d'atelier",480,fenetre(2.3,1.5,.72,6,4,nb=1,bois=.018)),("fenetre_carree","Grand carreau",150,fenetre(1.25,1.25,.74,1,1,nb=1))]
     r+=[("porte_panneaux","Porte à panneaux",80,porte("panneaux")),("porte_lisse","Porte lisse",60,porte("lisse")),("porte_vitree","Porte vitrée",140,porte("vitree")),("porte_lames","Porte de grange",130,porte("lames")),("porte_chatiere","Porte à chatière",190,porte("chatiere"))]
-    return [dict(id=i,nom=n,rayon="ouvertures",prix=p,fait=f,pose="mur",couleurs=CL,**(dict(zones=FE["zones"]+[[0,.2]]) if "porte_" in i and i!="porte_fenetre" else FE)) for i,n,p,f in r]
+    return [dict(id=i,nom=n,rayon="ouvertures",prix=p,fait=f,pose="mur",couleurs=CL,**(dict(zones=FE["zones"]+[[0,.2]]) if "porte_" in i and i!="porte_fenetre" else FE)) for i,n,p,f in r]+[
+        dict(id="chatiere",nom="Chatière",rayon="ouvertures",prix=70,fait=chatiere,pose="mur",zones=[[6,.35],[3,.5],[0,.3]],couleurs=CH),dict(id="chatiere_battant",nom="Battant",rayon="facade",prix=0,fait=battant,pose="mur",zones=[[0,.35],[0,.3],[0,.4]],couleurs=[[c[2],c[3],c[4]] for c in CH])]

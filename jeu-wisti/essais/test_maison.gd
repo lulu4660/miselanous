@@ -349,7 +349,7 @@ func _doigt() -> void:
 	a.achete()
 	_verifie("un tableau s'accroche au mur", a.o.has("m") and a.o.y > 0.8)
 	a.laisse()
-	var f: Dictionary = a.salle.plan.trous[1]
+	var f: Dictionary = a.salle.plan.trous[2]
 	a._met(a.salle.cadre_de(f))
 	var u: float = f.u
 	a._vise_voulu = a.salle.milieu()
@@ -654,6 +654,7 @@ func _vie(n: int) -> void:
 	var duree := (
 		30 * int(OS.get_environment("SECONDES") if OS.has_environment("SECONDES") else "420")
 	)
+	salon.maison.allees.set_process(false)  # la chatière a son essai (test_vie)
 	var eux: Array[Chat] = salon.duo.chats
 	var pres := [INF, INF]
 	var marche := [0, 0]

@@ -27,6 +27,7 @@ var gobelet: Gobelet
 var farces: Farces
 var finesse := Finesse.new(self)
 var maison: Maisonnee  ## les pièces, les meubles, et le mode « Aménager »
+var vie: Vie
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
@@ -89,9 +90,13 @@ func _ready() -> void:
 	piece.lumiere_changee.connect(_il_reflete)
 	_il_reflete()
 	for i in duo.chats.size():
-		duo.chats[i].vivant.modification_processed.connect(_colle_a_lui.bind(i))
+		var c := duo.chats[i]
+		c.vivant.modification_processed.connect(_colle_a_lui.bind(c, i))
 	maison = Maisonnee.new(self)
 	add_child(maison)
+	vie = Vie.new(self)
+	vie.commence(connu)
+	add_child(vie)
 	await _souffle()
 	ui = Interface.new(self, partie)
 	add_child(ui)
@@ -127,6 +132,7 @@ func _ready() -> void:
 	add_child(farces)
 	farces.raconte.connect(betises.note)
 	applique()
+	maison.allees.commence(partie.dehors)
 	finesse.retient(partie.nettete, partie.reglee)
 	await _souffle()
 	var parti := _absence(partie.vu)
@@ -180,10 +186,12 @@ func _notification(quoi: int) -> void:
 		_parti = Time.get_unix_time_from_system()
 		_oublie_les_doigts()
 		sauve()
+		if vie:
+			vie.au_revoir()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		finesse.recommence()
 		if _parti > 0.0 and chat:
-			partie.passe(clampf(Time.get_unix_time_from_system() - _parti, 0.0, 7e5), 0.12)
+			vie.reprend(_parti)
 			if promenade == null and maison.amenage == null:
 				if _absence(_parti):
 					chat.retrouve()
@@ -201,6 +209,7 @@ func sauve() -> void:
 	if chat == null:
 		return
 	_note_l_amitie()
+	partie.dehors = maison.allees.dehors
 	maison.avant_de_garder()
 	if promenade:
 		partie.nettete_dehors = finesse.niveau
@@ -236,6 +245,7 @@ func _bonjour(connu: bool) -> void:
 		maison.montre_le_jardin()
 	partie.sait["jardin"] = true
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
+	vie.raconte()
 
 
 # ---------------------------------------------------------------- les affaires
@@ -841,9 +851,9 @@ func _il_reflete() -> void:
 
 
 ## Ses os sont à leur place pour cette image : les ombres s'y posent, sans retard sur ses pattes.
-func _colle_a_lui(lequel: int) -> void:
-	if piece.visible:
-		piece.eclaire(duo.chats[lequel], lequel)
+func _colle_a_lui(c: Chat, lequel: int) -> void:
+	if piece.visible and c.visible:
+		piece.eclaire(c, lequel)
 
 
 ## Un ressort bien amorti : ni à-coup au départ, ni dépassement à l'arrivée.

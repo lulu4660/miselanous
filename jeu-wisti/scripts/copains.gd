@@ -59,7 +59,7 @@ func pris(e: Dictionary, c: Chat) -> bool:
 ## Ce qu'il voulait faire, mais l'autre est là : la place prise ne le tente plus, et l'autre, si.
 func penche(c: Chat, envies: Dictionary) -> void:
 	var l := c.compagnon
-	if duo.salon.promenade:
+	if duo.salon.promenade or l == null:  # l'autre est au jardin
 		return
 	for lieu: String in envies.keys():
 		var la: Array = Lieux.les(lieu)
@@ -89,7 +89,7 @@ func sait(quoi: String) -> bool:
 
 func peut(c: Chat, quoi: String) -> bool:
 	var l := c.compagnon
-	if _t_idee[quoi] > 0.0 or l.etage != Lieux.SOL or l.allure.saut > 0.0:
+	if l == null or _t_idee[quoi] > 0.0 or l.etage != Lieux.SOL or l.allure.saut > 0.0:
 		return false
 	match quoi:
 		"salue":

@@ -7,6 +7,7 @@ const VOIX := 10  ## combien de bruits peuvent se chevaucher
 const FILS := ["caresse", "brosse", "roule", "mecanique"]  ## ceux qui durent
 ## Combien de versions de chaque bruit : jamais deux fois le même à la suite.
 const VERSIONS := {
+	chatiere = 3,
 	pas_bois = 4,
 	pas_tapis = 4,
 	pas_herbe = 4,

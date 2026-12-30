@@ -66,7 +66,7 @@ func _tous() -> Array[String]:
 	elif _boutique != "":
 		l.assign(Catalogue.BOUTIQUES[_boutique].vend)
 	elif _rayon == "livres":
-		l.assign(["album", "betises"] + Catalogue.LIVRES.keys())
+		l.assign(["album", "journal", "betises"] + Catalogue.LIVRES.keys())
 	else:
 		for n in Catalogue.du_rayon(_rayon):
 			if _rayon == "horloge" or partie.a(n) > 0:
@@ -94,6 +94,10 @@ func fiche(nom: String) -> Dictionary:
 		var n := Album.liste().size()
 		var dit := "Les photos que tu prends de lui. L'appareil est à droite de l'image, sous l'ampoule."
 		return {nom = "Album photo", image = nom, dit = dit, droite = str(n) if n > 0 else ""}
+	if nom == "journal":
+		var n := str(partie.journal.size()) if partie.journal else ""
+		var dit := "Ce qu'ils ont fait quand tu n'étais pas là, écrit au jour le jour."
+		return {nom = "Leur journal", image = nom, dit = dit, droite = n}
 	if nom == "betises":
 		var n := "%d/%d" % [Betises.vues(partie), Betises.TOUTES.size()]
 		var dit := "Toutes ses bêtises, collées une à une. Certaines sont difficiles à voir !"
@@ -138,6 +142,8 @@ func _choisit(nom: String) -> void:
 		_achete(nom)
 	elif nom == "album":
 		ui.va(PageAlbum.new.bind(ui))
+	elif nom == "journal":
+		ui.va(PageJournal.new.bind(ui))
 	elif nom == "betises":
 		ui.va(PageBetises.new.bind(ui))
 	elif _rayon in ["livres", "tresors"]:

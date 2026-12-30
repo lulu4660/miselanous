@@ -108,6 +108,14 @@ func _ready() -> void:
 					s.piece.reprend()
 				if q.size() < 3:
 					s.ui.va(PageHeure.new.bind(s.ui))
+			"journal":  # « retour » : ce qu'on lit en revenant
+				Meteo.forcee = "soleil"
+				var t := Time.get_unix_time_from_system()
+				var l := Chronique.new(s.partie, true).au_retour(t - 26.0 * 3600.0, t)
+				var lignes: Array = s.partie.journal.slice(-l.size()) if q.size() > 1 else []
+				s.ui.va(PageJournal.new.bind(s.ui, lignes))
+			"tourne":
+				s.ui._page._tourne(1)
 			"merci":
 				s.ui._page._merci()
 			"moments":

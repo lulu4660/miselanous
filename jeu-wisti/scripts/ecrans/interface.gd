@@ -166,7 +166,8 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 
 ## Le titre se montre. Après l'intro, tout est déjà dessiné : pas de lune, on ouvre.
 func leve_le_rideau() -> void:
-	rideau.leve(ouverture.montre, not is_instance_valid(Intro.ici))
+	var pret := func() -> bool: return not salon.piece.rayons.marche
+	rideau.leve(ouverture.montre, not is_instance_valid(Intro.ici), pret)
 
 
 ## Ce que montre l'objectif quand l'image est plus haute que son cadre.
@@ -375,6 +376,9 @@ func ouvre_fiche() -> void:
 
 ## Le petit rond de l'autre : c'est de lui qu'on s'occupe maintenant.
 func change_de_chat() -> void:
+	if salon.duo.autre() == null:  # il est de l'autre côté du mur
+		salon.maison.allees.appelle(salon.maison.allees.l_autre())
+		return
 	salon.occupe_toi_de(salon.duo.autre())
 	if avec:
 		salon.appelle_toi()
@@ -414,6 +418,11 @@ func efface_bulle() -> void:
 ## Vrai quand un message, le rideau ou le titre prend toute la place.
 func occupe() -> bool:
 	return ouverture != null or rideau.ferme or _mots.ouvert() or (_k > 0.0 and _k < 1.0)
+
+
+## Le jeu a commencé, et l'on voit la pièce.
+func en_jeu() -> bool:
+	return ouverture == null and not rideau.ferme
 
 
 ## Vrai sur le premier écran, celui de la maison.

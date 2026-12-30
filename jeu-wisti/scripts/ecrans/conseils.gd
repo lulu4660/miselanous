@@ -30,6 +30,8 @@ const MAISON := [
 	"Touche une porte-fenêtre : ils y courent, et vous voilà au jardin.",
 	"Le jardin aussi s'aménage : arbres, fleurs, bassins, clôtures, allées... jusqu'à la façade.",
 	"Un chat assis devant la porte ? Il demande à sortir.",
+	"La chatière, au bas du mur : ils sortent et ils rentrent quand ils veulent. Touche-la !",
+	"Quand tu n'es pas là, ils vivent leur vie. Tout est noté : Affaires, Souvenirs, Leur journal.",
 	"Une bibliothèque, un tapis, un coussin au soleil : ils y trouveront vite leur place.",
 ]
 
@@ -62,6 +64,8 @@ static func donne(p: Partie, c: Chat, avec: bool) -> String:
 		return Duo.dit("Wisti a faim ! Sors ses croquettes : Affaires, puis Soins.")
 	if p.soif < 0.30:
 		return Duo.dit("Wisti a soif. Pose-lui un bol d'eau : Affaires, puis Soins.")
+	if p.jeu < 0.30:
+		return Duo.dit("Wisti s'ennuie ! Son plumeau, sa balle, une balade… il n'attend que toi.")
 	if p.poil < 0.30:
 		return "Son poil est tout en bataille. Un coup de brosse lui ferait du bien."
 	if c.compagnon:  # et l'autre, comment va-t-il ?
@@ -70,6 +74,8 @@ static func donne(p: Partie, c: Chat, avec: bool) -> String:
 		if minf(b.ventre, b.soif) < 0.30:
 			var mal := "faim" if b.ventre < 0.30 else "soif"
 			return "%s a %s ! Touche-le, puis ouvre Affaires et Soins." % [son_nom, mal]
+		if b.jeu < 0.30:
+			return "%s s'ennuie ! Touche-le, et joue un peu avec lui." % son_nom
 	if avec and c.etat == "rond":
 		return "Chut… il dort. Une caresse douce le réveillera sans le fâcher."
 	if avec and c.excitation > 0.5:

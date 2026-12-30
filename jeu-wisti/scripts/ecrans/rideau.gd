@@ -70,7 +70,7 @@ func attend() -> void:
 
 ## Au lancement : le noir s'ouvre sur la pièce, une fois les premières images dessinées (froid) ;
 ## après l'intro, elles le sont déjà.
-func leve(ensuite: Callable, froid := true) -> void:
+func leve(ensuite: Callable, froid := true, pret := Callable()) -> void:
 	ferme = true
 	visible = true
 	_mots.text = ""
@@ -78,6 +78,10 @@ func leve(ensuite: Callable, froid := true) -> void:
 	_ouvre(0.0)
 	_pose_les_mots(1.0 if froid else 0.0)
 	for i in 12 if froid else 2:
+		await get_tree().process_frame
+	for i in 90:  # la lumière de la pièce finit de se calculer : après, plus rien n'accroche
+		if not pret.is_valid() or pret.call():
+			break
 		await get_tree().process_frame
 	var t := create_tween()
 	if froid:

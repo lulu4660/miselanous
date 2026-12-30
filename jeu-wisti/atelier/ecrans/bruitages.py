@@ -67,3 +67,7 @@ from PIL import Image
 Q=O+"../decor/quartier/"
 if os.path.exists(Q+"zones.png"):
     z=np.stack([np.array(c.resize((400,320),4)) for c in Image.open(Q+"zones.png").split()],-1)/255; dur=np.maximum(z[...,0],z[...,1]); mou=np.maximum(z[...,2],z[...,3]); Image.fromarray(np.where((dur>.42)&(dur>=mou),255,np.where(mou>.42,128,0)).astype("uint8")).save(Q+"pas.png")
+# --- la chatière : le battant de plastique tape dans son cadre, l'aimant claque, et il vibre un peu
+g=np.random.default_rng(47)
+def battant(h): t=T(.16); return sum(a*np.sin(2*np.pi*h*r*t+g.uniform(0,6))*np.exp(-t*d) for r,a,d in((1,1,44),(1.62,.6,60),(2.4,.35,85),(3.9,.18,120)))+.55*bande(.16,500,3200)*np.exp(-t*95)
+for i in range(3): ecrit("chatiere%d"%i,colle([(0,battant(g.uniform(300,350))),(g.uniform(.020,.034),.45*battant(g.uniform(380,440))),(.002,griffe(g.uniform(2300,2900))*.35)],.24),.42,22050)

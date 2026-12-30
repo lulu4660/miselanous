@@ -1,7 +1,7 @@
 class_name Finesse
 extends RefCounted
-## La finesse de l'image : ce téléphone tient-il la cadence ? On monte ou l'on descend d'un étage ; et
-## quand on a trouvé, on s'en souvient : la fois d'après, plus rien ne bouge pendant qu'on joue.
+## La finesse de l'image : ce téléphone tient-il la cadence ? On monte ou l'on descend d'un étage ;
+## une fois qu'on a trouvé, on s'en souvient : la fois d'après, plus rien ne bouge en jouant.
 
 ## Du téléphone modeste au plus puissant :
 ## largeur de l'image 3D, anticrénelage.

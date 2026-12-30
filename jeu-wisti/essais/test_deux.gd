@@ -286,6 +286,7 @@ func _sortie() -> void:
 
 ## Deux minutes de vie : chacun fait sa vie, ils ne se traversent pas, personne ne reste coincé.
 func _vie() -> void:
+	salon.maison.allees.set_process(false)  # la chatière a son essai (test_vie)
 	salon.ui.maison()
 	for c in duo.chats:
 		c.automatique = true

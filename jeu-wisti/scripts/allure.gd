@@ -367,6 +367,7 @@ var f := PackedFloat32Array()
 var v := PackedVector3Array()
 var phase := 0.0
 var effort := 0.0  ## 0 calme, 1 il court
+var passage := false  ## il se glisse dans un trou du mur : le mur ne le repousse plus
 var affut := 0.0  ## 1 : il avance ventre à terre
 var dos_rond := 0.0  ## 1 : tout content de te retrouver, il fait le gros dos
 var queue_haute := 0.0  ## 1 : la queue dressée, le bout recourbé : il est content de te voir
@@ -936,7 +937,7 @@ func _avance(delta: float) -> void:
 		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
-		if not perche and place.y < 0.05 and absf(ecart) > 0.15:
+		if not perche and place.y < 0.05 and absf(ecart) > 0.15 and not passage:
 			var nez := place + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
 			veut *= lerpf(0.25, 1.0, smoothstep(0.10, 0.28, Lieux.air(Vector2(nez.x, nez.z))))
 		# sans endroit précis où se poser, frôler le but suffit
@@ -989,11 +990,12 @@ func _avance(delta: float) -> void:
 	var bouge := vitesse > 0.05 and not _chemin.is_empty()
 	if (
 		not perche
+		and not passage
 		and place.y < 0.05
 		and (bouge or (absf(rotation) > 0.3 and not Lieux.dehors.is_valid()))
 	):
 		_s_ecarte(delta)
-	if vitesse > 0.0 and not perche and place.y < 0.05:
+	if vitesse > 0.0 and not perche and not passage and place.y < 0.05:
 		_glisse_le_long(etait, delta)
 	place.y = lerpf(place.y, hauteur.call(place), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))
@@ -1001,7 +1003,7 @@ func _avance(delta: float) -> void:
 
 ## Il s'installe, la croupe ou les épaules contre un meuble : il se met un peu plus loin.
 func _se_fait_de_la_place(delta: float) -> void:
-	if place.y > 0.05 or Lieux.dehors.is_valid():
+	if passage or place.y > 0.05 or Lieux.dehors.is_valid():
 		return
 	for z: float in [-0.13, 0.02]:
 		var p := Vector2(place.x, place.z) + Vector2(sin(cap), cos(cap)) * z

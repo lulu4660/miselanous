@@ -127,16 +127,20 @@ func suit(lequel: int, chat: Chat, oeil: Vector3) -> void:
 
 func sans_personne() -> void:
 	for i in 2:
-		if _eux[i]:
-			_eux[i].queue_free()
-			if is_instance_valid(_qui[i]):
-				Robe.rend_silhouette(_qui[i], _eux[i])
-		_eux[i] = null
-		_qui[i] = null
-		_forces[i] = 0.0
-		RenderingServer.global_shader_parameter_set("ombre_%d" % (i + 1), PERSONNE)
+		sans_lui(i)
 	_plats.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_doux.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func sans_lui(i: int) -> void:
+	if _eux[i]:
+		_eux[i].queue_free()
+		if is_instance_valid(_qui[i]):
+			Robe.rend_silhouette(_qui[i], _eux[i])
+	_eux[i] = null
+	_qui[i] = null
+	_forces[i] = 0.0
+	RenderingServer.global_shader_parameter_set("ombre_%d" % (i + 1), PERSONNE)
 
 
 func _adopte(lequel: int, chat: Chat) -> void:

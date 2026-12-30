@@ -304,8 +304,8 @@ func refait_le_mur(k: int) -> void:
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_cotes[k].add_child(f)
 		f.set_meta("trou", t)
+		vitre = vitre or not ce.get("porte", false) or ce.has("battant")
 		if not ce.get("porte", false):
-			vitre = true
 			if t.has("r"):
 				var r := Rideaux.new(self, k, t)
 				_cotes[k].add_child(r)

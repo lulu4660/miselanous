@@ -10,6 +10,7 @@ var mv: ShaderMaterial
 var murs := 0  ## s'il est grand, ceux auxquels il tourne le dos : un bit par mur
 var efface := 0  ## il bouchait la vue : encore tant d'images avant qu'il revienne
 var place := {}  ## la boîte où il tient (voir Lieux.coupe)
+var battant: Chatiere = null  ## ce qui se balance dedans : une chatière
 var porteur: Meuble = null  ## le meuble sur lequel il est posé
 
 
@@ -24,6 +25,9 @@ func _init(objet: Dictionary) -> void:
 		mv = Verdure.matiere()
 		vert.material_override = mv
 		add_child(vert)
+	if ce.has("battant"):
+		battant = Chatiere.new(o, ce)
+		add_child(battant)
 	recolore()
 	replace()
 	extra_cull_margin = 0.02
@@ -33,6 +37,8 @@ func _init(objet: Dictionary) -> void:
 
 func recolore() -> void:
 	Meubles.habille(m, o.i, o.get("c", 0))
+	if battant:
+		battant.recolore(o.get("c", 0))
 	if mv:
 		mv.set_shader_parameter("zones", m.get_shader_parameter("zones"))
 

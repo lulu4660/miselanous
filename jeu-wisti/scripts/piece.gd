@@ -207,6 +207,11 @@ func sans_personne() -> void:
 	_ombres.sans_personne()
 
 
+## L'un des deux n'est plus là.
+func sans_lui(lequel: int) -> void:
+	_ombres.sans_lui(lequel)
+
+
 ## Les grains de poussière dorés qui flottent dans le soleil.
 func _fait_poussiere() -> void:
 	var q := QuadMesh.new()

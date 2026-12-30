@@ -16,6 +16,7 @@ var salon: Node3D
 var foyer: Foyer
 var amenage: Amenage
 var sorties: Sorties
+var allees: Allees
 
 
 func _init(s: Node3D) -> void:
@@ -24,6 +25,8 @@ func _init(s: Node3D) -> void:
 	foyer = s.partie.foyer
 	sorties = Sorties.new(self)
 	add_child(sorties)
+	allees = Allees.new(self)
+	add_child(allees)
 
 
 # ---------------------------------------------------------------- aménager
@@ -156,7 +159,10 @@ func _y_va(i: int, par_la_porte := false) -> void:
 		amenage.entre()
 	else:
 		salon.piece.sans_personne()
+		var deja := allees.change_de_cote()
 		_reviennent(par_la_porte)
+		if deja:
+			allees.installe(deja)
 		salon._place_camera(1.0)
 	salon.ui.arrive_dans_la_piece()
 	salon.sauve()

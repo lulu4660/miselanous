@@ -180,6 +180,8 @@ static func dispo(c: Chat) -> bool:
 func peut_aller(c: Chat) -> bool:
 	var e := c._etape
 	var l := c.compagnon
+	if l == null:
+		return true
 	if e.has("monte"):
 		return l.etage != e.monte or _attend(c)
 	if not e.has("vers") or e.has("nez") or c.etage != Lieux.SOL or salon.promenade:
@@ -204,7 +206,7 @@ func peut_aller(c: Chat) -> bool:
 func peut_sauter(c: Chat) -> bool:
 	var e := c._etape
 	var l := c.compagnon
-	if salon.promenade or l.porter.actif:
+	if salon.promenade or l == null or l.porter.actif:
 		return true
 	if e.etage != Lieux.SOL:
 		return l.etage != e.etage or _attend(c)

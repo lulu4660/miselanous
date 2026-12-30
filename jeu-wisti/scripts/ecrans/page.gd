@@ -94,7 +94,7 @@ func portrait(c: Control, coin: int) -> void:
 
 ## L'autre chat de la maison, dans un petit rond : on le touche, et on s'occupe de lui.
 func voisin(place: Rect2) -> void:
-	var l: Chat = ui.salon.duo.autre()
+	var l: Chat = ui.salon.maison.allees.l_autre()
 	if l:
 		corps.add_child(Voisin.new(l, place, ui.change_de_chat))
 
@@ -111,6 +111,8 @@ class Voisin:
 	var _veut := false
 	var _tete: Texture2D
 	var _fleches := Ui.image_de("echange")
+	var _parti := false  ## de l'autre côté du mur
+	var _la_bas: Texture2D
 
 	func _init(c: Chat, ou: Rect2, action: Callable) -> void:
 		super(ou, action)
@@ -120,9 +122,14 @@ class Voisin:
 
 	func _process(_delta: float) -> void:
 		var b: Dictionary = _chat.duo.salon.partie.besoins[_chat.qui]
-		var veut := minf(b.ventre, b.soif) < 0.30
-		if veut != _veut:
+		var veut := minf(minf(b.ventre, b.soif), b.jeu) < 0.30
+		var parti := not _chat.visible
+		if veut != _veut or parti != _parti:
 			_veut = veut
+			_parti = parti
+			if parti:
+				var dehors: bool = _chat.duo.salon.maison.allees.au_jardin()
+				_la_bas = Ui.image_de("rond_rentrer" if dehors else "rond_jardin")
 			queue_redraw()
 
 	func _draw() -> void:
@@ -135,8 +142,12 @@ class Voisin:
 		draw_texture_rect_region(
 			_tete, Rect2((size.x - h / 0.78) * 0.5, -2.0, h / 0.78, h), Rect2(Vector2.ZERO, part)
 		)
-		draw_texture_rect(_fleches, Rect2(size * 0.60, size * 0.46), false)
-		if _veut:  # il a faim ou soif
+		if _parti:  # sa tête s'efface un peu ; en bas, là où il est
+			draw_circle(size * 0.5, r - 5.0, Color(Color("f7ead0"), 0.55), true, -1.0, true)
+			draw_texture_rect(_la_bas, Rect2(size * 0.52, size * 0.54), false)
+		else:
+			draw_texture_rect(_fleches, Rect2(size * 0.60, size * 0.46), false)
+		if _veut:  # il a faim, il a soif, ou il s'ennuie
 			draw_circle(Vector2(size.x * 0.16, size.y * 0.16), 13.0, Color.WHITE)
 			draw_circle(Vector2(size.x * 0.16, size.y * 0.16), 9.5, Color("e2573c"))
 

@@ -23,6 +23,7 @@ const PIECES := {
 	jardin = {nom = "Jardin", taille = Vector2(9.6, 7.8), prix = 0, confort = 0},
 }
 const JARDIN := "jardin"  ## derrière la maison : il est là dès le début
+const CHATIERE := "chatiere"
 const PEINTURE := "#F4EFE6"
 ## Ce que tout le monde a dès le début : on repeint et on change le sol autant de fois qu'on veut.
 const OFFERTS := ["sols/chevrons", "papiers/uni", "sols/gazon", "clotures/piquets"]
@@ -76,6 +77,7 @@ static func piece_vide(genre := "salon") -> Dictionary:
 		"salon":
 			trous = [
 				{i = "porte_fenetre", c = 0, m = 0, u = -0.88},
+				{i = CHATIERE, c = 0, m = 0, u = 0.26},
 				{i = "fenetre_campagne", c = 0, m = 0, u = 1.7},
 				{i = "fenetre_campagne", c = 0, m = 1, u = 1.0},
 			]
@@ -130,6 +132,7 @@ static func _jardin_neuf() -> Dictionary:
 		[
 			{i = "fenetre_campagne", c = 0, m = 3, u = -3.2},
 			{i = "porte_fenetre", c = 0, m = 3, u = -0.88},
+			{i = CHATIERE, c = 0, m = 3, u = 0.26},
 			{i = "fenetre_campagne", c = 0, m = 3, u = 1.7},
 		],
 		objets =
@@ -144,7 +147,7 @@ static func _jardin_neuf() -> Dictionary:
 static func salon_d_avant() -> Dictionary:
 	var p := piece_vide()
 	p.bornes = [-2.4, -2.0, 2.4, 2.6]
-	p.trous.remove_at(1)
+	p.trous.remove_at(2)
 	p.objets.clear()
 	for k in 4:
 		p.papiers[k] = {i = "uni", c = 0}
@@ -160,6 +163,64 @@ static func salon_d_avant() -> Dictionary:
 			o.m = 0
 		p.objets.append(o)
 	return p
+
+
+## Ceux qui avaient déjà leur maison : on perce une chatière dans un coin libre, à côté de la porte
+## d'abord. Faux : il n'y a de place nulle part, elle attend dans la réserve.
+func perce_la_chatiere() -> bool:
+	var bien := true
+	for genre: String in ["salon", JARDIN]:
+		var i := rang(genre)
+		if i < 0 or not Sorties.la_chatiere(pieces[i]).is_empty():
+			continue
+		var t := _ou_percer(pieces[i], [3] if genre == JARDIN else [0, 1, 2, 3])
+		if t.is_empty():
+			recoit(CHATIERE)
+			bien = false
+		else:
+			pieces[i].trous.append(t)
+	return bien
+
+
+static func _ou_percer(p: Dictionary, murs: Array) -> Dictionary:
+	var large: float = Meubles.fiche(CHATIERE).large
+	for m: int in murs:
+		var d := 0.0
+		for t: Dictionary in p.trous:
+			if int(t.m) == m and Sorties.s_ouvre(t):
+				d = t.u
+		var bouts := (
+			Vector2(p.bornes[0], p.bornes[2]) if m in [0, 3] else Vector2(p.bornes[1], p.bornes[3])
+		)
+		for n in 160:  # de plus en plus loin de la porte, d'un côté puis de l'autre
+			var u := d + (n / 2) * 0.08 * (1.0 if n % 2 else -1.0)
+			if u < bouts.x + large + 0.15 or u > bouts.y - large - 0.15:
+				continue
+			if _libre(p, m, u, large):
+				return {i = CHATIERE, c = 0, m = m, u = u}
+	return {}
+
+
+## Rien sur ce bout de mur, ni par terre devant.
+static func _libre(p: Dictionary, m: int, u: float, large: float) -> bool:
+	for t: Dictionary in p.trous:
+		if int(t.m) == m and absf(t.u - u) < (Meubles.fiche(t.i).large + large) * 0.5 + 0.20:
+			return false
+	var b: Array = p.bornes
+	var devant := Rect2(u - 0.24, b[1], 0.48, 0.80)
+	match m:
+		1:
+			devant = Rect2(b[0], u - 0.24, 0.80, 0.48)
+		2:
+			devant = Rect2(b[2] - 0.80, u - 0.24, 0.80, 0.48)
+		3:
+			devant = Rect2(u - 0.24, b[3] - 0.80, 0.48, 0.80)
+	for o: Dictionary in p.objets:
+		if o.has("t") or (o.get("y", 0.0) as float) > 0.6:
+			continue
+		if Poser.entoure(o).intersects(devant):
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- ce qu'on a

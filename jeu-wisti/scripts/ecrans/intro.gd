@@ -1,5 +1,8 @@
 class_name Intro
 extends CanvasLayer
+## MISE DE CÔTÉ : le jeu s'ouvre sans elle. Pour la remettre : run/main_scene="res://intro.tscn"
+## dans project.godot, et retirer ses fichiers de exclude_filter (export_presets.cfg).
+##
 ## La première chose qu'on voit : Wisti et Bibou rentrent à la maison par le chemin, passent la
 ## chatière, et nous regardent par la fenêtre. Pendant ce temps, tout le jeu se prépare derrière le
 ## dessin, sans que rien ne saute. Le paysage est peint par atelier/ecrans/intro.py ; eux deux sont
@@ -153,7 +156,7 @@ func souffle() -> void:
 	await get_tree().process_frame
 
 
-## La lumière de la pièce se calcule, les premières images se dessinent : elles sont toujours lentes.
+## La lumière de la pièce se calcule, et les premières images, toujours lentes, se dessinent.
 func _s_eclaire() -> void:
 	salon.process_mode = Node.PROCESS_MODE_INHERIT
 	var vue: SubViewport = salon.ui.vue

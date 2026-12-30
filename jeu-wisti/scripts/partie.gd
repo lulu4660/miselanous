@@ -13,15 +13,17 @@ const HEURE := 3600.0
 const FAIM := 14.0
 const SOIF := 11.0
 const POIL := 60.0
+const ENNUI := 11.0
 const PLEIN := 100000
 
 var foyer := Foyer.new()  ## la maison, et les meubles
 var vu := 0.0  ## la dernière fois que tu es venu
 var qui := "wisti"  ## celui dont on s'occupe
-## Chacun ses besoins, de 0 à 1 (repu, désaltéré, le poil magnifique), et son amitié, de 0 à 100.
+## Chacun ses besoins, de 0 à 1 (repu, désaltéré, le poil magnifique, bien amusé), et son amitié,
+## de 0 à 100.
 var besoins := {
-	wisti = {affection = 0.0, ventre = 0.62, soif = 0.70, poil = 0.72},
-	bibou = {affection = 0.0, ventre = 0.66, soif = 0.74, poil = 0.80},
+	wisti = {affection = 0.0, ventre = 0.62, soif = 0.70, poil = 0.72, jeu = 0.62},
+	bibou = {affection = 0.0, ventre = 0.66, soif = 0.74, poil = 0.80, jeu = 0.55},
 }
 ## Ceux de celui dont on s'occupe.
 var affection: float:
@@ -44,6 +46,11 @@ var poil: float:
 		return besoins[qui].poil
 	set(v):
 		besoins[qui].poil = v
+var jeu: float:
+	get:
+		return besoins[qui].jeu
+	set(v):
+		besoins[qui].jeu = v
 var pieces := 120  ## et ce que donne Maisonnee.bienvenue()
 ## Ce qu'on a dès le début ; une mise à jour apporte ses cadeaux aux parties déjà commencées.
 var affaires := {
@@ -63,6 +70,7 @@ var carton := false  ## il y a un carton sur le tapis
 var son := true
 var musique := true
 var vibrations := true
+var nouvelles := false  ## les notifications, si tu les as voulues
 var heure := ""  ## la lumière qu'on a choisie ; vide : la vraie heure (Heure.NOMS)
 var sait_guider := false  ## on lui a déjà montré comment mener Wisti dehors
 var sait := {}  ## les gestes qu'on a déjà faits, qu'il n'est plus utile de montrer
@@ -73,6 +81,8 @@ var ronde := true  ## l'horloge à aiguilles
 var nettete_dehors := 4
 var jours := 1
 var dernier_jour := ""
+var dehors := {}  ## qui est passé au jardin par la chatière
+var journal: Array = []  ## ce qu'ils ont fait sans toi : {t = quand, q = qui, m = mots, i = image}
 var balades := 0
 var repas := 0
 var temps_cajole := 0.0
@@ -97,7 +107,7 @@ func charge() -> bool:
 		var b: Dictionary = besoins[c]
 		var ou := "besoins" if c == "wisti" else c  # Bibou n'est arrivé qu'à la 0.28
 		b.affection = _borne(f, c, "affection", b.affection, 100.0)
-		for quoi: String in ["ventre", "soif", "poil"]:
+		for quoi: String in ["ventre", "soif", "poil", "jeu"]:
 			b[quoi] = _borne(f, ou, quoi, b[quoi])
 	qui = _valeur(f, "reglages", "qui", qui)
 	if not besoins.has(qui):
@@ -115,6 +125,7 @@ func charge() -> bool:
 	son = _valeur(f, "reglages", "son", son)
 	musique = _valeur(f, "reglages", "musique", musique)
 	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
+	nouvelles = _valeur(f, "reglages", "nouvelles", nouvelles)
 	heure = _valeur(f, "reglages", "heure", heure)
 	if not Heure.NOMS.has(heure):
 		heure = ""
@@ -130,11 +141,18 @@ func charge() -> bool:
 		nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
 		reglee_dehors = _valeur(f, "moments", "balades", 0) > 0
 	ronde = _valeur(f, "reglages", "ronde", ronde)
+	dehors = _valeur(f, "moments", "dehors", {})
 	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
 	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
+	journal = _valeur(f, "moments", "journal", []).filter(
+		func(l: Variant) -> bool: return l is Dictionary and l.has_all(["t", "q", "m", "i"])
+	)
 	balades = maxi(_valeur(f, "moments", "balades", 0), 0)
 	repas = maxi(_valeur(f, "moments", "repas", 0), 0)
 	temps_cajole = maxf(_valeur(f, "moments", "caresses", 0.0), 0.0)
+	if not sait.has("chatiere"):  # la maison d'avant n'en avait pas
+		sait["chatiere"] = true
+		foyer.perce_la_chatiere()
 	# le temps a passé sans toi : il s'est débrouillé, mais il t'attend un peu
 	passe(clampf(Time.get_unix_time_from_system() - vu, 0.0, 200.0 * HEURE), 0.12)
 	return true
@@ -146,7 +164,7 @@ func sauve() -> void:
 	f.set_value("wisti", "vu", vu)
 	for c: String in besoins:
 		f.set_value(c, "affection", besoins[c].affection)
-		for quoi: String in ["ventre", "soif", "poil"]:
+		for quoi: String in ["ventre", "soif", "poil", "jeu"]:
 			f.set_value("besoins" if c == "wisti" else c, quoi, besoins[c][quoi])
 	f.set_value("reglages", "qui", qui)
 	f.set_value("affaires", "pieces", pieces)
@@ -157,6 +175,7 @@ func sauve() -> void:
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
+	f.set_value("reglages", "nouvelles", nouvelles)
 	f.set_value("reglages", "heure", heure)
 	f.set_value("reglages", "dessin", DESSIN if reglee else 0)
 	f.set_value("reglages", "nettete", nettete)
@@ -165,6 +184,8 @@ func sauve() -> void:
 	f.set_value("moments", "sait_guider", sait_guider)
 	f.set_value("moments", "sait", sait)
 	f.set_value("moments", "betises", betises)
+	f.set_value("moments", "dehors", dehors)
+	f.set_value("moments", "journal", journal)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
 	f.set_value("moments", "balades", balades)
@@ -246,6 +267,7 @@ func passe(secondes: float, fond := 0.0) -> void:
 		b.ventre = maxf(b.ventre - h / FAIM, minf(b.ventre, fond))
 		b.soif = maxf(b.soif - h / SOIF, minf(b.soif, fond))
 		b.poil = maxf(b.poil - h / POIL, minf(b.poil, fond))
+		b.jeu = maxf(b.jeu - h / ENNUI, minf(b.jeu, fond))
 
 
 ## Vrai si c'est un nouveau jour ensemble.
@@ -288,6 +310,10 @@ func mot_soif() -> String:
 
 func mot_poil() -> String:
 	return mot(poil, ["Magnifique", "Bien propre", "Ça va", "Ébouriffé", "En bataille"])
+
+
+func mot_jeu() -> String:
+	return mot(jeu, ["S'amuse bien", "Ça va", "S'ennuie", "S'ennuie ferme"])
 
 
 func mot_lien() -> String:

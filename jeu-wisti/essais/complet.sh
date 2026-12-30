@@ -46,6 +46,8 @@ farces() { for q in ${PARTIES:-rouleau lumiere rideau papillon ecran heures regl
 # Wisti et Bibou ensemble
 deux() { for q in ${PARTIES:-doigt soins partie sortie vie jouets}; do echo "deux_$q test_deux $q"; done | lance; }
 # la maison : aménager au doigt et au hasard, puis y vivre, dans des pièces plus ou moins pleines
+# leur vie : la chatière, les absences, les nouvelles
+eux() { for q in ${PARTIES:-chatiere appel lieux absence nouvelles anciennes longtemps}; do echo "eux_$q test_vie $q"; done | lance; }
 maison() { for q in ${PARTIES:-regles doigt pieces neuf vie0 vie1 vie2 vie3}; do echo "maison_$q test_maison $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
@@ -62,5 +64,5 @@ mesures() {
 	if grep -q "^ECHECS 0" "$D/rayons.txt"; then echo "ok     rayons ($(grep -c ^OK "$D/rayons.txt") vérifications)"
 	else echec "rayons : $(grep "ECHEC \|ERROR" "$D/rayons.txt" | head -3)"; fi
 }
-for m in ${@:-code jeu deux maison folies farces mains balade mesures}; do echo "== $m"; "$m"; done
+for m in ${@:-code jeu deux eux maison folies farces mains balade mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

@@ -23,11 +23,10 @@ func _init(i: Interface) -> void:
 		2, 0, "Vibrations : %s" % ("oui" if partie.vibrations else "non"), Color("f1e49c"), _vibre
 	)
 	_demi(2, 1, "Les gestes", Color("c4e3d0"), _gestes)
-	_barre(3, "Merci à…", Color("f3b795"), _merci)
-
-
-func _barre(k: int, mots: String, couleur: Color, action: Callable) -> void:
-	_plaque(Ui.r(14 + k * 5, 37 + k * 37.5, 208, 33), mots, couleur, action)
+	_demi(
+		3, 0, "Nouvelles : %s" % ("oui" if _nouvelles_la() else "non"), Color("f7c1cb"), _nouvelles
+	)
+	_demi(3, 1, "Merci à…", Color("f3b795"), _merci)
 
 
 ## Deux réglages côte à côte.
@@ -63,6 +62,26 @@ func _musique() -> void:
 func _vibre() -> void:
 	partie.vibrations = not partie.vibrations
 	ui.salon.applique()
+	ui.refait()
+
+
+func _nouvelles_la() -> bool:
+	return partie.nouvelles and Nouvelles.permises()
+
+
+## Les petits messages qu'ils envoient quand le jeu est fermé.
+func _nouvelles() -> void:
+	partie.sait["nouvelles"] = true
+	if Nouvelles.module() == null:
+		ui.message("Leurs nouvelles arrivent sur un téléphone Android.")
+		return
+	if _nouvelles_la():
+		partie.nouvelles = false
+	elif partie.nouvelles and not Nouvelles.permises():
+		Nouvelles.module().reglages()
+	else:
+		ui.salon.vie.accepte()
+	ui.salon.sauve()
 	ui.refait()
 
 

@@ -289,6 +289,9 @@ func facade(dans: Node3D) -> void:
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = s.sur_le_mur(FACADE, t.u, t.get("bas", ce.bas) + ce.haut * 0.5, -0.22)
+		if ce.has("battant"):  # plus loin, plus grand : le chat a la place d'y disparaître
+			q.size = Vector2(1.1, 0.9)
+			mi.position = s.sur_le_mur(FACADE, t.u, 0.45, -1.0)
 		mi.rotation.y = Salle.TOURS[FACADE]
 		dans.add_child(mi)
 	if _heure:
@@ -300,6 +303,8 @@ func fenetres_allumees() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
 	for t: Dictionary in s.trous(FACADE):
 		var ce := Meubles.fiche(t.i)
+		if ce.has("battant"):
+			continue
 		var y: float = t.get("bas", ce.bas) + ce.haut * 0.55
 		(
 			l

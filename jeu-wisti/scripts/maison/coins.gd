@@ -158,6 +158,8 @@ func _autour(ou: Vector3, loin: float, gout := 1.0) -> Dictionary:
 ## Là où on lui ouvre : assis, le nez contre la porte.
 func _portes() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
+	if not Sorties.la_chatiere(salle.plan).is_empty():
+		return l  # il a la sienne : il n'attend plus qu'on lui ouvre
 	for t: Dictionary in salle.plan.trous:
 		var ou := Sorties.devant(salle, t, 0.55)
 		if Sorties.s_ouvre(t) and _sol(ou, 0.02):

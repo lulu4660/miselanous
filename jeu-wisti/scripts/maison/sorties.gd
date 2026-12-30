@@ -22,9 +22,18 @@ func _init(m: Maisonnee) -> void:
 	salon = m.salon
 
 
-## Peut-on passer par là ? Tout ce qui descend jusqu'au sol.
+## Peut-on passer par là ? Tout ce qui descend jusqu'au sol, et où tu tiens debout.
 static func s_ouvre(t: Dictionary) -> bool:
-	return t.get("bas", Meubles.fiche(t.i).get("bas", 1.0)) < 0.06
+	var ce := Meubles.fiche(t.i)
+	return t.get("bas", ce.get("bas", 1.0)) < 0.06 and not ce.has("battant")
+
+
+## La chatière de cette pièce ; {} : elle n'en a pas.
+static func la_chatiere(p: Dictionary) -> Dictionary:
+	for t: Dictionary in p.trous:
+		if Meubles.fiche(t.i).has("battant"):
+			return t
+	return {}
 
 
 ## La première porte de cette pièce ; {} : elle n'en a pas.
@@ -58,7 +67,12 @@ func touche(p: Vector2) -> bool:
 	if salon.duo.chats.any(func(q: Chat) -> bool: return not q.touche(de, dir).is_empty()):
 		return false
 	var n := Poser.new(salon.piece.salle).sous(de, dir)
-	if n == null or not n.has_meta("trou") or not s_ouvre(n.get_meta("trou")):
+	if n == null or not n.has_meta("trou"):
+		return false
+	if Meubles.fiche(n.get_meta("trou").i).has("battant"):
+		maison.allees.touchee()
+		return true
+	if not s_ouvre(n.get_meta("trou")):
 		return false
 	passe(n.get_meta("trou"))
 	return true
