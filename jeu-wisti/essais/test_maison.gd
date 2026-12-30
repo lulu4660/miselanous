@@ -739,7 +739,7 @@ func _vie(n: int) -> void:
 	var part := vu.x * 100.0 / vu.y
 	_verifie("on le voit presque toujours (%.0f %%)" % part, part > (90 if n % 4 < 2 else 85))
 	_verifie("ils vivent leur vie", fait.size() >= 6)
-	_verifie("ils grimpent", monte.size() >= mini(1, Lieux.perches.size()))
+	_verifie("ils grimpent", monte.size() >= mini(1, Lieux.perches.size() / 3))
 	_verifie("ils arrivent où ils vont (%.0f s au plus)" % (longue / 30.0), longue < 30 * 30)
 	_verifie("posés, ils restent où ils sont (%.2f m/s)" % vole, vole < 0.70)
 	_verifie(

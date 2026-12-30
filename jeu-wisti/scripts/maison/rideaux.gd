@@ -1,15 +1,28 @@
 class_name Rideaux
 extends Node3D
-## Les rideaux d'une fenêtre : une tringle, deux pans qui respirent, ou un store. L'air les remue, la lumière les traverse,
-## et un chat peut y planter ses griffes.
+## Les rideaux d'une fenêtre : une tringle, deux pans qui respirent, ou un store. L'air les remue,
+## la lumière les traverse, et un chat peut y planter ses griffes.
 
-## prix, puis : coupe (long jusqu'au sol, court, store), plis, ce qui traverse, ce que la fenêtre perd de lumière.
+## prix, puis : coupe (long jusqu'au sol, court, store), plis, ce qui traverse, ce que la fenêtre
+## perd de lumière.
 const MODELES := {
 	lin = {nom = "Rideaux de lin", prix = 80, coupe = "long", plis = 7, voit = 0.42, laisse = 0.94},
-	voile = {nom = "Voilages", prix = 70, coupe = "long", plis = 11, voit = 0.75, laisse = 0.88, large = 0.62},
-	velours = {nom = "Rideaux de velours", prix = 160, coupe = "long", plis = 5, voit = 0.10, laisse = 0.88},
-	court = {nom = "Petits rideaux", prix = 50, coupe = "court", plis = 7, voit = 0.42, laisse = 0.94},
-	store = {nom = "Store en tissu", prix = 65, coupe = "store", plis = 4, voit = 0.35, laisse = 0.68},
+	voile =
+	{
+		nom = "Voilages",
+		prix = 70,
+		coupe = "long",
+		plis = 11,
+		voit = 0.75,
+		laisse = 0.88,
+		large = 0.62
+	},
+	velours =
+	{nom = "Rideaux de velours", prix = 160, coupe = "long", plis = 5, voit = 0.10, laisse = 0.88},
+	court =
+	{nom = "Petits rideaux", prix = 50, coupe = "court", plis = 7, voit = 0.42, laisse = 0.94},
+	store =
+	{nom = "Store en tissu", prix = 65, coupe = "store", plis = 4, voit = 0.35, laisse = 0.68},
 }
 const COULEURS := [
 	["#F3E8D2", "#8A5A3A"],
@@ -105,7 +118,8 @@ func _grille(f: Callable) -> ArrayMesh:
 	return st.commit()
 
 
-## Un pan qui pend : serré en haut, il s'ouvre un peu vers le bas, et ses plis changent de l'un à l'autre.
+## Un pan qui pend : serré en haut, il s'ouvre un peu vers le bas, et ses plis changent de l'un à
+## l'autre.
 func _voile(s: float, demi: float, large: float, haut: float, bas: float, plis: int) -> ArrayMesh:
 	return _grille(
 		func(u: float, v: float) -> Vector3:

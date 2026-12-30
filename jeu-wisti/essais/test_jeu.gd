@@ -303,6 +303,9 @@ func _siestes() -> void:
 		var bas := chat._os("tete").y < 0.14
 		_verifie("la tête à sa place (%s)" % nom, bas == (nom == "etale"))
 		_verifie("une patte devant lui (%s)" % nom, devant.dot(chat.global_basis.z) > 0.0)
+	if salon.duo.deux():  # l'autre dort au fauteuil : le coussin est libre
+		var f := Lieux.tire("fauteuil")
+		Duo.met(salon.duo.autre(), "rond", f.contre, f.cap, f.etage)
 	chat.va_vers("coussin")
 	var affale := func() -> bool: return chat.etat == "pacha" and chat.allure.progres >= 1.0
 	_verifie("il va s'affaler contre le coussin", await _attend_que(affale, 25.0))

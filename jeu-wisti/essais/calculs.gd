@@ -25,6 +25,8 @@ func _ready() -> void:
 	Partie.efface()
 	var t := Time.get_ticks_usec()
 	Foyer.depart = Foyer.salon_d_avant()
+	if OS.has_environment("PLAN"):  # une autre pièce : un fichier .json
+		Foyer.depart = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PLAN")))
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
 	print(

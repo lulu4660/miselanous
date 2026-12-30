@@ -72,6 +72,12 @@ static func couche(dure: float, sommeil: float) -> Array[Dictionary]:
 	return [pose("couche", 1.3, randf_range(0.4, 1.0)), pose(nom, 1.5, dure)]
 
 
+## Le jardin est grand : quand c'est loin, il presse le pas.
+static func _presse(chat: Chat, ou: Vector3, vitesse: float) -> float:
+	var loin := Lieux.au_jardin() and chat.position.distance_to(ou) > LOIN
+	return maxf(vitesse, 0.9) if loin else vitesse
+
+
 ## Vient te voir, la queue en l'air, et s'assoit devant toi.
 static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
 	var ici := Lieux.centre()
@@ -79,7 +85,13 @@ static func vers_toi(chat: Chat, vitesse: float) -> Array[Dictionary]:
 	var d := (Vector3(c.x, 0, c.z) - ici).limit_length(2.4)
 	var devant := chat.lieux.accessible(ici + d * 0.18 + Vector3(randf_range(-0.2, 0.2), 0, 0))
 	var suite: Array[Dictionary] = [
-		{fais = "va", vers = devant, allure = vitesse, cap = "toi", queue = 1.0},
+		{
+			fais = "va",
+			vers = devant,
+			allure = _presse(chat, devant, vitesse),
+			cap = "toi",
+			queue = 1.0
+		},
 	]
 	if randf() < 0.45:  # il reste un moment debout, le dos rond, à te regarder
 		suite.append(campe(randf_range(1.8, 3.6)))
@@ -179,8 +191,7 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 		l = Lieux.tire(lieu, chat.position, pris)
 	if l.is_empty():
 		return vers_toi(chat, vitesse)
-	if chat.position.distance_to(l.ou) > LOIN:  # le jardin est grand : il presse le pas
-		vitesse = maxf(vitesse, 0.9)
+	vitesse = _presse(chat, l.ou, vitesse)
 	var suite: Array[Dictionary] = []
 	if l.etage != Lieux.SOL and l.etage != chat.etage:
 		suite.append_array(monte(chat, l.etage, lieu, l, vitesse))

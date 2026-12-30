@@ -35,6 +35,11 @@ static func la_porte(p: Dictionary) -> Dictionary:
 	return {}
 
 
+## Une pièce de la maison d'où l'on peut sortir (le jardin, lui, y est déjà).
+static func a_une_porte(p: Dictionary) -> bool:
+	return p.genre != Foyer.JARDIN and not la_porte(p).is_empty()
+
+
 ## Par terre devant cette porte, à cette distance du mur.
 static func devant(s: Salle, t: Dictionary, loin: float) -> Vector3:
 	var p := s.sur_le_mur(int(t.m), t.u, 0.0, loin)

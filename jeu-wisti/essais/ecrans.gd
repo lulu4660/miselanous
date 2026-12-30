@@ -61,6 +61,8 @@ func _ready() -> void:
 				_glisse(s, Vector3(float(q[1]), 0, float(q[2])))
 			"dans":  # dans:o:n : appelle cette action du mode Aménager
 				s.maison.amenage.callv(q[1], [] if q.size() < 3 else [str_to_var(q[2])])
+			"porte":  # ils passent la porte
+				s.maison.sorties.passe()
 			"palette":
 				s.ui._page._ouvre_la_palette()
 			"plan":

@@ -38,14 +38,25 @@ static func _ecrit() -> void:
 	_un("rideaux", "Accroche des rideaux", 1, 60, _rideaux)
 	_un("lumiere", "Allume cinq lampes", 5, "lampe_lune", _rayon.bind(["lumieres"]))
 	_un("plantes", "Fais pousser cinq plantes", 5, "monstera", _rayon.bind(["plantes"]))
+	_un("jardin", "Sors au jardin avec tes chats", 1, 60, _au_jardin)
 	_un("tapis", "Déroule deux tapis", 2, 70, _tapis)
 	_un("cadres", "Accroche cinq choses aux murs", 5, "horloge", _aux_murs)
 	_un("dix", "Pose dix meubles différents", 10, 120, _differents)
+	_un(
+		"fleurs",
+		"Plante six massifs ou touffes de fleurs",
+		6,
+		"vasque_hortensia",
+		_rayon.bind(["fleurs"])
+	)
+	_un("cloture", "Change la clôture du jardin", 1, 60, _clotures)
 	_un("griffes", "Trois griffoirs ou arbres à chat", 3, "arbre_cactus", _griffoirs)
 	_un("sieste", "Six endroits où faire la sieste", 6, "nuages_muraux", _siestes)
 	_un("confort1", "Atteins 100 de confort", 100, 120, _confort)
 	_un("vingt_cinq", "Pose vingt-cinq meubles différents", 25, 250, _differents)
 	_un("piece2", "Construis une deuxième pièce", 2, 200, _pieces)
+	_un("eau", "De l'eau au jardin : un étang, une fontaine...", 1, 100, _rayon.bind(["eau"]))
+	_un("arbres", "Cinq arbres ou buissons au jardin", 5, "cerisier", _rayon.bind(["arbres"]))
 	_un("confort2", "Atteins 250 de confort", 250, "roue_chat", _confort)
 	_un("jungle", "Une vraie jungle : douze plantes", 12, "palmier", _rayon.bind(["plantes"]))
 	_un("cuisine", "Six choses pour la cuisine", 6, 150, _rayon.bind(["cuisine"]))
@@ -103,6 +114,18 @@ static func _compte(p: Partie, garde: Callable) -> int:
 
 static func _rayon(p: Partie, r: Array) -> int:
 	return _compte(p, func(o: Dictionary) -> bool: return Meubles.fiche(o.i).rayon in r)
+
+
+static func _au_jardin(p: Partie) -> int:
+	return int(p.sait.get("dehors", false))
+
+
+static func _clotures(p: Partie) -> int:
+	for q in p.foyer.pieces:
+		for c: Dictionary in q.get("clotures", []):
+			if c.i != "piquets" or c.c is Array or int(c.c) != 0:
+				return 1
+	return 0
 
 
 static func _aux_murs(p: Partie) -> int:

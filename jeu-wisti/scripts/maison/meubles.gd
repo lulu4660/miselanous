@@ -1,7 +1,8 @@
 class_name Meubles
 extends RefCounted
-## Le grand catalogue de la maison : meubles, lampes, plantes, fenêtres et portes (maison/meubles.json,
-## fabriqué par atelier/maison/fait.py), papiers peints, sols et tapis (maison/revetements.json).
+## Le grand catalogue de la maison : meubles, lampes, plantes, fenêtres et portes
+## (maison/meubles.json, fabriqué par atelier/maison/fait.py), papiers peints, sols et tapis
+## (maison/revetements.json).
 
 const MODELES := "res://maison/modeles/%s.glb"
 const ZONES := 8
@@ -46,13 +47,16 @@ static func maille(quoi: String) -> Mesh:
 	if garde and garde.get_ref():
 		return garde.get_ref()
 	var scene: Node = (load(MODELES % quoi) as PackedScene).instantiate()
-	var m: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	var m: Mesh = (
+		(scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	)
 	scene.free()
 	_mailles[quoi] = weakref(m)
 	return m
 
 
-## Les couleurs d'une chose : c est le numéro d'un de ses jeux de couleurs, ou la liste choisie à la main.
+## Les couleurs d'une chose : c est le numéro d'un de ses jeux de couleurs, ou la liste choisie à la
+## main.
 static func couleurs(ce: Dictionary, c: Variant) -> Array[Color]:
 	var l: Array[Color] = []
 	var jeux: Array = ce.get("couleurs", [])
@@ -100,7 +104,10 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 		var d: Array = zones[i] if i < zones.size() else [0, 0.0]
 		z[i] = Vector4(k.r, k.g, k.b, d[0])
 		f[i] = Vector4(
-			d[1], d[2] if d.size() > 2 else 0.0, d[3] if d.size() > 3 else 0.0, d[4] if d.size() > 4 else 0.0
+			d[1],
+			d[2] if d.size() > 2 else 0.0,
+			d[3] if d.size() > 3 else 0.0,
+			d[4] if d.size() > 4 else 0.0
 		)
 	m.set_shader_parameter("zones", z)
 	m.set_shader_parameter("finis", f)

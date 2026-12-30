@@ -27,6 +27,9 @@ const MAISON := [
 	"Deux doigts qui s'écartent, et tu vois un meuble de tout près quand tu aménages.",
 	"Le petit plan bleu, en haut : tu peux y agrandir la pièce, ou en construire une autre.",
 	"Les défis rapportent des pièces, et parfois un meuble : la feuille, en haut.",
+	"Touche une porte-fenêtre : ils y courent, et vous voilà au jardin.",
+	"Le jardin aussi s'aménage : arbres, fleurs, bassins, clôtures, allées... jusqu'à la façade.",
+	"Un chat assis devant la porte ? Il demande à sortir.",
 	"Une bibliothèque, un tapis, un coussin au soleil : ils y trouveront vite leur place.",
 ]
 

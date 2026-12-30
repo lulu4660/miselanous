@@ -147,6 +147,8 @@ func _y_va(i: int, par_la_porte := false) -> void:
 	if foyer.ici().genre != Foyer.JARDIN:
 		foyer.dernier = foyer.ou
 	foyer.ou = i
+	if foyer.ici().genre == Foyer.JARDIN:
+		salon.partie.sait["dehors"] = true
 	salon._oublie_les_doigts()
 	salon.piece.habite(foyer.ici())
 	regarde_au_loin()
@@ -253,6 +255,16 @@ func bienvenue(connu: bool) -> void:
 	p.pieces = maxi(p.pieces, BOURSE)
 	for quoi: String in BIENVENUE:
 		foyer.recoit(quoi)
+
+
+## Ceux qui jouaient déjà : la maison a un jardin, maintenant. Et de quoi y sortir.
+func montre_le_jardin() -> void:
+	salon.partie.sait["jardin"] = true
+	var mots := "Votre maison a maintenant un jardin !\nTouche « Sortir », puis « Jardin »."
+	if foyer.pieces.all(func(p: Dictionary) -> bool: return not Sorties.a_une_porte(p)):
+		foyer.recoit("porte_fenetre")
+		mots += "\nUne porte-fenêtre t'attend aussi dans ta réserve."
+	salon.ui.message(mots)
 
 
 func nouveau_jour(eux: String) -> void:

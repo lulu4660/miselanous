@@ -236,6 +236,9 @@ func _bonjour(connu: bool) -> void:
 		ui.message(Conseils.bienvenue(connu, eux))
 	elif partie.nouveau_jour():
 		maison.nouveau_jour(eux)
+	if connu and not partie.sait.has("jardin"):
+		maison.montre_le_jardin()
+	partie.sait["jardin"] = true
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 
 
