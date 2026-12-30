@@ -152,6 +152,13 @@ func _init(i: Interface) -> void:
 
 
 ## Les rayons d'ici : ceux de la maison, ou ceux du jardin.
+## Une autre partie, une autre maison : on y rouvre le catalogue au début.
+static func oublie() -> void:
+	_ici = ""
+	_rayon = "assises"
+	_la.clear()
+
+
 func _ordre() -> Array:
 	return DEHORS if a.salle.a_ciel_ouvert() else ORDRE
 

@@ -92,6 +92,8 @@ var jeu := Jeu.new(self)  ## comment il joue
 var porter := Porter.new(self)  ## dans tes mains
 var cascade := Cascade.new(self)  ## quand il tombe, glisse ou culbute
 var folie := Folie.new(self)  ## son quart d'heure de folie, et ses ratés
+var attention := Attention.new(self)  ## ce qu'il entend, ce qu'il regarde
+var humeur := Humeur.new(self)  ## où il en est de sa journée
 var ralenti := Ralenti.new(self)  ## sa dernière chute, à revoir
 var joie := 0.0  ## 1 : tout ému de te retrouver, le dos rond et le poil dressé
 var farces: Farces  ## toutes les autres
@@ -124,6 +126,7 @@ var _t_etape := 0.0
 var _dernier := ""
 var _cap_couche := 0.0  ## vers où il était tourné avant de se rouler en boule
 var _lieu_couche := Vector3.INF  ## et où, avant de glisser contre un coussin
+var _en_scene := false
 var _loin := 0  ## combien de fois de suite il est parti loin de toi
 var _caresse := 0.0
 var _depuis_caresse := 99.0
@@ -161,6 +164,7 @@ func _ready() -> void:
 	allure.hauteur = func(q: Vector3) -> float: return Lieux.hauteur(etage, q)
 	allure.pose_net("assis", position, rotation.y)
 	vivant = Vivant.new()
+	vivant.solide = allure.solide
 	squelette.add_child(vivant)
 	Robe.habille(self)
 	_son = AudioStreamPlayer.new()
@@ -245,10 +249,17 @@ func _process(delta: float) -> void:
 	porter.maj(delta)
 	folie.maj(delta)
 	cascade.maj(delta)
+	humeur.maj(delta)
+	_range_la_scene()
 	if automatique and not porter.actif and not cascade.actif():
 		_decide(delta)
 	allure.perche = etage != Lieux.SOL
-	allure.affut = move_toward(allure.affut, jeu.rampe, delta * 2.2)
+	allure.solide.entre(etage)
+	allure.solide.present = visible and not (porter.actif or ralenti.actif)
+	allure.solide.autre = compagnon.allure.solide if compagnon else null
+	allure.solide.melee = _en_scene or (compagnon != null and compagnon._en_scene)
+	var rampe: float = 1.0 if _etape.has("rampe") else jeu.rampe
+	allure.affut = move_toward(allure.affut, rampe, delta * 2.2)
 	# petit, il fait tout plus vite : c'est ce qui rend ses sauts et ses chutes justes
 	allure.maj(delta / sqrt(taille))
 	ralenti.note(delta)
@@ -351,6 +362,17 @@ func _joue() -> bool:
 	return plumeau != Vector3.INF
 
 
+## Une scène à deux s'arrête, ou on l'interrompt : ses pattes et sa tête reviennent à lui.
+func _range_la_scene() -> void:
+	var y_est: bool = _etape.get("fais", "") == "scene"
+	if _en_scene and not y_est:
+		allure.prise.lache()
+		allure.prise.penche = 0.0
+		allure.prise.pedale = 0.0
+		allure.gestes.serre = 0.0
+	_en_scene = y_est
+
+
 func occupe() -> bool:
 	return not _plan.is_empty() or not _etape.is_empty()
 
@@ -433,6 +455,9 @@ func _choisit() -> void:
 	if etat == "ventre":
 		_plan = [Envies.pose("couche", 1.2, randf_range(4, 8))]
 		return
+	_plan = humeur.ici()
+	if not _plan.is_empty():
+		return
 	if etat in COUCHEES:
 		_plan.append_array(Envies.se_leve(self))
 	var envies := Envies.gouts(self)
@@ -441,17 +466,11 @@ func _choisit() -> void:
 		farces.tente(self, envies)
 	if duo:
 		duo.copains.penche(self, envies)
+	humeur.penche(envies)
 	envies.erase(_dernier)
-	var total := 0.0
-	for e: String in envies:
-		total += envies[e]
-	var tire := randf() * total
-	var choix := "toi"
-	for e: String in envies:
-		tire -= envies[e]
-		if tire <= 0.0:
-			choix = e
-			break
+	var choix := Humeur.tire(envies)
+	if choix == "":
+		choix = "toi"
 	_loin = 0 if choix in ["toi", "toilette", "soleil", "tapis"] else _loin + 1
 	_entreprend(choix, FLANE if randf() < 0.4 else MARCHE)
 
@@ -499,6 +518,7 @@ func appelle(ou: int, point: Vector3) -> void:
 		return
 	oublie()
 	energie = maxf(energie, 0.6)
+	humeur.pour_toi()
 	_dernier = ""
 	if _t_voix < 45.0 and randf() < 0.6:  # il répond quand on l'appelle
 		miaule(randf() < 0.5)
@@ -560,6 +580,7 @@ func _accueille() -> void:
 	if etage != Lieux.SOL:
 		_descend()
 	energie = maxf(energie, 0.75)
+	humeur.pour_toi()
 	endroit = ""
 	_dernier = "toi"
 	_regard_libre = Vector3.INF
@@ -595,11 +616,14 @@ func _commence() -> void:
 	if _etape.has("emoi"):
 		_emoi = _etape.emoi
 		_t_emoi = _etape.get("dure", 12.0) + 1.0
+	allure.prise.fretille = 0.0
 	if _etape.has("ratages"):
 		folie.commence(_etape.ratages, _etape.cause)
 	if _etape.has("voix"):
 		miaule(_etape.voix == "douce")
 	if _etape.fais == "pose":
+		if allure.solide.se_place(self):
+			return
 		allure.stoppe()
 		_etape.attend = true
 		_prend_la_pose()
@@ -611,6 +635,7 @@ func _prend_la_pose() -> void:
 		_t_etape = 0.0
 		return
 	_etape.erase("attend")
+	allure.solide.ajuste(self)
 	va(_etape.nom, _etape.fondu)
 	if _etape.has("geste"):
 		allure.gestes.prevu = _etape.geste
@@ -628,12 +653,15 @@ func _poursuit(delta: float) -> bool:
 				return false
 			if _etape.has("la"):
 				allure.s_ajuste(_etape.la, _etape.cap, delta)
+			if _etape.has("fretille"):  # à l'affût, il tortille des fesses juste avant de bondir
+				var reste: float = _etape.fondu + _etape.dure - _t_etape
+				allure.prise.fretille = 1.0 - smoothstep(0.4, 0.6, reste)
 			return allure.progres >= 1.0 and _t_etape > _etape.fondu + _etape.dure
 		"tourne", "va":
 			return _chemine(delta)
 		"queue":
 			return folie.chasse_sa_queue(_etape, delta)
-		"farce":
+		"farce", "scene":
 			var de: Callable = _etape.get("de", farce)
 			return not de.is_valid() or de.call(delta)
 		"saute":
@@ -641,6 +669,7 @@ func _poursuit(delta: float) -> bool:
 				if main_dessus or (duo and not duo.peut_sauter(self)):
 					return false
 				_etape.parti = true
+				allure.solide.retombe(self)
 				_regard_libre = _etape.vers + Vector3(0, 0.1, 0)
 				_t_regard = 1.2
 				etat = "saut"
@@ -667,6 +696,9 @@ func _chemine(_delta: float) -> bool:
 		if duo and not duo.peut_aller(self):
 			return false
 		if _etape.fais == "va":
+			if not _etape.has("prevu"):
+				_etape.prevu = true
+				allure.solide.prevoit(self)
 			_regard_libre = _etape.vers + Vector3(0, 0.12, 0)
 			_t_regard = 0.8
 		var presse: float = 0.0 if etat in ["marche", "debout", "campe"] else 0.35
@@ -785,61 +817,13 @@ func bondit(vers: Vector3, cap: float, sommet := 0.0) -> void:
 
 func _visage(delta: float) -> void:
 	vivant.traine = allure.rotation
-	_t_regard -= delta
-	if _t_regard < 0.0:
-		_t_regard = randf_range(2.0, 5.5)
-		_regard_libre = Envies.regarde(self)
-	var vise := camera.global_position if camera else Vector3(0, 0.3, 2)
-	var att := 1.0
-	if _joue():
-		vise = vise if jeu.te_regarde else plumeau
-	elif _caresse < 0.2 and _regard_libre != Vector3.INF:
-		vise = _regard_libre
-	if porter.actif:
-		vise = camera.global_position if camera else vise
-		att = 0.85 if etat == "pendu" else 0.7
-	elif etat == "chute":  # il ne regarde rien : il cherche le sol
-		att = 0.0
-	elif etat == "saut" and not _joue():
-		vise = allure.cible_du_saut() + Vector3(0, 0.05, 0)
-		att = 0.55
-		if not vise.is_finite():
-			vise = global_position + global_basis.z + Vector3(0, 0.25, 0)
-	elif etat == "marche" and not _joue():
-		# en marchant, il regarde où il va
-		vise = allure.regarde_devant()
-		att = 0.6
-		# il vient vers toi sans te quitter des yeux
-		if allure.queue_haute > 0.5 and camera and endroit == "":
-			var toi := camera.global_position - global_position
-			if absf(angle_difference(rotation.y, atan2(toi.x, toi.z))) < 0.9:
-				vise = camera.global_position
-				att = 0.9
-		_t_curieux -= delta
-		if _t_curieux > 0.0:
-			vise = _curieux
-			att = 1.0 if allure.en_halte() else 0.7
-	elif (
-		allure.gestes.se_frotte()
-		or etat in ["soin", "toilette", "ventre", "etire", "renifle", "gratte", "mange"]
-		or etat in DORMEUSES
-	):
-		att = 0.0
-	elif etat == "patte":
-		att = 0.7
-	if jeu.fait in ["gueule", "pose"]:
-		att = 0.3
-	elif jeu.fait == "tient" and etat == "joue":  # le cou reste dans la ligne du dos
-		att = 0.45
-	att *= 1.0 - allure.prise.penche
-	vivant.cible = vivant.cible.lerp(vise, 1.0 - exp(-delta * (14.0 if _joue() else 5.0)))
-	vivant.attention = move_toward(vivant.attention, att, delta * 1.6)
+	attention.maj(delta)
 	vivant.agitation = lerpf(
 		vivant.agitation, clampf(excitation, 0.0, 1.0), 1.0 - exp(-delta * 3.0)
 	)
 	vivant.ronron = plaisir
 	vivant.oreilles_arriere = lerpf(
-		vivant.oreilles_arriere, _caresse * 0.45, 1.0 - exp(-delta * 5.0)
+		vivant.oreilles_arriere, maxf(_caresse * 0.45, attention.arriere), 1.0 - exp(-delta * 5.0)
 	)
 	# yeux mi-clos de bonheur
 	var ferme := (
@@ -849,7 +833,7 @@ func _visage(delta: float) -> void:
 		+ 0.52 * smoothstep(0.15, 0.8, plaisir) * smoothstep(0.0, 0.5, _caresse + plaisir * 0.6)
 	)
 	if etat in DORMEUSES:
-		ferme = 0.96
+		ferme = 0.96 - maxf(attention.ouvre, 0.12 * allure.gestes.songe * absf(sin(_t * 21.0)))
 	elif etat == "pain":
 		ferme = maxf(ferme, 0.50 + 0.25 * sin(_t * 0.3))
 	elif etat in ["etire", "gratte", "mange"]:
@@ -861,6 +845,7 @@ func _visage(delta: float) -> void:
 	ferme = maxf(ferme, allure.gestes.yeux)
 	vivant.couchee = allure.gestes.oreille
 	vivant.claque = allure.gestes.ebroue
+	vivant.songe = allure.gestes.songe
 	vivant.paupieres = lerpf(
 		vivant.paupieres, ferme, 1.0 - exp(-delta * (9.0 if allure.gestes.yeux > 0.1 else 3.5))
 	)

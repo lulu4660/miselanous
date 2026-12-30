@@ -204,7 +204,7 @@ static func dispo(c: Chat) -> bool:
 		and not (c._attendu or c._joue() or c.va_au_bol() or c.mange() or c.main_dessus)
 		and c._caresse < 0.05
 		and c.allure.saut <= 0.0
-		and c._etape.get("fais", "") not in ["farce", "saute"]
+		and c._etape.get("fais", "") not in ["farce", "saute", "scene"]
 	)
 
 
@@ -236,7 +236,7 @@ func peut_aller(c: Chat) -> bool:
 func peut_sauter(c: Chat) -> bool:
 	var e := c._etape
 	var l := c.compagnon
-	if salon.promenade or l == null or l.porter.actif:
+	if salon.promenade or l == null or l.porter.actif or e.has("nez"):
 		return true
 	if e.etage != Lieux.SOL:
 		return l.etage != e.etage or _attend(c)

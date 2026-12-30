@@ -17,21 +17,23 @@ func _init(i: Interface) -> void:
 	bandeau("brun", "Infos", Color("6d4620"))
 	_demi(0, 0, "Nos moments", Color("a9d3ea"), _moments)
 	_demi(0, 1, Heure.NOMS[partie.heure], Color("f6cf8a"), _heure)
-	_demi(1, 0, "Son : %s" % ("oui" if partie.son else "non"), Color("b9dfa0"), _son)
-	_demi(1, 1, "Musique : %s" % ("oui" if partie.musique else "non"), Color("d3c3ea"), _musique)
-	_demi(
-		2, 0, "Vibrations : %s" % ("oui" if partie.vibrations else "non"), Color("f1e49c"), _vibre
-	)
-	_demi(2, 1, "Les gestes", Color("c4e3d0"), _gestes)
-	_demi(
-		3, 0, "Nouvelles : %s" % ("oui" if _nouvelles_la() else "non"), Color("f7c1cb"), _nouvelles
-	)
-	_demi(3, 1, "Merci à…", Color("f3b795"), _merci)
+	_demi(1, 0, "Parties", Color("f7dba0"), ui.va.bind(PageParties.new.bind(ui)))
+	_demi(1, 1, "Les gestes", Color("c4e3d0"), _gestes)
+	_demi(2, 0, "Son : " + _oui(partie.son), Color("b9dfa0"), _son)
+	_demi(2, 1, "Musique : " + _oui(partie.musique), Color("d3c3ea"), _musique)
+	_demi(3, 0, "Vibrations : " + _oui(partie.vibrations), Color("f1e49c"), _vibre)
+	_demi(3, 1, "Nouvelles : " + _oui(_nouvelles_la()), Color("f7c1cb"), _nouvelles)
+	_demi(4, 0, "FPS : " + _oui(partie.compteur), Color("bcd8e6"), _compte)
+	_demi(4, 1, "Merci à…", Color("f3b795"), _merci)
+
+
+static func _oui(v: bool) -> String:
+	return "oui" if v else "non"
 
 
 ## Deux réglages côte à côte.
 func _demi(k: int, cote: int, mots: String, couleur: Color, action: Callable) -> void:
-	_plaque(Ui.r(14 + k * 5 + cote * 106, 37 + k * 37.5, 102, 33), mots, couleur, action)
+	_plaque(Ui.r(14 + k * 4 + cote * 106, 34 + k * 31, 102, 27.5), mots, couleur, action)
 
 
 func _plaque(place: Rect2, mots: String, couleur: Color, action: Callable) -> void:
@@ -43,7 +45,7 @@ func _plaque(place: Rect2, mots: String, couleur: Color, action: Callable) -> vo
 	Ui.plaque(t, Rect2(Vector2.ZERO, t.size), s)
 	var large := place.size.x / Ui.P - 14.0
 	Ui.texte(
-		t, mots, Ui.r(9, 0, large, 33), 48, Color("55503f"), Ui.GRAS, HORIZONTAL_ALIGNMENT_LEFT
+		t, mots, Ui.r(9, 0, large, 27.5), 46, Color("55503f"), Ui.GRAS, HORIZONTAL_ALIGNMENT_LEFT
 	)
 
 
@@ -61,6 +63,13 @@ func _musique() -> void:
 
 func _vibre() -> void:
 	partie.vibrations = not partie.vibrations
+	ui.salon.applique()
+	ui.refait()
+
+
+## Le nombre d'images par seconde, dans un coin de l'écran.
+func _compte() -> void:
+	partie.compteur = not partie.compteur
 	ui.salon.applique()
 	ui.refait()
 

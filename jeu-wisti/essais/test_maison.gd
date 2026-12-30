@@ -629,7 +629,7 @@ func _se_voit(c: Chat) -> bool:
 		var loin := oeil.distance_to(p)
 		var libre := true
 		for b in Lieux.chez.boites:
-			if b.m.visible and not b.feuille and b.m != Lieux.perche(c.etage).get("m"):
+			if b.m.visible and not (b.feuille or b.mince) and b.m != Lieux.perche(c.etage).get("m"):
 				libre = libre and Lieux.coupe(b, oeil, (p - oeil) / loin) > loin - 0.05
 		if libre:
 			return true
@@ -640,7 +640,7 @@ func _qui_cache(c: Chat) -> String:
 	var oeil: Vector3 = salon.camera.position
 	var p := c.visage()
 	for b in Lieux.chez.boites:
-		if b.m.visible and not b.feuille and b.m != Lieux.perche(c.etage).get("m"):
+		if b.m.visible and not (b.feuille or b.mince) and b.m != Lieux.perche(c.etage).get("m"):
 			if Lieux.coupe(b, oeil, oeil.direction_to(p)) <= oeil.distance_to(p) - 0.05:
 				return b.m.o.i
 	return ""
@@ -672,8 +672,10 @@ func _vie(n: int) -> void:
 	)
 	var vu := Vector2i.ZERO
 	var caches := {}
+	var heurts := Heurts.new(salon.duo)
 	for t in duree:
 		await get_tree().process_frame
+		heurts.releve("%d s" % (t / 30))
 		if t % 9 == 0:
 			var la := _se_voit(salon.chat)
 			vu += Vector2i(int(la), 1)
@@ -704,8 +706,15 @@ func _vie(n: int) -> void:
 			if marche[i] == 30 * 6:
 				print(
 					(
-						"      %s n'arrive pas : à %s vers %s, %s"
-						% [c.qui, c.position, c._etape.get("vers"), c._etape]
+						"      %s n'arrive pas : à %s, cap %.2f, vers %s, touche %s, %s"
+						% [
+							c.qui,
+							c.position,
+							c.rotation.y,
+							c._etape.get("vers"),
+							Heurts.autour(c),
+							c._etape
+						]
 					)
 				)
 			longue = maxi(longue, marche[i])
@@ -743,6 +752,7 @@ func _vie(n: int) -> void:
 		"      caché : ",
 		cl.slice(0, 7).map(func(x: String) -> String: return "%s ×%d" % [x, caches[x]])
 	)
+	heurts.dit(int(OS.get_environment("HEURTS")) if OS.has_environment("HEURTS") else 6)
 	var part := vu.x * 100.0 / vu.y
 	_verifie("on le voit presque toujours (%.0f %%)" % part, part > (90 if n % 4 < 2 else 85))
 	_verifie("ils vivent leur vie", fait.size() >= 6)

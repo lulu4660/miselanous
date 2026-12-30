@@ -31,6 +31,7 @@ var _mots: Message
 var _cadres: Array[Control] = []  ## les pointillés autour de son portrait
 var _t := 0.0
 var _t_page: Tween
+var _compteur: Compteur
 
 
 func _init(s: Node3D, p: Partie) -> void:
@@ -148,6 +149,9 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 	if salon.refuge:
 		ouverture = Accueil.new()
 		salon.refuge.ecoute(ouverture)
+		var une := Parties.derniere() if Partie.lit(Partie.CHEMIN) == null else 0
+		if une > 0:
+			ouverture.reviens = salon.change_de_partie.bind(Parties.reprend.bind(une))
 	else:
 		ouverture = Ouverture.new()
 	add_child(ouverture)
@@ -465,6 +469,15 @@ func prend_photo() -> void:
 		bulle("La photo n'a pas pu être gardée.", "objet_album", 2.6)
 
 
+func compte_les_images(oui: bool) -> void:
+	if oui and _compteur == null:
+		_compteur = Compteur.new(marge)
+		add_child(_compteur)
+	elif not oui and _compteur:
+		_compteur.queue_free()
+		_compteur = null
+
+
 func demande(mots: String, oui: Callable) -> void:
 	_mots.dit(mots, oui, true)
 
@@ -486,7 +499,7 @@ func suit_la_vue(c: Control) -> void:
 ## Ce qu'on lit sur sa carte : le dessin, et un mot.
 func humeur() -> Array[String]:
 	var c: Chat = salon.chat
-	if c.etat == "rond":
+	if c.etat in Chat.DORMEUSES:
 		return ["dort", "Il dort"]
 	if c.plaisir > 0.35:
 		return ["content", "Aux anges"]
@@ -496,6 +509,13 @@ func humeur() -> Array[String]:
 		return ["soif", partie.mot_soif()]
 	if c.excitation > 0.45:
 		return ["joueur", "Veut jouer"]
+	match c.humeur.phase:
+		Humeur.JOUEUR:
+			return ["joueur", "Joueur"]
+		Humeur.CURIEUX:
+			return ["calme", "Curieux"]
+		Humeur.ENDORMI:
+			return ["dort", "A sommeil"]
 	return ["calme", "Tranquille"]
 
 

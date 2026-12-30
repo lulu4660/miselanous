@@ -34,6 +34,19 @@ func _init(habitat: Habitat) -> void:
 	}
 	if salle.a_ciel_ouvert():
 		tous.merge({"eau": _eaux(), "roule": _herbes(), "cloture": _clotures()})
+	for nom: String in tous:
+		var bons: Array = tous[nom].filter(_a_la_place)
+		if not bons.is_empty():
+			tous[nom].assign(bons)
+
+
+## Sa croupe et son poitrail tiennent là, pas seulement le milieu de son corps.
+func _a_la_place(c: Dictionary) -> bool:
+	if c.etage != Lieux.SOL:
+		return true
+	var ou := Vector2(c.ou.x, c.ou.z)
+	var dir := Vector2(sin(c.cap), cos(c.cap))
+	return h.lit(h.air, ou - dir * 0.24) > 0.08 and h.lit(h.air, ou + dir * 0.15) > 0.06
 
 
 func _sol(p: Vector3, marge := 0.0) -> bool:
@@ -85,6 +98,16 @@ func _perches(genres: Array) -> Array[Dictionary]:
 	return l
 
 
+## Assis là, il n'a pas le fond du meuble devant le nez.
+func _rien_devant(p: Dictionary, vers: Vector3) -> bool:
+	var nez := Vector2(p.ou.x + vers.x * 0.16, p.ou.z + vers.z * 0.16)
+	for b in h.boites:
+		if b.m == p.m and not b.vide and b.t > p.y + 0.14 and b.b < p.y + 0.42:
+			if h.loin_de(b, nez) < 0.05:
+				return false
+	return true
+
+
 ## Où il s'assoit pour regarder dehors.
 func _fenetres() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
@@ -98,6 +121,7 @@ func _fenetres() -> Array[Dictionary]:
 				loin < 0.85
 				and absf(u - v.u) < v.demi + 0.15
 				and p.y > v.bas - 0.8
+				and _rien_devant(p, -n)
 				and p.y < v.bas + 0.5
 			):
 				var d := {
@@ -243,7 +267,7 @@ func _plantes() -> Array[Dictionary]:
 func _angles() -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
 	for b in h.boites:
-		if b.vide or b.feuille or b.b > 0.13 or b.t < 0.30 or minf(b.d.x, b.d.z) < 0.02:
+		if b.vide or b.feuille or b.fin or b.b > 0.13 or b.t < 0.30 or minf(b.d.x, b.d.z) < 0.02:
 			continue
 		var n := 0
 		for k in 8:
@@ -443,7 +467,7 @@ func bord(retrait: float, large: float, loin: Array[Vector3] = []) -> Dictionary
 			if (
 				not h._gene(r.p.poses, Vector2(ou.x, ou.z), large + 0.03)
 				and not h._gene(r.p.poses, Vector2(siege.x, siege.z), 0.12)
-				and absf(u - saut.x) > 0.17
+				and absf(u - saut.x) > 0.15
 				and loin.all(func(p: Vector3) -> bool: return ou.distance_to(p) > 0.24)
 			):
 				return {

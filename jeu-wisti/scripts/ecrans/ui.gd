@@ -160,7 +160,7 @@ static func touche(ou: Control, nom: String, place: Rect2, action: Callable) -> 
 
 ## Un bouton de papier avec son texte.
 static func bouton(
-	ou: Control, mots: String, place: Rect2, couleur: Color, action: Callable
+	ou: Control, mots: String, place: Rect2, couleur: Color, action: Callable, taille := 46
 ) -> Touche:
 	var t := Touche.new(place, action)
 	ou.add_child(t)
@@ -170,7 +170,7 @@ static func bouton(
 	s.shadow_size = 6
 	s.shadow_offset = Vector2(0, 5)
 	plaque(t, tout, s)
-	texte(t, mots, tout, 46, Color.WHITE)
+	texte(t, mots, tout, taille, Color.WHITE)
 	return t
 
 

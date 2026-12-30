@@ -427,6 +427,22 @@ func _chutes() -> void:
 		chat.folie.call(sorte)
 		_verifie("%s : il tombe" % sorte, chat.cascade.actif())
 		_verifie("et se relève", _attend_que(_debout, 6.0))
+		print(
+			"T ",
+			sorte,
+			" etage ",
+			chat.etage,
+			" ",
+			Lieux.nom_de(chat.etage),
+			" ou ",
+			chat.position,
+			" ",
+			chat.etat,
+			" ",
+			chat._etape,
+			" ",
+			chat._plan.size()
+		)
 		_verifie("par terre", chat.etage == Lieux.SOL)
 		_tient_bon(sorte)
 	# rattrapé au vol

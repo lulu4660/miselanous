@@ -55,6 +55,7 @@ var echecs := 0
 func _ready() -> void:
 	_sauvegardes()
 	_abimees()
+	_plusieurs()
 	_prepare_d_avance()
 	_assises()
 	await _sieste()
@@ -152,6 +153,51 @@ func _abimees() -> void:
 		lu and p.pieces == 120 and p.affection == 0.0 and p.nettete == 4 and p.jours == 12
 	)
 	_verifie("sans perdre ses jouets", p.a("balle") == 1 and p.a("croquettes") == 0 and p.son)
+
+
+## Plusieurs parties : on recommence, on revient, et rien ne se mélange ni ne se perd.
+func _plusieurs() -> void:
+	Partie.efface()
+	var une := Partie.new()
+	une.charge()
+	une.pieces = 345
+	une.jours = 12
+	une.musique = false
+	une.besoins.wisti.affection = 63.5
+	une.sauve()
+	_verifie("on joue la première, les autres sont libres", Parties.ici() == 1)
+	_verifie("rien n'attend", Parties.derniere() == 0 and Parties.resume(2).is_empty())
+	_verifie("on ne reprend pas une place vide", not Parties.reprend(2) and Parties.ici() == 1)
+	_verifie("on recommence", Parties.neuve(2))
+	var deux := Partie.new()
+	_verifie("c'est vraiment le début", not deux.charge() and deux.pieces == 120)
+	_verifie("avec les réglages du téléphone", not deux.musique)
+	_verifie("la première attend", Parties.derniere() == 1 and Parties.resume(1).jours == 12)
+	_verifie("arrêté là, on est encore au début", not Partie.new().charge() and Parties.ici() == 2)
+	deux.pieces = 77
+	deux.sauve()
+	deux.pieces = 78
+	deux.sauve()
+	_verifie("on ne recommence pas par-dessus", not Parties.neuve(1) and not Parties.neuve(2))
+	_verifie("on revient à la première", Parties.reprend(1))
+	deux.fermee = true
+	deux.sauve()
+	une = Partie.new()
+	_verifie(
+		"elle est intacte",
+		une.charge() and une.pieces == 345 and une.jours == 12 and une.affection == 63.5
+	)
+	_ecrit(Partie.CHEMIN, "abîmé")
+	une = Partie.new()
+	_verifie("son secours est bien le sien", une.charge() and une.pieces == 345)
+	une.sauve()
+	_verifie("la deuxième aussi attend", Parties.resume(2).get("pieces", 0) == 78)
+	_verifie("on y retourne", Parties.reprend(2) and Partie.lit(Parties.BOITE % 1) != null)
+	Parties.jette(2)
+	_verifie("celle qu'on joue ne se jette pas", not Parties.resume(2).is_empty())
+	Parties.jette(1)
+	_verifie("l'autre, si", Parties.resume(1).is_empty() and Parties.ici() == 2)
+	Partie.efface()
 
 
 func _prepare_d_avance() -> void:

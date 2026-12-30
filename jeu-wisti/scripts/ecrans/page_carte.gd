@@ -92,3 +92,7 @@ func _en_route() -> void:
 	var prevues := _prevues
 	_prevues = []
 	ui.salon.part_en_balade(_trajet.complet(), prevues)
+
+
+static func oublie() -> void:
+	_prevues.clear()

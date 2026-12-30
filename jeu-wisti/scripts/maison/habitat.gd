@@ -51,12 +51,19 @@ func _note_les_boites() -> void:
 			var bas: float = b[0].y - b[1].y - m.o.get("y", 0.0)  # au-dessus de son propre pied
 			var vide: bool = b[3].get("vide", false) and (bas > 0.12 or au_mur)
 			_note(b[0], b[1], b[2], m, vide, b[3].get("mou", false), feuille)
+		if m.ce.get("pose", "sol") == "sol":
+			for v: Array in Meubles.volumes(m.o.i):
+				var ici := m.vers(Vector3(v[0], v[1], v[2]))
+				_note(ici, Vector3(v[3], v[4], v[5]), m.o.get("a", 0.0), m, false, false, false)
+				boites[-1].fin = true
+				boites[-1].mince = minf(v[3], v[5]) < 0.06  # un pied ne cache pas un chat
 		if m.boites().is_empty() and m.ce.get("pose", "sol") == "sol" and m.ce.taille[1] > 0.10:
 			var t: Array = m.ce.taille
 			var c: Array = m.ce.coin
 			var ici := Vector3(c[0] + t[0] * 0.5, c[1] + t[1] * 0.5, c[2] + t[2] * 0.5)
 			var demi := Vector3(t[0], t[1], t[2]) * 0.5
 			_note(m.vers(ici), demi, m.o.get("a", 0.0), m, false, false, feuille)
+			boites[-1].flou = m.ce.rayon == "plantes"  # ce n'est que son feuillage
 
 
 func _note(
@@ -74,7 +81,10 @@ func _note(
 			m = m,
 			mou = mou,
 			vide = vide,
-			feuille = feuille
+			feuille = feuille,
+			flou = false,
+			fin = false,
+			mince = false
 		}
 	)
 
@@ -178,7 +188,7 @@ static func vers(lacet: float, tangage: float) -> Vector3:
 func point_de_vue(but: Vector3, d_ou: Vector3, lui: Vector3, sauf: Meuble, ici: Vector3) -> Vector3:
 	var genent: Array[Dictionary] = []
 	for b in boites:
-		if b.t < 0.28 or b.m == sauf or b.feuille and b.t < 0.5:
+		if b.mince or b.t < 0.28 or b.m == sauf or b.feuille and b.t < 0.5:
 			continue
 		if not b.m.visible and b.m.efface == 0:  # un mur effacé l'a emporté
 			continue
@@ -385,7 +395,7 @@ func _dessus(m: Meuble, y: float, rect: Rect2) -> Array[Dictionary]:
 func _poses(m: Meuble, haut: float, p: Dictionary, r: Rect2, etage: bool) -> Array[Dictionary]:
 	var poses: Array[Dictionary] = []
 	for b in boites:
-		if b.m == m and not (etage and b.b > haut + 0.05):
+		if b.m == m and (b.fin or not (etage and b.b > haut + 0.05)):
 			continue
 		if not b.vide and b.t > haut + 0.02 and b.b < haut + TETE:
 			if loin_de(b, vers2(p, r.get_center())) < r.size.length() * 0.5:
@@ -446,6 +456,15 @@ func _perche(m: Meuble, s: Dictionary) -> Dictionary:
 	p.dedans = dedans
 	p.la = ou
 	var la := vers2(p, ou)
+	if s.genre != "dur":  # roulé en boule, son dos ne rentre pas dans le mur
+		var b := salle.bornes.grow(-0.20)
+		var mieux_la := la.clamp(b.position, b.end)
+		var q := depuis2(p, mieux_la)
+		mieux_la = vers2(p, q.clamp(r.position + Vector2(0.05, 0.05), r.end - Vector2(0.05, 0.05)))
+		var gene := poses.any(func(x: Dictionary) -> bool: return loin_de(x, mieux_la) < 0.10)
+		if not gene and not salle.a_ciel_ouvert():
+			la = mieux_la
+			p.la = depuis2(p, la)
 	p.ou = Vector3(la.x, _haut(p, la), la.y)
 	var c := vers2(p, r.get_center() if poses.is_empty() else ou)
 	p.contre = Vector3(c.x, _haut(p, c), c.y)
@@ -494,7 +513,7 @@ func _du_sol(p: Dictionary) -> bool:
 		var de_face := absf(angle_difference(a, p.a))
 		var note: float = e.loin + 0.16 * de_face + (0.35 if e.bord > 0.0 else 0.0)
 		# plutôt du côté de la pièce que derrière
-		note += 0.10 * (e.de as Vector3).distance_to(centre)
+		note += 0.10 * (e.de as Vector3).distance_to(centre) + e.serre
 		if note < mieux:
 			mieux = note
 			p.monte = e
@@ -538,7 +557,13 @@ func _elan(p: Dictionary, dir: Vector2) -> Dictionary:
 			bord = maxf(bord, b.t)
 	if bord > p.y + 0.42:
 		return {}
+	# là d'où il s'élance, sa croupe a la place ; et il ne vole pas au ras d'un autre meuble
+	var serre := 0.0 if lit(air, de + dir * 0.22) > 0.09 else 0.45
+	for b in boites:
+		if b.m != p.m and not b.vide and b.t > 0.28 and b.t <= p.y + 0.06 and _croise(b, de, va):
+			serre = maxf(serre, 0.40)
 	return {
+		serre = serre,
 		de = Vector3(de.x, 0, de.y),
 		vers = Vector3(va.x, _haut(p, va), va.y),
 		loin = s,

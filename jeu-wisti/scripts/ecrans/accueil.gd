@@ -17,7 +17,10 @@ const HISTOIRE: Array[String] = [
 	"Il y a trois enclos.\nPrends ton temps, et va les voir.",
 ]
 
+var reviens := Callable()  ## une autre partie attend : de quoi y retourner
+
 var _marge := 0.0
+var _retour: Touche
 var _carte: Control
 var _page := -1  ## la phrase du début qu'on lit ; -1 : on fait le tour
 var _ici := Refuge.MILIEU
@@ -28,6 +31,10 @@ var _t_carte := 0.0
 func pose(taille: Vector2, marge: float) -> void:
 	super(taille, marge)
 	_marge = marge
+	if reviens.is_valid() and _retour == null:
+		_retour = Ui.bouton(self, "Ma partie", Rect2(0, 0, 330, 84), Color("8a7bb8"), reviens, 40)
+	if _retour:
+		_retour.position = Vector2(taille.x - 366.0, marge + 16.0)
 	if _carte:
 		_carte.position = _place()
 

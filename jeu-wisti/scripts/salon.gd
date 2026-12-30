@@ -237,8 +237,20 @@ func _note_l_amitie() -> void:
 ## Le son et les vibrations, comme tu les as réglés.
 func applique() -> void:
 	AudioServer.set_bus_mute(0, not partie.son)
+	ui.compte_les_images(partie.compteur)
 	if chat:
 		sauve()
+
+
+## On range cette partie et on en ouvre une autre : tout repart comme à l'ouverture du jeu.
+func change_de_partie(ouvre_l_autre: Callable) -> void:
+	sauve()
+	if not ouvre_l_autre.call():
+		ui.message("Je n'ai pas réussi à l'écrire.\nRien n'a changé, ta partie est là.")
+		return
+	partie.fermee = true
+	Parties.oublie()
+	get_tree().reload_current_scene()
 
 
 ## Le premier mot du jour.

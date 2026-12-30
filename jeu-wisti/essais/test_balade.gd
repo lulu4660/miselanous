@@ -216,12 +216,15 @@ func _conduite() -> void:
 				break
 			_doigt(ui.depuis_piece(la), false)
 			await _attend(0.7)
+			la.x += 0.1 * ui.cadre.size.x
 			_doigt(ui.depuis_piece(la), true)
 		for k in 10:  # une haie juste là : il s'arrêterait, c'est voulu ; on reprend plus loin
 			if _degage(p):
 				break
 			_doigt(ui.depuis_piece(la), false)
 			await _attend(1.5)
+			if k > 0:  # et pas sur lui
+				la.x = lerpf(la.x, ui.cadre.size.x * 0.75, 0.4)
 			_doigt(ui.depuis_piece(la), true)
 		await _attend(1.6)
 		var but := p._sous_le_doigt()

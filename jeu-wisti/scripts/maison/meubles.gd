@@ -9,6 +9,7 @@ const ZONES := 8
 const BLANC := Color(1, 1, 1)
 
 static var _tout := {}
+static var _volumes := {}
 static var _rev := {}
 static var _mailles := {}  ## identifiant -> la maille, tant que quelqu'un s'en sert (WeakRef)
 
@@ -21,6 +22,14 @@ static func tout() -> Dictionary:
 
 static func fiche(quoi: String) -> Dictionary:
 	return tout().get(quoi, {})
+
+
+## Ce que ses boîtes ne disent pas, à hauteur de chat : pieds, barreaux, traverses... [milieu,
+## demi-tailles] (atelier/maison/volumes.py).
+static func volumes(quoi: String) -> Array:
+	if _volumes.is_empty():
+		_volumes = _lit("res://maison/volumes.json")
+	return _volumes.get(quoi, [])
 
 
 ## genre : « sols », « papiers » ou « tapis ».

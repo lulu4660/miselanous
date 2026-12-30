@@ -102,6 +102,18 @@ func _ready() -> void:
 				s.ui.ouvre_sortir()
 			"magasin":
 				s.ui.va(PageMagasin.new.bind(s.ui))
+			"parties":
+				s.partie.jours = 12
+				s.partie.compteur = true
+				s.applique()
+				s.sauve()
+				Parties.neuve(2)
+				var p := Partie.new()
+				p.charge()
+				p.grandi = 3
+				p.sauve()
+				Parties.reprend(1)
+				s.ui.va(PageParties.new.bind(s.ui))
 			"infos":
 				s.ui.va(PageInfos.new.bind(s.ui))
 			"betises":  # le carnet ; un numéro : cette page-là

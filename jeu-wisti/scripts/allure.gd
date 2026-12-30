@@ -375,6 +375,14 @@ var f := PackedFloat32Array()
 var v := PackedVector3Array()
 var phase := 0.0
 var effort := 0.0  ## 0 calme, 1 il court
+var _par := 0.0  ## de quel côté il tourne, quand l'autre est bouché
+var _t_par := 0.0
+var _t_recule := 0.0
+var _etait_la := Vector3.ZERO
+var _bloque := 0.0  ## depuis combien de temps il n'avance plus (s)
+var _arriere := 0.0  ## à quelle vitesse il recule (m/s)
+var _devie := Vector3.ZERO  ## en l'air, de combien il s'écarte de ce qu'il frôlerait (m)
+var solide: Solide  ## il ne traverse rien
 var passage := false  ## il se glisse dans un trou du mur : le mur ne le repousse plus
 var affut := 0.0  ## 1 : il avance ventre à terre
 var dos_rond := 0.0  ## 1 : tout content de te retrouver, il fait le gros dos
@@ -457,6 +465,7 @@ var _chair_de := PackedFloat32Array()  ## les formes de sa peau, quand la physiq
 var _t_chair := 9.0
 var _d_chair := 0.0
 var _queue_monde := PackedVector3Array()  ## bout de chaque anneau de la queue, dans la pièce
+var _attache := Vector3.INF  ## et là où elle commence
 var _colonne := 1.0  ## 1 : pattes avant bien droites vues de face ; 0 pendant un saut
 var _souple := Souple.new()
 var _halte := 0.0  ## il s'arrête un instant en chemin (s)
@@ -470,6 +479,8 @@ var _port_tete := 0.0  ## pressé, il porte la tête basse et en avant ; curieux
 
 func _init(s: Skeleton3D) -> void:
 	corps = Corps.new(s)
+	solide = Solide.new(corps)
+	corps.solide = solide
 	articule = Articule.new(s)
 	pantin = Pantin.new(corps)
 	for a: PackedFloat32Array in [f, _but_f, _ecart_f, _elan_f, _sorti_f, _hier_f]:
@@ -781,10 +792,17 @@ func maj(delta: float) -> void:
 	if libre:
 		_tombe_vraiment(delta)
 		return
+	solide.vole = saut > 0.0
 	if saut > 0.0:
+		_devie = (_devie + solide.recul / taille).limit_length(0.16)
 		_bondit(delta)
 	elif not porte:
 		_avance(delta)
+		_ou += solide.recul / taille
+		_se_faufile(delta)
+		var contre := -solide.recul.dot(Vector3(sin(cap), 0, cos(cap))) / _dt
+		if contre > 0.02:  # le nez sur un obstacle, il n'avance plus : ses pattes non plus
+			vitesse = maxf(vitesse - contre * minf(delta * 10.0, 1.0), minf(vitesse, 0.10))
 		if progres < 1.0 and vitesse < 0.05 and not perche and nom not in ["marche", "pacha"]:
 			_se_fait_de_la_place(delta)
 	if _pivot != Vector2.ZERO and progres < 1.0:
@@ -807,7 +825,8 @@ func maj(delta: float) -> void:
 	_suit_le_relief(delta)
 	_pattes(delta)
 	prise.applique(self, delta)
-	_souple.queue(v, cap, 1.0 if nom in DEBOUTS else 0.0, delta)
+	_encaisse()
+	_souple.queue(v, cap, 1.0 if nom in DEBOUTS else 0.22, delta, _attache)
 	corps.libres = _libre
 	var bas := nom in ROULES or _avant in ROULES
 	corps.rase = sqrt(maxf(sin(PI * progres), 0.0)) if bas and progres < 1.0 else 0.0
@@ -834,8 +853,11 @@ func maj(delta: float) -> void:
 			corps.sol_queue[i] = move_toward(maxf(corps.sol_queue[i], -0.4), sol, delta * vite)
 	corps.pas_de_temps = _dt
 	_articule()
+	solide.actif = not (porte or passage)
+	solide.regarde(place, cap, taille, perche)
 	corps.calcule(f, v)
 	articule.note(corps)
+	solide.releve(delta, vitesse if saut <= 0.0 else 1.5)
 	if pantin.actif:
 		pantin.avance(corps, _ou, cap, _dt)
 	else:
@@ -878,6 +900,9 @@ func _tombe_vraiment(delta: float) -> void:
 	corps.lieu = (e.lieu as PackedVector3Array).duplicate()
 	corps.bouts = (e.bouts as PackedVector3Array).duplicate()
 	pantin.avance(corps, _ou, cap, _dt)
+	solide.actif = false
+	solide.regarde(place, cap, taille, true)
+	solide.releve(delta)
 	_suivi(delta)
 	corps.applique()
 
@@ -886,9 +911,25 @@ func _tombe_vraiment(delta: float) -> void:
 func _suivi(delta: float) -> void:
 	var b := Basis(Vector3.UP, cap)
 	_queue_monde.resize(7)
+	_attache = _ou + b * corps.lieu[9]
 	for i in 7:
 		_queue_monde[i] = _ou + b * corps.bouts[i]
 	_souple.poids(_ou + b * corps.lieu[Corps.MILIEU], cap, delta)
+
+
+## Un choc, dans la pièce (m/s) : ce que son corps en montre, ses pattes le prennent.
+func choc(vite: Vector3) -> void:
+	_souple.choc(Basis(Vector3.UP, -cap) * vite)
+
+
+## Ses pattes plient quand il retombe ; poussé, il penche, puis il se redresse.
+func _encaisse() -> void:
+	if porte or libre:
+		return
+	var k := 1.0 if nom in DEBOUTS else 0.35
+	v[Corps.BP].y += _souple.tasse * k
+	f[Corps.BR] += _souple.roule * k
+	f[Corps.SR + 3] -= _souple.roule * 0.5 * k
 
 
 ## D'une position couchée à l'autre, ses pattes suivent leurs articulations (voir articule.gd).
@@ -969,6 +1010,8 @@ func _avance(delta: float) -> void:
 		var l := _reste()
 		var d := _devant(0.13 + 0.16 * vitesse) - _ou
 		ecart = angle_difference(cap, atan2(d.x, d.z))
+		if absf(ecart) < 0.35:  # il marche droit devant lui : le demi-tour est oublié
+			_vire = move_toward(_vire, 0.0, delta * 2.0)
 		veut = minf(_allure, sqrt(2.0 * (1.0 + _allure) * vif * maxf(l - 0.015, 0.0)) + 0.05)
 		# demi-tour : il ralentit, mais il tourne en avançant, le corps plié en arc
 		veut *= lerpf(1.0, 0.46, smoothstep(0.5, 1.5, absf(ecart)))
@@ -977,11 +1020,16 @@ func _avance(delta: float) -> void:
 		if absf(_vire) > 3.4 and not tourne_en_rond:
 			veut = minf(veut, 0.14)
 		# un meuble juste devant pendant qu'il tourne : il ralentit et tourne plus court
-		if not perche and _ou.y < 0.05 and absf(ecart) > 0.15 and not passage:
+		if not (perche or passage or solide.niche) and _ou.y < 0.05 and absf(ecart) > 0.15:
 			var nez := _ou + Vector3(sin(cap), 0, cos(cap)) * (0.10 + 0.25 * vitesse)
 			veut *= lerpf(
 				0.25, 1.0, smoothstep(0.10, 0.28, _loin(Lieux.air, Vector2(nez.x, nez.z)))
 			)
+		if not passage:
+			var voie := solide.voie(vitesse)
+			veut *= lerpf(0.22, 1.0, voie)
+			if voie < 0.4 and absf(ecart) > 0.5 and not perche:  # le nez dessus : il recule
+				_t_recule = 0.6
 		# sans endroit précis où se poser, frôler le but suffit
 		var frole := 0.10 if _cap_final != INF else 0.24
 		if l < 0.035 or (l < frole and absf(ecart) > 1.2):
@@ -996,6 +1044,9 @@ func _avance(delta: float) -> void:
 			_cap_final = INF
 			ecart = 0.0
 			arrive.emit()
+	ecart = _par_ou_tourner(ecart, delta)
+	if _recule(delta):
+		veut = 0.0
 	if _halte > 0.0:
 		_halte -= delta
 		veut = 0.0
@@ -1025,10 +1076,12 @@ func _avance(delta: float) -> void:
 		_elan.y, clampf((vire - rotation) * 12.0, -brusque, brusque), 1.0 - exp(-delta * 18.0)
 	)
 	rotation += _elan.y * delta
+	if rotation * solide.couple < 0.0:  # sa tête bute : il ne tourne pas à travers
+		rotation *= 1.0 - absf(solide.couple) * minf(delta * 20.0, 1.0)
 	var milieu := cap + rotation * delta * 0.5
 	cap = wrapf(cap + rotation * delta, -PI, PI)
 	var etait := Vector2(_ou.x, _ou.z)
-	_ou += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
+	_ou += Vector3(sin(milieu), 0, cos(milieu)) * (vitesse - _arriere) * delta
 	var bouge := vitesse > 0.05 and not _chemin.is_empty()
 	if (
 		not perche
@@ -1041,6 +1094,42 @@ func _avance(delta: float) -> void:
 		_glisse_le_long(etait, delta)
 	_ou.y = lerpf(_ou.y, _haut_sous(_ou), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))
+
+
+## Quand quelque chose l'arrête alors qu'il veut avancer, il se fait mince et passe quand même,
+## comme un vrai chat ; sans cela, il resterait là à pousser.
+func _se_faufile(delta: float) -> void:
+	if _chemin.is_empty() or _halte > 0.0 or passage:
+		_bloque = 0.0
+	elif _plat(_ou - _etait_la) > 0.07:
+		_etait_la = _ou
+		_bloque = maxf(_bloque - 0.6, 0.0)
+	elif nom == "marche" and progres >= 1.0:
+		_bloque += delta
+		if _bloque > 3.2 and _reste() < 0.20:  # c'est tout près : il s'arrête là
+			_chemin.clear()
+			arrive.emit()
+	solide.presse = smoothstep(1.2, 2.2, _bloque)
+
+
+## Coincé le nez contre un meuble, il fait quelques petits pas en arrière avant de tourner.
+func _recule(delta: float) -> bool:
+	_t_recule -= delta
+	var dos := Vector2(_ou.x, _ou.z) - Vector2(sin(cap), cos(cap)) * 0.27
+	var peut := _t_recule > 0.0 and _bloque < 1.0 and _loin(Lieux.air, dos) > 0.06
+	_arriere = lerpf(_arriere, 0.20 if peut else 0.0, 1.0 - exp(-delta * 6.0))
+	return peut
+
+
+## Un meuble l'empêche de tourner par là : il fait le tour par l'autre côté.
+func _par_ou_tourner(ecart: float, delta: float) -> float:
+	_t_par -= delta
+	if solide.couple * ecart < -0.15 and absf(ecart) > 0.9 and _t_par <= 0.0:
+		_par = signf(solide.couple)
+		_t_par = 2.5
+	if _t_par <= 0.0 or absf(ecart) < 0.4 or ecart * _par > 0.0:
+		return ecart
+	return ecart + TAU * _par
 
 
 ## Il s'installe, la croupe ou les épaules contre un meuble : il se met un peu plus loin.
@@ -1368,13 +1457,13 @@ func _au_sol(p: Vector3) -> Vector3:
 func _dans(t: float) -> Array:
 	var c := cap + rotation * t
 	var m := cap + rotation * t * 0.5
-	return [_ou + Vector3(sin(m), 0, cos(m)) * vitesse * t, c]
+	return [_ou + Vector3(sin(m), 0, cos(m)) * (vitesse - _arriere) * t, c]
 
 
 func _pas(delta: float) -> void:
 	if saut > 0.0:
 		return
-	var agite := absf(vitesse) + 0.13 * absf(rotation)
+	var agite := absf(vitesse - _arriere) + 0.13 * absf(rotation)
 	# assis ou couché, il soulève d'abord l'arrière-train ; les pattes partent après
 	if nom == "marche" and _d_en_bas and progres < (0.08 if _part else 0.5):
 		return
@@ -1835,6 +1924,8 @@ func _flotte() -> void:
 
 ## Saute vers un point (sol ou meuble). vite : bond de chasse, sans prendre son temps.
 func saute(la: Vector3, cap_vers: float, vite := false, sommet_a := 0.0) -> void:
+	_devie = Vector3.ZERO
+	_arriere = 0.0
 	var vers := la / taille
 	var sommet := sommet_a / taille
 	var haut := vers.y - _ou.y
@@ -1859,6 +1950,8 @@ func saute(la: Vector3, cap_vers: float, vite := false, sommet_a := 0.0) -> void
 		monte = monte,
 		vol = vol,
 		vx = plat / (te * 0.5 + vol),
+		# tout près du meuble, il monte d'abord et avance ensuite ; pour descendre, l'inverse
+		pres = (1.0 - smoothstep(0.32, 0.62, plat)) * smoothstep(0.15, 0.45, absf(haut)),
 		pente =
 		(
 			rad_to_deg(atan2(vy, plat / (te * 0.5 + vol))) * 0.85
@@ -1923,13 +2016,17 @@ func _bondit(delta: float) -> void:
 		change("vol", 0.17)
 	if x < s.te:
 		var k: float = x / s.te
-		_ou = s.de + d * s.vx * s.te * 0.5 * k * k + Vector3.UP * s.monte * k * k
+		_ou = s.de + d * _en_avant(s.te * 0.5 * k * k) + Vector3.UP * s.monte * k * k
 	elif x < s.te + s.vol:
 		var t: float = x - s.te
-		_ou = s.de + d * s.vx * (s.te * 0.5 + t)
+		_ou = s.de + d * _en_avant(s.te * 0.5 + t)
 		_ou.y = s.de.y + s.monte + s.vy * t - 0.5 * G * t * t
 	else:
 		_ou = s.vers
+		if not s.has("pose"):  # plus il tombe de haut, plus ses pattes plient
+			s.pose = true
+			_souple.choc(Vector3(0, 0.42 * (s.vy - G * s.vol), 0))
+	_ou += _devie * (1.0 - smoothstep(0.6, 1.0, x / (s.te + s.vol)))
 	if s.etape == 1 and x > s.te + s.vol - 0.05:
 		s.etape = 2
 		change(atterrit, 0.16 if atterrit == "tapi" else 0.24)
@@ -1940,6 +2037,15 @@ func _bondit(delta: float) -> void:
 	if s.etape == 3 and x > s.te + s.vol + 0.42:
 		saut = 0.0
 		retombe.emit()
+
+
+## Ce qu'il a parcouru à plat, t secondes après sa poussée (m).
+func _en_avant(t: float) -> float:
+	var s := _saut
+	var loin: float = s.vx * (s.te * 0.5 + s.vol)
+	var k: float = clampf(t / (s.te * 0.5 + s.vol), 0.0, 1.0)
+	var arc: float = k * k if s.haut > 0.0 else k * (2.0 - k)
+	return loin * lerpf(k, arc, s.pres)
 
 
 ## Là où sa patte avant i touchera le sol à la réception, vu de lui en ce moment.

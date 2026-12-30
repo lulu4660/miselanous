@@ -11,6 +11,9 @@ var attention := 1.0  ## 0 = ne suit pas la cible
 var paupieres := 0.06  ## 0 ouvert, 1 fermé
 var clin := 0.0
 var oreilles_arriere := 0.0
+var entend: Array[Vector3] = [Vector3.INF, Vector3.INF]  ## ce que chaque oreille écoute, monde
+var ecoute_fort := PackedFloat32Array([1.0, 1.0])  ## un vrai bruit : 1 ; un rien, au loin : moins
+var vif := 0.6  ## à quelle vitesse sa tête suit ses yeux : 0 mollement, 1 d'un coup
 ## au repos les deux oreilles sont pareilles ; chacune se tourne seule vers les bruits
 var ecoute := PackedFloat32Array([0.0, 0.0])
 var dressees := 0.0  ## oreilles dressées, bien ouvertes vers l'avant : il est attentif
@@ -25,17 +28,19 @@ var dessus := [Vector3.UP, Vector3.UP]  ## haut de chaque œil, monde
 var angles := [Vector2.ZERO, Vector2.ZERO]  ## rotation de chaque œil dans son orbite
 var traine := 0.0  ## vitesse à laquelle le corps tourne : la queue suit avec retard
 var couchee := 0.0  ## l'oreille droite, pliée par la patte quand il se lave
+var solide: Solide = null  ## ce que sa tête ne traverse pas
+var songe := 0.0  ## il rêve
 var claque := 0.0  ## les oreilles quand il s'ébroue
 var pousse := Vector2.ZERO  ## la tête vient chercher la main (lacet, tangage)
 
 var _os := {}
 var _regard := Vector2.ZERO
+var _suit := Vector2.ZERO  ## où sa tête a décidé d'aller
 var _vitesse := Vector2.ZERO
 var _yeux := Vector2.ZERO
 var _saccade := Vector2.ZERO
 var _t := 0.0
 var _t_saccade := 0.0
-var _vers_bruit := PackedFloat32Array([0.0, 0.0])
 var _tic := [0.0, 0.0]
 var _lache := 0.0
 var _onde := 0.0  ## où en est le balancement de la queue
@@ -57,6 +62,38 @@ func _tourne(nom: String, r: Basis) -> void:
 	var i := _os_id(nom)
 	var g := s.get_bone_global_pose(i)
 	s.set_bone_global_pose(i, Transform3D(r * g.basis, g.origin))
+
+
+## De combien l'oreille k se tourne pour que son creux regarde le bruit : vers l'avant et le côté,
+## chacune s'occupe du sien ; derrière lui, elles y vont toutes les deux.
+func _vers_le_bruit(k: int) -> float:
+	if not entend[k].is_finite() or not tete_ou.is_finite():
+		return 0.0
+	var d := tete_monde.transposed() * (entend[k] - tete_ou)
+	var angle := atan2(d.x, d.z) * (1.0 if k == 0 else -1.0)
+	if angle >= 0.0:
+		return clampf(angle - 0.30, -0.12, 0.90)
+	return lerpf(-0.12, 0.70, smoothstep(1.7, 2.9, -angle)) * smoothstep(0.0, 0.4, -angle)
+
+
+## Devant un mur, un meuble ou l'autre chat, son cou se détourne : sa tête n'y entre pas.
+func _se_detourne(s: Skeleton3D, delta: float) -> void:
+	if solide == null or not solide.actif:
+		return
+	var it := _os_id("tete")
+	var g := s.global_transform
+	var pose := s.get_bone_global_pose(it)
+	var tour := (
+		pose.basis.orthonormalized() * s.get_bone_global_rest(it).basis.orthonormalized().inverse()
+	)
+	tour = g.basis.orthonormalized() * tour
+	var cou := g * s.get_bone_global_pose(_os_id("cou1")).origin
+	var e := solide.tete(cou, g * pose.origin, tour, delta)
+	if e.length_squared() < 1e-6:
+		return
+	var droite := g.basis.orthonormalized().inverse() * (tour.x * Vector3(1, 0, 1)).normalized()
+	for c: Array in [["cou1", 0.68], ["cou2", 0.32]]:
+		_tourne(c[0], Basis(droite, -e.y * c[1]) * Basis(Vector3.UP, e.x * c[1]))
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -81,13 +118,17 @@ func _process_modification_with_delta(delta: float) -> void:
 	# Wisti regarde menton un peu rentré, les yeux levés vers nous
 	var port := -0.13 * attention * float(tete_droite)
 	var tete := Vector2(clampf(veut.x, -0.70, 0.70), clampf(veut.y + port, -0.62, 0.50)) + pousse
-	_vitesse += ((tete - _regard) * 46.0 - _vitesse * 11.5) * minf(delta, 0.05)
+	# ses yeux partent les premiers ; sa tête les suit, plus ou moins vite
+	_suit = _suit.lerp(tete, 1.0 - exp(-delta * lerpf(6.0, 22.0, vif)))
+	var raide := lerpf(22.0, 90.0, vif)
+	_vitesse += ((_suit - _regard) * raide - _vitesse * 1.75 * sqrt(raide)) * minf(delta, 0.034)
 	_regard += _vitesse * minf(delta, 0.05)
 	for c in COUS:
 		var y: float = _regard.x * c[1]
 		var x: float = _regard.y * c[1]
 		var cote := Basis(Vector3.UP, _regard.x) * Vector3.RIGHT
 		_tourne(c[0], Basis(cote, -x) * Basis(Vector3.UP, y))
+	_se_detourne(s, delta)
 	# yeux : ce que la tête n'a pas encore rattrapé + petites saccades
 	_t_saccade -= delta
 	if _t_saccade < 0.0:
@@ -140,13 +181,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	for k in 2:
 		var signe := 1.0 if k == 0 else -1.0
 		_tic[k] = maxf(0.0, _tic[k] - delta * 5.0)
-		if randf() < delta * 0.16:
+		if randf() < delta * (0.16 + 2.2 * songe):
 			_tic[k] = 1.0
 		if not ecoute_forcee:
-			if randf() < delta * (0.14 if _vers_bruit[k] == 0.0 else 0.55):
-				_vers_bruit[k] = randf_range(0.10, 0.42) if _vers_bruit[k] == 0.0 else 0.0
-			ecoute[k] = lerpf(ecoute[k], _vers_bruit[k], 1.0 - exp(-delta * 9.0))
-			var guette := clampf(maxf(ecoute[0], ecoute[1]) / 0.35, 0.0, 1.0) * (1.0 - couchee)
+			# elle vise un point de la pièce : elle y reste pendant que la tête tourne
+			ecoute[k] = lerpf(
+				ecoute[k], _vers_le_bruit(k) * ecoute_fort[k], 1.0 - exp(-delta * 24.0)
+			)
+			var guette := (ecoute_fort[k] if entend[k].is_finite() else 0.0) * (1.0 - couchee)
 			dressees = lerpf(dressees, guette, 1.0 - exp(-delta * 4.0))
 		var tic: float = sin(_tic[k] * PI) * 0.30
 		var pivote: float = (

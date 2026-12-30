@@ -4,14 +4,32 @@ extends RefCounted
 ## ils s'endorment l'un contre l'autre. L'un en a l'idée ; l'autre suit, s'il veut bien.
 
 ## Ce qui peut leur passer par la tête quand ils se voient, et combien ils en ont envie.
-const IDEES := {salue = 1.3, contre = 2.2, poursuite = 1.0}
-const REPOS := {salue = 45.0, contre = 60.0, poursuite = 110.0}  ## avant de recommencer (s)
+const IDEES := {
+	salue = 1.3, contre = 2.2, poursuite = 1.0, lave = 1.2, lutte = 1.3, embuscade = 1.0, suit = 1.1
+}
+const REPOS := {
+	salue = 45.0,
+	contre = 60.0,
+	poursuite = 110.0,
+	lave = 70.0,
+	lutte = 60.0,
+	embuscade = 80.0,
+	suit = 35.0
+}  ## avant de recommencer (s)
 const NEZ := 0.30  ## du milieu de l'un au visage de l'autre, quand leurs nez se touchent
 const COTE := 0.31  ## d'un dos à l'autre, quand ils dorment côte à côte
 
 var duo: Duo
 
-var _t_idee := {salue = 20.0, contre = 20.0, poursuite = 30.0}  ## avant qu'elle puisse revenir
+var _t_idee := {
+	salue = 20.0,
+	contre = 20.0,
+	poursuite = 30.0,
+	lave = 25.0,
+	lutte = 18.0,
+	embuscade = 25.0,
+	suit = 12.0
+}  ## avant qu'elle puisse revenir
 var _presse := ""  ## ce qu'ils feront dès qu'ils le pourront
 
 
@@ -101,9 +119,14 @@ func peut(c: Chat, quoi: String) -> bool:
 				and l.etat in ["rond", "pain", "etale"]
 				and _a_cote(c).ou.is_finite()
 			)
+		"lave":
+			return Duo.dispo(l) and l.allure.progres >= 1.0 and not Lechage.place(c, l).is_empty()
 		"poursuite":
-			var debout := l.etat in ["assis", "debout", "campe", "marche"]
-			return debout and Duo.dispo(l) and minf(c.energie, l.energie) > 0.55
+			return peut_courir(c)
+		"lutte", "embuscade":
+			return _d_humeur_a_jouer(c) and not Lutte.place(c, l).is_empty()
+		"suit":
+			return l.etat == "marche" and Duo.cible(l).ou.distance_to(c.position) > 0.9
 	return false
 
 
@@ -116,7 +139,81 @@ func plan(c: Chat, quoi: String, vitesse: float) -> Array[Dictionary]:
 			return _salue(c, vitesse)
 		"contre":
 			return _dort_contre(c, vitesse)
-	return _court(c)
+		"lave":
+			return Lechage.new(c, duo).plan(vitesse)
+		"lutte":
+			return Lutte.new(c, duo).plan()
+		"embuscade":
+			return _embuscade(c)
+		"suit":
+			return _le_suit(c)
+	return court(c)
+
+
+func peut_courir(c: Chat) -> bool:
+	var l := c.compagnon
+	var debout := l.etat in ["assis", "debout", "campe", "marche", "tapi"]
+	return debout and Duo.dispo(l) and minf(c.energie, l.energie) > 0.55
+
+
+## On ne saute pas sur un chat qui dort, ni sur un chat fatigué ; un petit, lui, essaie quand même.
+func _d_humeur_a_jouer(c: Chat) -> bool:
+	var l := c.compagnon
+	if not Duo.dispo(l) or c.etage != Lieux.SOL or l.etat in Chat.DORMEUSES:
+		return false
+	if l.etat in ["soin", "ventre", "mange", "gratte"] or minf(c.energie, l.energie) < 0.35:
+		return false
+	return l.humeur.phase in [Humeur.JOUEUR, Humeur.CURIEUX] or c.humeur.petit()
+
+
+## Il l'a vu sans être vu : il s'aplatit, rampe, s'arrête, tortille des fesses, et lui saute dessus.
+func _embuscade(c: Chat) -> Array[Dictionary]:
+	var l := c.compagnon
+	var d := (l.position - c.position) * Vector3(1, 0, 1)
+	var suite: Array[Dictionary] = [Envies.pose("tapi", 0.5, randf_range(1.0, 2.2))]
+	if d.length() > 1.0:  # tout doucement, en deux fois
+		for part: float in [0.35, 0.6]:
+			var p := c.position + d.normalized() * (d.length() - 0.75) * part
+			p = c.lieux.accessible(p)
+			suite.append(
+				{fais = "va", vers = p, allure = 0.24, cap = Duo.vers(p, l.position), rampe = true}
+			)
+			suite.append(Envies.pose("tapi", 0.4, randf_range(0.7, 1.8)))
+	suite.append({fais = "scene", de = _bondit_dessus.bind(c)})
+	duo.suit_des_yeux(c, 14.0)
+	return suite
+
+
+func _bondit_dessus(_delta: float, c: Chat) -> bool:
+	if not _d_humeur_a_jouer(c) or c.position.distance_to(c.compagnon.position) > 2.2:
+		c._plan = [Envies.pose("assis", 0.9, 4.0)]
+		return true
+	var l := c.compagnon
+	c._plan = Lutte.new(c, duo).plan(true)
+	l.attention.guette(c.position, 2.0, true)
+	l.allure.gestes.fait("sursaut", 0.6)
+	return true
+
+
+## Où il va, l'autre veut y aller aussi : il lui emboîte le pas, et s'assoit à côté de lui.
+func _le_suit(c: Chat) -> Array[Dictionary]:
+	var va := Duo.cible(c.compagnon)
+	var l := c.compagnon
+	var d := ((va.ou as Vector3) - l.position) * Vector3(1, 0, 1)
+	var cap := atan2(d.x, d.z)
+	var cote := Vector3(cos(cap), 0, -sin(cap)) * (0.42 if randf() < 0.5 else -0.42)
+	var ou := c.lieux.accessible(Vector3(va.ou.x, 0, va.ou.z) - d.normalized() * 0.25 + cote)
+	duo.suit_des_yeux(c, 6.0)
+	return [
+		{
+			fais = "va",
+			vers = ou,
+			allure = 0.85 if c.humeur.petit() else 0.66,
+			queue = 0.8,
+			cap = cap
+		},
+		Envies.pose("assis", 1.1, randf_range(5.0, 11.0)),
+	]
 
 
 ## Là où leurs nez se touchent, ou INF si un meuble gêne.
@@ -124,7 +221,10 @@ func _devant(c: Chat) -> Vector3:
 	var l := c.compagnon
 	var face := l.visage() + l.basis.z.normalized() * NEZ * c.taille
 	var p := Vector3(face.x, 0, face.z)
-	return p if Lieux.meubles(Vector2(p.x, p.z)) > Lieux.LARGEUR else Vector3.INF
+	if Lieux.meubles(Vector2(p.x, p.z)) < Lieux.LARGEUR:
+		return Vector3.INF
+	var gene := c.allure.solide.gene(c.allure, "campe", p, l.rotation.y + PI)
+	return p if gene < 0.03 else Vector3.INF
 
 
 ## Nez à nez, la queue dressée ; puis il frotte sa joue, et s'installe à côté de lui.
@@ -191,7 +291,7 @@ func _dort_contre(c: Chat, vitesse: float) -> Array[Dictionary]:
 
 
 ## Il part en courant ; l'autre ne résiste pas, et lui court après.
-func _court(c: Chat) -> Array[Dictionary]:
+func court(c: Chat) -> Array[Dictionary]:
 	var l := c.compagnon
 	var tour: Array[Vector3] = []
 	var ou := c.position

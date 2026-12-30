@@ -74,10 +74,26 @@ func _ready() -> void:
 				match p[0]:
 					"baille", "babines", "ebroue", "penche", "hume":
 						al.gestes.fait(p[0], {baille = 2.2, babines = 0.75}.get(p[0], 1.0))
+					"petrit", "reve", "sursaut", "sourit":
+						al.gestes.fait(p[0], _regle("GESTE", 8.0))
+					"entend":  # OREILLES : le point qu'elles écoutent, vu de lui
+						var o := OS.get_environment("OREILLES").split_floats(",")
+						var ou := chat.to_global(Vector3(o[0], o[1], o[2]))
+						chat.attention.guette(ou, 9.0)
+						if o.size() > 3:  # sans tourner la tête
+							chat.attention._retard = 99.0
 					"halte":
 						al.halte(3.0, true)
 					"miaule":
 						al.gestes.miaule(0.6)
+					"stop":
+						al.stoppe()
+						vit = 0.0
+						chat.va("debout", 0.7)
+					"saute":  # VITESSE : jusqu'où, HAUTEUR : d'où il tombe
+						al.saute(al.place + Vector3(_regle("LOIN", 0.6), 0, 0), PI / 2)
+					"pousse":
+						al.choc(Vector3(0, 0, _regle("FORCE", 0.8)))
 					_:
 						chat.va(p[0], _regle("DUREE", 0.7))
 		if chat.etat == "marche" and vit > 0.0:

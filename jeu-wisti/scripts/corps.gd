@@ -119,6 +119,7 @@ var tete := 1.0
 var au_visage := PackedFloat32Array([0.0, 0.0])
 
 var _s: Skeleton3D
+var solide: Solide = null  ## ce que sa queue ne traverse pas
 var _muscles: Muscles  ## la chair suit les articulations
 var _id := PackedInt32Array()
 var _parent := PackedInt32Array()
@@ -392,6 +393,8 @@ func calcule(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 		var d := avant * _repos[9 + i].y
 		var long := _bras[10 + i].length() if i < 6 else 0.05
 		var but := _pose_au_sol(v[QUEUE + i].normalized(), bas, long, sol_queue[i] + EPAIS[i])
+		if solide:
+			but = solide.anneau(but, bas, long, EPAIS[i])
 		bas += but * long
 		bouts[i] = bas
 		var axe := d.cross(but)

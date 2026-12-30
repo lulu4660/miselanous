@@ -15,6 +15,8 @@ var oreille := 0.0  ## l'oreille droite, couchée par la patte
 var queue_derriere := false  ## assis, la queue droite derrière lui plutôt qu'autour des pattes
 var prevu := {}  ## un geste voulu, dès qu'il est installé : {quoi, dure, sens}
 var ebroue := 0.0  ## les deux oreilles claquent quand il secoue la tête
+var plus_bas := 0.0  ## de combien il se penche en plus sur celui qu'il lèche
+var songe := 0.0  ## il rêve : ses oreilles et ses paupières tressaillent
 var serre := 0.0  ## la gueule tient ou mordille quelque chose
 var boit := false  ## au bol : il lape, sinon il croque
 
@@ -59,6 +61,12 @@ func fait(quoi: String, duree: float) -> void:
 	_debut = _t
 	_dure = duree
 	_sens = 1.0 if randf() < 0.5 else -1.0
+
+
+## Ce qu'il fait là s'arrête en douceur.
+func arrete() -> void:
+	prevu = {}
+	_abandonne()
 
 
 func miaule(duree: float) -> void:
@@ -107,6 +115,7 @@ func vit(nom: String, calme: bool, f: PackedFloat32Array, v: PackedVector3Array,
 		yeux = move_toward(yeux, 0.0, dt * 3.0)
 		oreille = move_toward(oreille, 0.0, dt * 4.0)
 	ebroue = 0.0
+	songe = move_toward(songe, 0.0, dt * 3.0)
 	if calme:
 		_repose_une_patte(nom, dt)
 		_au_hasard(nom)
@@ -158,6 +167,10 @@ func _au_hasard(nom: String) -> void:
 				fait("penche", randf_range(1.2, 2.6))
 			elif r < 0.60:
 				fait("babines", 0.75)
+		"rond", "etale":  # il rêve : ses pattes, ses oreilles et ses moustaches tressaillent
+			_prochain = _t + randf_range(9.0, 20.0)
+			if r < 0.65:
+				fait("reve", randf_range(3.0, 7.0))
 
 
 func _eteint(f: PackedFloat32Array, v: PackedVector3Array, dt: float) -> void:
@@ -201,6 +214,39 @@ func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			f[Corps.SR + 3] += 3.0 * o * env
 			ebroue = o * env
 			yeux = maxf(yeux, 0.75 * env)
+		"sourit":  # ses yeux se ferment tout doucement, restent un instant, et se rouvrent
+			env = smoothstep(0.0, 0.30, x) * (1.0 - smoothstep(0.58, 1.0, x))
+			f[Corps.TETE] -= 2.0 * env
+			yeux = maxf(yeux, 0.97 * env)
+		"sursaut":  # tout le corps se ramasse d'un coup, puis se déplie lentement
+			env = smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.30, 1.0, x))
+			v[Corps.BP] += Vector3(0, -0.020, -0.012) * env
+			f[Corps.COU] -= 13.0 * env
+			f[Corps.COU + 1] -= 5.0 * env
+			f[Corps.TETE] += 9.0 * env
+			for i in 3:
+				f[Corps.SP + i] -= 3.5 * env
+		"petrit":
+			_petrit(x, f, v)
+		"leche":  # il lèche l'autre : la langue sort, la tête remonte, à chaque coup
+			env = smoothstep(0.0, 0.06, x) * (1.0 - smoothstep(0.95, 1.0, x))
+			var o := fposmod((_t - _debut) * Lechage.COUPS, 1.0)
+			var pause := smoothstep(-0.55, -0.35, Foulee.hasard((_t - _debut) * 0.5, 31.0))
+			var coup := smoothstep(0.0, 0.18, o) * (1.0 - smoothstep(0.50, 0.75, o)) * env * pause
+			gueule = maxf(gueule, 0.34 * coup)
+			langue = maxf(langue, 1.25 * coup)
+			courbe = 1.2
+			var monte := sin(TAU * (o - 0.12)) * env * pause
+			f[Corps.TETE] += 6.5 * monte
+			f[Corps.COU + 1] += 3.5 * monte
+			f[Corps.TETE + 2] += 9.0 * Foulee.hasard((_t - _debut) * 0.35, 32.0) * env
+			f[Corps.COU] -= 26.0 * plus_bas * env
+			f[Corps.COU + 1] -= 14.0 * plus_bas * env
+			f[Corps.SP + 3] -= 7.0 * plus_bas * env
+			f[Corps.SP + 2] -= 5.0 * plus_bas * env
+			yeux = maxf(yeux, 0.72 * env)
+		"reve":
+			_reve(env, f, v)
 		"joue":  # il appuie sa joue, avance en la faisant glisser jusqu'à l'oreille, et recommence
 			_joue(x, f, v)
 		"babines":  # un coup de langue sur le nez
@@ -221,6 +267,52 @@ func _joue_geste(f: PackedFloat32Array, v: PackedVector3Array) -> void:
 			f[Corps.OREILLE + 1] += 12.0 * g
 			v[Corps.BP].y += 0.002 * g
 			yeux = maxf(yeux, 0.92 * smoothstep(0.1, 0.4, x) * (1.0 - smoothstep(0.8, 1.0, x)))
+
+
+## Il pétrit : une patte s'enfonce, doigts ouverts, pendant que l'autre se lève ; son corps se
+## balance de l'une à l'autre, les yeux mi-clos.
+func _petrit(x: float, f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	var t := _t - _debut
+	var env := smoothstep(0.0, 0.08, x) * (1.0 - smoothstep(0.92, 1.0, x))
+	var balance := 0.0
+	for k in 2:
+		var c := Corps.COTE * k
+		var s := 1.0 - 2.0 * k
+		var p := fposmod(t / 1.15 + 0.5 * k, 1.0)
+		var leve := sin(PI * smoothstep(0.0, 0.40, p)) * env
+		var pousse := smoothstep(0.36, 0.55, p) * (1.0 - smoothstep(0.80, 1.0, p)) * env
+		var devant := smoothstep(0.05, 0.38, p) * (1.0 - smoothstep(0.42, 1.0, p))
+		f[Corps.APPUI + k] *= 1.0 - smoothstep(0.0, 0.25, leve)
+		v[c + Corps.PAUME] += Vector3(0.004 * s, 0.044 * leve, (0.040 * devant - 0.008) * env)
+		v[c + Corps.MAIN] += Vector3(0, -0.55, -0.15) * leve
+		v[c + Corps.DOIGT] += Vector3(0, -0.45 * leve + 0.10 * pousse, 0)
+		balance += s * pousse
+		f[Corps.OMO + 2 * k] += 4.0 * pousse
+	v[Corps.BP] += Vector3(0.011 * balance, -0.012 * env - 0.005 * absf(balance), 0.010 * env)
+	f[Corps.BR] += 3.4 * balance
+	f[Corps.SR + 3] -= 2.6 * balance
+	f[Corps.COU] -= 17.0 * env
+	f[Corps.COU + 1] -= 9.0 * env
+	f[Corps.TETE] -= 5.0 * env
+	yeux = maxf(yeux, (0.62 + 0.12 * sin(t * 0.9)) * env)
+
+
+## De petites secousses, par bouffées : rien ne bouge longtemps.
+func _reve(env: float, f: PackedFloat32Array, v: PackedVector3Array) -> void:
+	var t := _t - _debut
+	for k in 2:
+		var c := Corps.COTE * k
+		var bouffee := smoothstep(0.10, 0.45, Foulee.hasard(t * 1.3, 71.0 + 9.0 * k)) * env
+		var coup := bouffee * sin(TAU * 6.5 * t + 2.0 * k)
+		v[c + Corps.DOIGT] += Vector3(0, 0.22 * coup, 0)
+		v[c + Corps.MAIN] += Vector3(0, 0.12 * coup, 0)
+		v[c + Corps.PAUME].y += 0.003 * absf(coup)
+		v[c + Corps.ORTEIL] += Vector3(0, 0.16 * coup, 0)
+	songe = maxf(songe, smoothstep(0.0, 0.4, Foulee.hasard(t * 0.9, 77.0)) * env)
+	f[Corps.TETE] += 1.6 * songe * sin(TAU * 3.0 * t)
+	var bout := smoothstep(0.15, 0.5, Foulee.hasard(t * 1.1, 78.0)) * env
+	for i in range(4, 7):
+		v[Corps.QUEUE + i] += Vector3(0.30, 0.10, 0) * bout * sin(TAU * 2.2 * t) * (i - 3) / 3.0
 
 
 ## Contre un coin de meuble, du côté _sens (1 : sa gauche).

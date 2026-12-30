@@ -57,9 +57,24 @@ static func _pres(p: Vector3) -> Array[Dictionary]:
 ## Ce qu'une boule rencontre, à part le sol : la direction où elle est repoussée, et de combien
 ## (w) ; w <= 0 : rien.
 static func obstacle(p: Vector3, r: float) -> Vector4:
-	var mieux := Vector4.ZERO
 	if Lieux.dehors.is_valid() or p.y < r - 0.12:  # sous le sol, c'est lui qui la remonte d'abord
+		return Vector4.ZERO
+	var mieux := mur(p, r)
+	if Lieux.carton and not en_main and p.y < Lieux.CARTON_HAUT + r:
+		mieux = _garde(mieux, _parois(Vector2(p.x, p.z), p.y, r))
+	if p.y > _haut + r:
 		return mieux
+	for b in _pres(p):
+		if p.y < b.t + r and p.y > b.b - r:
+			var o := _boite(p, r, b)
+			if o.w > mieux.w:
+				mieux = o
+	return mieux
+
+
+## Les quatre murs seulement.
+static func mur(p: Vector3, r: float) -> Vector4:
+	var mieux := Vector4.ZERO
 	var x0 := _murs.position.x + r - p.x
 	var x1 := p.x + r - _murs.end.x
 	var z0 := _murs.position.y + 0.02 + r - p.z
@@ -72,15 +87,6 @@ static func obstacle(p: Vector3, r: float) -> Vector4:
 		mieux = Vector4(0, 0, 1, z0)
 	if z1 > mieux.w:
 		mieux = Vector4(0, 0, -1, z1)
-	if Lieux.carton and not en_main and p.y < Lieux.CARTON_HAUT + r:
-		mieux = _garde(mieux, _parois(Vector2(p.x, p.z), p.y, r))
-	if p.y > _haut + r:
-		return mieux
-	for b in _pres(p):
-		if p.y < b.t + r and p.y > b.b - r:
-			var o := _boite(p, r, b)
-			if o.w > mieux.w:
-				mieux = o
 	return mieux
 
 

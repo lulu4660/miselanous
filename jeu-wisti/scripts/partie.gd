@@ -68,6 +68,8 @@ var affaires := {
 var tresors := {}
 var betises := {}  ## combien de fois il a fait chacune (voir Betises)
 var carton := false  ## il y a un carton sur le tapis
+var fermee := false  ## on passe à une autre : elle est rangée, on n'y écrit plus
+var compteur := false  ## les images par seconde, dans un coin
 var son := true
 var musique := true
 var vibrations := true
@@ -102,6 +104,7 @@ func charge() -> bool:
 	if f == null:  # avant la 0.24, il n'y avait pas de marque de fin
 		f = _ouvre(CHEMIN, false)
 	if f == null:
+		_neuve()
 		return false
 	_lu = f
 	_remonte(f, int(_valeur(f, "fin", "version", 0)))
@@ -125,25 +128,13 @@ func charge() -> bool:
 	foyer.lit(_valeur(f, "maison", "foyer", {}))
 	if _version_lue < 2:  # il vient d'avant la maison : ses meubles l'attendent dans la réserve
 		foyer.rend_l_ancien_salon()
-	son = _valeur(f, "reglages", "son", son)
-	musique = _valeur(f, "reglages", "musique", musique)
-	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
-	nouvelles = _valeur(f, "reglages", "nouvelles", nouvelles)
-	heure = _valeur(f, "reglages", "heure", heure)
-	if not Heure.NOMS.has(heure):
-		heure = ""
+	_regle(f)
 	sait_guider = _valeur(f, "moments", "sait_guider", false)
 	# avant la 0.22, on ne notait pas encore les gestes : qui a déjà joué les connaît
 	sait = _valeur(f, "moments", "sait", _tout_su())
 	if _version_lue < 2:  # la maison, il ne la connaît pas encore
 		sait.erase("amenager")
-	# sinon elle a été trouvée avec un dessin plus lourd
-	reglee = _valeur(f, "reglages", "dessin", 0) == DESSIN
-	if reglee:
-		nettete = _valeur(f, "reglages", "nettete", nettete)
-		nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
-		reglee_dehors = _valeur(f, "moments", "balades", 0) > 0
-	ronde = _valeur(f, "reglages", "ronde", ronde)
+	reglee_dehors = reglee and _valeur(f, "moments", "balades", 0) > 0
 	dehors = _valeur(f, "moments", "dehors", {})
 	jours = maxi(_valeur(f, "moments", "jours", jours), 1)
 	dernier_jour = _valeur(f, "moments", "dernier_jour", dernier_jour)
@@ -165,7 +156,35 @@ func charge() -> bool:
 	return true
 
 
+## Une partie toute neuve sur un téléphone déjà réglé (voir Parties).
+func _neuve() -> void:
+	var f := ConfigFile.new()
+	if f.load(CHEMIN) == OK and f.has_section_key("partie", "place"):
+		_lu = f
+		_regle(f)
+
+
+## Ce qui tient au téléphone, et pas à la partie.
+func _regle(f: ConfigFile) -> void:
+	son = _valeur(f, "reglages", "son", son)
+	musique = _valeur(f, "reglages", "musique", musique)
+	vibrations = _valeur(f, "reglages", "vibrations", vibrations)
+	nouvelles = _valeur(f, "reglages", "nouvelles", nouvelles)
+	compteur = _valeur(f, "reglages", "compteur", compteur)
+	ronde = _valeur(f, "reglages", "ronde", ronde)
+	heure = _valeur(f, "reglages", "heure", heure)
+	if not Heure.NOMS.has(heure):
+		heure = ""
+	# sinon la finesse a été trouvée avec un dessin plus lourd
+	reglee = _valeur(f, "reglages", "dessin", 0) == DESSIN
+	if reglee:
+		nettete = _valeur(f, "reglages", "nettete", nettete)
+		nettete_dehors = _valeur(f, "reglages", "nettete_dehors", nettete)
+
+
 func sauve() -> void:
+	if fermee:
+		return
 	vu = Time.get_unix_time_from_system()
 	var f := _lu
 	f.set_value("wisti", "vu", vu)
@@ -183,6 +202,7 @@ func sauve() -> void:
 	f.set_value("reglages", "musique", musique)
 	f.set_value("reglages", "vibrations", vibrations)
 	f.set_value("reglages", "nouvelles", nouvelles)
+	f.set_value("reglages", "compteur", compteur)
 	f.set_value("reglages", "heure", heure)
 	f.set_value("reglages", "dessin", DESSIN if reglee else 0)
 	f.set_value("reglages", "nettete", nettete)
@@ -219,6 +239,13 @@ static func efface() -> void:
 		Croissance.forces = {wisti = ages[0], bibou = ages[1]}
 	for f: String in [CHEMIN, SECOURS, BROUILLON]:
 		DirAccess.remove_absolute(f)
+	for n in range(1, Parties.COMBIEN + 1):
+		DirAccess.remove_absolute(Parties.BOITE % n)
+
+
+## Une partie telle qu'elle est écrite ; rien si elle est abîmée ou pas commencée.
+static func lit(chemin: String) -> ConfigFile:
+	return _ouvre(chemin)
 
 
 ## Une sauvegarde entière, ou rien.
