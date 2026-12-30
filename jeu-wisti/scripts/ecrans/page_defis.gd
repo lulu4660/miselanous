@@ -1,0 +1,88 @@
+class_name PageDefis
+extends Page
+## Les défis : où l'on en est, et la récompense à prendre quand c'est réussi.
+
+const PAR_PAGE := 4
+
+var _debut := 0
+var _liste: Control
+
+
+func _init(i: Interface) -> void:
+	super(i, "fond_liste")
+	bandeau("corail", "Défis", Color("b5472f"))
+	_remplit()
+
+
+func _remplit() -> void:
+	if _liste:
+		_liste.queue_free()
+	_liste = Control.new()
+	_liste.size = corps.size
+	_liste.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corps.add_child(_liste)
+	var faits := partie.foyer.faits
+	var l := Defis.tous().filter(func(d: Dictionary) -> bool: return not faits.has(d.id))
+	var ou := {}
+	for d: Dictionary in l:
+		ou[d.id] = float(Defis.ou_en_est(d, partie)) / d.but
+	var rang := {}
+	for d in Defis.tous():
+		rang[d.id] = rang.size()
+	l.sort_custom(
+		func(x: Dictionary, y: Dictionary) -> bool:
+			var a: bool = ou[x.id] >= 1.0
+			var b: bool = ou[y.id] >= 1.0
+			return a if a != b else rang[x.id] < rang[y.id]
+	)
+	_debut = clampi(_debut, 0, maxi(l.size() - 1, 0) / PAR_PAGE * PAR_PAGE)
+	for k in mini(PAR_PAGE, l.size() - _debut):
+		_rangee(l[_debut + k], 32.0 + 35.5 * k)
+	if l.is_empty():
+		Ui.recit(_liste, "Tous les défis sont réussis. Bravo !", Ui.r(40, 90, 180, 40), 48)
+	Ui.bourse(_liste, partie.pieces)
+	var mots := "%d sur %d" % [faits.size(), Defis.tous().size()]
+	Ui.texte(_liste, mots, Ui.r(150, 175.5, 62, 16), 42, Ui.GRIS, Ui.ROND, 2)
+	if l.size() > PAR_PAGE:
+		Ui.touche(_liste, "fleche_haut", Ui.r(216, 175, 18, 17), _tourne.bind(-1))
+		Ui.touche(_liste, "fleche_bas", Ui.r(236, 175, 18, 17), _tourne.bind(1))
+
+
+func _tourne(de: int) -> void:
+	_debut = maxi(_debut + de * PAR_PAGE, 0)
+	_remplit()
+
+
+func _rangee(d: Dictionary, y: float) -> void:
+	var la := Defis.ou_en_est(d, partie)
+	var pret: bool = la >= d.but
+	var bord := Color("f0a52c") if pret else Color("e2dccd")
+	Ui.plaque(_liste, Ui.r(5, y, 246, 33), Ui.boite(Color.WHITE, 30, bord, 6 if pret else 3))
+	Ui.texte(_liste, d.mots, Ui.r(12, y + 2, 176, 16), 42, Ui.BRUN, Ui.GRAS, 0, true)
+	var barre := Ui.r(12, y + 20, 126, 7)
+	Ui.plaque(_liste, barre, Ui.boite(Color("ece4d4"), 14))
+	if la > 0:
+		barre.size.x *= maxf(float(la) / d.but, 0.08)
+		Ui.plaque(_liste, barre, Ui.boite(Color("7cc04e"), 14))
+	Ui.texte(_liste, "%d / %d" % [la, d.but], Ui.r(140, y + 16, 48, 14), 34, Ui.GRIS, Ui.ROND)
+	if pret:
+		Ui.bouton(_liste, "Prendre", Ui.r(192, y + 5, 55, 22), Color("f0952c"), _prend.bind(d)).bruit = ""
+	elif d.has("don"):
+		var im := Ui.image(_liste, "objet_cadeau", Ui.r(204, y + 1, 31, 31))
+		if ResourceLoader.exists(PageAmenage.vignette(d.don)):
+			im.texture = load(PageAmenage.vignette(d.don))
+	else:
+		Ui.image(_liste, "piece", Ui.r(194, y + 8, 17, 17))
+		Ui.texte(_liste, str(d.prix), Ui.r(213, y + 8, 36, 17), 46, Ui.BRUN, Ui.ROND, 0)
+
+
+func _prend(d: Dictionary) -> void:
+	partie.foyer.faits[d.id] = true
+	if d.has("don"):
+		ui.salon.maison.offre(d.don, "Bravo ! C'est pour toi")
+	else:
+		partie.pieces += int(d.prix)
+		Bruits.joue("achete")
+		ui.bulle("+ %d pièces" % d.prix, "piece", 1.6)
+		_remplit()
+	ui.salon.sauve()

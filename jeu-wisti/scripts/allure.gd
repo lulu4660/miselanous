@@ -745,6 +745,8 @@ func maj(delta: float) -> void:
 		_bondit(delta)
 	elif not porte:
 		_avance(delta)
+		if progres < 1.0 and vitesse < 0.05 and not perche and nom not in ["marche", "pacha"]:
+			_se_fait_de_la_place(delta)
 	if _pivot != Vector2.ZERO and progres < 1.0:
 		cap = lerp_angle(_pivot.x, _pivot.y, smoothstep(0.0, 1.0, progres))
 		if _glisse:
@@ -982,6 +984,7 @@ func _avance(delta: float) -> void:
 	rotation += _elan.y * delta
 	var milieu := cap + rotation * delta * 0.5
 	cap = wrapf(cap + rotation * delta, -PI, PI)
+	var etait := Vector2(place.x, place.z)
 	place += Vector3(sin(milieu), 0, cos(milieu)) * vitesse * delta
 	var bouge := vitesse > 0.05 and not _chemin.is_empty()
 	if (
@@ -990,8 +993,48 @@ func _avance(delta: float) -> void:
 		and (bouge or (absf(rotation) > 0.3 and not Lieux.dehors.is_valid()))
 	):
 		_s_ecarte(delta)
+	if vitesse > 0.0 and not perche and place.y < 0.05:
+		_glisse_le_long(etait, delta)
 	place.y = lerpf(place.y, hauteur.call(place), 1.0 - exp(-delta * 9.0))
 	effort = lerpf(effort, smoothstep(0.7, 2.0, vitesse), 1.0 - exp(-delta * 2.0))
+
+
+## Il s'installe, la croupe ou les épaules contre un meuble : il se met un peu plus loin.
+func _se_fait_de_la_place(delta: float) -> void:
+	if place.y > 0.05 or Lieux.dehors.is_valid():
+		return
+	for z: float in [-0.13, 0.02]:
+		var p := Vector2(place.x, place.z) + Vector2(sin(cap), cos(cap)) * z
+		var trop := 0.07 - Lieux.meubles(p)
+		if trop > 0.0:
+			var n := _loin_du_meuble(p) * minf(trop, 0.18 * delta)
+			place += Vector3(n.x, 0, n.y)
+
+
+static func _loin_du_meuble(p: Vector2) -> Vector2:
+	return (
+		Vector2(
+			Lieux.meubles(p + Vector2(0.03, 0)) - Lieux.meubles(p - Vector2(0.03, 0)),
+			Lieux.meubles(p + Vector2(0, 0.03)) - Lieux.meubles(p - Vector2(0, 0.03))
+		)
+		. normalized()
+	)
+
+
+## Contre un meuble, il glisse le long : il ne s'en rapproche jamais plus que la largeur de son
+## corps.
+func _glisse_le_long(etait: Vector2, delta: float) -> void:
+	var p := Vector2(place.x, place.z)
+	var assez := minf(0.075, Lieux.meubles(etait) + 0.12 * delta)  # trop près : il s'en écarte
+	for i in 2:
+		var manque := assez - Lieux.meubles(p)
+		if manque <= 0.0:
+			break
+		p += _loin_du_meuble(p) * manque
+		# s'il n'avance plus, ses pattes ne courent pas dans le vide
+		var va := maxf(p.distance_to(etait) / delta, 0.12)
+		vitesse = lerpf(vitesse, minf(vitesse, va), 1.0 - exp(-delta * 10.0))
+	place = Vector3(p.x, place.y, p.y)
 
 
 ## Ni la croupe, ni les épaules, ni la tête n'entrent dans un mur ou un meuble qu'il longe.
@@ -1001,7 +1044,7 @@ func _s_ecarte(delta: float) -> void:
 	for z: float in [-0.14, 0.0, 0.13, 0.28]:
 		var p := Vector2(place.x, place.z) + devant * z
 		var air := Lieux.air if z < 0.2 else Lieux.dur
-		var trop: float = (0.055 if z < 0.2 else 0.035) - air.call(p)
+		var trop: float = (0.075 if z < 0.2 else 0.035) - air.call(p)
 		if trop <= 0.0:
 			continue
 		var n := Vector2(

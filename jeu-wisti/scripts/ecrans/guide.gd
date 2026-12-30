@@ -5,6 +5,7 @@ extends Control
 
 ## Dans l'ordre : ce qu'on dit, le dessin, et la main (ou l'anneau) qui montre.
 const PAS := {
+	amenager = ["La maison est à vous ! Touche « Aménager » pour la meubler.", "amenager"],
 	voir = ["Touche le rond doré : tu vas le voir de tout près.", "main"],
 	caresse = ["Fais glisser ton doigt sur lui, tout doucement.", "main"],
 	appelle = ["Touche le tapis : il vient où tu l'appelles.", "main"],
@@ -79,7 +80,7 @@ func _prochain() -> String:
 
 
 func _c_est_le_moment(nom: String, chat: Chat) -> bool:
-	if nom in ["voir", "sortir"]:
+	if nom in ["amenager", "voir", "sortir"]:
 		return ui.a_la_maison()
 	if not ui.avec or chat.etat in ["marche", "saut"]:
 		return false

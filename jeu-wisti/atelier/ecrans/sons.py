@@ -1,5 +1,5 @@
 # Les petits sons de l'interface et la mélodie de la boîte à musique : tout est composé et calculé ici.
-import os,wave,numpy as np; O=os.path.dirname(os.path.abspath(__file__))+"/../../sons/"; F=44100; rng=np.random.default_rng(3)
+import sys,os,wave,numpy as np; O=os.path.dirname(os.path.abspath(__file__))+"/../../sons/"; F=44100; rng=np.random.default_rng(3)
 def note(f,dure,decroit,part=((1,1.),),attaque=.002):
     t=np.arange(int(dure*F))/F; return sum(a*np.sin(2*np.pi*f*r*t)*np.exp(-t*decroit*(1+.55*(r-1))) for r,a in part)*np.minimum(t/attaque,1)
 def pose(L,duree):
@@ -17,6 +17,13 @@ ecrit("ui_ouvre",fondu(pose([(0,note(659,.25,20,BOIS)),(.075,note(988,.30,17,BOI
 ecrit("ui_message",fondu(pose([(0,note(784,.2,26,BOIS)),(.06,note(1047,.24,24,BOIS))],.30)),.36)
 ecrit("ui_piece",fondu(pose([(0,note(1568,.4,16,LAME)),(.07,note(2093,.5,12,LAME))],.6)),.40)
 ecrit("ui_gagne",fondu(pose([(i*.105,note(midi(n),.9,6.5,LAME)) for i,n in enumerate((77,81,84,89))]+[(.46,note(midi(93),1.1,5,LAME))],1.6)),.46)
+# aménager : prendre, poser, ranger, acheter, et « ça ne va pas là »
+if "maison" in sys.argv[1:]:
+    ecrit("ui_prend",fondu(pose([(0,note(523,.10,40,BOIS)),(.045,note(698,.13,34,BOIS))],.20)+.06*souffle(.20,90)),.34)
+    ecrit("ui_pose",fondu(pose([(0,note(196,.16,34,BOIS)),(.012,note(392,.10,46,BOIS))],.22)+.22*souffle(.22,120)),.46)
+    ecrit("ui_refuse",fondu(pose([(0,note(330,.13,30,BOIS)),(.095,note(262,.17,24,BOIS))],.30)),.36)
+    ecrit("ui_range",fondu(pose([(0,note(784,.12,34,BOIS)),(.06,note(659,.12,34,BOIS)),(.12,note(494,.20,24,BOIS))],.36)+.10*souffle(.36,30)),.38)
+    ecrit("ui_achete",fondu(pose([(0,note(1568,.4,16,LAME)),(.06,note(2093,.5,12,LAME)),(.13,note(2637,.6,9,LAME))],.75)),.40); sys.exit()
 # une petite valse en fa, 16 mesures ; chaque lame continue de sonner sur la suivante, et la fin rejoint le début
 CHANT=[[84,0,81],[86,84,81],[79,0,82],[81,0,0],[77,81,86],[84,0,88],[86,82,79],[81,0,0],[89,0,88],[86,0,81],[82,86,84],[79,0,0],[81,84,89],[88,86,82],[79,81,76],[77,0,0]]
 BASSE=dict(F=(65,72,69),D=(62,69,65),G=(55,70,62),C=(60,67,64),B=(58,70,65)); ACC="FDGFDCGFFDBCFBCF"; T=60/104; L=[]

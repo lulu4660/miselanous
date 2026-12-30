@@ -76,6 +76,7 @@ func refait_la_lumiere(doux := true) -> void:
 
 ## On a fini de déplacer les meubles : les chats découvrent leur nouvelle pièce.
 func amenagee() -> void:
+	salle.adosse()
 	Lieux.installe(salle)
 
 
@@ -224,6 +225,19 @@ func eclaire(chat: Chat, lequel := 0) -> void:
 	for n in _pres:
 		n.m.set_shader_parameter("boules", _les_boules)
 		n.m.set_shader_parameter("sa_boule", _autour_d_eux)
+
+
+## Ils ne sont pas dans la pièce : plus d'ombre, plus de reflet.
+func sans_personne() -> void:
+	_les_boules.fill(Vector4(0, -99, 0, 0.001))
+	_les_pattes.fill(Vector3(0, -99, 0))
+	_autour_d_eux.fill(Vector4(0, -99, 0, 0.0))
+	for m in salle.au_sol:
+		m.set_shader_parameter("sa_boule", Salle.PERSONNE)
+		m.set_shader_parameter("pattes", _les_pattes)
+	for n in _pres:
+		n.m.set_shader_parameter("sa_boule", Salle.PERSONNE)
+	_pres.clear()
 
 
 ## Leur ombre ne tombe que sur les meubles d'à côté : les autres n'ont pas à le savoir.

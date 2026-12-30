@@ -43,7 +43,7 @@ var poil: float:
 		return besoins[qui].poil
 	set(v):
 		besoins[qui].poil = v
-var pieces := 120
+var pieces := 120  ## et ce que donne Maisonnee.bienvenue()
 ## Ce qu'on a dès le début ; une mise à jour apporte ses cadeaux aux parties déjà commencées.
 var affaires := {
 	plumeau = 1,

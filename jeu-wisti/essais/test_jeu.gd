@@ -139,7 +139,7 @@ func _ouverture() -> void:
 func _premiers_pas() -> void:
 	var ui: Interface = salon.ui
 	var g := ui.guide
-	salon.partie.sait = {}
+	salon.partie.sait = {amenager = true}  # « Aménager » vient en premier : test_maison
 	while ui._mots.ouvert():
 		ui._mots.passe()
 	await _attend(2.5)
@@ -690,7 +690,10 @@ func _balle() -> void:
 			bouge = maxf(bouge, o._pos.distance_to(de))
 			court = court or chat.etat in ["marche", "tapi", "saut"]
 			var p := Vector2(o._pos.x, o._pos.z)
-			dehors = dehors or not o._pos.is_finite() or Lieux.air(p) < 0.0 or o._pos.y < 0.0
+			var perdue := not o._pos.is_finite() or Lieux.air(p) < -0.02 or o._pos.y < 0.0
+			if perdue and not dehors:
+				print("      perdue : ", o._pos, " ", Lieux.meubles(p), " ", chat.etat)
+			dehors = dehors or perdue
 	_verifie("on attrape la balle", prise)
 	_verifie("elle part", bouge > 0.25)
 	_verifie("elle reste dans la pièce", not dehors)

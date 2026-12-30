@@ -26,6 +26,9 @@ var _t_vue := 0.0  ## depuis quand il est assis entre toi et l'autre
 var _avec_lui := 1.0  ## la vue de loin les garde tous les deux
 var _regarde := [0.0, 0.0]  ## combien de temps chacun suit encore l'autre des yeux
 var _t_oeil := [3.0, 5.0]
+var _t_coince := [0.0, 0.0]  ## depuis quand chacun marche sans avancer
+var _ou := [Vector3.ZERO, Vector3.ZERO]
+var _reste := [Vector2.ZERO, Vector2.ZERO]  ## ce qu'il lui restait à faire, et depuis quand
 
 
 func _init(s: Node3D) -> void:
@@ -276,6 +279,7 @@ func _process(delta: float) -> void:
 	var l := autre()
 	l.relache(delta)
 	_se_croisent()
+	_se_decoince(delta)
 	_laisse_la_place(l, delta)
 	for i in 2:
 		_suit_des_yeux(i, delta)
@@ -317,6 +321,43 @@ func _se_croisent() -> void:
 			Lieux.voisins = gene_pour(c)
 			c.contourne()
 		return
+
+
+## Il marche et n'avance plus : il cherche un autre chemin, puis il y renonce et s'assoit.
+func _se_decoince(delta: float) -> void:
+	for i in chats.size():
+		var c := chats[i]
+		if c.etat != "marche" or c.etage != Lieux.SOL or not c.allure.en_route():
+			_ou[i] = c.position
+			_t_coince[i] = 0.0
+			_reste[i] = Vector2(INF, 0.0)
+			continue
+		if c.allure.en_halte():
+			continue
+		_reste[i].y += delta
+		if _reste[i].y > 8.0:  # il va et vient sans se rapprocher
+			var fait: float = _reste[i].x - c.allure.reste()
+			_reste[i] = Vector2(c.allure.reste(), 0.0)
+			if fait < 0.3:
+				_renonce(c)
+				continue
+		if c.position.distance_to(_ou[i]) > 0.22:
+			_ou[i] = c.position
+			_t_coince[i] = 0.0
+			continue
+		var avant: float = _t_coince[i]
+		_t_coince[i] += delta
+		if avant < 3.0 and _t_coince[i] >= 3.0:
+			c.contourne()
+		elif _t_coince[i] > 6.0:
+			_t_coince[i] = 0.0
+			_renonce(c)
+
+
+func _renonce(c: Chat) -> void:
+	c.oublie()
+	c.allure.stoppe()
+	c._plan.append(Envies.pose("assis", 1.1, 3.0))
 
 
 ## Tu joues avec l'un : l'autre s'assoit un peu plus loin et regarde. Et il ne reste pas assis

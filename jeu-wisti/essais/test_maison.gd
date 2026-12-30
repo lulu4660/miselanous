@@ -1,0 +1,566 @@
+extends Node
+## Test automatique de la maison : on aménage au doigt et au hasard, on annule, on vend, on
+## construit ; puis les chats vivent dans des pièces meublées n'importe comment.
+## Parties : regles doigt pieces neuf vie0 vie1 vie2 vie3
+
+const SALON := preload("res://salon.tscn")
+const MAINS := preload("res://essais/test_mains.gd")
+
+var salon: Node3D
+var a: Amenage
+var echecs := 0
+
+
+func _ready() -> void:
+	Partie.efface()
+	MAINS.ecran_du_telephone(get_window())
+	seed(11 + int(OS.get_environment("GRAINE")))
+	var quoi := OS.get_cmdline_user_args()
+	for q in (
+		quoi if not quoi.is_empty() else PackedStringArray(["regles", "doigt", "pieces", "neuf"])
+	):
+		if q == "neuf":
+			await _neuf()
+			continue
+		await _ouvre(Foyer.piece_vide())
+		if q.begins_with("vie"):
+			await _vie(int(q.trim_prefix("vie")))
+		else:
+			await call("_" + q)
+	print("ECHECS %d" % echecs)
+	get_tree().quit(mini(echecs, 1))
+
+
+func _verifie(nom: String, ok: bool) -> void:
+	print("OK    " if ok else "ECHEC ", nom)
+	echecs += int(not ok)
+
+
+func _images(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _ouvre(plan: Dictionary) -> void:
+	if salon:
+		salon.queue_free()
+		await _images(2)
+	Partie.efface()
+	Foyer.depart = plan
+	salon = SALON.instantiate()
+	add_child(salon)
+	salon.chat._attendu = false
+	salon.partie.sait = Partie._tout_su()
+	salon.partie.sait.maison = true
+	salon.partie.foyer.reserve = {}  # sans les cadeaux de bienvenue
+	salon.partie.pieces = 120
+	await _images(4)
+	salon.ui._mots._ferme(true)
+	salon.ui.guide.montre = ""
+
+
+# ---------------------------------------------------------------- les règles
+
+
+## Tout ce qui est posé tient, sans rien traverser ; les choses « dessus » ont quelque chose
+## dessous.
+func _tout_tient() -> String:
+	for m: Meuble in a.salle.meubles:
+		if not a.poser.tient(m.o, [m.o]):
+			for q: Meuble in a.salle.meubles:
+				if a.poser.tient(m.o, [m.o, q.o]):
+					return "%s ne tient pas : %s %s" % [m.o.i, m.o, q.o]
+			return "%s ne tient pas %s" % [m.o.i, m.o]
+		if m.ce.pose == "dessus" and m.o.y > 0.03:
+			var porte := a.salle.meubles.any(
+				func(q: Meuble) -> bool: return m.o in a.poser.portes(q.o)
+			)
+			if not porte:
+				return "%s flotte" % m.o.i
+	for t: Dictionary in a.salle.plan.trous:
+		if not a.poser._trou_tient(t):
+			return "%s déborde" % t.i
+	if a.salle.meubles.size() + a.salle.tapis.size() != a.salle.plan.objets.size():
+		return "%d montrés, %d notés" % [a.salle.meubles.size(), a.salle.plan.objets.size()]
+	return ""
+
+
+func _etat(p: Partie = salon.partie) -> String:
+	return JSON.stringify(
+		_rond([p.foyer.ici(), p.foyer.reserve, p.foyer.acquis, p.pieces]), "", true
+	)
+
+
+## Au dixième de millimètre : le fichier ne garde pas plus de chiffres.
+func _rond(v: Variant) -> Variant:
+	if v is float or v is int:
+		return roundi(v * 10000.0)
+	if v is Array:
+		return v.map(_rond)
+	if v is Dictionary:
+		var r := {}
+		for k: Variant in v:
+			r[str(k)] = _rond(v[k])
+		return r
+	return v
+
+
+func _regles() -> void:
+	var p: Partie = salon.partie
+	p.pieces = 90000
+	salon.maison.commence()
+	a = salon.maison.amenage
+	_verifie("les chats sortent", not salon.chat.visible)
+	var etats: Array[String] = [_etat()]
+	var noms := Meubles.tout().keys()
+	noms.shuffle()
+	var poses := 0
+	var refus := 0
+	for i in 60:
+		var quoi: String = noms[i]
+		if i % 11 == 4:
+			quoi = "tapis/" + Meubles.revetements("tapis").keys().pick_random()
+		elif i % 11 == 8:
+			quoi = ["papiers/pois", "sols/damier", "rideaux/velours", "papiers/uni"].pick_random()
+		var avant := _etat()
+		a.sort(quoi)
+		if Foyer.pour_toujours(quoi):
+			etats.append(_etat())
+			continue
+		if a.o.is_empty():
+			refus += 1
+			salon.ui._mots.passe()
+			continue
+		if avant != _etat() and not a.o.has("u"):
+			_verifie("essayer %s ne coûte rien" % quoi, false)
+			return
+		if i % 5 == 0:
+			a.renonce()
+			if avant != _etat():
+				_verifie("rendre %s ne change rien" % quoi, false)
+				return
+			continue
+		a.achete()
+		poses += 1
+		etats.append(_etat())
+		await _images(1)
+	_verifie("%d meubles posés, %d sans place" % [poses, refus], poses > 25)
+	var mal := _tout_tient()
+	_verifie("rien ne se traverse, rien ne flotte " + mal, mal == "")
+	var fait := 0
+	for i in 60:  # on bouscule tout
+		var m: Meuble = a.salle.meubles.pick_random()
+		a._met(m)
+		var avant := _etat()
+		var photo: Dictionary = a._avant.back()
+		match i % 6:
+			0:
+				a.tourne(PI * 0.25)
+			1:
+				a.colore(1)
+			2:
+				a.colore(["#ff0000", "#00ff00"])
+			3:
+				if i % 4 == 0:
+					a.range_le()
+				else:
+					a.vend()
+			_:
+				_pousse(Vector3(randf_range(-2.6, 2.6), randf_range(0, 2), randf_range(-2.2, 2.8)))
+		if avant != _etat():
+			etats.append(_etat())
+			fait += 1
+			if is_same(photo, a._avant.back()):
+				_verifie("geste %d : on pourra se raviser" % (i % 6), false)
+		elif not is_same(photo, a._avant.back()):
+			a._avant.pop_back()
+	mal = _tout_tient()
+	_verifie("%d gestes au hasard, et tout tient encore %s" % [fait, mal], mal == "")
+	var bon := true
+	var n := 0
+	while a.peut_annuler() and etats.size() > 1:
+		etats.pop_back()
+		a.annule()
+		n += 1
+		if _etat() != etats.back():
+			bon = false
+			break
+	_verifie("annuler %d fois défait exactement" % n, bon and n >= 30)
+	mal = _tout_tient()
+	_verifie("et tout tient toujours " + mal, mal == "")
+	var garde := _etat()
+	p.sauve()
+	var q := Partie.new()
+	q.charge()
+	var relu := _etat(q)
+	for i in mini(relu.length(), garde.length()):
+		if relu[i] != garde[i]:
+			print("      ", garde.substr(i - 60, 120), "\n      ", relu.substr(i - 60, 120))
+			break
+	_verifie("la maison se retrouve comme on l'a laissée", relu == garde)
+	a.vide_tout()
+	_verifie("tout ranger", a.salle.meubles.is_empty() and p.foyer.ici().objets.is_empty())
+	a.annule()
+	_verifie("puis se raviser", _etat() == garde)
+	salon.maison.finit()
+	await _images(5)
+	_verifie("les chats reviennent", salon.chat.visible and salon.maison.amenage == null)
+
+
+## Le mène là comme le ferait un doigt, et le lâche.
+func _pousse(vers: Vector3) -> void:
+	var c: Camera3D = salon.camera
+	a._depart = c.unproject_position(a._pied())
+	a._prend()
+	var la := c.unproject_position(vers)
+	for i in 4:
+		a._glisse(a._depart.lerp(la, (i + 1) / 4.0))
+	a._pose()
+
+
+# ---------------------------------------------------------------- au doigt
+
+
+func _touche(p: Vector2, bas: bool, doigt := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = doigt
+	e.position = p
+	e.pressed = bas
+	Input.parse_input_event(e.xformed_by(get_window().get_final_transform()))
+	await _images(2)
+
+
+func _file(de: Vector2, vers: Vector2, doigt := 0) -> void:
+	for i in 10:
+		var e := InputEventScreenDrag.new()
+		e.index = doigt
+		e.position = de.lerp(vers, (i + 1) / 10.0)
+		e.relative = (vers - de) / 10.0
+		e.velocity = e.relative * 60.0
+		Input.parse_input_event(e.xformed_by(get_window().get_final_transform()))
+		await _images(1)
+
+
+func _tape(p: Vector2) -> void:
+	await _touche(p, true)
+	await _touche(p + Vector2(3, 2), false)
+	await _images(3)
+
+
+## Le milieu d'un bouton qui porte ce mot, sur la page du bas.
+func _bouton(mot: String) -> Vector2:
+	for l: Label in salon.ui._page.find_children("*", "Label", true, false):
+		if l.text == mot and l.get_parent() is Touche and not l.is_queued_for_deletion():
+			return l.get_parent().get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _en_bas(x: float, y: float) -> Vector2:
+	return salon.ui._page.corps.global_position + Vector2(x, y) * Ui.P
+
+
+func _sur(o: Dictionary) -> Vector2:
+	var p := Vector3(o.x, o.get("y", 0.0) + 0.2, o.z)
+	return salon.ui.depuis_piece(salon.camera.unproject_position(p))
+
+
+func _doigt() -> void:
+	salon.partie.pieces = 2000
+	PageAmenage._rayon = "assises"
+	await _tape(_bouton("Aménager"))
+	a = salon.maison.amenage
+	_verifie("« Aménager » ouvre le catalogue", a != null and salon.ui.page() is PageAmenage)
+	if a == null:
+		return
+	await _images(60)
+	await _tape(_en_bas(23, 95))
+	_verifie("toucher une carte : on l'essaie", a.essai and not a.o.is_empty())
+	var cout := a.prix()
+	await _tape(_bouton("Acheter"))
+	_verifie("on l'achète", not a.essai and salon.partie.pieces == 2000 - cout)
+	var o := a.o
+	var avant := Vector2(o.x, o.z)
+	var de := _sur(o)
+	await _touche(de, true)
+	await _file(de, de + Vector2(190, 120))
+	await _touche(de + Vector2(190, 120), false)
+	_verifie("on le fait glisser", Vector2(o.x, o.z).distance_to(avant) > 0.4)
+	var a_avant: float = o.a
+	await _tape(_bouton("Tourner"))
+	_verifie("on le tourne", absf(o.a - a_avant) > 0.1)
+	await _tape(_en_bas(75, 97))
+	_verifie("on change sa couleur", str(o.c) != "0")
+	await _tape(salon.ui.depuis_piece(Vector2(540, 1420)))
+	_verifie("toucher à côté le laisse", a.o.is_empty())
+	await _tape(_sur(o))
+	_verifie("le toucher le reprend", a.o == o)
+	await _tape(_bouton("Ranger"))
+	_verifie("on le range", salon.partie.foyer.reserve.size() == 1 and a.salle.meubles.size() == 1)
+	var lacet := a._lacet_voulu
+	de = salon.ui.depuis_piece(Vector2(300, 900))
+	await _touche(de, true)
+	await _file(de, de + Vector2(260, 0))
+	await _touche(de + Vector2(260, 0), false)
+	_verifie("un doigt dans le vide fait tourner la vue", absf(a._lacet_voulu - lacet) > 0.4)
+	var recul := a._recul_voulu
+	await _touche(de, true)
+	await _touche(de + Vector2(200, 0), true, 1)
+	await _file(de + Vector2(200, 0), de + Vector2(420, 60), 1)
+	await _touche(de + Vector2(420, 60), false, 1)
+	await _touche(de, false)
+	_verifie("deux doigts s'approchent", a._recul_voulu < recul * 0.8)
+	de = _en_bas(200, 95)
+	await _touche(de, true)
+	await _file(de, de - Vector2(600, 0))
+	await _touche(de - Vector2(600, 0), false)
+	_verifie(
+		"le rayon défile, sans rien prendre", salon.ui.page()._etagere.de > 300.0 and a.o.is_empty()
+	)
+	# un cadre au mur, une fenêtre qu'on déplace
+	a.sort("tableau_chat")
+	a.achete()
+	_verifie("un tableau s'accroche au mur", a.o.has("m") and a.o.y > 0.8)
+	a.laisse()
+	var f: Dictionary = a.salle.plan.trous[1]
+	a._met(a.salle.cadre_de(f))
+	var u: float = f.u
+	a._vise_voulu = a.salle.milieu()
+	a._recul_voulu = a._tout_voir()
+	a._lacet_voulu = 0.6
+	await _images(90)
+	var r := Poser.sur_le_mur(f)
+	var la: Vector3 = a.salle.sur_le_mur(int(f.m), r.get_center().x, r.get_center().y)
+	de = salon.ui.depuis_piece(salon.camera.unproject_position(la))
+	await _touche(de, true)
+	await _file(de, de + Vector2(120, -110))
+	await _touche(de + Vector2(120, -110), false)
+	_verifie("une fenêtre glisse le long du mur", absf(f.u - u) > 0.2 or int(f.m) != 1)
+	await _tape(_en_bas(16, 14))
+	await _images(10)
+	_verifie("la coche verte : c'est fini", salon.maison.amenage == null and salon.chat.visible)
+
+
+# ---------------------------------------------------------------- les pièces
+
+
+func _pieces() -> void:
+	var p: Partie = salon.partie
+	p.pieces = 0
+	salon.maison.construit("chambre")
+	_verifie("sans argent, pas de chambre", p.foyer.pieces.size() == 1)
+	p.pieces = 20000
+	p.foyer.pieces[0] = Foyer.salon_d_avant()
+	_verifie("sans confort non plus", salon.maison.manque("veranda") != "")
+	for quoi: String in Foyer.PIECES:
+		if quoi == "salon":
+			continue
+		p.foyer.pieces.append(Foyer.piece_vide(quoi))
+		salon.maison._y_va(p.foyer.ou + 1)
+		await _images(8)
+		var b := Lieux.bornes()
+		var la: Vector3 = salon.chat.position
+		_verifie("%s : ils y sont" % quoi, b.has_point(Vector2(la.x, la.z)))
+	var g: Dictionary = p.foyer.ici()
+	salon.maison.commence()
+	a = salon.maison.amenage
+	for quoi: String in ["tableau_grand", "bibliotheque", "canape_nuage", "vase_rond"]:
+		if Meubles.tout().has(quoi):
+			a.sort(quoi)
+			a.achete()
+	for i in 8:
+		var o: Dictionary = a.salle.plan.objets.pick_random()
+		if not o.has("m"):
+			o.x = randf_range(-2, 2)
+	a.remonte()
+	var large: float = g.bornes[2] - g.bornes[0]
+	var pieces := p.pieces
+	salon.maison.agrandit(true)
+	_verifie("on pousse un mur", g.bornes[2] - g.bornes[0] > large + 0.5 and p.pieces < pieces)
+	for i in 9:
+		salon.maison.agrandit(i % 2 == 0)
+	_verifie("pas à l'infini", g.bornes[2] - g.bornes[0] < Maisonnee.GRAND + 0.01)
+	for t: Dictionary in g.trous:
+		_verifie("la fenêtre du mur %d tient encore" % int(t.m), a.poser._trou_tient(t))
+	salon.maison.va_dans(0)
+	await _images(140)
+	_verifie("on change de pièce sans finir", p.foyer.ou == 0 and salon.maison.amenage != null)
+	salon.maison.finit()
+	await _images(30)
+	var lui: Chat = salon.chat
+	print("      ", Lieux.perches.size(), " ", lui.position, " ", a.salle.meubles.size())
+	_verifie("retour au salon", Lieux.perches.size() > 2 and lui.position.is_finite())
+
+
+# ---------------------------------------------------------------- une nouvelle partie, une ancienne
+
+
+func _neuf() -> void:
+	if salon:
+		salon.queue_free()
+		await _images(2)
+	Partie.efface()
+	Foyer.depart = {}
+	salon = SALON.instantiate()
+	add_child(salon)
+	await _images(5)
+	var p: Partie = salon.partie
+	_verifie("une pièce vide", p.foyer.ici().objets.size() == 1)
+	_verifie("de quoi commencer", p.pieces == Maisonnee.BOURSE and p.foyer.reserve.size() == 5)
+	_verifie("on nous le dit", salon.ui._mots.ouvert())
+	salon.ui._mots.passe()
+	p.dernier_jour = "2001-01-01"
+	salon._bonjour(true)
+	_verifie("un nouveau jour", salon.ui._mots.ouvert() and p.pieces == Maisonnee.BOURSE + 30)
+	salon.ui._mots.passe()
+	await _images(10)
+	_verifie("et son cadeau", salon.ui.page() is PageCadeau and p.foyer.reserve.size() == 6)
+	await _images(60)
+	await _tape(_bouton("Le poser"))
+	await _images(20)
+	a = salon.maison.amenage
+	_verifie("qu'on pose aussitôt", a != null and not a.o.is_empty() and not a.essai)
+	salon.maison.finit()
+	await _images(5)
+	_verifie("un défi est réussi", Defis.prets(p) >= 1)
+	var n := p.pieces
+	salon.ui.va(PageDefis.new.bind(salon.ui))
+	await _images(30)
+	await _tape(_bouton("Prendre"))
+	_verifie("et sa récompense", p.pieces > n and p.foyer.faits.size() == 1)
+	var tous := Defis.tous()
+	for d in tous:
+		Defis.ou_en_est(d, p)
+		if d.has("don") and Foyer.fiche(d.don).is_empty():
+			_verifie("la récompense « %s » existe" % d.don, false)
+	# une partie d'avant la maison
+	p.sauve()
+	var f := ConfigFile.new()
+	f.load(Partie.CHEMIN)
+	f.erase_section("maison")
+	f.set_value("fin", "version", 1)
+	var sait: Dictionary = f.get_value("moments", "sait", {})
+	sait.erase("maison")
+	f.set_value("moments", "sait", sait)
+	f.set_value("affaires", "pieces", 77)
+	f.save(Partie.CHEMIN)
+	salon.queue_free()
+	await _images(2)
+	salon = SALON.instantiate()
+	add_child(salon)
+	await _images(5)
+	p = salon.partie
+	_verifie("avant, on avait des meubles : ils sont en réserve", p.foyer.garde_l_ancien_salon())
+	_verifie("la pièce est vide", p.foyer.ici().objets.size() == 1)
+	_verifie("et des étrennes", p.pieces == 77 + Maisonnee.ETRENNES)
+	salon.ui._mots.passe()
+	salon.maison.commence()
+	salon.maison.amenage.remet_le_salon_d_avant()
+	a = salon.maison.amenage
+	_verifie("le salon d'avant revient d'un coup", a.salle.meubles.size() > 10)
+	a.annule()
+	_verifie("et repart d'un coup", a.salle.meubles.size() == 1)
+	salon.maison.finit()
+
+
+# ---------------------------------------------------------------- y vivre
+
+
+## Une pièce meublée au hasard, comme quelqu'un qui aurait tout acheté sans réfléchir.
+func _au_hasard(combien: int) -> void:
+	salon.partie.pieces = 90000
+	salon.maison.commence()
+	a = salon.maison.amenage
+	var noms := Meubles.tout().keys().filter(
+		func(i: String) -> bool: return Meubles.fiche(i).rayon != "ouvertures"
+	)
+	noms.shuffle()
+	for quoi: String in ["tapis/soleil"] + noms.slice(0, combien):
+		a.sort(quoi)
+		if a.essai:
+			if randf() < 0.6 and Meubles.fiche(Foyer.nom_de(a.o)).get("pose", "") == "sol":
+				_pousse(Vector3(randf_range(-2.2, 2.2), 0, randf_range(-1.8, 2.4)))
+			a.achete()
+		salon.ui._mots.passe()
+	salon.maison.finit()
+	var f := (
+		FileAccess.open(OS.get_environment("TMP_PLAN"), FileAccess.WRITE)
+		if OS.has_environment("TMP_PLAN")
+		else null
+	)
+	if f:
+		f.store_string(JSON.stringify(salon.partie.foyer.ici()))
+
+
+func _vie(n: int) -> void:
+	seed(100 + n * 7 + int(OS.get_environment("GRAINE")))
+	_au_hasard([14, 26, 40, 60][n % 4])
+	await _images(3)
+	var duree := (
+		30 * int(OS.get_environment("SECONDES") if OS.has_environment("SECONDES") else "420")
+	)
+	var eux: Array[Chat] = salon.duo.chats
+	var pres := [INF, INF]
+	var marche := [0, 0]
+	var longue := 0
+	var vole := 0.0
+	var hier := [Vector3.ZERO, Vector3.ZERO]
+	var depuis := [0, 0]
+	var monte := {}
+	var fait := {}
+	var quand := ""
+	print(
+		"      %d meubles, %d perchoirs" % [salon.piece.salle.meubles.size(), Lieux.perches.size()]
+	)
+	for t in duree:
+		await get_tree().process_frame
+		for i in eux.size():
+			var c := eux[i]
+			var libre := c.allure.saut <= 0.0 and not c.cascade.actif() and c.endroit != "coussin"
+			marche[i] = marche[i] + 1 if c.etat == "marche" else 0
+			if marche[i] == 30 * 25:
+				print(
+					(
+						"      %s n'arrive pas : à %s vers %s, %s"
+						% [c.qui, c.position, c._etape.get("vers"), c._etape]
+					)
+				)
+			longue = maxi(longue, marche[i])
+			fait[c.etat] = true
+			if c.etage > 0:
+				monte[c.etage] = true
+			var ici: Vector3 = c._os("bassin")
+			depuis[i] = depuis[i] + 1 if libre and not c.etat in ["marche", "debout"] else 0
+			if c.allure._d_change < 0.5 and c.allure.progres < 1.0:
+				depuis[i] = 0
+			if depuis[i] > 6:
+				var va: float = ici.distance_to(hier[i]) * 30.0
+				if va > maxf(vole, 0.70):
+					print(
+						"      %.2f m/s %s %s %.1f s %s" % [va, c.qui, c.etat, t / 30.0, c._etape]
+					)
+				vole = maxf(vole, va)
+			hier[i] = ici
+			if c.etage == Lieux.SOL and libre and not c._etape.has("geste"):  # il s'y frotte
+				# posé, c'est son bassin qui compte : son repère, lui, glisse d'une posture à l'autre
+				var la := c.position if c.etat in ["marche", "debout"] else ici
+				var d := Lieux.meubles(Vector2(la.x, la.z))
+				if d < pres[i]:
+					pres[i] = d
+					quand = (
+						"%s %s %.1f s (%.2f %.2f)"
+						% [c.qui, c.etat, t / 30.0, c.position.x, c.position.z]
+					)
+					if d < (0.03 if n % 4 < 2 else 0.0):
+						print("      %.3f %s %s" % [d, quand, c._etape])
+	print("      fait : ", fait.keys(), " ; montés sur ", monte.size(), " ; au plus près ", quand)
+	_verifie("ils vivent leur vie", fait.size() >= 6)
+	_verifie("ils grimpent", monte.size() >= mini(1, Lieux.perches.size()))
+	_verifie("ils arrivent où ils vont (%.0f s au plus)" % (longue / 30.0), longue < 30 * 30)
+	_verifie("posés, ils restent où ils sont (%.2f m/s)" % vole, vole < 0.70)
+	_verifie(
+		"ils ne traversent aucun meuble (%.3f m)" % minf(pres[0], pres[1]),
+		minf(pres[0], pres[1]) >= (0.03 if n % 4 < 2 else 0.0)  # pleine à craquer, on se serre
+	)
+	var b := Lieux.bornes()
+	for c in eux:
+		_verifie("%s est dans la pièce" % c.qui, b.has_point(Vector2(c.position.x, c.position.z)))

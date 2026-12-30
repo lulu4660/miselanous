@@ -24,6 +24,7 @@ func _ready() -> void:
 	s.chat.affection = 56.0
 	s.ui._mots._ferme(true)
 	s.partie.sait = Partie._tout_su()
+	s.partie.sait.maison = true
 	var n := 0
 	var loupe := []
 	for a in args.slice(1):
@@ -39,6 +40,40 @@ func _ready() -> void:
 			"faim":  # l'autre a faim
 				s.partie.besoins[s.duo.autre().qui].ventre = 0.1
 				continue
+			"amenage":  # le mode Aménager ; « fini » en sort
+				s.partie.pieces = 640
+				s.maison.commence()
+			"fini":
+				s.maison.finit()
+			"rayon":
+				PageAmenage._rayon = q[1]
+				s.ui._page._remplit()
+			"sort":  # sort:lit_simple:3 : le prend au catalogue, dans cette couleur
+				s.maison.amenage.sort(q[1])
+				if q.size() > 2:
+					s.maison.amenage.colore(int(q[2]))
+			"choisit":  # choisit:n : le n-ième meuble posé
+				s.maison.amenage._met(s.piece.salle.meubles[int(q[1])])
+				s.maison.amenage.change.emit()
+			"glisse":  # glisse:x:z : le mène là
+				_glisse(s, Vector3(float(q[1]), 0, float(q[2])))
+			"dans":  # dans:o:n : appelle cette action du mode Aménager
+				s.maison.amenage.callv(q[1], [] if q.size() < 3 else [str_to_var(q[2])])
+			"palette":
+				s.ui._page._ouvre_la_palette()
+			"plan":
+				s.ui.va(PagePlan.new.bind(s.ui))
+				if q.size() > 1:
+					s.ui._page._genre = q[1]
+					s.ui._page._remplit()
+			"piece":  # construit celle-là, et y va
+				s.partie.foyer.pieces.append(Foyer.piece_vide(q[1]))
+				if q.size() > 2:
+					s.maison._y_va(s.partie.foyer.pieces.size() - 1)
+			"defis":
+				s.ui.va(PageDefis.new.bind(s.ui))
+			"cadeau":
+				s.maison.offre(q[1], "Il y avait dans le paquet")
 			"affaires":
 				s.ui.ouvre_affaires()
 			"liste":
@@ -257,3 +292,17 @@ func _au_plus_pres(oeil: Camera3D, chat: Chat, l: Array) -> void:
 	var cap: float = chat.rotation.y + l[0]
 	var vers := Vector3(sin(cap) * cos(l[1]), sin(l[1]), cos(cap) * cos(l[1]))
 	oeil.look_at_from_position(but + vers * l[2], but)
+
+
+## Comme un doigt qui prend le meuble choisi et le lâche là.
+func _glisse(s: Node3D, ou: Vector3) -> void:
+	var a: Amenage = s.maison.amenage
+	var de: Vector2 = s.camera.unproject_position(a._pied())
+	var vers: Vector2 = s.camera.unproject_position(ou)
+	a._doigts[0] = de
+	a._depart = de
+	a._prend()
+	for i in 6:
+		a._glisse(de.lerp(vers, (i + 1) / 6.0))
+	a._doigts.clear()
+	a._pose()

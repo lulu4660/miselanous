@@ -189,6 +189,8 @@ func _trouve_le_centre() -> void:
 			for k in 8:
 				place += lit(air, p + Vector2.from_angle(TAU * k / 8.0) * 0.42)
 			place -= 1.1 * p.distance_to(voulu)
+			if air[y * cases.x + x] < 0.18:  # là, il ne tiendrait pas
+				place -= 5.0
 			if place > mieux:
 				mieux = place
 				centre = Vector3(p.x, 0, p.y)

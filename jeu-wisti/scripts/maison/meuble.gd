@@ -5,6 +5,7 @@ extends MeshInstance3D
 var o: Dictionary  ## {i, c, x, y, z, a} : lequel, ses couleurs, où, tourné de combien (voir Foyer)
 var ce: Dictionary  ## sa fiche au catalogue
 var m := ShaderMaterial.new()
+var murs := 0  ## s'il est grand, ceux auxquels il tourne le dos : un bit par mur
 
 
 func _init(objet: Dictionary) -> void:

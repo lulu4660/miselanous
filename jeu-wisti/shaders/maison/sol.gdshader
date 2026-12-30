@@ -63,7 +63,7 @@ void fragment() {
 				mediump vec3 v = boules[i].xyz - v_monde;
 				mediump float k = max(dot(v, r), 0.0);
 				mediump float l = boules[i].w;
-				vu *= mix(0.10, 1.0, smoothstep(l * 0.60, l * 1.10 + k * 0.10, length(v - r * k)));
+				vu *= mix(0.24, 1.0, smoothstep(l * 0.60, l * 1.10 + k * 0.10, length(v - r * k)));
 			}
 			for (int i = chat * 13; i < chat * 13 + 4; i++) {
 				mediump vec3 a = pattes[i] - v_monde;
@@ -73,7 +73,7 @@ void fragment() {
 				mediump float t = clamp((dot(a, r) * br - dot(a, j)) / max(dot(j, j) - br * br, 1e-4), 0.0, 1.0);
 				mediump vec3 v = a + j * t;
 				mediump float k = max(dot(v, r), 0.0);
-				vu *= mix(0.10, 1.0, smoothstep(0.008, 0.024 + k * 0.10, length(v - r * k)));
+				vu *= mix(0.16, 1.0, smoothstep(0.010, 0.024 + k * 0.045, length(v - r * k)));
 			}
 		}
 		EMISSION += min(vu, vec3(1.6)) * fresnel * cire * pose * mix(0.2, 1.0, touche) * mix(0.35, 1.0, o) * (0.75 + 0.5 * g.b);

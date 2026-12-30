@@ -28,6 +28,7 @@ static var depart := {}  ## pour les essais : une pièce déjà meublée, au lie
 var pieces: Array[Dictionary] = []
 var ou := 0  ## la pièce où l'on est
 var reserve := {}  ## ce qu'on a et qui n'est posé nulle part : nom -> combien
+var faits := {}  ## les défis réussis
 var acquis := {}  ## les sols, papiers et rideaux qu'on a : on s'en sert autant qu'on veut
 
 
@@ -169,6 +170,11 @@ func rend_l_ancien_salon() -> void:
 	recoit("rideaux/lin")
 
 
+## Vrai s'il reste en réserve de quoi refaire le salon d'avant.
+func garde_l_ancien_salon() -> bool:
+	return en_reserve("ancien_fauteuil") > 0 and en_reserve("tapis/bancs") > 0
+
+
 ## Remet l'ancien salon dans cette pièce, avec ce qu'on en a encore. Ce qui y était va en réserve.
 func remet_l_ancien_salon() -> void:
 	var p := ici()
@@ -226,7 +232,7 @@ func confort_total() -> int:
 
 
 func ecrit() -> Dictionary:
-	return {pieces = pieces, ou = ou, reserve = reserve, acquis = acquis}
+	return {pieces = pieces, ou = ou, reserve = reserve, acquis = acquis, faits = faits}
 
 
 ## Relit ce qu'on avait gardé ; ce qui n'existe plus au catalogue est laissé de côté.
@@ -243,6 +249,7 @@ func lit(d: Dictionary) -> void:
 	ou = clampi(int(d.get("ou", 0)), 0, l.size() - 1)
 	reserve = {}
 	acquis = {}
+	faits = _dico(d.get("faits")).duplicate()
 	for quoi: Variant in _dico(d.get("reserve")):
 		if quoi is String and not fiche(quoi).is_empty():
 			reserve[quoi] = clampi(int(d.reserve[quoi]), 1, 999)

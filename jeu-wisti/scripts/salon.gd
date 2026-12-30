@@ -37,6 +37,7 @@ var betises: Betises
 var carton: Carton
 var gobelet: Gobelet
 var farces: Farces
+var maison: Maisonnee  ## les pièces, les meubles, et le mode « Aménager »
 var promenade: Promenade  ## quand on est dehors, tous les deux
 var pres_de_lui := false  ## son portrait est touché : la vue est tout près
 
@@ -101,6 +102,8 @@ func _ready() -> void:
 	_il_reflete()
 	for i in duo.chats.size():
 		duo.chats[i].vivant.modification_processed.connect(_colle_a_lui.bind(i))
+	maison = Maisonnee.new(self)
+	add_child(maison)
 	ui = Interface.new(self, partie)
 	add_child(ui)
 	camera = Camera3D.new()
@@ -185,8 +188,11 @@ func _notification(quoi: int) -> void:
 		_images = 0
 		if _parti > 0.0 and chat:
 			partie.passe(clampf(Time.get_unix_time_from_system() - _parti, 0.0, 7e5), 0.12)
-			if _absence(_parti) and promenade == null:
-				chat.retrouve()
+			if promenade == null and maison.amenage == null:
+				if _absence(_parti):
+					chat.retrouve()
+				if ui.ouverture == null:
+					_bonjour(true)
 		_parti = 0.0
 
 
@@ -199,6 +205,7 @@ func sauve() -> void:
 	if chat == null:
 		return
 	_note_l_amitie()
+	maison.avant_de_garder()
 	if promenade:
 		partie.nettete_dehors = _finesse
 	else:
@@ -223,11 +230,11 @@ func _bonjour(connu: bool) -> void:
 	var eux := "Wisti et Bibou" if duo.deux() else "Wisti"
 	if duo.deux() and connu and not partie.sait.has("bibou"):  # il vient d'arriver
 		ui.message("Voici Bibou ! Il vient vivre avec Wisti.\nTouche-le pour t'occuper de lui.")
+	elif not partie.sait.has("maison"):
+		maison.bienvenue(connu)
+		ui.message(Conseils.bienvenue(connu, eux))
 	elif partie.nouveau_jour():
-		partie.pieces += 30
-		ui.message("Un nouveau jour avec %s !\nTu trouves 30 pièces sous le coussin." % eux)
-	elif not connu:
-		ui.message("Voici %s.\nTouche le grand rond doré pour aller les caresser." % eux)
+		maison.nouveau_jour(eux)
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 
 
@@ -384,7 +391,13 @@ func _reprend_le_patient() -> void:
 	var ou: Vector2 = _patients[i].ou
 	var lui: bool = _patients[i].lui
 	_patients.clear()
-	if _mode != "" or not _doigts.is_empty() or promenade or not (lui or ui.dans_piece(ou)):
+	if (
+		_mode != ""
+		or not _doigts.is_empty()
+		or promenade
+		or maison.amenage
+		or not (lui or ui.dans_piece(ou))
+	):
 		return
 	_index = i
 	_doigt = ou
@@ -395,8 +408,8 @@ func _reprend_le_patient() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if promenade:
-		promenade.geste(e)
+	if promenade or maison.amenage:
+		(promenade if promenade else maison.amenage).geste(e)
 		return
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
@@ -579,6 +592,9 @@ func _process(delta: float) -> void:
 		_adapte(delta)
 	if promenade:
 		return
+	if maison.amenage:
+		maison.amenage.filme(camera, delta)
+		return
 	if ui.ouverture:
 		_filme_le_titre(delta)
 		return
@@ -737,7 +753,7 @@ func _filme_le_porter(k: float, delta: float) -> void:
 	_large = _glisse(Vector3(_large, 0, 0), Vector3.ZERO, 0.8, delta, true).x
 	_detour = lerpf(_detour, 0.0, k)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * (_recul + _large), _vise)
-	piece.salle.regarde_de(camera.position)
+	piece.salle.regarde_de(camera.position, duo.chats)
 
 
 ## Le titre : la vue respire autour de lui, puis rejoint sa place pendant que l'image se range.
@@ -813,7 +829,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 		_detour_voulu = _contourne(recul)
 	_detour = lerpf(_detour, _detour_voulu, k * 0.8)
 	camera.look_at_from_position(_vise + _dir(_lacet + _detour) * recul, _vise)
-	piece.salle.regarde_de(camera.position)
+	piece.salle.regarde_de(camera.position, duo.chats)
 
 
 ## La pièce qu'on voit dans son poil et dans ses yeux.

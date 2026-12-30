@@ -301,11 +301,11 @@ func _case(p: Vector2) -> Vector2i:
 	if not _carte.is_point_solid(c):
 		return c
 	# la case libre la plus proche
-	for r in range(1, 14):
+	for r in range(1, 70):
 		var mieux := Vector2i(-1, -1)
 		var pres := INF
 		for y in range(-r, r + 1):
-			for x in range(-r, r + 1):
+			for x in range(-r, r + 1, 1 if absi(y) == r else 2 * r):
 				var q := c + Vector2i(x, y)
 				if _carte.is_in_boundsv(q) and not _carte.is_point_solid(q):
 					var l := (_carte.get_point_position(q) - p).length()
@@ -324,8 +324,11 @@ func accessible(p: Vector3) -> Vector3:
 		return Vector3(p.x, 0, p.z)
 	_a_jour()
 	_note_les_voisins(true)
-	var c := _carte.get_point_position(_case(q))
+	var ou := _case(q)
 	_note_les_voisins(false)
+	if _carte.is_point_solid(ou):  # l'autre bouche tout : tant pis, sans lui
+		ou = _case(q)
+	var c := _carte.get_point_position(ou)
 	return Vector3(c.x, 0, c.y)
 
 
@@ -378,8 +381,12 @@ func courbe(de: Vector3, cap_de: float, vers: Vector3, cap_vers := INF) -> Packe
 		var elan := minf(l * 1.2, 0.95)
 		for k in range(1, n + 1):
 			var p := _hermite(pts[i], sens[i] * elan, pts[i + 1], sens[i + 1] * elan, float(k) / n)
-			var bout := minf(p.distance_to(pts[0]), p.distance_to(pts[-1]))
-			if air(Vector2(p.x, p.z)) < LARGEUR * (0.35 if bout < 0.2 else 1.05):
+			var place_ici := LARGEUR * 1.05
+			if p.distance_to(pts[0]) < 0.2:
+				place_ici = _au_bout(Vector2(de.x, de.z))
+			elif p.distance_to(pts[-1]) < 0.2:
+				place_ici = _au_bout(Vector2(vers.x, vers.z))
+			if air(Vector2(p.x, p.z)) < place_ici:
 				return droit
 			net.append(p)
 	return net
@@ -405,14 +412,25 @@ static func _hermite(a: Vector3, va: Vector3, b: Vector3, vb: Vector3, t: float)
 
 ## Peut-il aller tout droit de l'un à l'autre ?
 static func voit(a: Vector2, b: Vector2) -> bool:
-	var n := ceili(a.distance_to(b) / 0.04)
+	var l := a.distance_to(b)
+	var n := ceili(l / 0.04)
+	var pres_de_a := _au_bout(a)
+	var pres_de_b := _au_bout(b)
 	for i in range(1, n):
-		var p := a.lerp(b, float(i) / n)
-		# les deux bouts peuvent être tout près d'un meuble : il y va, ou il en vient
-		var bord := minf(p.distance_to(a), p.distance_to(b))
-		if air(p) < LARGEUR * (0.35 if bord < 0.25 else 1.0):
+		var k := float(i) / n
+		var assez := LARGEUR
+		if k * l < 0.25:
+			assez = pres_de_a
+		if (1.0 - k) * l < 0.25:
+			assez = minf(assez, pres_de_b)
+		if air(a.lerp(b, k)) < assez:
 			return false
 	return true
+
+
+## Un bout du chemin peut être tout près d'un meuble : il y va, ou il en vient. Mais pas plus près.
+static func _au_bout(p: Vector2) -> float:
+	return clampf(air(p) - 0.02, LARGEUR * 0.35, LARGEUR)
 
 
 ## Hauteur de ce qu'il a sous les pattes.

@@ -197,6 +197,24 @@ func en_balade(oui: bool) -> void:
 	_range()
 
 
+## On aménage : la pièce en haut, le catalogue en bas.
+func en_amenagement(oui: bool) -> void:
+	traces.efface()
+	outils.ferme()
+	_bulle.ferme()
+	_pile.resize(1)
+	_montre(0 if oui else -1)
+	if oui:
+		va(PageAmenage.new.bind(self))
+	_range()
+
+
+## On vient de changer de pièce : le plan se referme.
+func arrive_dans_la_piece() -> void:
+	_pile.resize(2 if salon.maison.amenage else 1)
+	_montre(0)
+
+
 ## L'encoche, la barre du bas et l'arrondi de l'écran.
 func _bords() -> float:
 	if not OS.has_feature("mobile"):
@@ -217,7 +235,7 @@ func _range() -> void:
 	traces.position = cadre.position
 	_bulle.position = cadre.position + Vector2((cadre.size.x - Bulle.TAILLE.x) * 0.5, 22)
 	_bas.position = Vector2(0, k * pas + cadre.size.y + ECART)
-	outils.visible = ouverture == null
+	outils.visible = ouverture == null and salon.maison.amenage == null
 	_haut.visible = _k > 0.0
 	_bas.visible = _k < 1.0
 	if ouverture:  # le panneau monte par-dessus l'image
@@ -265,6 +283,11 @@ func recule() -> bool:
 		rentrer()
 	elif avec:
 		maison()
+	elif salon.maison.amenage and _pile.size() == 2:
+		if salon.maison.amenage.o.is_empty():
+			salon.maison.finit()
+		else:
+			salon.maison.amenage.laisse()
 	elif _pile.size() > 1:
 		retour()
 	else:
@@ -395,6 +418,8 @@ func ou_est(quoi: String) -> Vector2:
 	match quoi:
 		"voir":
 			return _bas.position + (_page.corps.position + Vector2(128, 114) * Ui.P)
+		"amenager":
+			return _bas.position + (_page.corps.position + Vector2(44, 98) * Ui.P)
 		"sortir":
 			return _bas.position + (_page.corps.position + Vector2(56, 73) * Ui.P)
 	return cadre.position + Vector2(94, 300)

@@ -1,8 +1,10 @@
+# gdlint: disable=max-public-methods
 class_name Salle
 extends Node3D
-## Une pièce de la maison, montée d'après sa description (Foyer) : le sol, quatre murs percés de portes et de fenêtres,
-## les plinthes, le jardin derrière, et tous les meubles. Elle dit aussi à la lumière (Rayons) ce qu'elle contient.
-## Les murs : 0 au fond (z le plus petit), 1 à gauche, 2 à droite, 3 devant.
+## Une pièce de la maison, montée d'après sa description (Foyer) : le sol, quatre murs percés de
+## portes et de fenêtres, les plinthes, le jardin derrière, et tous les meubles. Elle dit aussi à la
+## lumière (Rayons) ce qu'elle contient. Les murs : 0 au fond (z le plus petit), 1 à gauche, 2 à
+## droite, 3 devant.
 
 signal changee  ## un meuble est arrivé, parti, ou a bougé
 
@@ -25,6 +27,7 @@ var tapis: Array[MeshInstance3D] = []
 var au_sol: Array[ShaderMaterial] = []  ## les sols et tapis, où tombent les ombres des chats
 var rideaux: Array[Rideaux] = []
 
+var _pelouse: MeshInstance3D
 var _cotes: Array[Node3D] = []
 var _murs: Array[MeshInstance3D] = []
 var _sol: MeshInstance3D
@@ -134,7 +137,9 @@ func _fait_le_rebord(k: int) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
 	var b := bouts(k)
-	var q := [[b.x - REBORD, 0.0], [b.y + REBORD, 0.0], [b.y + REBORD, REBORD], [b.x - REBORD, REBORD]]
+	var q := [
+		[b.x - REBORD, 0.0], [b.y + REBORD, 0.0], [b.y + REBORD, REBORD], [b.x - REBORD, REBORD]
+	]
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		st.set_uv(Vector2(q[i][0], q[i][1]))
 		st.add_vertex(sur_le_mur(k, q[i][0], haut, -q[i][1]))
@@ -154,6 +159,29 @@ func montre_le_rebord(oui: bool) -> void:
 		for n in c.get_children():
 			if n.has_meta("rebord"):
 				n.visible = oui
+	if _pelouse:
+		jardins.erase(_pelouse.material_override)
+		_pelouse.queue_free()
+		_pelouse = null
+	if oui:
+		_pelouse = _le_pre()
+
+
+## Le pré autour de la maison, qu'on ne voit que d'en haut.
+func _le_pre() -> MeshInstance3D:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/maison/pelouse.gdshader")
+	m.set_shader_parameter(
+		"bornes", Vector4(bornes.position.x, bornes.position.y, bornes.end.x, bornes.end.y)
+	)
+	if not jardins.is_empty():
+		for quoi: String in ["image", "image2", "eclat"]:
+			m.set_shader_parameter(quoi, jardins[0].get_shader_parameter(quoi))
+	jardins.append(m)
+	var mi := _plan(Vector2(60, 60), m)
+	mi.position = Vector3(bornes.get_center().x, -0.09, bornes.get_center().y)
+	add_child(mi)
+	return mi
 
 
 func milieu() -> Vector3:
@@ -179,7 +207,8 @@ func bouts(k: int) -> Vector2:
 	return Vector2(bornes.position.y, bornes.end.y)
 
 
-## Un point du mur k : u le long du mur (x ou z de la pièce), y sa hauteur, s de combien il s'en écarte.
+## Un point du mur k : u le long du mur (x ou z de la pièce), y sa hauteur, s de combien il s'en
+## écarte.
 func sur_le_mur(k: int, u: float, y: float, s := 0.0) -> Vector3:
 	var p := plan_du_mur(k)
 	return (Vector3(u, y, p) if en_travers(k) else Vector3(p, y, u)) + VERS[k] * s
@@ -369,14 +398,80 @@ func _fait_le_jardin(k: int) -> void:
 	_cotes[k].add_child(herbe)
 
 
-## La caméra est passée derrière un mur : il s'efface, avec tout ce qui y est accroché.
-func regarde_de(oeil: Vector3) -> void:
+## La caméra est passée derrière un mur : il s'efface, avec tout ce qui y est accroché, et les
+## grands meubles qui lui tournent le dos ; sauf si un des chats (eux) est dessus.
+func regarde_de(oeil: Vector3, eux: Array[Chat] = [], tout := false) -> void:
+	var caches := 0
 	for k in _cotes.size():
 		var devant := (oeil - sur_le_mur(k, 0.0, 0.0)).dot(VERS[k])
 		_cotes[k].visible = devant > -0.02
-		for m in meubles:
-			if m.o.has("m") and int(m.o.m) == k:
-				m.visible = _cotes[k].visible
+		caches |= int(not _cotes[k].visible) << k
+	for m in meubles:
+		if m.o.has("m"):
+			m.visible = _cotes[int(m.o.m)].visible
+		elif m.murs > 0:
+			m.visible = tout or m.murs & caches == 0
+			for c in eux:
+				var loin := Vector2(c.position.x - m.o.x, c.position.z - m.o.z).length()
+				if c.position.y > 0.1 and loin < m.ce.taille[0] * 0.5 + 0.3:
+					m.visible = true
+
+
+## Les grands meubles contre un mur : il faudra les cacher avec lui.
+func adosse() -> void:
+	for m in meubles:
+		m.murs = 0
+		if m.o.has("m") or m.ce.pose != "sol" or m.ce.taille[1] < 1.0:
+			continue
+		var r := Poser.entoure(m.o)
+		var b := bornes
+		var d := [
+			r.position.y - b.position.y,
+			r.position.x - b.position.x,
+			b.end.x - r.end.x,
+			b.end.y - r.end.y
+		]
+		for k in 4:
+			if d[k] < 0.45:
+				m.murs |= 1 << k
+
+
+func mur_visible(k: int) -> bool:
+	return _cotes[k].visible
+
+
+## Le mur que ce rayon rencontre par l'intérieur, et où : {m, u, y} ; {} s'il n'en touche aucun.
+func mur_sous(de: Vector3, dir: Vector3) -> Dictionary:
+	for k in 4:
+		var n: Vector3 = VERS[k]
+		var d := (sur_le_mur(k, 0.0, 0.0) - de).dot(n)
+		if d >= 0.0 or dir.dot(n) >= 0.0:
+			continue
+		var p := de + dir * (d / dir.dot(n))
+		var u := p.x if en_travers(k) else p.z
+		if p.y > 0.0 and p.y < haut and u > bouts(k).x and u < bouts(k).y:
+			return {m = k, u = u, y = p.y}
+	return {}
+
+
+## La fenêtre ou la porte que ce rayon touche.
+func trou_sous(de: Vector3, dir: Vector3) -> Node3D:
+	var q := mur_sous(de, dir)
+	if not q.is_empty():
+		for n in _cotes[q.m].get_children():
+			if n.has_meta("trou"):
+				var r := Poser.sur_le_mur(n.get_meta("trou"))
+				if r.grow(0.06).has_point(Vector2(q.u, q.y)):
+					return n
+	return null
+
+
+## Le cadre de cette fenêtre-là, telle qu'elle est maintenant dans le mur.
+func cadre_de(t: Dictionary) -> Node3D:
+	for n in _cotes[int(t.m)].get_children():
+		if n.has_meta("trou") and is_same(n.get_meta("trou"), t) and not n.is_queued_for_deletion():
+			return n
+	return null
 
 
 # ---------------------------------------------------------------- les meubles
@@ -569,9 +664,7 @@ func lampes() -> Array[Dictionary]:
 					}
 				)
 			)
-	l.sort_custom(
-		func(a: Dictionary, b: Dictionary) -> bool: return a.couleur.x > b.couleur.x
-	)
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.couleur.x > b.couleur.x)
 	return l
 
 
@@ -584,10 +677,14 @@ func decrit() -> Dictionary:
 			if q[3].get("vide", false):
 				continue
 			var z: int = q[3].get("zone", 0)
-			var t: Color = l[mini(z, l.size() - 1)].srgb_to_linear() if not l.is_empty() else Color.GRAY
+			var t: Color = (
+				l[mini(z, l.size() - 1)].srgb_to_linear() if not l.is_empty() else Color.GRAY
+			)
 			if m.ce.has("moyenne"):
 				t = Color(m.ce.moyenne[0], m.ce.moyenne[1], m.ce.moyenne[2])
-			b.append([q, Vector3(t.r, t.g, t.b), q[1].x * q[1].y + q[1].y * q[1].z + q[1].x * q[1].z])
+			b.append(
+				[q, Vector3(t.r, t.g, t.b), q[1].x * q[1].y + q[1].y * q[1].z + q[1].x * q[1].z]
+			)
 	b.sort_custom(func(x: Array, y: Array) -> bool: return x[2] > y[2])
 	b.resize(mini(b.size(), Rayons.BOITES))
 	var boites := PackedVector4Array()
@@ -603,7 +700,10 @@ func decrit() -> Dictionary:
 	var quoi := PackedVector3Array()
 	for mi in tapis.slice(0, Rayons.TAPIS):
 		var o: Dictionary = mi.get_meta("o")
-		var t := taille_du_tapis(o) * (0.443 if Meubles.revetement("tapis", o.t).get("rond", false) else 0.5)
+		var t := (
+			taille_du_tapis(o)
+			* (0.443 if Meubles.revetement("tapis", o.t).get("rond", false) else 0.5)
+		)
 		var tour := absf(sin(o.get("a", 0.0))) > 0.7
 		ou.append(Vector4(o.x, o.z, t.y if tour else t.x, t.x if tour else t.y))
 		quoi.append(Meubles.moyenne("tapis", o.t, o.get("c", 0)))

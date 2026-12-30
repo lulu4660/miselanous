@@ -130,7 +130,10 @@ func _crabe(ou: Vector3) -> Array[Dictionary]:
 	debut.merge({emoi = 1.0})
 	suite.append(debut)
 	for i in randi_range(2, 3):
-		ou = chat.lieux.accessible(ou + cote * randf_range(0.26, 0.40))
+		var la := chat.lieux.accessible(ou + cote * randf_range(0.26, 0.40))
+		if la.distance_to(ou) > 0.55:  # pas la place
+			break
+		ou = la
 		suite.append(
 			{
 				fais = "saute",

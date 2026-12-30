@@ -63,6 +63,15 @@ func carte(coin: int, mots: String, date := false) -> Control:
 	return c
 
 
+## Un petit rond rouge sur un bouton : quelque chose t'attend dedans.
+func pastille(t: Control, combien: int) -> void:
+	if combien <= 0:
+		return
+	var r := Rect2(t.size.x - 34, -8, 48, 48)
+	Ui.plaque(t, r, Ui.boite(Color("e2573c"), 24, Color.WHITE, 5))
+	Ui.texte(t, str(combien), r, 32, Color.WHITE, Ui.ROND)
+
+
 ## Le disque clair qui mord sur les quatre cartes.
 func disque(rayon: float) -> void:
 	var cote := rayon * 2.0 * Ui.P

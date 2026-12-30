@@ -22,6 +22,14 @@ const IDEES := [
 	"Touche son portrait : la vue s'approche tout près de lui.",
 ]
 
+const MAISON := [
+	"Touche « Aménager » : meubles, papiers peints, sols, fenêtres, tout peut changer.",
+	"Deux doigts qui s'écartent, et tu vois un meuble de tout près quand tu aménages.",
+	"Le petit plan bleu, en haut : tu peux y agrandir la pièce, ou en construire une autre.",
+	"Les défis rapportent des pièces, et parfois un meuble : la feuille, en haut.",
+	"Une bibliothèque, un tapis, un coussin au soleil : ils y trouveront vite leur place.",
+]
+
 const A_DEUX := [
 	"Touche l'autre chat, ou son petit portrait rond : c'est de lui que tu t'occupes.",
 	"Laisse-les vivre : ils se saluent, se courent après, et parfois ils dorment ensemble.",
@@ -63,6 +71,22 @@ static func donne(p: Partie, c: Chat, avec: bool) -> String:
 		return "Chut… il dort. Une caresse douce le réveillera sans le fâcher."
 	if avec and c.excitation > 0.5:
 		return "Regarde ses pupilles toutes rondes : il a très envie de jouer !"
-	var toutes := IDEES + (A_DEUX if c.compagnon else [])
+	var toutes := MAISON + IDEES + (A_DEUX if c.compagnon else [])
 	_i = (_i + 1) % toutes.size()
 	return toutes[_i]
+
+
+## Le tout premier mot : la maison est vide, et elle est à toi.
+static func bienvenue(connu: bool, eux: String) -> String:
+	if connu:
+		return (
+			"Grande nouvelle : la maison est à toi ! Tout est vide.\n"
+			+ (
+				"Tes anciens meubles t'attendent dans la réserve, avec %d pièces."
+				% Maisonnee.ETRENNES
+			)
+		)
+	return (
+		"Voici %s. Leur maison est encore toute vide !\n" % eux
+		+ "Voilà %d pièces et quelques affaires pour commencer." % Maisonnee.BOURSE
+	)
