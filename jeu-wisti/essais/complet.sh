@@ -66,5 +66,16 @@ mesures() {
 	if grep -q "^ECHECS 0" "$D/rayons.txt"; then echo "ok     rayons ($(grep -c ^OK "$D/rayons.txt") vérifications)"
 	else echec "rayons : $(grep "ECHEC \|ERROR" "$D/rayons.txt" | head -3)"; fi
 }
-for m in ${@:-code refuge jeu deux eux maison folies farces mains balade mesures}; do echo "== $m"; "$m"; done
+# le vrai jeu, dessiné pour de bon à la taille d'un téléphone, dans une maison meublée, à chaque heure : il s'ouvre et ne s'arrête pas
+ouvre() {
+	command -v xvfb-run > /dev/null || { echo "note   pas d'écran virtuel : ouverture non essayée"; return; }
+	for q in ${PARTIES:-matin jour or soir nuit}; do
+		local p="$D/ouvre_$q"; mkdir -p "$p"
+		XDG_DATA_HOME="$p" timeout 60 godot --headless --path . -s essais/maison_ancienne.gd -- "$q" > "$p.txt" 2>&1 < /dev/null
+		XDG_DATA_HOME="$p" timeout 200 xvfb-run -a -s "-screen 0 540x1205x24" godot --path . --rendering-method mobile --fixed-fps 30 --audio-driver Dummy --resolution 540x1205 --quit-after 30 >> "$p.txt" 2>&1 < /dev/null
+		if [ $? = 0 ] && ! grep -q "handle_crash\|SCRIPT ERROR" "$p.txt"; then echo "ok     ouvre $q"
+		else echec "ouvre $q : $(grep "handle_crash\|SCRIPT ERROR" "$p.txt" | head -2)"; fi
+	done
+}
+for m in ${@:-code refuge jeu deux eux maison folies farces mains balade ouvre mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

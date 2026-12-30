@@ -54,7 +54,7 @@ mediump vec3 poissons(mediump vec3 eau, vec2 p) {
 
 void fragment() {
 	vec3 n = normalize(v_n);
-	int z = int(v_peint.r * 8.0);
+	int z = clamp(int(v_peint.r * 8.0), 0, 7); // au ras d'un bord, la carte calcule aussi des points à côté : jamais hors de la liste
 	mediump vec4 couleur = zones[z];
 	mediump vec4 fini = finis[z];
 	mediump float brillant = fini.x;
@@ -67,7 +67,7 @@ void fragment() {
 	c = mix(peint.rgb, teinte.rgb * dot(peint.rgb, vec3(0.45, 0.75, 0.30)), teinte.a * peint.a) * (0.92 + 0.16 * g.b);
 #else
 	int matiere = int(couleur.a + 0.5);
-	if (fini.z > 0.5 && matiere != 9) c = mix(c, zones[int(fini.w + 0.5)].rgb, motif(UV, fini.z));
+	if (fini.z > 0.5 && matiere != 9) c = mix(c, zones[clamp(int(fini.w + 0.5), 0, 7)].rgb, motif(UV, fini.z));
 	if (matiere == 1) { // le fil du bois suit la planche
 		mediump float fil = texture(matieres, UV * vec2(0.55, 1.9)).r - 0.5;
 		c *= 1.0 + 0.42 * fil + 0.24 * (g.b - 0.5);

@@ -145,7 +145,7 @@ vec3 des_sondes(vec3 p, vec3 n) {
 vec3 range(vec2 uv) {
 	if (rien_encore()) return vec3(0.0);
 	vec4 c = textureLod(avant, uv, 0.0);
-	return lampe_maitre < 0 ? c.rgb : c.rgb + lampes[lampe_maitre * 2 + 1].rgb * c.a;
+	return lampe_maitre < 0 ? c.rgb : c.rgb + lampes[max(lampe_maitre, 0) * 2 + 1].rgb * c.a;
 }
 
 // Ce que voit un rayon parti de o vers d. vitre : 1 si l'on veut aussi voir le ciel (sinon il est compté à part).
