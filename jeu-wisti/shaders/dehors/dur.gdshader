@@ -7,6 +7,7 @@ uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lampes : filter_linear, repeat_disable;
 uniform float mousse = 0.0; // l'humidité monte au pied des murs
 varying vec3 v_monde;
+varying mediump float v_haut; // 1 : ce qui regarde le ciel
 varying mediump vec4 v_jour;
 varying mediump vec3 v_soleil;
 varying mediump vec3 v_lampes;
@@ -18,6 +19,7 @@ vec3 verre_allume(vec3 p) {
 }
 void vertex() {
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_haut = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	v_jour = CUSTOM0;
 	v_lampes = UV2.x < 0.0 ? pres_des_lampes(v_monde) : vec3(0.0);
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
@@ -26,6 +28,7 @@ void fragment() {
 	mediump vec3 g = texture(coup, UV * 1.6 + v_monde.xz * 0.3).rgb;
 	mediump vec2 d = g.rg - 0.5;
 	mediump vec3 c = texture(image, UV + d * 0.004).rgb * COLOR.rgb * (0.93 + 0.14 * g.b);
+	c = sous_la_neige(mouille(c), v_haut, v_monde.xz + v_monde.y);
 	mediump float pied = smoothstep(0.55, 0.0, v_monde.y + (g.r - 0.5) * 0.35) * mousse;
 	c = mix(c, c * vec3(0.72, 0.80, 0.60), pied);
 	mediump vec4 l = UV2.x < 0.0 ? v_jour : texture(lumiere, UV2 + d * 0.0006);

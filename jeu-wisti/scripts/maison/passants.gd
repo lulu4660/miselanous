@@ -10,6 +10,11 @@ const PEUR := 1.15  ## l'oiseau s'envole quand un chat est plus près que ça (m
 const VOL := 1.5
 
 var s: Salle
+var temps := Vector4.ZERO:  ## ciel couvert, pluie, neige qui tombe, neige par terre
+	set(v):
+		temps = v
+		visiteurs.temps = v
+var visiteurs: Visiteurs
 
 var _vols: Array[Dictionary] = []
 var _oiseau: Node3D
@@ -20,10 +25,14 @@ var _de := Vector3.ZERO
 var _vers := Vector3.ZERO
 var _tourne := 0.0
 var _vie := 0.0
+## les papillons, d'avril à octobre
+var _douce: bool = Time.get_date_dict_from_system().month in range(4, 11)
 
 
 func _init(salle: Salle) -> void:
 	s = salle
+	visiteurs = Visiteurs.new(s)
+	add_child(visiteurs)
 
 
 func _ready() -> void:
@@ -46,10 +55,11 @@ func _au_hasard(haut: float) -> Vector3:
 
 func _process(delta: float) -> void:
 	_vie += delta
-	var jour := Heure.nuit() < 0.4
+	var jour := Heure.nuit() < 0.4 and temps.y < 0.3 and temps.z < 0.2
+	var beau := jour and temps.w < 0.3 and _douce
 	for v in _vols:
-		v.n.visible = jour
-		if jour:
+		v.n.visible = beau
+		if beau:
 			_papillonne(v, delta)
 	_oiseau_vit(delta, jour)
 
@@ -169,6 +179,8 @@ func _un_chat_est_la() -> bool:
 
 ## Ce qu'un chat regarderait d'ici ; INF : rien ne bouge.
 func a_voir(ici: Vector3) -> Vector3:
+	if visiteurs.la and randf() < 0.8:
+		return visiteurs.a_voir()
 	if _etat in [VIENT, POSE] and ici.distance_to(_oiseau.position) < 5.0:
 		return _oiseau.position
 	var pres := 2.6

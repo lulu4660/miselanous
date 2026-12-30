@@ -177,12 +177,24 @@ static func entre(m: Dictionary, quoi: String) -> Variant:
 	return lerp(MOMENTS[m.de][quoi], MOMENTS[m.vers][quoi], m.k)
 
 
+## Le ciel est couvert : 0, le grand beau temps ; 1, plus un coin de bleu.
+static func couvert(m: Dictionary) -> float:
+	return m.get("temps", Vector4.ZERO).x
+
+
+## Une couleur sous les nuages : elle perd son or et son bleu.
+static func grise(c: Vector3, g: float) -> Vector3:
+	var l := c.dot(Vector3(0.3, 0.59, 0.11))
+	return c.lerp(Vector3(0.95, 1.0, 1.10) * l * 0.82, g * 0.88)
+
+
 ## Le soleil ne glisse pas d'une fenêtre à l'autre : un nuage passe, et il est ailleurs.
 static func soleil_de(m: Dictionary) -> Array:
 	var ici: String = m.de if m.k < 0.5 else m.vers
 	var fort := 1.0
 	if m.de != m.vers:
 		fort = smoothstep(0.5, 0.06, m.k) if m.k < 0.5 else smoothstep(0.5, 0.94, m.k)
+	fort *= 1.0 - couvert(m)
 	return [MOMENTS[ici].vers, MOMENTS[ici].couleur * fort]
 
 
@@ -254,11 +266,11 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.light_color = Color(c.x, c.y, c.z).linear_to_srgb()
 		_soleil.light_energy = 9.0 / PI * fort
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
-	_air.set_shader_parameter("force", entre(m, "air"))
+	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
 	_montre_rayons()
 	_env.tonemap_exposure = (0.98 if _au_jardin else 1.25) * MOMENTS[m.de].get("pose", 1.0)
 	var allumees: float = entre(m, "lampes")
-	var ciel: Vector3 = CIELS[m.de].lerp(CIELS[m.vers], m.k)
+	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))
 	_env.ambient_light_energy = clampf(ciel.y * 0.5 + allumees * 0.25, 0.05, 0.7)
 	_env.background_energy_multiplier = clampf(ciel.y + allumees * 0.25, 0.10, 1.0)
 	_lueurs.force = allumees
@@ -279,7 +291,7 @@ func eclaire(m: Dictionary) -> Dictionary:
 func _sous_le_ciel(m: Dictionary, allumees: float) -> Vector3:
 	var h := HeureDehors.new(m)
 	if m.de in NUITS or m.vers in NUITS:  # lampes éteintes ou non, c'est la même nuit
-		h = HeureDehors.new({de = _nuit(m.de), vers = _nuit(m.vers), k = m.k})
+		h.moment = m.merged({de = _nuit(m.de), vers = _nuit(m.vers)}, true)
 	_au_jardin.jardin.dit(h, allumees)
 	for g: String in ["jour_dehors", "or_dehors", "air_dehors"]:
 		RenderingServer.global_shader_parameter_set(
@@ -309,7 +321,8 @@ func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void
 		or_soleil = couleur,
 		melange = m.k,
 		source = source,
-		ciel_vu = entre(m, "ciel"),
+		ciel_vu = grise(entre(m, "ciel"), couvert(m)),
+		temps = m.get("temps", Vector4.ZERO),
 		lampe = Vector4.ZERO,
 	}
 	_maitre = _lampes.find(une) if allumees > 0.0 and _au_jardin == null else -1

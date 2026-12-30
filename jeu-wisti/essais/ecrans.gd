@@ -7,6 +7,7 @@ var _doigt := Vector2.ZERO
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
+	Meteo.forcee = OS.get_environment("CIEL")
 	Partie.efface()
 	# PLAN : « vide », ou un fichier .json ; sinon le salon d'avant, tout meublé
 	var plan := OS.get_environment("PLAN")
@@ -76,7 +77,13 @@ func _ready() -> void:
 				if q.size() > 2:
 					s.maison._y_va(s.partie.foyer.rang(q[1]))
 			"defis":
+				s.partie.envies.l = [
+					{i = "balade", q = "bibou", n = 1.0},
+					{i = "balle", q = "wisti", n = 12.0},
+					{i = "jardin", q = "wisti", n = 0.0}
+				]
 				s.ui.va(PageDefis.new.bind(s.ui))
+				s.ui._page._ouvre(q.size() < 2)
 			"cadeau":
 				s.maison.offre(q[1], "Il y avait dans le paquet")
 			"affaires":

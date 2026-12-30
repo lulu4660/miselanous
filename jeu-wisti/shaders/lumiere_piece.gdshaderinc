@@ -13,6 +13,7 @@ global uniform float melange;
 
 global uniform sampler2D feuillage : filter_linear_mipmap, repeat_enable;
 global uniform sampler2D coup : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform vec4 temps; // le temps qu'il fait : ciel couvert, pluie, neige qui tombe, neige par terre
 
 // Le soleil tel qu'il sort des fenêtres, entre les petits bois et les branches : une petite image vue par lui (scripts/maison/rais.gd).
 // Ses rayons sont parallèles : pour savoir s'il arrive en p, une seule lecture suffit. Ce que les meubles et les chats lui cachent vient en
@@ -85,6 +86,22 @@ vec3 couche(vec2 p, vec4 c, float ou) {
 }
 
 // L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
-mediump vec3 ombre_peinte(mediump float o) { return mix(vec3(0.30, 0.24, 0.40), vec3(1.0), o); }
+// Sous un ciel gris, dehors, elle s'efface presque.
+mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.30, 0.24, 0.40), vec3(0.66, 0.68, 0.74), temps.x * max(plein_air, dehors)), vec3(1.0), o); }
 // Au contact, c'est presque noir.
 mediump vec3 creux(mediump float c) { return mix(vec3(0.13, 0.09, 0.13), vec3(1.0), c); }
+// Ce que la neige recouvre : ce qui regarde le ciel, par plaques d'abord. dessus : 1 à plat, 0 contre un mur.
+mediump vec3 sous_la_neige(mediump vec3 c, mediump float dessus, vec2 m) {
+	if (temps.w <= 0.0) return c;
+	mediump float t = texture(coup, m * 0.33).b;
+	mediump float creux_doux = textureLod(coup, m * 0.11 + 0.37, 2.0).r;
+	mediump float k = smoothstep(0.25, 0.70, dessus) * smoothstep(0.55, 0.95, temps.w * 1.55 - t * 0.55);
+	return mix(c, mix(vec3(0.70, 0.75, 0.85), vec3(0.82, 0.84, 0.88), smoothstep(0.25, 0.70, creux_doux + 0.25 * (t - 0.5))), k);
+}
+// Sur les feuilles, elle tient en petits paquets, là-haut seulement ; ton : la peinture de la feuille, qui garde son volume.
+mediump vec3 feuille_enneigee(mediump vec3 c, mediump float dessus, mediump float ton) {
+	mediump float k = temps.w * smoothstep(0.62, 0.86, dessus * 0.62 + ton * 0.52);
+	return mix(c, mix(vec3(0.34, 0.42, 0.60), vec3(0.80, 0.83, 0.90), smoothstep(0.25, 0.9, ton)), k * 0.94);
+}
+// La pluie fonce la pierre, la terre et le bois.
+mediump vec3 mouille(mediump vec3 c) { return c * mix(1.0, 0.62, temps.y); }

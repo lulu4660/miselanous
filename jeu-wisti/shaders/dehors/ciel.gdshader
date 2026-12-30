@@ -15,5 +15,14 @@ void fragment() {
 	dy.x -= round(dy.x);
 	mediump vec3 c = textureGrad(image, uv, dx, dy).rgb;
 	float s = max(dot(d, vers_soleil), 0.0);
-	ALBEDO = c * clair + or_dehors * (1.0 - 0.8 * reverberes) * (pow(s, 40.0) * 0.60 + pow(s, 900.0) * 3.2);
+	c *= clair;
+	if (temps.x > 0.0) { // un plafond de nuages, plus clair vers l'horizon, qui passe lentement
+		vec2 p = d.xz / (max(d.y, 0.0) + 0.24);
+		mediump float n = texture(coup, p * 0.045 + vec2(TIME * 0.0011, 0.0)).b * 0.6 + texture(coup, p * 0.11 - vec2(0.0, TIME * 0.0016)).r * 0.4;
+		mediump vec3 gris = mix(vec3(0.46, 0.50, 0.57), vec3(0.74, 0.77, 0.82), smoothstep(0.30, 0.70, n + 0.22 * (1.0 - clamp(d.y * 1.6, 0.0, 1.0))));
+		// au ras de l'horizon, les collines peintes restent
+		mediump float haut = smoothstep(0.02, 0.16, d.y);
+		c = mix(c, mix(mix(c, dot(c, vec3(0.3, 0.55, 0.15)) * vec3(0.92, 0.98, 1.08), 0.72) * 0.88, gris * jour_dehors * 0.62, haut), temps.x);
+	}
+	ALBEDO = c + or_dehors * (1.0 - temps.x) * (1.0 - 0.8 * reverberes) * (pow(s, 40.0) * 0.60 + pow(s, 900.0) * 3.2);
 }

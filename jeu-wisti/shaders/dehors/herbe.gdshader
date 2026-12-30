@@ -15,7 +15,7 @@ void vertex() {
 	float d = distance(pied, CAMERA_POSITION_WORLD);
 	float petit = step(INSTANCE_CUSTOM.z, 0.58);
 	float reste = mix(1.0, 1.0 - smoothstep(portee * 0.6, portee, d + INSTANCE_CUSTOM.y * 1.5), petit) * smoothstep(0.12, 0.30, d);
-	VERTEX *= reste;
+	VERTEX *= reste * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.72 * petit, fract(INSTANCE_CUSTOM.y * 13.7));
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	float souple = h * h * INSTANCE_CUSTOM.z;
@@ -37,6 +37,7 @@ void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 c = t.rgb * mix(1.0, mix(0.85, 1.12, v_c.w), v_c.y);
 	c *= mix(0.52, 1.0, smoothstep(0.0, 0.30, v_c.x));
+	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.16, 0.0, v_c.x) * 0.9);
 	ALBEDO = dans_l_air(c * (v_jour + v_soleil), v_c.z);
 	ALPHA = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.2;

@@ -49,6 +49,8 @@ var _t_grelot := 0.0
 var _air: AudioStreamPlayer
 var _nuit: AudioStreamPlayer
 var _dehors: AudioStreamPlayer
+var _pluie: AudioStreamPlayer  ## sur nous, au jardin et en balade
+var _carreau: AudioStreamPlayer  ## et derrière les vitres
 
 
 func _init(s: Node3D) -> void:
@@ -69,6 +71,8 @@ func _init(s: Node3D) -> void:
 	_air = _fil("dedans", &"Air")
 	_nuit = _fil("nuit", &"Air")
 	_dehors = _fil("dehors", &"Air")
+	_pluie = _fil("v_pluie", &"Air")
+	_carreau = _fil("v_carreau", &"Air")
 
 
 ## Trois canaux : sa vie, l'air de la pièce, et la musique, qui peut s'étouffer.
@@ -156,8 +160,13 @@ func _process(delta: float) -> void:
 	var nuit := Heure.nuit()
 	var jardin := dedans if Lieux.au_jardin() else 0.0
 	_monte(_air, (dedans - jardin) * 0.13 * (1.0 - 0.8 * nuit), delta, 1.2)
+	var pluie := Meteo.nombres().y if Heure.sous_le_ciel() else 0.0
+	var ouvert := maxf(jardin, 1.0 - dedans)
+	_monte(_pluie, ouvert * pluie * 0.34, delta, 1.2)
+	_monte(_carreau, (1.0 - ouvert) * pluie * 0.26, delta, 1.2)
+	nuit *= 1.0 - pluie  # sous la pluie, plus un grillon, plus un oiseau
 	_monte(_nuit, (dedans * 0.10 + jardin * 0.16) * nuit, delta, 1.2)  # les grillons
-	_monte(_dehors, jardin * 0.30 * (1.0 - nuit), delta, 1.2)
+	_monte(_dehors, jardin * 0.30 * (1.0 - nuit) * (1.0 - 0.8 * pluie), delta, 1.2)
 	for nom: String in FILS:
 		_monte(_fils[nom], _voulu[nom] * (0.5 if nom != "mecanique" else 0.32), delta, 11.0)
 		_voulu[nom] = move_toward(_voulu[nom], 0.0, delta * 7.0)

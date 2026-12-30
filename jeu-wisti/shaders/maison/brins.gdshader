@@ -14,6 +14,7 @@ varying mediump vec3 v_clarte;
 varying mediump float v_soleil;
 varying float v_h;
 varying float v_loin;
+varying vec2 v_pied;
 
 void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;
@@ -21,7 +22,7 @@ void vertex() {
 	float tout = INSTANCE_CUSTOM.z;
 	float d = distance(pied, CAMERA_POSITION_WORLD);
 	float reste = 1.0 - smoothstep(portee * 0.62, portee, d + INSTANCE_CUSTOM.y * 1.5) * (1.0 - INSTANCE_CUSTOM.w);
-	vec3 p = pied + (VERTEX - pied) * reste * smoothstep(0.10, 0.28, d);
+	vec3 p = pied + (VERTEX - pied) * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.72, fract(INSTANCE_CUSTOM.y * 13.7)) * reste * smoothstep(0.10, 0.28, d);
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	v_h = h / max(tout, 0.01);
 	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.30) * v_h * v_h * tout;
@@ -42,11 +43,13 @@ void vertex() {
 	vec3 vue = normalize(p - CAMERA_POSITION_WORLD);
 	v_soleil = vers_soleil.y * 0.95 + 0.55 * pow(clamp(dot(vue, vers_soleil), 0.0, 1.0), 2.0) * v_h;
 	v_loin = d;
+	v_pied = pied.xz;
 }
 
 void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
+	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.55, 0.0, v_h) * 0.9); // seules les pointes dépassent
 	mediump float creuse = mix(0.80, 1.06, smoothstep(0.0, 0.8, v_h)); // au pied, on se confond avec le sol
 	mediump float voile = voile_d_air(v_loin);
 	ALBEDO = c * creuse * (1.0 - voile);

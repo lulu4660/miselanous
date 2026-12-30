@@ -26,6 +26,7 @@ const VOISINS := [
 
 var s: Salle
 var passants: Passants
+var _averse: Averse
 var a_semer := false  ## un meuble a bougé : l'herbe repousse là où il était
 
 var _ciel := ShaderMaterial.new()
@@ -72,6 +73,9 @@ func _ready() -> void:
 	seme()
 	passants = Passants.new(s)
 	add_child(passants)
+	var b := s.bornes
+	_averse = Averse.new(Vector4(b.position.x, b.position.y, b.end.x, b.end.y))
+	add_child(_averse)
 
 
 func _process(_delta: float) -> void:
@@ -126,6 +130,8 @@ func dit(heure: HeureDehors, lampes: float) -> void:
 	_ciel.set_shader_parameter("image", load(HeureDehors.D + heure.ciel()))
 	_ciel.set_shader_parameter("clair", heure.vaut("ciel"))
 	_heure = heure
+	_averse.montre(heure.temps())
+	passants.temps = heure.temps()
 	_lampes = lampes
 	for m in _pieces:
 		m.set_shader_parameter("ciel", load(HeureDehors.D + heure.ciel()))

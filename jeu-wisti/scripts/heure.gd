@@ -91,6 +91,23 @@ static func moment(h := -1.0, s := Vector2.ZERO) -> Dictionary:
 	return {de = "nuit", vers = "nuit", k = 0.0}
 
 
+## La lumière qu'on voit vraiment : celle de l'heure, sous le ciel qu'il fait. Celle que tu choisis
+## toi-même est toujours sous un beau ciel.
+static func vu() -> Dictionary:
+	var m := moment()
+	if not sous_le_ciel():
+		return m
+	var temps := Meteo.nombres()
+	if temps != Vector4.ZERO:
+		m.temps = temps
+	return m
+
+
+## Suit-on le vrai temps qu'il fait ?
+static func sous_le_ciel() -> bool:
+	return Meteo.forcee != "" or (choix == "" and forcee < 0.0)
+
+
 ## Le moment qui domine.
 static func etat() -> String:
 	var m := moment()

@@ -67,6 +67,15 @@ from PIL import Image
 Q=O+"../decor/quartier/"
 if os.path.exists(Q+"zones.png"):
     z=np.stack([np.array(c.resize((400,320),4)) for c in Image.open(Q+"zones.png").split()],-1)/255; dur=np.maximum(z[...,0],z[...,1]); mou=np.maximum(z[...,2],z[...,3]); Image.fromarray(np.where((dur>.42)&(dur>=mou),255,np.where(mou>.42,128,0)).astype("uint8")).save(Q+"pas.png")
+# --- la pluie : mille petites gouttes dans l'herbe et sur les feuilles, et la même entendue derrière une vitre
+g=np.random.default_rng(61); D=6.5; n=int(D*F)
+def gouttes(combien,a,b,duree):
+    o=np.zeros(n+F)
+    for _ in range(combien): d=g.uniform(*duree); t=T(d); h=g.uniform(a,b); i=int(g.uniform(0,D)*F); x=(np.sin(2*np.pi*h*t*(1+.25*t/d))+.6*g.normal(size=len(t)))*np.exp(-t*5.5/d)*g.uniform(.15,1)**2; o[i:i+len(x)]+=x
+    return o[:n]
+q=.55*bande(D,900,7000,1)[:n]*(1+.16*lent(n,.35))+.35*bande(D,250,900)[:n]*(1+.2*lent(n,.5)); x=q+1.5*gouttes(1500,1200,4800,(.004,.014))+1.1*gouttes(260,480,1500,(.012,.030))
+ecrit("pluie",en_boucle(x,6.),.42,22050,True)
+y=1.5*passe(q,700,"low",2)+1.2*passe(gouttes(520,900,2400,(.006,.018)),2600)+.9*gouttes(46,520,1100,(.018,.045)); ecrit("carreau",en_boucle(y,6.),.40,22050,True)
 # --- la chatière : le battant de plastique tape dans son cadre, l'aimant claque, et il vibre un peu
 g=np.random.default_rng(47)
 def battant(h): t=T(.16); return sum(a*np.sin(2*np.pi*h*r*t+g.uniform(0,6))*np.exp(-t*d) for r,a,d in((1,1,44),(1.62,.6,60),(2.4,.35,85),(3.9,.18,120)))+.55*bande(.16,500,3200)*np.exp(-t*95)

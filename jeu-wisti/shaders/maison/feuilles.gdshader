@@ -18,6 +18,7 @@ varying mediump vec3 v_clarte;
 varying mediump vec2 v_soleil; // ce qu'il en reçoit, et de quel côté
 varying vec3 v_la; // où son ombre se lit
 varying float v_loin;
+varying mediump float v_haut;
 
 void vertex() {
 	vec3 n = normalize(NORMAL);
@@ -53,12 +54,14 @@ void vertex() {
 	float contre = pow(clamp(dot(vue, vers_soleil), 0.0, 1.0), 2.0); // à contre-jour, les feuilles s'allument
 	v_soleil = vec2((0.30 + 0.50 * clamp(nl * 0.7 + 0.3, 0.0, 1.0) + 0.42 * contre) * mix(0.6, 1.0, COLOR.r), nl);
 	v_loin = d;
+	v_haut = 0.5 + 0.5 * n.y;
 }
 
 void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 fleur = mix(v_fleur, v_coeur, t.b) * (0.42 + 0.78 * t.r);
 	mediump vec3 c = mix(vert_peint(v_vert, t.r), fleur, smoothstep(0.3, 0.7, t.g));
+	if (temps.w > 0.0) c = feuille_enneigee(c, v_haut, t.r);
 	mediump float voile = voile_d_air(v_loin);
 	LIGHT_VERTEX = (VIEW_MATRIX * vec4(v_la, 1.0)).xyz;
 	ALBEDO = c * (1.0 - voile) * smoothstep(0.02, 0.55, t.r + 0.22 * v_soleil.y + 0.10 * t.g);

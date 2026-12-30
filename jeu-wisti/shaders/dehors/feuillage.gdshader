@@ -45,6 +45,7 @@ void fragment() {
 	mediump vec3 vert = mix(mix(v_sombre, v_moyen, smoothstep(0.05, 0.50, ton)), v_clair, smoothstep(0.45, 0.95, ton) * 0.85);
 	mediump vec3 fleur = v_fleur * (0.55 + 0.55 * ton);
 	mediump vec3 c = mix(vert, fleur, smoothstep(0.3, 0.7, t.g));
+	if (temps.w > 0.0) c = feuille_enneigee(c, 0.5 + 0.5 * v_face, ton);
 	c *= v_jour + v_soleil * smoothstep(0.02, 0.55, ton + 0.22 * v_face);
 	ALBEDO = dans_l_air(c, v_loin);
 	ALPHA = clamp((t.a - 0.45) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);

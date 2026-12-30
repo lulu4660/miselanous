@@ -4,7 +4,18 @@ extends "res://essais/test_deux.gd"
 ## godot --headless --fixed-fps 30 --path . res://essais/test_vie.tscn -- chatiere
 ## parties : chatiere appel lieux absence nouvelles anciennes longtemps
 
-const CELLES_CI := ["chatiere", "appel", "lieux", "absence", "nouvelles", "anciennes", "longtemps"]
+const CELLES_CI := [
+	"meteo",
+	"visiteurs",
+	"envies",
+	"chatiere",
+	"appel",
+	"lieux",
+	"absence",
+	"nouvelles",
+	"anciennes",
+	"longtemps"
+]
 
 var allees: Allees
 
@@ -241,3 +252,131 @@ func _anciennes() -> void:
 		"une chatière dans l'ancien salon", not Sorties.la_chatiere(p.foyer.pieces[0]).is_empty()
 	)
 	_verifie("les meubles sont tous là", p.foyer.pieces[0].objets.size() == avant)
+
+
+## Le même ciel pour tout le monde, et la lumière le suit.
+func _meteo() -> void:
+	var t := Time.get_unix_time_from_system()
+	Meteo.forcee = ""
+	_verifie("le ciel ne change pas si on le redemande", Meteo.a(t).hash() == Meteo.a(t).hash())
+	var beau := Heure.choix
+	Heure.choix = "jour"
+	_verifie("une lumière choisie reste sous un beau ciel", not Heure.vu().has("temps"))
+	Heure.choix = beau
+	for quoi: String in ["pluie", "neige", "soleil"]:
+		Meteo.forcee = quoi
+		salon.piece._t_heure = 0.0
+		await _images(4)
+		var m: Dictionary = salon.piece._lumieres.maintenant
+		var gris := Lumieres.couvert(m)
+		_verifie("%s : la lumière suit" % quoi, (gris > 0.9) == (quoi != "soleil"))
+	_verifie(
+		"sous le soleil, tout est comme avant", not salon.piece._lumieres.maintenant.has("temps")
+	)
+	# il rentre mouillé
+	Meteo.forcee = "pluie"
+	var c := _autre()
+	salon.vie._passe(c, true)
+	salon.vie._passe(c, false)
+	_verifie("il rentre trempé", salon.piece.traces._mouille.get(c.qui, 0) > 0)
+	c.oublie()
+	c._plan = [
+		{fais = "va", vers = c.lieux.accessible(Lieux.centre() + Vector3(1, 0, 0.5)), allure = 0.6}
+	]
+	await _images(120)
+	_verifie("ses pattes marquent le parquet", salon.piece.traces.visible)
+	Meteo.forcee = "soleil"
+
+
+## Le hérisson et l'écureuil traversent le jardin, vide ou plein, et repartent toujours.
+func _visiteurs() -> void:
+	var f: Foyer = salon.partie.foyer
+	var la := f.rang(Foyer.JARDIN)
+	var ou := OS.get_environment("PLAN")
+	if ou:
+		f.pieces[la] = JSON.parse_string(FileAccess.get_file_as_string(ou))
+	salon.maison._y_va(la)
+	await _images(20)
+	var v: Visiteurs = salon.piece.salle.jardin.passants.visiteurs
+	v._attend = 9999.0
+	for qui: String in [Visiteurs.HERISSON, Visiteurs.ECUREUIL]:
+		var n := 0
+		for i in 12:
+			if v.vient(qui):
+				n += 1
+				v._part()
+		_verifie("%s : il trouve un passage [%d]" % [qui, n], n >= 9)
+		await _images(3)
+		v.vient(qui)
+		var traverse := 0
+		var fini := false
+		for i in 95 * 30:
+			await get_tree().process_frame
+			if v.la == null:
+				fini = true
+				break
+			if Lieux.meubles(Vector2(v.la.position.x, v.la.position.z)) < -0.35:
+				traverse += 1
+		_verifie("%s : il repart" % qui, fini)
+		if not fini:
+			v._part()
+		_verifie("%s : il ne traverse rien [%d]" % [qui, traverse], traverse < 60)
+	# un chat tout près : l'un se roule en boule, l'autre file
+	v.vient(Visiteurs.HERISSON)
+	var c: Chat = salon.chat
+	c.oublie()
+	v._k = 2
+	v._place(Vector2(c.position.x + 0.4, c.position.z), Vector2(1, 0), 1.0)
+	await _images(24)
+	_verifie("le hérisson se met en boule", v.la != null and v._peur > 0.6)
+	v._part()
+	v.vient(Visiteurs.ECUREUIL)
+	v._grimpe = 0.0
+	v._k = 2
+	v._place(Vector2(c.position.x + 0.8, c.position.z), Vector2(1, 0), 1.0)
+	await _images(6)
+	_verifie("l'écureuil file", v._fuit)
+	v._part()
+	salon.maison._y_va(0)
+	await _images(10)
+
+
+## Trois envies par jour ; on les fait, ils disent merci, et un cadeau attend.
+func _envies() -> void:
+	var a: Aujourdhui = salon.vie.aujourdhui
+	var l: Array = salon.partie.envies.l
+	_verifie("trois envies", l.size() == 3)
+	var qui := {}
+	for e: Dictionary in l:
+		qui[e.q] = true
+		_verifie("on peut la lire : %s" % Aujourdhui.mots(e), Aujourdhui.TOUTES.has(e.i))
+	_verifie("chacun la sienne", qui.size() == 2)
+	var avant: int = salon.partie.pieces
+	for e: Dictionary in l:
+		a.note(e.i, 1.0, "wisti" if e.q == "bibou" else "bibou")
+		_verifie("avec l'autre, ça ne compte pas", e.n == 0.0)
+		a.note(e.i, 500.0, e.q)
+	_verifie("trois mercis", salon.partie.pieces == avant + 3 * Aujourdhui.PRIX)
+	salon.ui._mots.passe()
+	await _images(40)
+	_verifie("et un cadeau", not a.cadeau)
+	salon.ui.maison()
+	salon.partie.sauve()
+	var p := Partie.new()
+	p.charge()
+	var pareil: bool = p.envies == salon.partie.envies
+	_verifie("elles sont gardées", pareil)
+	if not pareil:
+		print(p.envies, " / ", salon.partie.envies)
+	a.renouvelle()
+	_verifie("les mêmes jusqu'à demain", Aujourdhui.fini(salon.partie.envies.l))
+	salon.partie.envies.jour = "hier"
+	a.renouvelle()
+	var neuves: Array = salon.partie.envies.l
+	_verifie("demain, d'autres", neuves.size() == 3 and not Aujourdhui.fini(neuves))
+	# un câlin, pour de vrai
+	salon.partie.envies.l = [{i = "calin", q = salon.chat.qui, n = 0.0}]
+	for i in 30:
+		salon.partie.temps_cajole += 1.0 / 30.0
+		await get_tree().process_frame
+	_verifie("les caresses comptent", salon.partie.envies.l[0].n > 0.8)

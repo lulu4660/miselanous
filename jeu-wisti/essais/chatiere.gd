@@ -35,7 +35,8 @@ func _ready() -> void:
 	var n: Vector3 = Salle.VERS[int(t.m)]
 	var seuil := s.sur_le_mur(int(t.m), t.u, 0.18)
 	oeil.look_at_from_position(
-		seuil + n * 1.55 + n.rotated(Vector3.UP, PI * 0.5) * 0.95 + Vector3(0, 0.55, 0), seuil + n * 0.2
+		seuil + n * 1.55 + n.rotated(Vector3.UP, PI * 0.5) * 0.95 + Vector3(0, 0.55, 0),
+		seuil + n * 0.2
 	)
 	oeil.current = true
 	salon.finesse.fige()

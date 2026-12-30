@@ -64,15 +64,36 @@ var moment := {}
 
 
 func _init(m := {}) -> void:
-	moment = Heure.moment() if m.is_empty() else m
+	moment = Heure.vu() if m.is_empty() else m
 
 
 func vaut(quoi: String) -> Variant:
-	return lerp(MOMENTS[moment.de][quoi], MOMENTS[moment.vers][quoi], moment.k)
+	var v: Variant = lerp(MOMENTS[moment.de][quoi], MOMENTS[moment.vers][quoi], moment.k)
+	var g := couvert()
+	if g <= 0.0:
+		return v
+	match quoi:
+		"soleil":
+			return v * (1.0 - g)
+		"jour":
+			return Lumieres.grise(v, g) * (1.0 + 0.10 * g - 0.16 * temps().y - 0.14 * temps().w)
+		"air":
+			var a := Lumieres.grise(Vector3(v.x, v.y, v.z), g)
+			return Vector4(a.x, a.y, a.z, v.w + 0.24 * g * (0.5 + 0.5 * temps().y))
+	return v
+
+
+## Le temps qu'il fait : ciel couvert, pluie, neige qui tombe, neige par terre.
+func temps() -> Vector4:
+	return moment.get("temps", Vector4.ZERO)
+
+
+func couvert() -> float:
+	return temps().x
 
 
 func est_or() -> bool:
-	return moment.de == "or" and moment.k == 0.0
+	return moment.de == "or" and moment.k == 0.0 and couvert() == 0.0
 
 
 ## Le moment dont on voit le ciel.
@@ -105,6 +126,7 @@ func globales() -> Dictionary:
 		air_dehors = vaut("air"),
 		reverberes = vaut("reverberes"),
 		lampe = Vector4.ZERO,
+		temps = temps(),
 	}
 
 

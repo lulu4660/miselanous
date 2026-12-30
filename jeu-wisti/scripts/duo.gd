@@ -180,11 +180,9 @@ static func dispo(c: Chat) -> bool:
 func peut_aller(c: Chat) -> bool:
 	var e := c._etape
 	var l := c.compagnon
-	if l == null:
-		return true
-	if e.has("monte"):
+	if l and e.has("monte"):
 		return l.etage != e.monte or _attend(c)
-	if not e.has("vers") or e.has("nez") or c.etage != Lieux.SOL or salon.promenade:
+	if l == null or not e.has("vers") or e.has("nez") or c.etage != Lieux.SOL or salon.promenade:
 		return true
 	var p: Vector3 = e.vers
 	var saute: Dictionary = c._plan[0] if not c._plan.is_empty() else {}

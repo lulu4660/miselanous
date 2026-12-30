@@ -40,6 +40,8 @@ func _pas() -> void:
 			var fort := lerpf(0.16, 0.62, smoothstep(0.1, 1.5, absf(a.vitesse)))
 			fort *= lerpf(1.0, 0.45, a.affut) * (1.0 if i < 2 else 0.72)
 			_joue("pas_" + _b.sol(a._sol[i], chat), fort, 1.0)
+			if not _b.salon.promenade:
+				_b.salon.piece.traces.pas(chat, a._sol[i], a.cap)
 		_en_l_air[i] = leve
 
 

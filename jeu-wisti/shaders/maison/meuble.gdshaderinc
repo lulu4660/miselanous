@@ -97,6 +97,7 @@ void fragment() {
 	// une arête accroche la lumière : le peintre y passe un filet clair, un peu tremblé
 	c *= 1.0 + 0.22 * v_peint.b * smoothstep(0.25, 0.75, g.g + 0.25);
 #endif
+	if (plein_air > 0.5 && temps.w > 0.0) c = sous_la_neige(c, n.y, v_monde.xz);
 	mediump vec4 sr;
 	mediump vec4 sv;
 	mediump vec4 sb;

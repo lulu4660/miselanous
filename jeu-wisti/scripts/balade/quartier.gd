@@ -91,6 +91,9 @@ func _ready() -> void:
 	soleil.directional_shadow_max_distance = 5.0
 	add_child(soleil)
 	add_child(_ombres)
+	var averse := Averse.new()
+	averse.montre(heure.temps())
+	add_child(averse)
 	soleil.look_at_from_position(-VERS, Vector3.ZERO)
 	_libre = (load(D + "libre.png") as Texture2D).get_image()
 	_pas = (load(D + "pas.png") as Texture2D).get_image()

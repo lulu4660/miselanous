@@ -13,5 +13,6 @@ void fragment() {
 	vec2 uv = vec2(UV.x, UV.y * zone.x + zone.y);
 	vec3 c = texture(image, uv).rgb;
 	if (melange > 0.0) c = mix(c, texture(image2, uv).rgb, melange);
+	c = sous_la_neige(mouille(c), 1.0, v_monde.xz);
 	ALBEDO = c * mix(ombre, plein, sous_les_branches(v_monde, TIME));
 }

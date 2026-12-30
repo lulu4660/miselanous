@@ -37,6 +37,11 @@ void fragment() {
 		c = peinture(m / metres + d * 0.0011) * (0.93 + 0.14 * g.b);
 		c *= mix(vec3(0.93, 0.94, 1.0), vec3(1.05, 1.02, 0.97), texture(coup, m * 0.23).r); // rien ne se répète jamais pareil
 	}
+	mediump float ciree = cire;
+	if (plein_air > 0.5) {
+		c = sous_la_neige(mouille(c), 1.0, m);
+		ciree = max(cire, temps.y * 0.8) * (1.0 - temps.w);
+	}
 	mediump vec3 chat = ombre_des_chats(v_monde);
 	// sous une lampe, son ombre portée est celle de la lampe : le reste de la pièce ne garde que celle de son corps
 	mediump float o = chat.y * mix(chat.x, 1.0, lampe_prise.w * 0.5);
@@ -54,7 +59,7 @@ void fragment() {
 	v_soleil = or_soleil * 2.9 * max(vers_soleil.y, 0.0) * par_les_vitres(v_monde) * mix(0.6, 1.0, pose) * mix(0.3, 1.0, touche) * (tapis ? mix(0.75, 1.0, o) : 1.0);
 	EMISSION = c * jour * ombre_peinte(o * pose) * creux(touche);
 	if (lampe_prise.w > 0.0) EMISSION += c * sous_la_lampe(v_monde, vec3(0.0, 1.0, 0.0), (m - salle_ici.xy) / (salle_ici.zw - salle_ici.xy) * vec2(1.0, 0.5)) * REBONDS * ombre_peinte(chat.x * mix(0.55, 1.0, pose)) * creux(touche);
-	if (cire > 0.02) { // le reflet s'étire vers nous, comme sur un vrai parquet
+	if (ciree > 0.02) { // le reflet s'étire vers nous, comme sur un vrai parquet
 		vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
 		mediump float fresnel = 0.045 + 0.70 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 4.0);
 		vec3 r = reflect(-vers, normalize(vec3(d.x * 0.014, 1.0, d.y * 0.014)));
@@ -67,7 +72,7 @@ void fragment() {
 		if (ombre_1.z < 0.05 && r1 == clamp(r1, 0.01, 0.99)) lui = textureLod(ombres_ici, (r1 + vec2(0.0, 1.0)) * 0.5, 0.0).r * ombre_1.w;
 		if (ombre_2.z < 0.05 && r2 == clamp(r2, 0.01, 0.99)) lui = max(lui, textureLod(ombres_ici, (r2 + 1.0) * 0.5, 0.0).r * ombre_2.w);
 		vu *= 1.0 - 0.80 * lui;
-		EMISSION += min(vu, vec3(1.6)) * fresnel * cire * pose * mix(0.2, 1.0, touche) * mix(0.35, 1.0, o) * (0.75 + 0.5 * g.b);
+		EMISSION += min(vu, vec3(1.6)) * fresnel * ciree * pose * mix(0.2, 1.0, touche) * mix(0.35, 1.0, o) * (0.75 + 0.5 * g.b);
 	}
 }
 

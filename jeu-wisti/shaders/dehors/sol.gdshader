@@ -48,6 +48,7 @@ void fragment() {
 	for (int i = 0; i < 5; i++) { p[i] = max(p[i] - haut, 0.0); s += p[i]; }
 	mediump vec3 col = (a.rgb * p[0] + b.rgb * p[1] + c.rgb * p[2] + e.rgb * p[3] + f.rgb * mix(vec3(0.86, 0.90, 0.92), vec3(1.16, 1.09, 0.88), large.b) * p[4]) / s;
 	col *= (0.93 + 0.14 * g.b) * mix(vec3(0.94, 0.95, 1.02), vec3(1.06, 1.03, 0.96), large.r);
+	col = sous_la_neige(mouille(col), 1.0, m);
 	mediump vec4 l = texture(lumiere, uv + d * 0.0005);
 	l.a = texture(lumiere, uv + d * 0.0004 + vent(v_monde, TIME) * 0.00016).a;
 	mediump vec3 chat = ombre_des_chats(v_monde);

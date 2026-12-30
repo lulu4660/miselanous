@@ -9,6 +9,10 @@ const JOUR := 86400.0
 
 static var forcee := ""  ## « soleil », « nuages », « pluie », « neige » : pour les essais
 
+static var _vu := {}
+static var _quand := -1.0
+static var _pour := ""
+
 
 ## {genre, nuages, pluie, neige, vent, degres} à cet instant (secondes depuis 1970).
 static func a(quand: float) -> Dictionary:
@@ -33,7 +37,32 @@ static func a(quand: float) -> Dictionary:
 
 
 static func ici() -> Dictionary:
-	return a(Time.get_unix_time_from_system())
+	var t := Time.get_unix_time_from_system()
+	if absf(t - _quand) > 20.0 or _pour != forcee:
+		_quand = t
+		_pour = forcee
+		_vu = a(t)
+		_vu.au_sol = _au_sol(t)
+	return _vu
+
+
+## Ce que lisent la lumière et les ombreurs : ciel couvert, pluie, neige qui tombe, neige par terre.
+static func nombres() -> Vector4:
+	var m := ici()
+	var v := Vector4(m.nuages, m.pluie, m.neige, m.au_sol)
+	return v.snappedf(0.125)
+
+
+## La neige tombée ces dernières heures, moins celle qui a fondu.
+static func _au_sol(t: float) -> float:
+	if forcee != "":
+		return 1.0 if forcee == "neige" else 0.0
+	var reste := 0.0
+	for h in range(30, -1, -1):
+		var m := a(t - h * 3600.0)
+		reste += m.neige * 0.30 - maxf(m.degres - 0.5, 0.0) * 0.05 - m.pluie * 0.35
+		reste = clampf(reste, 0.0, 1.0)
+	return reste
 
 
 static func _force(quoi: String) -> Dictionary:

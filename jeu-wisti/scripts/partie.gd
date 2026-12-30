@@ -83,6 +83,7 @@ var jours := 1
 var dernier_jour := ""
 var dehors := {}  ## qui est passé au jardin par la chatière
 var journal: Array = []  ## ce qu'ils ont fait sans toi : {t = quand, q = qui, m = mots, i = image}
+var envies := {}  ## les trois envies du jour : {jour, l = [{i, q, n}]} (voir Aujourdhui)
 var balades := 0
 var repas := 0
 var temps_cajole := 0.0
@@ -147,6 +148,9 @@ func charge() -> bool:
 	journal = _valeur(f, "moments", "journal", []).filter(
 		func(l: Variant) -> bool: return l is Dictionary and l.has_all(["t", "q", "m", "i"])
 	)
+	envies = _valeur(f, "moments", "envies", {})
+	if not _envies_saines(envies.get("l")):
+		envies = {}
 	balades = maxi(_valeur(f, "moments", "balades", 0), 0)
 	repas = maxi(_valeur(f, "moments", "repas", 0), 0)
 	temps_cajole = maxf(_valeur(f, "moments", "caresses", 0.0), 0.0)
@@ -186,6 +190,7 @@ func sauve() -> void:
 	f.set_value("moments", "betises", betises)
 	f.set_value("moments", "dehors", dehors)
 	f.set_value("moments", "journal", journal)
+	f.set_value("moments", "envies", envies)
 	f.set_value("moments", "jours", jours)
 	f.set_value("moments", "dernier_jour", dernier_jour)
 	f.set_value("moments", "balades", balades)
@@ -239,6 +244,15 @@ static func _valeur(f: ConfigFile, ou: String, quoi: String, defaut: Variant) ->
 	if defaut is int and v is float:
 		return int(v)
 	return defaut
+
+
+static func _envies_saines(l: Variant) -> bool:
+	if not l is Array:
+		return false
+	for e: Variant in l:
+		if not (e is Dictionary and e.has_all(["i", "q", "n"]) and Aujourdhui.TOUTES.has(e.i)):
+			return false
+	return true
 
 
 ## Des quantités : on laisse tomber ce qui n'en est pas.

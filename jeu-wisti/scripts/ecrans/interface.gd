@@ -453,6 +453,8 @@ func prend_photo() -> void:
 	var quoi: String = salon.duo.legende()
 	await RenderingServer.frame_post_draw
 	if Album.garde(vue.get_texture().get_image(), quoi):
+		for c: Chat in salon.duo.chats:
+			salon.vie.aujourdhui.note("photo", 1.0, c.qui)
 		bulle("Dans l'album : « %s »" % quoi.trim_suffix("."), "objet_album", 2.6)
 		partie.sait["photo"] = true
 	else:

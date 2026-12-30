@@ -13,6 +13,7 @@ const GLISSE := 2.6  ## d'un moment à un autre qu'on vient de choisir (s)
 var eteint := false  ## la nuit, quelqu'un a éteint les lampes
 var salle: Salle
 var rayons: Rayons
+var traces := Empreintes.new()  ## leurs pattes mouillées, leurs pas dans la neige
 
 var _poussiere: CPUParticles3D
 var _grains := 0
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_lumieres = Lumieres.new()
 	add_child(_lumieres)
 	add_child(_ombres)
+	add_child(traces)
 	_fait_poussiere()
 	qualite(POUSSIERE.size() - 1)
 	_voulu = _l_heure()
@@ -47,6 +49,7 @@ func habite(plan: Dictionary) -> void:
 	_place_la_poussiere()
 	_glisse = {}
 	_voulu = _l_heure()
+	traces.efface()
 	refait_la_lumiere(false)
 	amenagee()
 
@@ -89,8 +92,8 @@ func _process(delta: float) -> void:
 ## Le moment qu'il est, ou la nuit noire si les lampes sont éteintes.
 func _l_heure() -> Dictionary:
 	if eteint and il_fait_nuit():
-		return {de = "noire", vers = "noire", k = 0.0}
-	return Heure.moment()
+		return Heure.vu().merged({de = "noire", vers = "noire", k = 0.0}, true)
+	return Heure.vu()
 
 
 ## Les lampes sont allumées, et il fait vraiment nuit : on peut les éteindre.
@@ -143,7 +146,7 @@ func _maintenant_voulu() -> Dictionary:
 		_glisse = {}
 		return _voulu
 	var k := snappedf(smoothstep(0.0, 1.0, _glisse.avance), 1.0 / 64.0)
-	return {de = _glisse.de, vers = _glisse.vers, k = k}
+	return _voulu.merged({de = _glisse.de, vers = _glisse.vers, k = k}, true)
 
 
 static func _image(nom: String, etat: String) -> Texture2D:
@@ -158,13 +161,17 @@ func _affiche(m: Dictionary, doux: bool) -> void:
 	_met(salle.jardins, "jardin", m)
 	_met(salle.dalles, "terrasse", m)
 	avant.clear()
+	var gris := Lumieres.couvert(m)
 	for x in salle.jardins:
-		x.set_shader_parameter("eclat", Lumieres.entre(m, "jardin"))
+		x.set_shader_parameter("eclat", Lumieres.entre(m, "jardin") * (1.0 - 0.22 * gris))
 	for x in salle.dalles:
 		x.set_shader_parameter("ombre", Lumieres.entre(m, "ombre"))
-		x.set_shader_parameter("plein", Lumieres.entre(m, "plein"))
+		x.set_shader_parameter(
+			"plein", Lumieres.entre(m, "plein").lerp(Lumieres.entre(m, "ombre"), gris * 0.85)
+		)
 	rayons.decrit(_lumieres.eclaire(m))
 	rayons.relance(doux)
+	traces.neige(m.get("temps", Vector4.ZERO).w > 0.3)
 	_poussiere.visible = _grains > 0 and _lumieres.brille()
 	if not m.de in Lumieres.NUITS:
 		eteint = false

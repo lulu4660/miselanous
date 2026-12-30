@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 	if not _libres():
 		return
 	for c in tous:
-		_t[c.qui] -= delta * (1.0 if est_la(c) or _attendu != c else 40.0)
+		_t[c.qui] -= delta * (_vite_a_l_abri() if est_la(c) or _attendu != c else 40.0)
 		if _t[c.qui] > 0.0 or _qui:
 			continue
 		if not est_la(c):
@@ -121,6 +121,11 @@ func _libres() -> bool:
 		and salon.ui.en_jeu()
 		and salon.duo.chats.all(func(c: Chat) -> bool: return c.visible)
 	)
+
+
+## Sous la pluie, on ne traîne pas dehors.
+func _vite_a_l_abri() -> float:
+	return 2.5 if au_jardin() and Meteo.ici().genre == "pluie" else 1.0
 
 
 func _peut_partir(c: Chat) -> bool:
@@ -153,6 +158,7 @@ func _en_a_envie(c: Chat) -> bool:
 	if not au_jardin():
 		k *= lerpf(1.0, 0.35, Heure.nuit())
 		k *= 0.25 if minf(b.ventre, b.soif) < 0.25 else 1.0
+		k *= 0.2 if Meteo.ici().genre == "pluie" else 1.0  # un chat n'aime pas être mouillé
 	return randf() < k
 
 
