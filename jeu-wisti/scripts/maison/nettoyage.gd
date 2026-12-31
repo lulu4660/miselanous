@@ -345,10 +345,11 @@ func _bout() -> Vector2:
 
 ## Elle creuse, elle pousse, et ce qu'elle rencontre monte dessus.
 func _laboure(v: Vector2, vite: float) -> void:
-	_t_cherche = _t_cherche + get_process_delta_time() if bien_cachees() and vite > 0.03 else 0.0
+	_t_cherche += get_process_delta_time() * float(vite > 0.03)
 	if _t_cherche > CHERCHE:
 		_t_cherche = 0.0
-		_une_remonte()
+		if bien_cachees():
+			_une_remonte()
 	if v.length() > 0.0004:
 		var pas := 1 if v.length() < 0.028 else 2
 		var bout := _bout()

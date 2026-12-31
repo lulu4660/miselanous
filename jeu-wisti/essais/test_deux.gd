@@ -151,6 +151,8 @@ func _doigt() -> void:
 	# rater le chat ne change pas de chat
 	avant = salon.chat
 	salon.ui.avec_wisti()
+	Duo.met(duo.chats[0], "assis", Vector3(0.1, 0, 0.05), 0.0)  # aucun des deux n'est là où l'on touche
+	Duo.met(duo.chats[1], "assis", Vector3(0.42, 0, 0.0), 0.0)
 	await _images(50)
 	await _coup(Vector2(120, 1500))
 	_verifie("à côté, rien ne change", salon.chat == avant)
