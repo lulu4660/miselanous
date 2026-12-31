@@ -2,7 +2,7 @@ class_name Partie
 extends RefCounted
 ## Tout ce qui est gardé d'une fois sur l'autre : ses besoins, tes affaires, tes réglages.
 
-const DESSIN := 31  ## on a changé la façon de dessiner : la finesse trouvée avant ne vaut plus
+const DESSIN := 34  ## on a changé la façon de dessiner : la finesse trouvée avant ne vaut plus
 const CHEMIN := "user://wisti.cfg"
 const SECOURS := "user://wisti.avant.cfg"  ## la sauvegarde d'avant, si la dernière est abîmée
 const BROUILLON := "user://wisti.neuf.cfg"

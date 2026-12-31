@@ -26,6 +26,8 @@ static var boite := Rect2(-0.98, -0.12, 0.48, 0.58)
 static var dehors := Callable()  ## en promenade, c'est le quartier qui dit où l'on passe
 static var voisins := PackedVector3Array()  ## l'autre chat, par terre : des ronds (x, z, rayon)
 
+static var _calcul := -1  ## la dernière image où un chat a cherché son chemin
+
 var _carte := AStarGrid2D.new()
 var _version := -1
 
@@ -237,6 +239,7 @@ func releve() -> void:
 	_carte.cell_size = Vector2(PAS, PAS)
 	_carte.offset = chez.coin + Vector2(PAS, PAS) * 0.5
 	_carte.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_carte.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE  # il fouille bien moins
 	_carte.update()
 	_carte.fill_solid_region(_carte.region, false)
 	for y in chez.cases.y:
@@ -264,8 +267,10 @@ func _note_les_voisins(oui: bool) -> void:
 				var c := Vector2i(x, y)
 				var p := chez.point(c)
 				if p.distance_to(ici) < r:
-					var plein := chez.libre[y * chez.cases.x + x] == 0 or meubles(p) < LARGEUR
-					_carte.set_point_solid(c, oui or plein)
+					var plein := (
+						oui or chez.libre[y * chez.cases.x + x] == 0 or meubles(p) < LARGEUR
+					)
+					_carte.set_point_solid(c, plein)
 
 
 ## Distance au premier obstacle : meuble, mur, ou l'autre chat.
@@ -328,10 +333,25 @@ func _case(p: Vector2) -> Vector2i:
 	return c
 
 
+## Y arrive-t-on à pied ?
+static func on_y_va(p: Vector2) -> bool:
+	return dehors.is_valid() or chez.atteint(p)
+
+
+## Chercher un chemin ou une place, c'est long : un seul des deux chats par image.
+static func mon_tour(etape: Dictionary) -> bool:
+	var image := Engine.get_process_frames()
+	if _calcul == image and etape.get("tour", 0) < 3:
+		etape.tour = etape.get("tour", 0) + 1
+		return false
+	_calcul = image
+	return true
+
+
 ## Le point libre le plus proche.
 func accessible(p: Vector3) -> Vector3:
 	var q := Vector2(p.x, p.z)
-	if air(q) >= LARGEUR and (dehors.is_valid() or chez.atteint(q)):
+	if air(q) >= LARGEUR and on_y_va(q):
 		return Vector3(p.x, 0, p.z)
 	_a_jour()
 	_note_les_voisins(true)
@@ -362,9 +382,7 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 	var ici := a
 	var i := 0
 	while i < pts.size():
-		var j := pts.size() - 1
-		while j > i and not voit(ici, pts[j]):
-			j -= 1
+		var j := _au_plus_loin(ici, pts, i)
 		if voit(ici, b) and not net.is_empty():
 			break
 		ici = pts[j]
@@ -372,6 +390,24 @@ func chemin(de: Vector3, vers: Vector3) -> PackedVector3Array:
 		i = j + 1
 	net.append(Vector3(b.x, 0, b.y))
 	return net
+
+
+## Le point du chemin le plus loin qu'il voit d'ici. On avance à grands pas, puis au plus juste :
+## les essayer tous, dans une maison pleine, ferait sauter des images.
+func _au_plus_loin(ici: Vector2, pts: PackedVector2Array, i: int) -> int:
+	var loin := i
+	var j := i
+	var caches := 0
+	while j < pts.size() - 1 and caches < 3:
+		j = mini(j + 5, pts.size() - 1)
+		caches += 1
+		if voit(ici, pts[j]):
+			loin = j
+			caches = 0
+	for q in range(mini(loin + 4, pts.size() - 1), loin, -1):
+		if voit(ici, pts[q]):
+			return q
+	return loin
 
 
 ## Le même chemin, mais comme un chat le fait : il part dans le sens où il est tourné, s'incurve,
@@ -432,15 +468,29 @@ static func voit(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(l / 0.04)
 	var pres_de_a := _au_bout(a)
 	var pres_de_b := _au_bout(b)
-	for i in range(1, n):
+	var pas := l / maxi(n, 1)
+	var i := 1
+	while i < n:
 		var k := float(i) / n
 		var assez := LARGEUR
 		if k * l < 0.25:
 			assez = pres_de_a
 		if (1.0 - k) * l < 0.25:
 			assez = minf(assez, pres_de_b)
-		if air(a.lerp(b, k)) < assez:
+		var p := a.lerp(b, k)
+		var d: float
+		if dehors.is_valid():
+			d = dehors.call(p)
+		else:  # la même chose qu'air(), sans détour : on passe ici des centaines de fois
+			d = chez.lit(chez.air, p)
+			if carton:
+				d = minf(d, _du_carton(p))
+			if not voisins.is_empty():
+				d = minf(d, des_voisins(p))
+		if d < assez:
 			return false
+		# rien avant d : inutile de regarder à chaque pas
+		i += 1 if dehors.is_valid() else maxi(int((d - LARGEUR - 0.02) / pas), 1)
 	return true
 
 

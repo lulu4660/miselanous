@@ -15,7 +15,10 @@ const ETAGES: Array[Vector2i] = [
 	Vector2i(1600, 4),
 ]
 ## La part du temps que le dessin peut prendre ; au-delà, une image plus fine ferait chauffer.
-const A_L_AISE := 0.7
+const A_L_AISE := 0.6
+## En dessous, ce n'est pas le dessin qui fait rater des images : l'alléger n'y changerait rien.
+const EN_CAUSE := 0.45
+const SANS_SAVOIR := 4  ## quand le téléphone ne dit pas ce que prend le dessin, on s'arrête là
 
 var salon: Node3D
 var niveau := 4
@@ -25,6 +28,7 @@ var cadence := 60.0  ## images par seconde visées
 var _t := 0.0
 var _images := 0
 var _essais := 0
+var _justes := 0  ## combien de mesures de suite où il manque quelques images
 
 
 func _init(s: Node3D) -> void:
@@ -53,6 +57,7 @@ func recommence() -> void:
 func mesure_encore() -> void:
 	_t = 0.0
 	_images = 0
+	_justes = 0
 
 
 ## Assez mesuré pour s'y fier la prochaine fois.
@@ -77,22 +82,31 @@ func adapte(delta: float) -> void:
 	_essais += 1
 	if _essais == 1:
 		return  # la première seconde sert à charger, elle ne compte pas
-	# sur un écran rapide on vise plus haut, mais jamais au prix d'une image grossière
-	var assez := cadence * 0.84 if niveau > 3 else minf(50.0, cadence * 0.84)
-	if ips < assez and niveau > 0:
+	# il en manque toujours un peu : on allège aussi, mais jamais au prix d'une image grossière
+	_justes = _justes + 1 if ips < cadence * 0.95 and niveau > 2 else 0
+	if (ips < cadence * 0.84 or _justes >= 2) and niveau > 0 and _en_cause():
 		plafond = niveau - 1
-		salon.regle_qualite(niveau - (2 if ips < 30.0 and niveau > 1 else 1))
+		_justes = 0
+		salon.regle_qualite(niveau - (2 if ips < cadence * 0.5 and niveau > 1 else 1))
 	elif ips > cadence * 0.96 and niveau < plafond and _tiendrait(niveau + 1):
 		salon.regle_qualite(niveau + 1)
 
 
+## Ce que la carte graphique met à dessiner la pièce (ms) ; 0 si ce téléphone ne sait pas le dire.
+func dessin() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(salon.ui.vue.get_viewport_rid())
+
+
+func _en_cause() -> bool:
+	var pris := dessin()
+	return pris < 0.1 or pris > 1000.0 / cadence * EN_CAUSE
+
+
 ## Vrai si la carte graphique ferait une image plus fine sans forcer.
 func _tiendrait(n: int) -> bool:
-	var pris := RenderingServer.viewport_get_measured_render_time_gpu(
-		salon.ui.vue.get_viewport_rid()
-	)
-	if pris < 0.1:  # ce téléphone ne sait pas le dire
-		return true
+	var pris := dessin()
+	if pris < 0.1:
+		return n <= SANS_SAVOIR
 	return pris * _travail(n) / _travail(niveau) < 1000.0 / cadence * A_L_AISE
 
 

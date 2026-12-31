@@ -11,6 +11,7 @@ var _file := 0.0  ## vitesse de la proie, en m/s
 var _coups := 0  ## coups de patte donnés d'affilée
 var _vise := 0.0  ## il a décidé de s'aplatir : il s'arrête, même si elle bouge encore
 var _repos := 0.0
+var _detour := 0.0  ## avant de chercher à nouveau par où passer
 var _avant := Vector3.INF
 var _c: Chat
 
@@ -81,7 +82,10 @@ func _approche(delta: float, p: Vector3, v: Vector3, dist: float, cap: float, an
 	var ici := Vector2(_c.position.x, _c.position.z)
 	if not _c.lieux.voit(ici, Vector2(p.x, p.z)):
 		_vise = 0.0
-		_c.allure.suit(_c.lieux.chemin(_c.position, p), 0.9)
+		_detour -= delta
+		if _detour < 0.0 or not _c.allure.en_route():
+			_detour = 0.2
+			_c.allure.suit(_c.lieux.chemin(_c.position, p), 0.9)
 		return
 	# assez près et bien en face : il s'aplatit et vise
 	if dist < 1.05 and dist > 0.40 and angle < 0.7 and _repos < 0.0:

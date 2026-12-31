@@ -26,6 +26,7 @@ const PLACES := {
 var faites := 0  ## les passes déjà faites
 var marche := false
 var par_image := 2  ## combien de passes à chaque image : 1 sur un téléphone modeste
+var lente := false  ## le jour qui passe : rien ne presse, une passe de temps en temps
 
 var _vues: Array[SubViewport] = []
 var _matieres: Array[Array] = [[], []]
@@ -78,8 +79,10 @@ func decrit(ce: Dictionary) -> void:
 
 
 ## La pièce a changé. doux : on part de la lumière qu'on voit, et elle glisse vers la nouvelle.
-func relance(doux := true) -> void:
-	faites = mini(faites, 6) if doux else 0
+## sans_hate : c'est seulement l'heure qui tourne ; on étale le travail, l'image reste fluide.
+func relance(doux := true, sans_hate := false) -> void:
+	lente = doux and sans_hate and (lente or not marche)
+	faites = mini(faites, 16 if lente else 6) if doux else 0
 	marche = true
 
 
@@ -96,7 +99,11 @@ func _process(_delta: float) -> void:
 		arrete()
 		finie.emit()
 		return
-	if par_image >= 2:
+	if lente:
+		if Engine.get_process_frames() % 3 == 0:
+			_tour = 1 - _tour
+			_passe(_tour)
+	elif par_image >= 2:
 		_passe(1)
 		_passe(0)
 	else:

@@ -20,6 +20,7 @@ var coin := Vector2.ZERO
 var cases := Vector2i.ONE
 var air := PackedFloat32Array()  ## distance au premier meuble ou au premier mur, case par case
 var dur := PackedFloat32Array()  ## pareil, mais dans une plante il peut passer la tête
+var tout := PackedFloat32Array()  ## pareil, étagères et plateaux en hauteur compris
 var libre := PackedByteArray()  ## 1 : on y va à pied depuis le milieu de la pièce
 ## les volumes : {c, d, a, t (le dessus), b (le dessous), m, mou, vide}
 var boites: Array[Dictionary] = []
@@ -117,10 +118,10 @@ func _mesure() -> void:
 			var ici := coin.x + (x + 0.5) * PAS
 			air[y * cases.x + x] = minf(minf(ici - r.position.x, r.end.x - ici), minf(fond, LOIN))
 	dur = air.duplicate()
+	tout = air.duplicate()
 	for b in boites:
-		if b.vide or b.b > DESSOUS or b.t < 0.03:
-			continue
-		_creuse(b)
+		if not b.vide and b.t >= 0.03:
+			_creuse(b)
 
 
 func _creuse(b: Dictionary) -> void:
@@ -135,7 +136,9 @@ func _creuse(b: Dictionary) -> void:
 	var hz: float = b.d.z
 	var cs: float = b.cs
 	var sn: float = b.sn
-	var plein: bool = not b.feuille
+	var au_sol: bool = b.b <= DESSOUS
+	var plein: bool = au_sol and not b.feuille
+	var ferme: bool = b.t >= 0.06 and not b.flou
 	for y in range(de.y, a.y):
 		var dz := coin.y + (y + 0.5) * PAS - ici.y
 		var i := y * cases.x
@@ -144,8 +147,10 @@ func _creuse(b: Dictionary) -> void:
 			var u := absf(dx * cs - dz * sn) - hx
 			var v := absf(dx * sn + dz * cs) - hz
 			var l := sqrt(u * u + v * v) if u > 0.0 and v > 0.0 else maxf(u, v)
-			if l < air[i + x]:
+			if au_sol and l < air[i + x]:
 				air[i + x] = l
+			if ferme and l < tout[i + x]:
+				tout[i + x] = l
 			if plein and l < dur[i + x]:
 				dur[i + x] = l
 
@@ -583,7 +588,7 @@ func _elan(p: Dictionary, dir: Vector2) -> Dictionary:
 		return {}
 	# là d'où il s'élance, sa croupe a la place ; et il ne vole pas au ras d'un autre meuble
 	var place := lit(air, de + dir * 0.22)
-	if p.y > Lieux.MARCHE and lit(air, de + dir * 0.31) < 0.05:  # en redescendant, il se cognerait le nez
+	if p.y > Lieux.MARCHE and lit(air, de + dir * 0.31) < 0.05:  # au retour, il se cognerait le nez
 		return {}
 	var serre := 0.0 if place > 0.09 else 0.45
 	for b in boites:

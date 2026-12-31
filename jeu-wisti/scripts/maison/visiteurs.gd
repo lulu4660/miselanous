@@ -26,11 +26,20 @@ var _t := 0.0
 var _fuit := false
 var _grimpe := 0.0
 var _haut := 1.0
+var _corps := {}  ## les deux, faits d'avance : les sculpter en plein jeu ferait sauter des images
 
 
 func _init(salle: Salle) -> void:
 	s = salle
 	name = "Visiteurs"
+
+
+func _ready() -> void:
+	for nom: String in PAS:
+		var n := PetitesBetes.herisson(self) if nom == HERISSON else PetitesBetes.ecureuil(self)
+		n.scale = Vector3.ONE * 1.12
+		n.hide()
+		_corps[nom] = n
 
 
 ## Lequel pourrait venir maintenant ? Vide : personne.
@@ -58,8 +67,9 @@ func vient(nom: String) -> bool:
 		_peur = 0.0
 		_haut = s.jardin.hauteurs(s)[0]
 		_grimpe = _haut if nom == ECUREUIL else 0.0
-		la = PetitesBetes.herisson(self) if nom == HERISSON else PetitesBetes.ecureuil(self)
-		la.scale = Vector3.ONE * 1.12
+		la = _corps[nom]
+		la.position.y = 0.0
+		la.show()
 		_place(l[0], l[1] - l[0], 1.0)
 		arrive.emit(nom)
 		return true
@@ -202,7 +212,7 @@ func _place(p: Vector2, va: Vector2, k: float) -> void:
 
 
 func _part() -> void:
-	la.queue_free()
+	la.hide()
 	la = null
 	qui = ""
 	_grimpe = 0.0

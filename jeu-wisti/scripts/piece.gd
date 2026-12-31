@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		_glisse.avance = minf(_glisse.avance + delta / GLISSE, 1.0)
 	var m := _maintenant_voulu()
 	if m != _lumieres.maintenant:
-		_affiche(m, true)
+		_affiche(m, true, _glisse.is_empty())
 
 
 ## Le moment qu'il est, ou la nuit noire si les lampes sont éteintes.
@@ -155,7 +155,7 @@ static func _image(nom: String, etat: String) -> Texture2D:
 	return load("res://decor/heures/%s_%s.jpg" % [nom, "nuit" if etat == "noire" else etat])
 
 
-func _affiche(m: Dictionary, doux: bool) -> void:
+func _affiche(m: Dictionary, doux: bool, sans_hate := false) -> void:
 	var avant := _images
 	_images = []
 	_met(salle.jardins, "jardin", m)
@@ -170,7 +170,7 @@ func _affiche(m: Dictionary, doux: bool) -> void:
 			"plein", Lumieres.entre(m, "plein").lerp(Lumieres.entre(m, "ombre"), gris * 0.85)
 		)
 	rayons.decrit(_lumieres.eclaire(m))
-	rayons.relance(doux)
+	rayons.relance(doux, sans_hate)
 	traces.neige(m.get("temps", Vector4.ZERO).w > 0.3)
 	_poussiere.visible = _grains > 0 and _lumieres.brille()
 	if not m.de in Lumieres.NUITS:

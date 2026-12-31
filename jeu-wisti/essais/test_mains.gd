@@ -271,6 +271,9 @@ func _mains_du_telephone() -> void:
 		await _images(3)
 		_verifie("il se lève : on le tient toujours", salon.chat.porter.actif)
 		_touche(d, false)
+		for i in 60:  # au-dessus d'un meuble, on l'y dépose d'abord en douceur
+			if salon.chat.porter.actif:
+				await _images(1)
 		_verifie("le doigt se lève : on le pose", not salon.chat.porter.actif)
 		await _images(50)
 

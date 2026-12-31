@@ -40,6 +40,7 @@ var salon: Node3D
 var _voix: Array[AudioStreamPlayer] = []
 var _tour := 0
 var _sons := {}
+var _a_preparer: Array[String] = []
 var _dernier := {}
 var _fils := {}
 var _voulu := {}  ## la force que chaque bruit qui dure devrait avoir (0 à 1)
@@ -73,6 +74,9 @@ func _init(s: Node3D) -> void:
 	_dehors = _fil("dehors", &"Air")
 	_pluie = _fil("v_pluie", &"Air")
 	_carreau = _fil("v_carreau", &"Air")
+	for f in ResourceLoader.list_directory("res://sons"):
+		if f.begins_with("v_") or f.begins_with("ui_"):
+			_a_preparer.append(f.get_basename())
 
 
 ## Trois canaux : sa vie, l'air de la pièce, et la musique, qui peut s'étouffer.
@@ -107,7 +111,7 @@ func _son(nom: String) -> AudioStream:
 	return _sons[nom]
 
 
-## Un bruit bref. force : 0 à 1. Avec sa place, les chats l'entendent aussi (de : celui qui l'a fait).
+## Un bruit bref. force : 0 à 1. Avec sa place, les chats l'entendent aussi (de : qui l'a fait).
 static func joue(
 	nom: String, force := 1.0, hauteur := 1.0, ou := Vector3.INF, de: Chat = null
 ) -> void:
@@ -156,6 +160,8 @@ func sol(p: Vector3, chat: Chat) -> String:
 
 
 func _process(delta: float) -> void:
+	if not _a_preparer.is_empty():  # un par image, dès le titre : aucun ne se fera attendre
+		_son(_a_preparer.pop_back())
 	for e in _eux:
 		if e.chat == salon.chat or not salon.promenade:
 			e.maj()

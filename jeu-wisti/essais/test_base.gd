@@ -241,8 +241,9 @@ func _sieste() -> void:
 	for c: Chat in salon.duo.chats:
 		c.automatique = false
 	var plein := Engine.max_fps
+	_verifie("soixante images par seconde, quel que soit l'écran", plein == 60)
 	salon.chat.va("rond")
-	await _passe(40.0)
+	await _passe(salon.SIESTE - 5.0)
 	_verifie("il dort, mais tu viens de toucher : image fluide", Engine.max_fps == plein)
 	await _passe(8.0)
 	if salon.duo.deux():

@@ -9,6 +9,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 
 import org.godotengine.godot.Godot;
 import org.godotengine.godot.plugin.GodotPlugin;
@@ -31,7 +33,18 @@ public class Carillon extends GodotPlugin {
     @Override
     public View onMainCreate(Activity activity) {
         devant = true;
+        activity.runOnUiThread(() -> soixante(activity.getWindow()));
         return null;
+    }
+
+    /** L'écran bat soixante fois par seconde, comme le jeu, et n'accélère pas quand on le touche. */
+    private static void soixante(Window fenetre) {
+        WindowManager.LayoutParams p = fenetre.getAttributes();
+        p.preferredRefreshRate = 60f;
+        fenetre.setAttributes(p);
+        if (Build.VERSION.SDK_INT >= 35) {
+            fenetre.setFrameRateBoostOnTouchEnabled(false);
+        }
     }
 
     @Override

@@ -10,6 +10,22 @@ const TIMBRES := {wisti = 1.0, bibou = 0.87, roux = 0.84, ecaille = 1.05, gris =
 ## Quand il souffle, dans la boucle de son ronron : c'est là qu'il ronronne le plus fort (s).
 const SOUFFLES := [0.0, 0.88, 2.30, 3.20, 4.60, 5.50, 7.00, 8.00]
 
+static var _prets := {}  ## ceux qu'on a déjà ouverts restent là
+
+
+## Un de ses cris, prêt à jouer.
+static func son(fichier: String) -> AudioStream:
+	if not _prets.has(fichier):
+		_prets[fichier] = load(fichier)
+	return _prets[fichier]
+
+
+## Tous ses cris d'avance : en ouvrir un en plein jeu ferait sauter une image.
+static func prepare(qui: String) -> void:
+	for doux: bool in [false, true]:
+		for f: String in cris(qui, doux).choix:
+			son(f)
+
 
 ## Ses cris : les fichiers, et le timbre qu'il leur donne.
 static func cris(qui: String, doux: bool) -> Dictionary:
@@ -27,7 +43,8 @@ static func cris(qui: String, doux: bool) -> Dictionary:
 
 
 ## Son ronron, sans fin.
-static func ronron(son: AudioStreamPlayer, qui: String) -> void:
+static func ronron(ou: AudioStreamPlayer, qui: String) -> void:
+	prepare(qui)
 	var f := "res://prive/ronron_%s.wav" % qui
 	var a_lui := ResourceLoader.exists(f)
 	var s: AudioStreamWAV = load(f if a_lui else "res://sons/ronron.wav")
@@ -35,10 +52,10 @@ static func ronron(son: AudioStreamPlayer, qui: String) -> void:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
 		s.loop_end = int(s.get_length() * s.mix_rate)
-	son.stream = s
-	son.volume_db = -60.0
-	son.pitch_scale = 1.0 if a_lui else TIMBRES[qui]
-	son.set_meta("a_lui", a_lui)
+	ou.stream = s
+	ou.volume_db = -60.0
+	ou.pitch_scale = 1.0 if a_lui else TIMBRES[qui]
+	ou.set_meta("a_lui", a_lui)
 
 
 ## De combien il fait vibrer ta main à cet instant : plus fort quand il souffle.

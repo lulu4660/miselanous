@@ -117,6 +117,9 @@ func _contre_la_maison(p: Vector3, r: float) -> Vector4:
 	if _pres_du_meuble:
 		r *= 1.0 - 0.7 * presse
 		pire = Relief.mur(p, r)
+		var chez := Lieux.chez
+		if chez.lit(chez.tout, Vector2(p.x, p.z)) > r + 0.02:
+			return pire  # aucun meuble à cette distance, ni en bas ni en haut
 		for b in Relief._pres(p):
 			if (
 				p.y >= b.t + r
@@ -296,8 +299,18 @@ func gene(allure: Allure, posture: String, p: Vector3, vers: float) -> float:
 
 
 ## Il se met en route : là où il va s'arrêter, y aura-t-il la place pour ce qu'il veut y faire ?
-func prevoit(c: Chat) -> void:
+## Vrai tant qu'on y réfléchit.
+func prevoit(c: Chat) -> bool:
 	var e := c._etape
+	if e.has("prevu"):
+		return false
+	if Lieux.mon_tour(e):
+		e.prevu = true
+		_prevoit(c, e)
+	return true
+
+
+func _prevoit(c: Chat, e: Dictionary) -> void:
 	if c.etage != Lieux.SOL or Lieux.dehors.is_valid() or (e.vers as Vector3).y > 0.01:
 		return
 	if ["monte", "nez", "bol", "court", "fou", "descend", "place"].any(
@@ -502,6 +515,8 @@ func loge(
 			if pire < 0.005 or k == 6 or not bouge:
 				break
 			q += pousse.limit_length(pire + 0.004)
+			if q.distance_to(p) + 0.05 * absf(d) >= mieux.prix:
+				break  # déjà plus loin que ce qu'on a trouvé
 		var prix := q.distance_to(p) + 0.05 * absf(d) + 5.0 * maxf(pire - 0.005, 0.0)
 		if Lieux.meubles(Vector2(q.x, q.z)) < 0.05:
 			prix += 1.0

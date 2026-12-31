@@ -5,7 +5,8 @@ signal installe  ## tout est en place : l'intro peut s'ouvrir
 
 const ABSENCE := 300.0  ## au bout de 5 minutes sans toi, il vient te retrouver, tout content
 ## Il dort et tu ne touches à rien depuis ce temps (s) : une image sur deux suffit.
-const SIESTE := 45.0
+const SIESTE := 120.0
+const CADENCE := 60  ## images par seconde
 
 ## D'où l'on regarde : toute la pièce à la maison, plus près avec lui, et son visage.
 const LOIN := 2.75
@@ -954,24 +955,14 @@ func _dort() -> bool:
 	return duo.chats.all(func(c: Chat) -> bool: return c.etat in Chat.DORMEUSES)
 
 
-## Allège l'image dès que le téléphone peine, et garde le réglage trouvé pour la fois suivante.
-## Une image par battement de l'écran, ou une sur deux s'il est très rapide : c'est la régularité
-## qui rend le mouvement fluide.
+## Soixante images par seconde, ni plus ni moins : c'est la régularité qui rend le mouvement fluide.
+## On ne se fie pas à la vitesse de l'écran : celui d'un téléphone en change sans prévenir. S'ils
+## dorment tous les deux et qu'on ne touche à rien, la moitié suffit, et le téléphone se repose.
 func _regle_cadence(sieste := false) -> void:
 	_sieste = sieste
 	finesse.mesure_encore()
-	var hz := DisplayServer.screen_get_refresh_rate()
-	if hz < 50.0:
-		hz = 60.0
-		Engine.max_fps = 60
-	elif hz > 100.0:
-		hz *= 0.5
-		Engine.max_fps = roundi(hz)
-	else:
-		Engine.max_fps = 0  # l'écran donne déjà le rythme ; un second limiteur ferait des à-coups
-	finesse.cadence = hz
-	if sieste:
-		Engine.max_fps = roundi(hz * 0.5)
+	Engine.max_fps = roundi(CADENCE * (0.5 if sieste else 1.0))
+	finesse.cadence = CADENCE
 
 
 ## De 0 (téléphone modeste) à 6 (tout) : voir ETAGES.

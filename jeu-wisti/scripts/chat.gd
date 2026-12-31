@@ -326,7 +326,7 @@ func miaule(doux := false) -> void:
 	var c := Voix.cris(qui, doux)
 	var choix: Array = c.choix.filter(func(n: String) -> bool: return n != _dernier_cri)
 	_dernier_cri = choix.pick_random()
-	_voix.stream = load(_dernier_cri)
+	_voix.stream = Voix.son(_dernier_cri)
 	_voix.pitch_scale = randf_range(0.96, 1.07) * c.timbre * voix
 	_voix.play()
 	# il roucoule la bouche fermée
@@ -688,9 +688,8 @@ func _chemine(_delta: float) -> bool:
 		if duo and not duo.peut_aller(self):
 			return false
 		if _etape.fais == "va":
-			if not _etape.has("prevu"):
-				_etape.prevu = true
-				allure.solide.prevoit(self)
+			if allure.solide.prevoit(self):
+				return false  # et le chemin, à l'image d'après : chaque calcul la sienne
 			_regard_libre = _etape.vers + Vector3(0, 0.12, 0)
 			_t_regard = 0.8
 		var presse: float = 0.0 if etat in ["marche", "debout", "campe"] else 0.35
@@ -698,7 +697,7 @@ func _chemine(_delta: float) -> bool:
 			presse = _etape.get_or_add("avant", 0.8 if randf() < 0.5 else 0.35)
 			if presse > 0.5 and not allure.gestes.occupe() and _t_etape < 0.1:
 				allure.gestes.fait("babines", 0.75)
-		if _t_etape < presse:
+		if _t_etape < presse or not Lieux.mon_tour(_etape):
 			return false
 		_etape.parti = true
 		etage = _etape.get("monte", etage)  # le bord d'un panier : il l'enjambe en marchant

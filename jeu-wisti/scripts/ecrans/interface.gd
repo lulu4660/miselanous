@@ -471,7 +471,7 @@ func prend_photo() -> void:
 
 func compte_les_images(oui: bool) -> void:
 	if oui and _compteur == null:
-		_compteur = Compteur.new(marge)
+		_compteur = Compteur.new(marge, salon.finesse)
 		add_child(_compteur)
 	elif not oui and _compteur:
 		_compteur.queue_free()

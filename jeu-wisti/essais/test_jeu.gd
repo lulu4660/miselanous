@@ -816,6 +816,8 @@ func _prises() -> void:
 	var p := chat.porter
 	salon.range_objet()
 	chat.automatique = false
+	salon.duo.autre().automatique = false  # il viendrait s'asseoir devant : le doigt le toucherait
+	Duo.met(salon.duo.autre(), "couche", chat.lieux.accessible(Vector3(-1.3, 0, -0.8)), 0.0)
 	for essai: Array in [
 		["le doigt s'écrase d'un millimètre", Vector2(16, 6), 0.75],
 		["le doigt s'écrase de deux millimètres", Vector2(-26, 16), 0.95],

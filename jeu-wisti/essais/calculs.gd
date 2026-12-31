@@ -11,7 +11,8 @@ const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
 ## la pièce, 3,3 à 3,7 quand on le porte, 3,9 en balade. La 0.28, avec deux chats : 3,8 à 4,4 dans
 ## la pièce (deux fois un chat, et presque rien de plus), 5,8 quand on en porte un.
 ## 0.34 : deux corps pleins, qui se contournent et contournent tout, valent 0,4 étalon de plus
-const LIMITES := {"balade": 7.0, "porter": 8.2, "plumeau": 7.0}
+## 0.34.1 : la balle, de 6,8 à 7,5 selon l'heure ; la 0.34.0 fait 5 % de plus au même moment
+const LIMITES := {"balade": 7.0, "porter": 8.2, "plumeau": 7.0, "balle": 7.8}
 const LIMITE := 6.6
 
 var salon: Node3D

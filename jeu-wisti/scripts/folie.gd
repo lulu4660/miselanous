@@ -98,10 +98,10 @@ func _loin_de(ou: Vector3) -> Vector3:
 	for i in 14:
 		var r := Lieux.bornes().grow(-0.6)
 		var au_hasard := r.position + Vector2(randf(), randf() * 0.86) * r.size
-		var p := chat.lieux.accessible(Vector3(au_hasard.x, 0, au_hasard.y))
-		var la := Vector2(p.x, p.z)
-		var devant := la + (la - Vector2(ou.x, ou.z)).normalized() * 0.42
-		if Lieux.air(la) < 0.42 or Lieux.air(devant) < 0.14:  # la place de freiner et de se retourner
+		var p := Vector3(au_hasard.x, 0, au_hasard.y)
+		var devant := au_hasard + (au_hasard - Vector2(ou.x, ou.z)).normalized() * 0.42
+		# la place de freiner et de se retourner
+		if Lieux.air(au_hasard) < 0.42 or Lieux.air(devant) < 0.14 or not Lieux.on_y_va(au_hasard):
 			continue
 		if p.distance_to(ou) > mieux.distance_to(ou):
 			mieux = p
