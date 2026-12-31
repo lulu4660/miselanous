@@ -66,6 +66,7 @@ var affaires := {
 	herbe = 1,
 }
 var tresors := {}
+var litiere := {}  ## t : la prochaine visite au bac (s) ; fois, propre : visites et nettoyages
 var betises := {}  ## combien de fois il a fait chacune (voir Betises)
 var carton := false  ## il y a un carton sur le tapis
 var fermee := false  ## on passe à une autre : elle est rangée, on n'y écrit plus
@@ -123,6 +124,9 @@ func charge() -> bool:
 	if not f.has_section_key("affaires", "carton"):  # il vient d'avant la 0.25
 		affaires.merge({carton = 1, reflet = 1, herbe = 1})
 	tresors = _compte(_valeur(f, "affaires", "tresors", tresors))
+	for quoi: String in ["t", "fois", "propre"]:
+		if f.has_section_key("litiere", quoi):
+			litiere[quoi] = maxf(_valeur(f, "litiere", quoi, 0.0), 0.0)
 	betises = _compte(_valeur(f, "moments", "betises", betises))
 	carton = _valeur(f, "affaires", "carton", carton)
 	foyer.lit(_valeur(f, "maison", "foyer", {}))
@@ -197,6 +201,8 @@ func sauve() -> void:
 	f.set_value("affaires", "liste", affaires)
 	f.set_value("affaires", "tresors", tresors)
 	f.set_value("affaires", "carton", carton)
+	for quoi: String in litiere:
+		f.set_value("litiere", quoi, float(litiere[quoi]))
 	f.set_value("maison", "foyer", foyer.ecrit())
 	f.set_value("reglages", "son", son)
 	f.set_value("reglages", "musique", musique)

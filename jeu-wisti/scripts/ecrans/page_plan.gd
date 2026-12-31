@@ -5,9 +5,10 @@ extends Page
 
 ## Où elles sont sur le plan, en points d'époque.
 const OU := {
-	chambre = Rect2(6, 34, 52, 52),
-	salon = Rect2(60, 34, 72, 52),
-	veranda = Rect2(134, 34, 48, 52),
+	chambre = Rect2(6, 34, 44, 52),
+	salon = Rect2(52, 34, 62, 52),
+	litiere = Rect2(116, 34, 30, 52),
+	veranda = Rect2(148, 34, 34, 52),
 	bain = Rect2(6, 88, 44, 50),
 	cuisine = Rect2(52, 88, 46, 50),
 	bureau = Rect2(100, 88, 38, 50),

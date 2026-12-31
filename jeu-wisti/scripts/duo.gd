@@ -205,6 +205,7 @@ static func dispo(c: Chat) -> bool:
 		and c._caresse < 0.05
 		and c.allure.saut <= 0.0
 		and c._etape.get("fais", "") not in ["farce", "saute", "scene"]
+		and not Litiere.occupe(c)
 	)
 
 

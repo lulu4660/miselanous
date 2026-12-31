@@ -3,7 +3,7 @@ python3 fait.py [morceau de nom ...]   (rien : tout)"""
 import json,os,sys,time,importlib,glob; import numpy as np,cv2
 W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W); from formes import *; from formes import _creux
 MOD=W+"../../maison/modeles/"; OUT=W+"../out/meubles/"; os.makedirs(OUT,exist_ok=True); os.makedirs(MOD,exist_ok=True)
-MODULES=["ouvertures","assises","tables","rangements","lits","lumieres","plantes","decors","cuisine","bain","chats","rideaux","jardin_vert","jardin_dur","refuge"]
+MODULES=["ouvertures","assises","tables","rangements","lits","lumieres","plantes","decors","cuisine","bain","chats","litiere","rideaux","jardin_vert","jardin_dur","refuge"]
 def tout():
     l=[]
     for n in MODULES:

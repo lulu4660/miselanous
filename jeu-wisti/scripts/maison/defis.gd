@@ -3,6 +3,9 @@ extends RefCounted
 ## Les défis de la maison : ce qu'on aime faire de toute façon, et une récompense au bout.
 ## Chacun : {id, mots, but, prix (des pièces) ou don (un meuble), mesure}
 
+## Le sol qu'il y a au départ, là où ce n'est pas du parquet.
+const NUS := {Foyer.JARDIN: "gazon", Foyer.LITIERE: "petits_carreaux"}
+
 static var _l: Array[Dictionary] = []
 
 
@@ -88,7 +91,7 @@ static func _objets(p: Partie) -> Array:
 	var l := []
 	for q in p.foyer.pieces:
 		for o: Dictionary in q.objets:
-			if o.has("t") or o.i != "ampoule":
+			if not o.has("offert") and (o.has("t") or o.i != "ampoule"):
 				l.append(o)
 	return l
 
@@ -152,7 +155,7 @@ static func _tapis(p: Partie) -> int:
 static func _murs(p: Partie) -> int:
 	var n := 0
 	for q in p.foyer.pieces:
-		if q.genre == Foyer.JARDIN:
+		if q.genre in [Foyer.JARDIN, Foyer.LITIERE]:
 			continue
 		for x: Dictionary in q.papiers:
 			n += int(x.i != "uni" or x.c is Array or int(x.c) != 2)
@@ -162,7 +165,7 @@ static func _murs(p: Partie) -> int:
 static func _sols(p: Partie) -> int:
 	var n := 0
 	for q in p.foyer.pieces:
-		var nu: String = "gazon" if q.genre == Foyer.JARDIN else "chevrons"
+		var nu: String = NUS.get(q.genre, "chevrons")
 		n += int(q.sol.i != nu or q.sol.c is Array or int(q.sol.c) != 0)
 	return n
 
@@ -180,7 +183,7 @@ static func _confort(p: Partie) -> int:
 
 
 static func _pieces(p: Partie) -> int:
-	return p.foyer.pieces.size() - 1  # le jardin était déjà là
+	return p.foyer.pieces.size() - 2  # le jardin et le coin des chats étaient déjà là
 
 
 static func _balades(p: Partie) -> int:

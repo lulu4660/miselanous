@@ -41,7 +41,7 @@ func reprend(depuis: float) -> void:
 	Nouvelles.efface()
 	aujourdhui.renouvelle()
 	partie.passe(clampf(_la() - depuis, 0.0, 7e5), 0.12)
-	if _la() - depuis < RETROUVE or salon.promenade or salon.maison.amenage:
+	if _la() - depuis < RETROUVE or salon.promenade or salon.maison.en_main():
 		return
 	_vecu(depuis, _a_deux())
 	salon.maison.allees.retrouve_les(partie.dehors)
@@ -50,6 +50,7 @@ func reprend(depuis: float) -> void:
 func _vecu(depuis: float, a_deux: bool) -> void:
 	if depuis <= 0.0 or depuis > _la():  # l'horloge a changé
 		return
+	Litiere.en_ton_absence(partie, _la() - depuis)
 	histoires = Chronique.new(partie, a_deux).au_retour(depuis, _la())
 
 
@@ -158,7 +159,7 @@ func _suit_les_visiteurs() -> void:
 
 
 func _visite(qui: String) -> void:
-	if salon.maison.amenage or salon.ui.occupe():
+	if salon.maison.en_main() or salon.ui.occupe():
 		return
 	var mots := {
 		Visiteurs.HERISSON: "Chut… Un hérisson traverse le jardin !",

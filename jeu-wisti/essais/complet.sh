@@ -23,7 +23,7 @@ essai() {
 }
 export -f essai
 # « nom scène partie » par ligne, ENSEMBLE à la fois
-lance() { xargs -P "$ENSEMBLE" -I{} bash -c 'set -- {}; essai "$@"' | tee "$D/lot"; grep '^ECHEC' "$D/lot" >> "$D/echecs"; }
+lance() { xargs -P "$ENSEMBLE" -I{} bash -c 'set -- {}; essai "$@"' | tee "$D/lot"; grep -a '^ECHEC' "$D/lot" >> "$D/echecs"; }
 
 code() {
 	local avant; avant=$(cat shaders/tous.tscn 2> /dev/null)
@@ -49,6 +49,8 @@ deux() { for q in ${PARTIES:-doigt soins partie sortie vie jouets}; do echo "deu
 # leur vie : la chatière, les absences, les nouvelles
 eux() { for q in ${PARTIES:-chatiere appel lieux absence nouvelles anciennes longtemps}; do echo "eux_$q test_vie $q"; done | lance; }
 maison() { for q in ${PARTIES:-regles doigt pieces neuf vie0 vie1 vie2 vie3}; do echo "maison_$q test_maison $q"; done | lance; }
+# leur coin à eux : le bac, ses visites, et le petit jeu de la pelle
+litiere() { for q in ${PARTIES:-coin note visites petits nettoie quitte sale}; do echo "litiere_$q test_litiere $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 # le tout début : le refuge, l'adoption, puis les chatons qui grandissent
 refuge() { for q in ${PARTIES:-debut quitte grandir anciens}; do echo "refuge_$q test_refuge $q"; done | lance; }
@@ -77,5 +79,5 @@ ouvre() {
 		else echec "ouvre $q : $(grep "handle_crash\|SCRIPT ERROR" "$p.txt" | head -2)"; fi
 	done
 }
-for m in ${@:-code refuge jeu deux eux maison folies farces mains balade ouvre mesures}; do echo "== $m"; "$m"; done
+for m in ${@:-code refuge jeu deux eux maison litiere folies farces mains balade ouvre mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

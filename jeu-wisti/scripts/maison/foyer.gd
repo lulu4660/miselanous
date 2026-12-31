@@ -21,8 +21,12 @@ const PIECES := {
 	bureau = {nom = "Bureau", taille = Vector2(5.4, 5.0), prix = 1300, confort = 420},
 	veranda = {nom = "Véranda", taille = Vector2(7.0, 5.6), prix = 2400, confort = 560},
 	jardin = {nom = "Jardin", taille = Vector2(9.6, 7.8), prix = 0, confort = 0},
+	litiere = {nom = "Coin des chats", taille = Vector2(4.2, 3.8), prix = 0, confort = 0},
 }
 const JARDIN := "jardin"  ## derrière la maison : il est là dès le début
+const LITIERE := "litiere"  ## leur coin à eux, avec leur bac : là dès le début, et déjà meublé
+const BAC := "bac_litiere"
+const PORTE := "porte_chatiere"
 const CHATIERE := "chatiere"
 const PEINTURE := "#F4EFE6"
 ## Ce que tout le monde a dès le début : on repeint et on change le sol autant de fois qu'on veut.
@@ -41,12 +45,14 @@ var acquis := {}  ## les sols, papiers et rideaux qu'on a : on s'en sert autant 
 
 func _init() -> void:
 	pieces = [piece_vide() if depart.is_empty() else depart.duplicate(true)]
-	_ouvre_le_jardin()
+	_ouvre_le_reste()
 
 
-func _ouvre_le_jardin() -> void:
-	if not a_la_piece(JARDIN):
-		pieces.append(piece_vide(JARDIN))
+## Ce que tout le monde a, même ceux qui jouaient déjà avant : à la suite de leurs pièces.
+func _ouvre_le_reste() -> void:
+	for genre: String in [JARDIN, LITIERE]:
+		if not a_la_piece(genre):
+			pieces.append(piece_vide(genre))
 
 
 ## Son rang parmi les pièces ; -1 : on ne l'a pas.
@@ -68,8 +74,11 @@ func a_la_piece(genre: String) -> bool:
 
 ## Une pièce nue : quatre murs blancs, un parquet, une ampoule.
 static func piece_vide(genre := "salon") -> Dictionary:
-	if genre == JARDIN:
-		return _jardin_neuf()
+	match genre:
+		JARDIN:
+			return _jardin_neuf()
+		LITIERE:
+			return _litiere_neuve()
 	var ce: Dictionary = PIECES[genre]
 	var t: Vector2 = ce.taille
 	var trous := []
@@ -80,6 +89,7 @@ static func piece_vide(genre := "salon") -> Dictionary:
 				{i = CHATIERE, c = 0, m = 0, u = 0.26},
 				{i = "fenetre_campagne", c = 0, m = 0, u = 1.7},
 				{i = "fenetre_campagne", c = 0, m = 1, u = 1.0},
+				{i = PORTE, c = 0, m = 2, u = -0.9, vers = LITIERE},
 			]
 		"veranda":
 			trous = [
@@ -140,6 +150,49 @@ static func _jardin_neuf() -> Dictionary:
 			{t = "terrasse_bois", c = 0, x = -0.5, z = t.y - 2.8 - 0.82, a = 0.0, g = 1.0},
 			{i = "pommier", c = 0, x = -2.9, y = 0.0, z = -1.3, a = 0.4},
 		],
+	}
+
+
+## Le coin des chats : leur bac sous la fenêtre, le sac et la pelle, la machine, un panier. Ce qu'on
+## y trouve est offert : ça ne compte ni dans le confort, ni dans les défis.
+static func _litiere_neuve() -> Dictionary:
+	var t: Vector2 = PIECES[LITIERE].taille
+	var g := -t.x * 0.5
+	var d := t.x * 0.5
+	var objets := [
+		{t = "minous", c = 0, x = 0.1, z = 0.15, a = 0.0, g = 1.0},
+		{i = "suspension_osier", c = 0, x = 0.0, y = 2.6, z = -0.1, a = 0.0},
+		{i = BAC, c = 0, x = 0.30, y = 0.0, z = -1.52, a = 0.0},
+		{i = "sac_litiere", c = 0, x = 0.92, y = 0.0, z = -1.78, a = -0.22},
+		{i = "crochets_litiere", c = 0, x = 1.32, y = 1.05, z = -2.0, a = 0.0, m = 0},
+		{i = "lave_linge", c = 0, x = g + 0.42, y = 0.0, z = -1.66, a = 0.0},
+		{i = "panier_linge", c = 0, x = g + 1.05, y = 0.0, z = -1.72, a = 0.0},
+		{i = "etagere_murale", c = 0, x = g + 0.62, y = 1.42, z = -2.0, a = 0.0, m = 0},
+		{i = "pilea", c = 0, x = g + 0.42, y = 1.42, z = -1.88, a = 0.3},
+		{i = "savons", c = 0, x = g + 0.86, y = 1.42, z = -1.88, a = 0.0},
+		{i = "panier_chat", c = 0, x = g + 0.42, y = 0.0, z = -0.55, a = 0.9},
+		{i = "tableau_chats", c = 0, x = g, y = 1.5, z = -0.62, a = PI * 0.5, m = 1},
+		{i = "griffoir_poteau", c = 0, x = d - 0.36, y = 0.0, z = -1.62, a = 0.0},
+	]
+	for o: Dictionary in objets:
+		o.offert = true
+	var lambris := {i = "lambris", c = 0}
+	return {
+		genre = LITIERE,
+		nom = PIECES[LITIERE].nom,
+		bornes = [g, -2.0, d, t.y - 2.0],
+		haut = 2.6,
+		sol = {i = "petits_carreaux", c = 0},
+		plafond = "#F6F0E4",
+		boiserie = PEINTURE,
+		papiers = [{i = "minois", c = 0}, lambris, lambris.duplicate(), lambris.duplicate()],
+		trous =
+		[
+			{i = "fenetre_simple", c = 0, m = 0, u = 0.30},
+			{i = "fenetre_campagne", c = 0, m = 1, u = 0.78},
+			{i = PORTE, c = 0, m = 2, u = -0.35, vers = "salon"},
+		],
+		objets = objets,
 	}
 
 
@@ -331,9 +384,13 @@ static func _demi(quoi: String) -> float:
 
 ## Tout ce qui est posé dans cette pièce retourne dans la réserve.
 func vide(p: Dictionary) -> void:
+	var reste := []
 	for o: Dictionary in p.objets:
-		recoit(nom_de(o))
-	p.objets = []
+		if p.genre == LITIERE and nom_de(o) == BAC and reste.is_empty():  # leur bac ne bouge pas
+			reste.append(o)
+		else:
+			recoit(nom_de(o))
+	p.objets = reste
 
 
 ## Ce que vaut une pièce : combien elle est agréable. Des meubles variés, un sol, des murs, de la
@@ -344,13 +401,15 @@ static func confort(p: Dictionary) -> int:
 	for o: Dictionary in p.objets:
 		var quoi := nom_de(o)
 		var ce := fiche(quoi)
-		if ce.is_empty() or quoi == "ampoule":
+		if ce.is_empty() or quoi == "ampoule" or o.has("offert"):
 			continue
 		var vaut := sqrt(maxf(ce.prix, 0.0)) * 0.7
 		if ce.get("rayon", "") == "chats":
 			vaut *= 1.5
 		total += vaut * pow(0.45, deja.get(quoi, 0))
 		deja[quoi] = deja.get(quoi, 0) + 1
+	if p.genre == LITIERE:  # ses murs et son sol étaient déjà faits
+		return roundi(total)
 	for x: Dictionary in p.papiers:
 		total += sqrt(fiche("papiers/" + str(x.i)).get("prix", 0.0)) * 0.3
 	for x: Dictionary in p.get("clotures", []):
@@ -387,7 +446,7 @@ func lit(d: Dictionary) -> void:
 	if l.is_empty():
 		return
 	pieces = l
-	_ouvre_le_jardin()
+	_ouvre_le_reste()
 	ou = clampi(int(d.get("ou", 0)), 0, l.size() - 1)
 	reserve = {}
 	acquis = {}

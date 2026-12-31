@@ -145,7 +145,7 @@ func _ouverture() -> void:
 func _premiers_pas() -> void:
 	var ui: Interface = salon.ui
 	var g := ui.guide
-	salon.partie.sait = {amenager = true}  # « Aménager » vient en premier : test_maison
+	salon.partie.sait = {amenager = true, litiere = true}  # avant : test_maison
 	while ui._mots.ouvert():
 		ui._mots.passe()
 	await _attend(2.5)
@@ -569,6 +569,7 @@ func _boutons() -> void:
 	for nom: String in pages:
 		var k := 0
 		while true:
+			await _attend_que(ui.en_jeu, 4.0)  # un bouton a pu nous changer de pièce
 			ui.maison()
 			salon.range_objet()
 			salon.partie.tresors = {plume = 1, ruban = 1, marron = 1, caillou = 1, feuille = 2}

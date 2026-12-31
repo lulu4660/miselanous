@@ -80,3 +80,12 @@ y=1.5*passe(q,700,"low",2)+1.2*passe(gouttes(520,900,2400,(.006,.018)),2600)+.9*
 g=np.random.default_rng(47)
 def battant(h): t=T(.16); return sum(a*np.sin(2*np.pi*h*r*t+g.uniform(0,6))*np.exp(-t*d) for r,a,d in((1,1,44),(1.62,.6,60),(2.4,.35,85),(3.9,.18,120)))+.55*bande(.16,500,3200)*np.exp(-t*95)
 for i in range(3): ecrit("chatiere%d"%i,colle([(0,battant(g.uniform(300,350))),(g.uniform(.020,.034),.45*battant(g.uniform(380,440))),(.002,griffe(g.uniform(2300,2900))*.35)],.24),.42,22050)
+# --- la litière : des milliers de petits grains (la pelle qui laboure, le sable qui passe entre les fentes, le sac qu'on verse)
+def pluie_de_grains(d,combien,bas,haut,mort): x=np.zeros(int(d*F)); q=int(.0035*F); e=np.exp(-np.arange(q)/F*mort); [np.add.at(x,np.arange(i,i+q),g.uniform(.15,1)**2*np.sin(2*np.pi*g.uniform(bas,haut)*np.arange(q)/F)*e) for i in g.integers(0,len(x)-q,combien)]; return x/x.std()
+n=int(2.6*F); ecrit("sable",en_boucle((pluie_de_grains(2.6,5200,900,4200,900)+.55*bande(2.6,300,1700))*(1+.30*lent(n,.05)),2.),.34,F,True)
+ecrit("tamis",en_boucle((pluie_de_grains(2.6,4200,2600,7600,1500)+.22*bande(2.6,3000,9000))*(1+.25*lent(n,.03)),2.),.22,F,True)
+ecrit("verse",en_boucle((pluie_de_grains(2.6,9000,1400,6200,1100)+.40*bande(2.6,700,5200))*(1+.16*lent(n,.09)),2.),.30,F,True)
+for i in range(3): t=T(.12); ecrit("motte%d"%i,coussinet(g.uniform(170,230),.4,900,.12)+.16*np.pad(pluie_de_grains(.09,150,1200,4200,900),(0,int(.12*F)-int(.09*F)))*np.exp(-t*30),.46,22050)
+for i in range(3):      # ploc : au fond du seau, dans son sac
+    t=T(.30); f=g.uniform(150,185); ecrit("seau%d"%i,np.sin(2*np.pi*(f*t+.9*(1-np.exp(-40*t))))*np.exp(-t*24)+.32*np.sin(2*np.pi*f*2.7*t)*np.exp(-t*38)+.10*bande(.30,1800,6500)*(np.exp(-t*30)+.5*cloche(t,.07,.02)),.60,22050)
+for i in range(4): d=g.uniform(.20,.27); t=T(d); ecrit("creuse%d"%i,(pluie_de_grains(d,520,900,4600,900)+.7*bande(d,350,2200))*np.sin(np.pi*np.minimum(t/d,1))**1.3*(1+.3*np.sin(np.pi*t/d*3)),.42,22050)

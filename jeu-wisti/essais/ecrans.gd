@@ -9,6 +9,9 @@ func _ready() -> void:
 	seed(int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 7)
 	Meteo.forcee = OS.get_environment("CIEL")
 	Partie.efface()
+	if OS.has_environment("AGES"):  # « 3 6 » : tout petits
+		var l := OS.get_environment("AGES").split(" ")
+		Croissance.forces = {wisti = float(l[0]), bibou = float(l[1])}
 	# PLAN : « vide », ou un fichier .json ; sinon le salon d'avant, tout meublé
 	var plan := OS.get_environment("PLAN")
 	Foyer.depart = Foyer.piece_vide() if plan == "vide" else Foyer.salon_d_avant()
@@ -79,6 +82,15 @@ func _ready() -> void:
 					s.partie.foyer.pieces.append(Foyer.piece_vide(q[1]))
 				if q.size() > 2:
 					s.maison._y_va(s.partie.foyer.rang(q[1]))
+			"mottes":  # mottes:5 : de quoi nettoyer
+				for i in int(q[1]):
+					Bac.ajoute(Litiere.bacs(s.partie.foyer)[0], Vector2.INF, [0.0, 0.3, 1.0][i % 3])
+			"nettoie":
+				s.maison.litiere.nettoie()
+			"y_va":  # l'un d'eux va au bac, là, maintenant
+				s.partie.litiere.t = 0.0
+			"trace":  # trace:x:z:x:z… : le doigt glisse sur le bac, d'un point à l'autre
+				await _trace(s, q.slice(1))
 			"defis":
 				s.partie.envies.l = [
 					{i = "balade", q = "bibou", n = 1.0},
@@ -381,3 +393,29 @@ func _glisse(s: Node3D, ou: Vector3) -> void:
 		a._glisse(de.lerp(vers, (i + 1) / 6.0))
 	a._doigts.clear()
 	a._pose()
+
+
+## Un doigt qui glisse, au rythme de quelqu'un ; les points sont ceux du bac (m).
+func _trace(s: Node3D, l: PackedStringArray) -> void:
+	var jeu: Nettoyage = s.maison.litiere.jeu
+	var avant := Vector2.INF
+	for i in range(0, l.size() - 1, 2):
+		var p := Vector2(float(l[i]), float(l[i + 1]))
+		var n := 1 if avant == Vector2.INF else maxi(ceili(avant.distance_to(p) / 0.010), 1)
+		for k in n:
+			var ici := p if avant == Vector2.INF else avant.lerp(p, (k + 1.0) / n)
+			var monde := jeu.to_global(Vector3(ici.x, Bac.SABLE + 0.02, ici.y))
+			var e: InputEvent
+			if avant == Vector2.INF:
+				e = InputEventScreenTouch.new()
+				e.pressed = true
+			else:
+				e = InputEventScreenDrag.new()
+			e.position = s.ui.depuis_piece(s.camera.unproject_position(monde))
+			jeu.geste(e)
+			await get_tree().process_frame
+		avant = p
+	if l.size() % 2 == 1:  # un dernier mot : « leve »
+		var e := InputEventScreenTouch.new()
+		e.position = Vector2.ZERO
+		jeu.geste(e)

@@ -83,7 +83,7 @@ func _bouche() -> void:
 
 ## Chaque patte tire à son tour : la laine craque.
 func _griffes() -> void:
-	if chat.etat != "gratte":
+	if chat.etat != "gratte" or chat.etage != Lieux.SOL:  # dans son bac, c'est le sable qu'on entend
 		return
 	for k in 2:
 		var n := floori(1.05 * chat.allure.temps + 0.5 * k - 0.5)

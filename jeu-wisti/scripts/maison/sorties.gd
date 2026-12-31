@@ -36,10 +36,10 @@ static func la_chatiere(p: Dictionary) -> Dictionary:
 	return {}
 
 
-## La première porte de cette pièce ; {} : elle n'en a pas.
+## La première porte qui donne dehors ; {} : cette pièce n'en a pas.
 static func la_porte(p: Dictionary) -> Dictionary:
 	for t: Dictionary in p.trous:
-		if s_ouvre(t):
+		if s_ouvre(t) and not t.has("vers"):
 			return t
 	return {}
 
@@ -72,18 +72,21 @@ func touche(p: Vector2) -> bool:
 	if Meubles.fiche(n.get_meta("trou").i).has("battant"):
 		maison.allees.touchee()
 		return true
-	if not s_ouvre(n.get_meta("trou")):
+	var t: Dictionary = n.get_meta("trou")
+	if not s_ouvre(t):
 		return false
-	passe(n.get_meta("trou"))
+	passe(t)
 	return true
 
 
-## Tout le monde dehors, ou tout le monde à la maison.
+## Tout le monde dehors, ou tout le monde à la maison ; ou bien dans la pièce d'à côté.
 func passe(t := {}) -> void:
 	if _vers >= 0 or maison.amenage or salon.promenade or salon.ui.occupe():
 		return
 	var f := maison.foyer
-	_vers = f.dernier if au_jardin() else f.rang(Foyer.JARDIN)
+	_vers = f.dernier if au_jardin() else f.rang(t.get("vers", Foyer.JARDIN))
+	if _vers < 0:
+		return
 	if t.is_empty():
 		t = la_porte(f.ici())
 	salon.range_objet()

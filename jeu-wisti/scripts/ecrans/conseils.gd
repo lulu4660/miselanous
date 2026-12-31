@@ -76,6 +76,8 @@ static func donne(p: Partie, c: Chat, avec: bool) -> String:
 			return "%s a %s ! Touche-le, puis ouvre Affaires et Soins." % [son_nom, mal]
 		if b.jeu < 0.30:
 			return "%s s'ennuie ! Touche-le, et joue un peu avec lui." % son_nom
+	if Litiere.combien(p.foyer) >= Litiere.SALE:
+		return "Leur litière aurait besoin d'un coup de pelle ! Touche « litière », puis « nettoyer »."
 	if avec and c.etat == "rond":
 		return "Chut… il dort. Une caresse douce le réveillera sans le fâcher."
 	if avec and c.excitation > 0.5:

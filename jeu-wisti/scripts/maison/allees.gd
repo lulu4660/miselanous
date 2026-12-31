@@ -148,6 +148,7 @@ func _disponible(c: Chat) -> bool:
 		or c.va_au_bol()
 		or c.mange()
 		or c.etage != Lieux.SOL
+		or Litiere.occupe(c)
 	)
 
 

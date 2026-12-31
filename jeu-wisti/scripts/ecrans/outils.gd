@@ -9,6 +9,8 @@ var _avec: Control  ## les boutons, quand on est avec lui
 var _heure: Label  ## la petite heure, quand on est à la maison
 var _degres: Label  ## et le temps qu'il fait
 var _ciel: TextureRect
+var _coin: Control  ## la litière à portée de doigt, quand on est à la maison
+var _coin_dit := ""
 var _ampoule: Touche
 var _objet: Touche
 var _nom := ""
@@ -31,6 +33,8 @@ func pose() -> void:
 	for c in get_children():
 		c.free()
 	_objet = null
+	_coin = null
+	_coin_dit = ""
 	_revoir = null
 	_film = null
 	_nom = ""
@@ -69,8 +73,8 @@ func pose() -> void:
 	rafraichit()
 
 
-func _icone(nom: String, mots: String, y: float, action: Callable) -> Touche:
-	var t := Ui.touche(_avec, "", Rect2(14, y, 170, 176), action)
+func _icone(nom: String, mots: String, y: float, action: Callable, ou := _avec) -> Touche:
+	var t := Ui.touche(ou, "", Rect2(14, y, 170, 176), action)
 	Ui.image(t, nom, Rect2(8, 32, 144, 144))
 	Ui.etiquette(t, mots, Rect2(8, 0, 200, 44), HORIZONTAL_ALIGNMENT_LEFT)
 	return t
@@ -82,6 +86,9 @@ func regle(k: float) -> void:
 	_avec.visible = k > 0.02
 	for n: Control in [_heure, _degres, _ciel]:
 		n.modulate.a = 1.0 - k
+	if _coin:
+		_coin.modulate.a = 1.0 - k
+		_coin.visible = k < 0.98
 
 
 func ferme() -> void:
@@ -96,9 +103,54 @@ func rafraichit() -> void:
 	if _ciel.visible:
 		_degres.text = "%d°" % roundi(Meteo.ici().degres)
 		_ciel.texture = Ui.image_de(Meteo.image())
+	_montre_le_coin()
 	var allume: bool = ui.salon.promenade != null or ui.veut_quelque_chose()
 	var nom := "ampoule" if allume else "ampoule_eteinte"
 	(_ampoule.get_child(0) as TextureRect).texture = Ui.image_de(nom)
+
+
+## Leur litière, d'un seul geste, d'où que l'on soit ; là-bas, la pelle, et le chemin du retour.
+func _montre_le_coin() -> void:
+	if ui.salon.promenade:
+		return
+	var foyer := ui.partie.foyer
+	var la: bool = foyer.ici().genre == Foyer.LITIERE
+	var n := Litiere.combien(foyer)
+	var dit := "%s %d" % [la, n]
+	if dit == _coin_dit:
+		return
+	_coin_dit = dit
+	var k := _coin.modulate.a if _coin else 1.0
+	if _coin:
+		_coin.queue_free()
+	_coin = Control.new()
+	_coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coin.size = size
+	_coin.modulate.a = k
+	_coin.visible = k > 0.02
+	add_child(_coin)
+	move_child(_coin, 0)
+	var y := size.y - 200.0
+	var m: Maisonnee = ui.salon.maison
+	if la:
+		var salon := m.va_dans.bind(foyer.rang("salon"), true)
+		_icone("maisonnette", "salon", y, salon, _coin).bruit = "ouvre"
+		var t := _icone("pelle", "nettoyer", y, m.litiere.nettoie, _coin)
+		t.position.x = 200.0
+		_compte(t, n)
+	else:
+		var t := _icone("litiere", "litière", y, m.litiere.y_va, _coin)
+		t.bruit = "ouvre"
+		_compte(t, n if n >= Litiere.SALE else 0)
+
+
+## Un petit rond rouge : tant de mottes à ramasser.
+func _compte(t: Touche, n: int) -> void:
+	if n <= 0:
+		return
+	var r := Rect2(118, 40, 52, 52)
+	Ui.plaque(t, r, Ui.boite(Color("e2573c"), 26, Color.WHITE, 5))
+	Ui.texte(t, str(n), r, 34, Color.WHITE, Ui.ROND)
 
 
 ## La boîte de l'objet sorti : la toucher le range.

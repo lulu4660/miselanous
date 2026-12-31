@@ -30,6 +30,10 @@ const BESOINS := {
 	],
 	poil = [["{lui} est tout ébouriffé", "Un petit coup de brosse, et il redevient magnifique."]],
 }
+const BAC := [
+	["La litière…", "{lui} s'est assis devant, l'air pincé. Un petit coup de pelle ?"],
+	["Hum. La litière.", "{lui} a gratté, gratté… puis il t'a cherché du regard."],
+]
 const LOIN := [
 	["Tu leur manques", "{lui} dort près de la porte, une oreille levée."],
 	["Tout va bien à la maison", "{lui} garde ta place au chaud."],
@@ -71,6 +75,12 @@ static func a_venir(p: Partie, a_deux: bool, t0: float) -> Array[Dictionary]:
 			var n := _une(e.quand + 60.0, e.qui, [titre, e.mots])
 			n.poids = 2.2 + e.note * 0.4 + hasard.randf()
 			toutes.append(n)
+	if not Litiere.bacs(p.foyer).is_empty():
+		var reste := maxi(Litiere.TROP - Litiere.combien(p.foyer), 0)
+		var qui := "bibou" if a_deux and hasard.randf() < 0.5 else "wisti"
+		var n := _une(t0 + reste * Litiere.SANS_TOI, qui, BAC[hasard.randi() % BAC.size()])
+		n.poids = 2.4 + hasard.randf()
+		toutes.append(n)
 	var l := _choisit(toutes, t0)
 	for k in 3:  # une petite pensée, de loin en loin
 		var qui := "bibou" if a_deux and k == 1 else "wisti"

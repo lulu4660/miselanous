@@ -17,6 +17,7 @@ var foyer: Foyer
 var amenage: Amenage
 var sorties: Sorties
 var allees: Allees
+var litiere: Litiere
 
 
 func _init(s: Node3D) -> void:
@@ -27,6 +28,13 @@ func _init(s: Node3D) -> void:
 	add_child(sorties)
 	allees = Allees.new(self)
 	add_child(allees)
+	litiere = Litiere.new(self)
+	add_child(litiere)
+
+
+## Ce qui prend la main sur la vue et sur les doigts : l'aménagement, ou la pelle.
+func en_main() -> Node3D:
+	return amenage if amenage else litiere.jeu
 
 
 # ---------------------------------------------------------------- aménager
@@ -34,7 +42,7 @@ func _init(s: Node3D) -> void:
 
 ## Les chats sortent un moment ; la pièce se montre d'en haut.
 func commence() -> void:
-	if amenage or salon.ui.occupe():
+	if en_main() or salon.ui.occupe():
 		return
 	salon.range_objet()
 	salon.farces.range_tout()

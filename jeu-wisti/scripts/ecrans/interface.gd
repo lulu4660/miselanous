@@ -226,6 +226,18 @@ func en_amenagement(oui: bool) -> void:
 	_range()
 
 
+## On nettoie la litière : la pièce en haut, le compte en bas.
+func en_nettoyage(oui: bool) -> void:
+	traces.efface()
+	outils.ferme()
+	_bulle.ferme()
+	_pile.resize(1)
+	if oui:
+		_pile.append(PageLitiere.new.bind(self))
+	_montre(1 if oui else -1)
+	_range()
+
+
 ## On vient de changer de pièce : le plan se referme.
 func arrive_dans_la_piece() -> void:
 	_pile.resize(2 if salon.maison.amenage else 1)
@@ -252,7 +264,7 @@ func _range() -> void:
 	traces.position = cadre.position
 	_bulle.position = cadre.position + Vector2((cadre.size.x - Bulle.TAILLE.x) * 0.5, 22)
 	_bas.position = Vector2(0, k * pas + cadre.size.y + ECART)
-	outils.visible = ouverture == null and salon.maison.amenage == null
+	outils.visible = ouverture == null and salon.maison.en_main() == null
 	_haut.visible = _k > 0.0
 	_bas.visible = _k < 1.0
 	if ouverture:  # le panneau monte par-dessus l'image
@@ -300,6 +312,8 @@ func recule() -> bool:
 		rentrer()
 	elif avec:
 		maison()
+	elif salon.maison.litiere.jeu:
+		salon.maison.litiere.finit()
 	elif salon.maison.amenage and _pile.size() == 2:
 		if salon.maison.amenage.o.is_empty():
 			salon.maison.finit()
@@ -447,6 +461,8 @@ func ou_est(quoi: String) -> Vector2:
 			return _bas.position + (_page.corps.position + Vector2(44, 98) * Ui.P)
 		"sortir":
 			return _bas.position + (_page.corps.position + Vector2(56, 73) * Ui.P)
+		"litiere":
+			return cadre.position + Vector2(98, cadre.size.y - 105)
 	return cadre.position + Vector2(94, 300)
 
 
@@ -529,11 +545,11 @@ func conseil() -> void:
 
 ## Vrai si l'ampoule doit s'allumer.
 func veut_quelque_chose() -> bool:
-	return salon.duo.chats.any(
-		func(c: Chat) -> bool:
-			var b: Dictionary = partie.besoins[c.qui]
-			return minf(minf(b.ventre, b.soif), b.poil) < 0.30
-	)
+	for c: Chat in salon.duo.chats:
+		var b: Dictionary = partie.besoins[c.qui]
+		if minf(minf(b.ventre, b.soif), b.poil) < 0.30:
+			return true
+	return Litiere.combien(partie.foyer) >= Litiere.SALE
 
 
 ## Les coins arrondis des panneaux : quatre petits morceaux de nuit.

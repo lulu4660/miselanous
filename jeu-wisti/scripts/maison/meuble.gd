@@ -10,6 +10,7 @@ var mv: ShaderMaterial
 var murs := 0  ## s'il est grand, ceux auxquels il tourne le dos : un bit par mur
 var efface := 0  ## il bouchait la vue : encore tant d'images avant qu'il revienne
 var place := {}  ## la boîte où il tient (voir Lieux.coupe)
+var bac: Bac = null  ## son sable, si c'est le bac des chats
 var battant: Chatiere = null  ## ce qui se balance dedans : une chatière
 var porteur: Meuble = null  ## le meuble sur lequel il est posé
 
@@ -28,6 +29,11 @@ func _init(objet: Dictionary) -> void:
 	if ce.has("battant"):
 		battant = Chatiere.new(o, ce)
 		add_child(battant)
+	if ce.has("bac"):
+		mesh = Meubles.maille("bac_vide")
+		bac = Bac.new(self)
+		mv = bac.m
+		add_child(bac)
 	recolore()
 	replace()
 	extra_cull_margin = 0.02

@@ -6,6 +6,7 @@ extends Control
 ## Dans l'ordre : ce qu'on dit, le dessin, et la main (ou l'anneau) qui montre.
 const PAS := {
 	amenager = ["Touche « Aménager » pour meubler la pièce.", "amenager"],
+	litiere = ["Touche « litière » : ils ont leur petit coin à eux !", "litiere"],
 	voir = ["Touche le rond doré : tu vas le voir de tout près.", "main"],
 	caresse = ["Fais glisser ton doigt sur lui, tout doucement.", "main"],
 	appelle = ["Touche le tapis : il vient où tu l'appelles.", "main"],
@@ -80,7 +81,7 @@ func _prochain() -> String:
 
 
 func _c_est_le_moment(nom: String, chat: Chat) -> bool:
-	if nom in ["amenager", "voir", "sortir"]:
+	if nom in ["amenager", "litiere", "voir", "sortir"]:
 		return ui.a_la_maison()
 	if not ui.avec or chat.etat in ["marche", "saut"]:
 		return false
@@ -124,6 +125,8 @@ func _process(delta: float) -> void:
 ## Ce qu'on fait sans y penser compte aussi.
 func _constate() -> void:
 	var s: Node3D = ui.salon
+	if s.promenade == null and ui.partie.foyer.ici().genre == Foyer.LITIERE:
+		fait("litiere")
 	if ui.avec and s.promenade == null:
 		fait("voir")
 		if _cajole < 0.0:

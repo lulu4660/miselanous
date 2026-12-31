@@ -203,7 +203,7 @@ func _notification(quoi: int) -> void:
 		finesse.recommence()
 		if _parti > 0.0 and chat and refuge == null:
 			vie.reprend(_parti)
-			if promenade == null and maison.amenage == null:
+			if promenade == null and maison.en_main() == null:
 				if _absence(_parti):
 					chat.retrouve()
 				if ui.ouverture == null:
@@ -273,6 +273,9 @@ func _bonjour(connu: bool) -> void:
 	if connu and not partie.sait.has("jardin"):
 		maison.montre_le_jardin()
 	partie.sait["jardin"] = true
+	if connu and not partie.sait.has("coin"):
+		maison.litiere.montre_le_coin()
+	partie.sait["coin"] = true
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 	vie.raconte()
 	if connu and partie.grandi < 0 and duo.deux() and not partie.sait.has("refuge"):
@@ -432,7 +435,7 @@ func _reprend_le_patient() -> void:
 		_mode != ""
 		or not _doigts.is_empty()
 		or promenade
-		or maison.amenage
+		or maison.en_main()
 		or not (lui or ui.dans_piece(ou))
 	):
 		return
@@ -445,8 +448,8 @@ func _reprend_le_patient() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if promenade or maison.amenage:
-		(promenade if promenade else maison.amenage).geste(e)
+	if promenade or maison.en_main():
+		(promenade if promenade else maison.en_main()).geste(e)
 		return
 	if e is InputEventScreenTouch:
 		var p := ui.vers_piece(e.position)
@@ -614,6 +617,9 @@ func _appelle(p: Vector2) -> void:
 	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
 	if ou.is_empty():
 		return
+	if ou.has("m") and ou.m.bac and ou.m.bac.combien() > 0:
+		maison.litiere.nettoie(ou.m.bac)
+		return
 	chat.appelle(ou.etage, ou.point)
 	Attention.bruit(ou.point, 0.5, "toi", chat)
 	ui.guide.fait("appelle")
@@ -630,8 +636,8 @@ func _process(delta: float) -> void:
 		finesse.adapte(delta)
 	if promenade:
 		return
-	if maison.amenage:
-		maison.amenage.filme(camera, delta)
+	if maison.en_main():
+		maison.en_main().filme(camera, delta)
 		return
 	if refuge and refuge.is_inside_tree():
 		refuge.filme(delta)

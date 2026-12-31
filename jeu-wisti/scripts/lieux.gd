@@ -7,6 +7,7 @@ extends RefCounted
 enum { SOL, CARTON = 3, PREMIER = 10 }  ## et à partir de dix : chaque dessus de meuble a son numéro
 
 const PAS := Habitat.PAS
+const ELAN := 0.24  ## pour enjamber un bord, il part d'un peu plus loin
 const LARGEUR := 0.13  ## la moitié d'un chat, plus un peu d'air
 const CARTON_TAILLE := Vector2(0.48, 0.58)
 const CARTON_HAUT := 0.20
@@ -102,6 +103,8 @@ static func endroit(nom: String) -> Dictionary:
 static func nom_de(etage: int) -> String:
 	if etage == CARTON:
 		return "carton"
+	if litiere(etage):
+		return "litiere"
 	return "fauteuil" if mou(etage) else ("buffet" if perches.has(etage) else "")
 
 
@@ -147,6 +150,11 @@ static func mou(etage: int) -> bool:
 	return etage >= PREMIER and perches.has(etage) and perches[etage].genre != "dur"
 
 
+## Leur bac : ni un lit, ni une cachette.
+static func litiere(etage: int) -> bool:
+	return perches.has(etage) and perches[etage].m.ce.has("bac")
+
+
 static func bois(etage: int) -> bool:
 	return etage >= PREMIER and perches.has(etage) and perches[etage].genre == "dur"
 
@@ -183,6 +191,10 @@ static func montee(etage: int, depuis := SOL) -> Array[Dictionary]:
 		if _a_pied(p):
 			s.marche = true
 			s.vers = p.ou
+			var plus: Vector3 = (s.de - s.vers) * Vector3(1, 0, 1)
+			var va: Vector3 = s.de + plus.normalized() * ELAN  # sinon il a déjà le nez dessus
+			if chez.lit(chez.air, Vector2(va.x, va.z)) > LARGEUR + 0.02:
+				s.de = va
 		l.push_front(s)
 		e = p.depuis
 	return l

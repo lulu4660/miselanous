@@ -311,6 +311,8 @@ func prevoit(c: Chat) -> bool:
 
 
 func _prevoit(c: Chat, e: Dictionary) -> void:
+	if not c._plan.is_empty() and c._plan[0].has("monte"):  # il ne s'arrête pas : il enjambe le bord
+		return
 	if c.etage != Lieux.SOL or Lieux.dehors.is_valid() or (e.vers as Vector3).y > 0.01:
 		return
 	if ["monte", "nez", "bol", "court", "fou", "descend", "place"].any(

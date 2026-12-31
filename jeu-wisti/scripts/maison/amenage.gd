@@ -591,9 +591,23 @@ func colore(c: Variant) -> void:
 	_fini("clic")
 
 
+## Leur bac : il change de place et de couleur, mais il reste dans leur coin.
+func _y_tient() -> bool:
+	if o.get("i", "") != Foyer.BAC or salle.plan.genre != Foyer.LITIERE:
+		return false
+	var bacs: Array = salle.plan.objets.filter(
+		func(q: Dictionary) -> bool: return q.get("i", "") == Foyer.BAC
+	)
+	if bacs.size() > 1:
+		return false
+	Bruits.joue("refuse")
+	salon.ui.message("Ah non, ils en ont besoin !\nLeur bac reste dans leur coin.")
+	return true
+
+
 ## Il part dans la réserve, avec ce qu'il porte.
 func range_le() -> void:
-	if o.is_empty() or essai:
+	if o.is_empty() or essai or _y_tient():
 		return
 	_photographie()
 	for q in poser.portes(o):
@@ -611,7 +625,7 @@ func vaut() -> int:
 
 
 func vend() -> void:
-	if o.is_empty() or essai:
+	if o.is_empty() or essai or _y_tient():
 		return
 	_photographie()
 	for q in poser.portes(o):

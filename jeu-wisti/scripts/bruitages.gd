@@ -4,7 +4,8 @@ extends Node
 ## griffes, ta main dans son poil, ses jouets. Les sons viennent d'atelier/ecrans/bruitages.py.
 
 const VOIX := 10  ## combien de bruits peuvent se chevaucher
-const FILS := ["caresse", "brosse", "roule", "mecanique"]  ## ceux qui durent
+## ceux qui durent
+const FILS := ["caresse", "brosse", "roule", "mecanique", "sable", "tamis", "verse"]
 ## Combien de versions de chaque bruit : jamais deux fois le même à la suite.
 const VERSIONS := {
 	chatiere = 3,
@@ -31,6 +32,9 @@ const VERSIONS := {
 	carton = 3,
 	papier = 3,
 	toc = 2,
+	motte = 3,
+	seau = 3,
+	creuse = 4,
 }
 
 static var _ici: Bruitages

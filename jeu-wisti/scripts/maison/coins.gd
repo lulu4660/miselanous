@@ -23,6 +23,7 @@ func _init(habitat: Habitat) -> void:
 	tous = {
 		"fauteuil": _perches(["mou", "nid"]),
 		"buffet": _perches(["dur"]),
+		"litiere": _perches(["nid"], true),
 		"fenetre": _fenetres(),
 		"coussin": _coussins(),
 		"plante": _plantes(),
@@ -81,10 +82,10 @@ func _au_sol(ou: Vector3, vers: float, gout := 1.0) -> Dictionary:
 # ---------------------------------------------------------------- là-haut
 
 
-func _perches(genres: Array) -> Array[Dictionary]:
+func _perches(genres: Array, bac := false) -> Array[Dictionary]:
 	var l: Array[Dictionary] = []
 	for p in h.perches:
-		if not p.genre in genres or p.petit and p.genre == "dur":
+		if not p.genre in genres or p.petit and p.genre == "dur" or p.m.ce.has("bac") != bac:
 			continue
 		var gout := 1.0
 		if p.genre == "dur":  # il préfère les hauteurs d'où l'on voit tout
