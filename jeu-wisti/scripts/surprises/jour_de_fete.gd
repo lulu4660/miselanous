@@ -237,7 +237,15 @@ func _se_balancent(delta: float) -> void:
 			vers += d.normalized() * (0.34 - d.length()) * 0.4
 	_vite += ((vers - _elan) * 9.0 - _vite * 1.1) * minf(delta, 0.05)
 	_elan += _vite * minf(delta, 0.05)
-	_ballons.rotation = Vector3(_elan.y, _ballons.rotation.y, -_elan.x)
+	# le mur est juste derrière : ils rebondissent dessus
+	var droit := Basis(Vector3.UP, _ballons.o.get("a", 0.0))
+	var dos := Vector2(-droit.z.x, -droit.z.z)
+	if _elan.dot(dos) > 0.02:
+		_elan -= dos * (_elan.dot(dos) - 0.02)
+		_vite -= dos * maxf(_vite.dot(dos), 0.0) * 1.6
+	var penche := _elan.length()
+	if penche > 0.0001:
+		_ballons.basis = Basis(Vector3(_elan.y, 0, -_elan.x) / penche, penche) * droit
 
 
 func touche(p: Vector2) -> bool:

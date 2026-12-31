@@ -30,7 +30,7 @@ def coeur_gonfle(l, zone, ep=.30, n=22, m=14):
     for k in range(m):
         for i in range(q):
             j = (i + 1) % q
-            F += [(k * q + i, (k + 1) * q + i, (k + 1) * q + j), (k * q + i, (k + 1) * q + j, k * q + j)]
+            F += [(k * q + i, (k + 1) * q + j, (k + 1) * q + i), (k * q + i, k * q + j, (k + 1) * q + j)]  # vers dehors
     p = np.concatenate(P)
     return Forme(p, np.array(F), p[:, :2], zone)
 
@@ -79,7 +79,7 @@ def ballons(genre):
         m.planche(-.010, .060, -.047, .010, .066, .047, 5, .002)
         for s in (-1, 1):
             m(boule(.017, 5, 12, 8, (1.25, .75, .6)), s * .019, .076, 0, tour(0, 0, s * 24))
-        for k, (x, y, z, l) in enumerate(((-.15, .86, -.03, .32), (.13, 1.00, -.07, .36), (.045, .70, .10, .27))):
+        for k, (x, y, z, l) in enumerate(((-.15, .86, .10, .32), (.13, 1.00, .11, .36), (.045, .70, .22, .27))):
             if genre == "coeur":
                 m(coeur_gonfle(l, 1 + k), x, y, z, tour(0, (16, -12, 5)[k], (9, -8, 3)[k]))
                 bas = y - l * .46
