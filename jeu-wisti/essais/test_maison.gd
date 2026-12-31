@@ -374,6 +374,8 @@ func _doigt() -> void:
 
 func _pieces() -> void:
 	var p: Partie = salon.partie
+	# trop épars pour une boîte : elle teinterait tout le mur derrière eux
+	_verifie("les papillons ne tachent pas le mur", Meubles.fiche("papillons").boites.is_empty())
 	p.pieces = 0
 	salon.maison.construit("chambre")
 	_verifie("sans argent, pas de chambre", p.foyer.rang("chambre") < 0)
