@@ -196,6 +196,7 @@ func _ready() -> void:
 				while s.ui.rideau.ferme:
 					await get_tree().process_frame
 			"commence":  # on touche le titre
+				s.ui.ouverture._t = 1.0
 				s.ui.ouverture.commence()
 				continue
 			"leve_le_rideau":
@@ -203,6 +204,12 @@ func _ready() -> void:
 					await get_tree().process_frame
 				s.ui.ouverture._t = 1.0
 				continue
+			"drague":  # une phrase de Luciano, toute écrite
+				s.ui._mots.passe_tout()
+				var d: Array = Luciano.DOUX[int(q[1])]
+				s.ui.luciano(d[1], d[0])
+				await get_tree().process_frame
+				s.ui._mots._lui.finit_sa_phrase()
 			"suite":  # au refuge : on lit la phrase d'après
 				s.ui.ouverture._suite()
 			"enclos":

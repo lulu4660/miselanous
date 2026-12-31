@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(s)
 	if voit:
 		PleinEcran.montre(s)
-	s.ui._mots.passe()
+	s.ui._mots.passe_tout()
 	chat = s.chat
 	chat._attendu = false
 	chat.energie = 1.0

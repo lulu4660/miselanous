@@ -100,7 +100,7 @@ func _seau() -> Vector2:
 
 
 ## Comme quelqu'un : on va vers une motte qu'on voit, on la prend, on secoue, et au seau.
-func _nettoie_tout(patience := 40) -> void:
+func _nettoie_tout(patience := 60) -> void:
 	var jeu: Nettoyage = _lit().jeu
 	for tour in patience:
 		if jeu.phase != Nettoyage.RAMASSE:
@@ -324,6 +324,10 @@ func _nettoie() -> void:
 		)
 		await _nettoie_tout()
 		var reste := jeu.bac.combien()
+		if reste:
+			print(
+				"      restent : ", jeu.bac.liste(), " charge ", jeu.charge(), " phase ", jeu.phase
+			)
 		_verifie("toutes les mottes sont au seau (%d, reste %d)" % [tour, reste], reste == 0)
 		_verifie("le compte y est (%d)" % tour, jeu.jetees == jeu.total)
 		await _attend(func() -> bool: return jeu.phase == Nettoyage.VERSE, 3)

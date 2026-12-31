@@ -104,6 +104,7 @@ func _luciano() -> void:
 		salon.ui.luciano(d[1], d[0])
 	for c: String in Luciano.CLINS + [Conseils.bienvenue(true, "Wisti et Bibou")]:
 		salon.ui.luciano(c, "pouce")
+	var combien := Luciano.DOUX.size() + Luciano.CLINS.size() + 1
 	var lus := 0
 	while m.ouvert():
 		_verifie("il est là", m._lui != null and m._lui.bavarde())
@@ -116,7 +117,7 @@ func _luciano() -> void:
 		await _clique(Vector2(540, 1500))
 		lus += 1
 		await _attend(0.1)
-	_verifie("tout se lit (%d) %s" % [lus, coupes], coupes.is_empty() and lus == 17)
+	_verifie("tout se lit (%d) %s" % [lus, coupes], coupes.is_empty() and lus == combien)
 	_verifie("il est reparti", m._lui == null)
 	var suites := []
 	for i in 4:
@@ -125,6 +126,13 @@ func _luciano() -> void:
 		while m.ouvert():
 			m.passe()
 	_verifie("parfois il en rajoute %s" % [suites], suites == [1, 2, 1, 2])
+	salon.partie.sait["luciano"] = true
+	Luciano._vient = 0.4
+	await _attend(1.2)
+	_verifie("il passe la tête tout seul", m.ouvert() and m._lui != null)
+	m.passe()
+	await _attend(1.2)
+	_verifie("mais pas tout le temps", not m.ouvert())
 	Luciano.absent = true
 	salon.ui.conseil()
 	_verifie("sans lui, on a quand même le conseil", m.ouvert() and m._lui == null)
@@ -139,6 +147,11 @@ func _nomme(mots: String) -> bool:
 ## Luciano parle encore : la première touche finit sa phrase, la suivante tourne la page.
 func _tourne_la_page() -> void:
 	var a: Accueil = salon.ui.ouverture
+	if a._lui:
+		_verifie("la carte est devant lui", a._lui.get_index() < a._carte.get_index())
+		var bas := a._lui.position.y + a._lui.size.y
+		_verifie("son bas est caché", bas > a._place().y and bas < a._place().y + 90.0)
+		_verifie("il est sur le côté", a._lui.position.x + a._lui.size.x * 0.5 > a.size.x * 0.65)
 	if a._lui and a._lui.bavarde():
 		var page := a._page
 		await _clique(Vector2(540, 900))
@@ -210,6 +223,9 @@ func _debut() -> void:
 	_verifie("le titre, au refuge", salon.ui.ouverture is Accueil and salon.refuge != null)
 	await _attend(1.0)
 	await _clique(Vector2(540, 1400))
+	await _attend(1.0)
+	var titre: Control = salon.ui.ouverture._titre
+	_verifie("le titre s'envole (%.0f)" % titre.position.y, titre.position.y + titre.size.y < 0.0)
 	await _lit_le_texte()
 	await _adopte()
 	await _chez_nous()

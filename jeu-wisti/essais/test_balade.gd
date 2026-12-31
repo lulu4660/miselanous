@@ -22,7 +22,7 @@ func _ready() -> void:
 	ui = salon.ui
 	chat = salon.chat
 	chat._attendu = false
-	ui._mots.passe()
+	ui._mots.passe_tout()
 	await _attend(0.5)
 	var quoi := OS.get_cmdline_user_args()
 	if quoi.is_empty():

@@ -11,6 +11,7 @@ enum { VIENT, RAMASSE, VERSE, FINI }
 const LAME := 0.110  ## du talon de la pelle à son bout (m)
 const SOUS_LE_DOIGT := 0.035  ## le doigt tient le manche : la pelle reste visible devant lui
 const DANS := -0.24  ## penchée, le bout dans le sable (rad)
+const CHERCHE := 4.0  ## s ; à fouiller pour rien, avant qu'une motte cachée ne remonte
 const PORTEE := 4  ## elle n'en porte pas plus
 const PLACES := [
 	Vector3(-0.021, 0.014, -0.050),
@@ -56,6 +57,7 @@ var _tombent: Array[Dictionary] = []
 var _t := 0.0
 var _t_vide := -1.0
 var _t_grain := 0.0
+var _t_cherche := 0.0  ## depuis quand la pelle fouille sans rien trouver
 var _oeil := Vector3.ZERO
 var _vise := Vector3.ZERO
 var _k_vue := 0.0
@@ -343,6 +345,10 @@ func _bout() -> Vector2:
 
 ## Elle creuse, elle pousse, et ce qu'elle rencontre monte dessus.
 func _laboure(v: Vector2, vite: float) -> void:
+	_t_cherche = _t_cherche + get_process_delta_time() if bien_cachees() and vite > 0.03 else 0.0
+	if _t_cherche > CHERCHE:
+		_t_cherche = 0.0
+		_une_remonte()
 	if v.length() > 0.0004:
 		var pas := 1 if v.length() < 0.028 else 2
 		var bout := _bout()
@@ -363,7 +369,10 @@ func _laboure(v: Vector2, vite: float) -> void:
 		var d := Vector2(n.position.x, n.position.z) - bout
 		if absf(d.dot(cote)) > 0.058 or d.dot(devant) > 0.012 or d.dot(devant) < -LAME * 0.95:
 			continue
+		if n.has_meta("remonte"):
+			(n.get_meta("remonte") as Tween).kill()
 		var ici := n.global_transform
+		_t_cherche = 0.0
 		bac.prend(i)
 		bac.bosse(Vector2(n.position.x, n.position.z), -0.006, 0.026)
 		bac.remove_child(n)
@@ -375,6 +384,24 @@ func _laboure(v: Vector2, vite: float) -> void:
 		change.emit()
 		if _porte.size() >= PORTEE:
 			break
+
+
+## On cherche depuis un moment : la plus enfouie remonte, le sable glisse, on la voit.
+func _une_remonte() -> void:
+	var l := bac.liste()
+	var i := -1
+	for k in mini(l.size(), bac.mottes.size()):
+		if i < 0 or l[k][3] > l[i][3]:
+			i = k
+	if i < 0:
+		return
+	l[i][3] = 0.2
+	var ou := Vector2(l[i][0], l[i][1])
+	bac.bosse(ou, 0.004, 0.034)
+	var n := bac.mottes[i]
+	var t := n.create_tween()
+	t.tween_property(n, "position:y", bac.hauteur(ou) - 0.003, 0.8).set_trans(Tween.TRANS_SINE)
+	n.set_meta("remonte", t)
 
 
 ## En l'air, le sable passe entre les fentes ; plus vite si l'on secoue.

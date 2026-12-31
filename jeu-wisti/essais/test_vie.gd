@@ -357,7 +357,7 @@ func _envies() -> void:
 		_verifie("avec l'autre, ça ne compte pas", e.n == 0.0)
 		a.note(e.i, 500.0, e.q)
 	_verifie("trois mercis", salon.partie.pieces == avant + 3 * Aujourdhui.PRIX)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	await _images(40)
 	_verifie("et un cadeau", not a.cadeau)
 	salon.ui.maison()

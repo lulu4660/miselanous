@@ -41,7 +41,7 @@ func _ouvre_le_salon() -> void:
 	duo = salon.duo
 	await _images(60)
 	salon.ui.guide.set_process(false)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	for c in duo.chats:
 		c._attendu = false
 	_suit(salon.chat)
@@ -295,11 +295,17 @@ func _vie() -> void:
 	var avant: Array[Vector3] = [duo.chats[0].position, duo.chats[1].position]
 	var dedans := 0
 	var hors := 0
+	var sur_place := [0, 0]  ## images de suite en chemin, sans avancer
+	var coince := 0
 	for i in 120 * 30:
 		await get_tree().process_frame
 		for k in 2:
 			var c := duo.chats[k]
-			chemin[k] += minf(avant[k].distance_to(c.position), 0.2)
+			var pas := avant[k].distance_to(c.position)
+			chemin[k] += minf(pas, 0.2)
+			var route := not c.allure._chemin.is_empty() and not c.allure.en_halte()
+			sur_place[k] = sur_place[k] + 1 if route and pas < 0.0005 else 0
+			coince = maxi(coince, sur_place[k])
 			avant[k] = c.position
 			hors += int(not c.position.is_finite() or absf(c.position.x) > 3.0)
 		var a := duo.chats[0]
@@ -307,7 +313,9 @@ func _vie() -> void:
 		if a.etage == b.etage:
 			var d := a._os("dos2").distance_to(b._os("dos2"))
 			dedans += int(d < 0.10)
-	_verifie("ils se promènent (%.0f m, %.0f m)" % chemin, chemin[0] > 3.0 and chemin[1] > 3.0)
+	# l'un des deux peut faire une longue sieste ; mais aucun ne marche sur place
+	_verifie("ils se promènent (%.0f m, %.0f m)" % chemin, chemin[0] + chemin[1] > 3.0)
+	_verifie("personne ne reste coincé (%d images)" % coince, coince < 90)
 	_verifie("jamais l'un dans l'autre (%d images)" % dedans, dedans < 6)
 	_verifie("toujours dans la pièce", hors == 0)
 

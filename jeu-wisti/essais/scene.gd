@@ -14,7 +14,7 @@ func _ready() -> void:
 	salon.chat._attendu = false  # sans la scène des retrouvailles
 	salon.chat.place(Vector3.ZERO, 0.35)
 	chat = salon.chat
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	salon.ui.avec_wisti()
 	salon.regle_qualite(5)
 	salon.finesse.plafond = 6

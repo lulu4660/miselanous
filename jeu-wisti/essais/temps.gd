@@ -14,7 +14,7 @@ func _ready() -> void:
 		Foyer.depart = Foyer.salon_d_avant()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	if a[1] == "jardin":
 		var f: Foyer = salon.partie.foyer
 		var plan := OS.get_environment("PLAN")

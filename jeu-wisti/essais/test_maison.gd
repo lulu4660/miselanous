@@ -58,7 +58,7 @@ func _ouvre(plan: Dictionary) -> void:
 	salon.partie.foyer.reserve = {}  # sans les cadeaux de bienvenue
 	salon.partie.pieces = 120
 	await _images(4)
-	salon.ui._mots._ferme(true)
+	salon.ui._mots.passe_tout()
 	salon.ui.guide.montre = ""
 
 
@@ -439,11 +439,11 @@ func _neuf() -> void:
 	_verifie("une pièce vide", p.foyer.ici().objets.size() == 1)
 	_verifie("de quoi commencer", p.pieces == Maisonnee.BOURSE and p.foyer.reserve.size() == 5)
 	_verifie("on nous le dit", salon.ui._mots.ouvert())
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	p.dernier_jour = "2001-01-01"
 	salon._bonjour(true)
 	_verifie("un nouveau jour", salon.ui._mots.ouvert() and p.pieces == Maisonnee.BOURSE + 30)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	await _images(10)
 	_verifie("et son cadeau", salon.ui.page() is PageCadeau and p.foyer.reserve.size() == 6)
 	await _images(60)
@@ -484,7 +484,7 @@ func _neuf() -> void:
 	_verifie("avant, on avait des meubles : ils sont en réserve", p.foyer.garde_l_ancien_salon())
 	_verifie("la pièce est vide", p.foyer.ici().objets.size() == 1)
 	_verifie("et des étrennes", p.pieces == 77 + Maisonnee.ETRENNES)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	salon.maison.commence()
 	salon.maison.amenage.remet_le_salon_d_avant()
 	a = salon.maison.amenage
@@ -534,7 +534,7 @@ func _jardin() -> void:
 		_verifie("un coin pour « %s »" % quoi, Lieux.a(quoi))
 	_verifie("l'herbe sous les pattes", Jardin.pas(salon.piece.salle, Vector3(0, 0, -1)) == "herbe")
 	await _au_catalogue()
-	salon.ui._mots._ferme(true)
+	salon.ui._mots.passe_tout()
 	sorties.passe()
 	_verifie("et retour au salon", await _attend(func() -> bool: return not Lieux.au_jardin()))
 	_verifie("dans la même pièce", f.ou == f.dernier)
@@ -725,7 +725,10 @@ func _vie(n: int) -> void:
 			if c.etage > 0:
 				monte[c.etage] = true
 			var ici: Vector3 = c._os("bassin")
-			depuis[i] = depuis[i] + 1 if libre and not c.etat in ["marche", "debout"] else 0
+			var pose: bool = libre and not c.etat in ["marche", "debout"]
+			if c._etape.get("fais") == "scene":  # dans une bagarre pour rire, il roule sur le dos
+				pose = false
+			depuis[i] = depuis[i] + 1 if pose else 0
 			if c.allure._d_change < 0.5 and c.allure.progres < 1.0:
 				depuis[i] = 0
 			if depuis[i] > 6:

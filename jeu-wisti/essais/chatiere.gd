@@ -12,7 +12,7 @@ func _ready() -> void:
 	Partie.efface()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	var f: Foyer = salon.partie.foyer
 	if a[1] == "jardin":
 		salon.maison._y_va(f.rang(Foyer.JARDIN))

@@ -38,7 +38,7 @@ func _ready() -> void:
 			"vie"
 		]
 	for q in quoi:
-		salon.ui._mots.passe()
+		salon.ui._mots.passe_tout()
 		match q:
 			"ouverture":
 				await _ouverture()

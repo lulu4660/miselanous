@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(salon)
 	chat = salon.chat
 	chat._attendu = false
-	salon.ui._mots._ferme(true)
+	salon.ui._mots.passe_tout()
 	var t := Trajet.new()
 	for k: int in [1, 4, 6, 7]:
 		t.vers(PlanQuartier.CROISEMENTS[k])

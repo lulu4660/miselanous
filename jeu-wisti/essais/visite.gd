@@ -16,7 +16,7 @@ func _ready() -> void:
 		Foyer.depart = Foyer.salon_d_avant()
 	var salon: Node3D = load("res://salon.tscn").instantiate()
 	add_child(salon)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	if a[1] == "jardin":
 		salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
 	salon.finesse.fige()

@@ -160,7 +160,7 @@ func _litiere() -> void:
 		Bac.ajoute(Litiere.bacs(m.foyer)[0])
 	m.litiere.ici().a_jour()
 	while salon.ui._mots.ouvert():
-		salon.ui._mots.passe()
+		salon.ui._mots.passe_tout()
 	salon.ui.maison()
 	await _calme(90)
 	m.litiere.nettoie()

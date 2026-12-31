@@ -10,38 +10,56 @@ const POSE := 0.17  ## le temps d'un dessin
 const BLOUSE := "vet"
 const CHEZ_TOI := "ville"
 const FORME := 810.0 / 1296.0  ## large, sur haut
-const BUSTE := 0.66  ## on le voit de la tête aux hanches
+const HAUT := 1100.0  ## sa hauteur s'il était entier
+const BUSTE := 0.57  ## on ne voit que le haut de son corps, des cheveux à la taille
 
 ## Quand il passe dire un mot, sans rien expliquer : [le geste, les mots].
 const DOUX := [
+	["salut", "Tu crois au coup de foudre ?\nOu je ressors, et je repasse par la chatière ?"],
+	["fier", "Vacciné, vermifugé, propre et très câlin. À adopter d'urgence.\nJe parle de moi."],
 	["coeur", "J'ai soigné beaucoup de cœurs.\nLe mien, c'est toi qui l'as."],
-	["pouce", "Diagnostic : sourire contagieux.\nJe crois bien que je l'ai attrapé."],
-	["fier", "J'ai nettoyé mes lunettes, pour être sûr. C'est bien toi, la plus belle vue d'ici."],
-	["coeur", "Tu fonds pour eux, je fonds pour toi.\nPersonne n'est à plaindre."],
-	["idee", "Ordonnance du jour : un câlin à chacun. Et je compte bien faire la queue."],
-	["salut", "Je passais juste voir si tout allait bien.\nBon. D'accord. Je passais te voir."],
-	["pouce", "Eux, ils ronronnent quand tu arrives.\nMoi aussi, mais ça s'entend moins."],
-	["explique", "Je cherche un remède contre le manque de toi. Pour l'instant : aucun résultat."],
-	["fier", "La plus jolie moustache de la maison ?\nJe te laisse réfléchir. Mais pas trop."],
+	["explique", "Un chat m'a donné ton numéro.\nEnfin… il a marché sur ton téléphone."],
 	[
 		"calme",
-		"On m'a dit de garder mes distances avec mes clients. Heureusement, c'est eux, mes clients."
+		"Tu as un poil de chat sur l'épaule.\nNon, laisse : ça me fait une excuse pour approcher."
+	],
+	["pouce", "Eux, ils ronronnent quand tu arrives.\nMoi aussi, mais ça s'entend moins."],
+	["idee", "Si tu étais une croquette, tu serais la dernière du paquet. Celle qu'on se dispute."],
+	["fier", "J'ai nettoyé mes lunettes, pour être sûr. C'est bien toi, la plus belle vue d'ici."],
+	[
+		"explique",
+		"Radio, prise de sang, écho : tout est normal. C'est juste toi qui me fais cet effet."
+	],
+	["coeur", "Tu m'as griffé le cœur.\nPas besoin de pansement : un bisou suffira."],
+	["salut", "Je passais juste voir si tout allait bien.\nBon. D'accord. Je passais te voir."],
+	["calme", "Ils dorment seize heures par jour. Moi, je passe les miennes à penser à toi."],
+	["idee", "Ordonnance du jour : un câlin à chacun. Et je compte bien faire la queue."],
+	["montre", "Attention, sol glissant : je viens encore de craquer pour toi."],
+	["pouce", "Diagnostic : sourire contagieux.\nJe crois bien que je l'ai attrapé."],
+	["fier", "La plus jolie moustache de la maison ?\nJe te laisse réfléchir. Mais pas trop."],
+	["explique", "Gratte-moi derrière l'oreille, pour voir. Je ne réponds plus de rien."],
+	[
+		"coeur",
+		"Un chat a neuf vies. J'en passerais huit avec toi.\nLa neuvième, c'est pour la sieste."
 	],
 ]
 ## Après un vrai conseil, de temps en temps.
 const CLINS := [
-	"Et si tu ne trouves pas, appelle-moi. Même si tu trouves.",
-	"Voilà. Consultation gratuite, contre un sourire.",
+	"Fin du conseil.\nDébut du numéro de charme.",
+	"Ça fera un bisou. Je prends aussi la carte.",
+	"Ça marche aussi sur les vétérinaires.\nJe dis ça comme ça.",
+	"Et regarde-moi dans les lunettes quand je t'explique.",
 	"Je pourrais te l'expliquer encore. Juste pour rester un peu.",
-	"Tu apprends vite. Et ça te va bien.",
 	"Oui, je dis ça à tout le monde. Non, c'est faux.",
-	"Je note : très douée… et très jolie. C'est pour le dossier.",
+	"Je note : très douée… et très jolie.\nC'est pour le dossier.",
+	"Si tu ne trouves pas, appelle-moi.\nSi tu trouves, appelle-moi aussi.",
 ]
 const GESTES := ["explique", "idee", "montre", "calme"]
 
 static var absent := false  ## pour les essais : comme si ses dessins manquaient
 static var _clin := randi() % CLINS.size()
 static var _doux := randi() % DOUX.size()
+static var _vient := randf_range(360.0, 600.0)  ## avant qu'il passe la tête de lui-même
 
 var tenue := CHEZ_TOI
 var geste := ""
@@ -96,12 +114,11 @@ func _init(habit := CHEZ_TOI) -> void:
 	add_child(_image)
 
 
-## Où il se tient : le milieu de ce qui le coupe en bas, sa hauteur des cheveux aux chaussures, et
-## ce qu'on en voit (1 : tout entier). Il arrive par en bas, d'un petit élan.
-func arrive(pied: Vector2, haute: float, vu := 1.0) -> void:
-	size = Vector2(haute * FORME, haute * vu)
-	position = pied - Vector2(size.x * 0.5, size.y)
-	_image.size = Vector2(size.x, haute)
+## Il se tient derrière la boîte, sur le côté droit ; il arrive par en bas, d'un petit élan.
+func arrive(boite: Rect2) -> void:
+	size = Vector2(HAUT * FORME, HAUT * BUSTE)
+	position = _sa_place(boite)
+	_image.size = Vector2(size.x, HAUT)
 	_image.pivot_offset = _image.size * Vector2(0.5, 1.0)
 	_image.position.y = size.y
 	var t := create_tween()
@@ -111,9 +128,13 @@ func arrive(pied: Vector2, haute: float, vu := 1.0) -> void:
 
 
 ## La boîte a changé de hauteur : il suit.
-func reste(pied: Vector2) -> void:
-	var t := create_tween()
-	t.tween_property(self, "position", pied - Vector2(size.x * 0.5, size.y), 0.18)
+func reste(boite: Rect2) -> void:
+	create_tween().tween_property(self, "position", _sa_place(boite), 0.18)
+
+
+## Le bas de son dessin est caché par la boîte ; sa main tendue ne sort pas de l'écran.
+func _sa_place(boite: Rect2) -> Vector2:
+	return Vector2(boite.end.x + 24.0 - size.x * 0.925, boite.position.y + 40.0 - size.y)
 
 
 ## Il le dit en faisant ce geste ; ses mots s'écrivent à mesure sur cette étiquette.
@@ -228,8 +249,22 @@ static func reste_dans_le_coin(ui: Interface) -> void:
 	)
 
 
-## Un jour sur deux, il passe dire un mot doux.
+## Deux jours sur trois, il commence la journée par une de ses phrases.
 static func passe_te_voir(ui: Interface, jour: String) -> void:
-	if existe() and hash(jour) % 2 == 0:
-		var d: Array = DOUX[(hash(jour) / 2) % DOUX.size()]
-		ui.luciano(d[1], d[0])
+	if existe() and hash(jour) % 3 != 0:
+		_drague(ui)
+
+
+## Et quand on joue depuis un moment, il passe la tête, sans raison valable.
+static func passe_la_tete(ui: Interface, delta: float) -> void:
+	if ui.ouverture or not ui.a_la_maison() or ui.partie.sait.get("luciano") == null:
+		return
+	_vient -= delta
+	if _vient < 0.0 and not ui.occupe() and existe():
+		_vient = randf_range(600.0, 1100.0)
+		_drague(ui)
+
+
+static func _drague(ui: Interface) -> void:
+	var d := doux()
+	ui.luciano(d[1], d[0])

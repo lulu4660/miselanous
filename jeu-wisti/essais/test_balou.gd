@@ -24,7 +24,7 @@ func _ready() -> void:
 	Foyer.depart = Foyer.salon_d_avant()
 	salon = load("res://salon.tscn").instantiate()
 	add_child(salon)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	b = salon.maison.balou
 	await _attends(0.5)
 	_son_heure()

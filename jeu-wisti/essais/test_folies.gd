@@ -61,7 +61,7 @@ func _ready() -> void:
 	for n: Node in [salon.farces, salon.farces.rouleau, salon.farces.papillon]:
 		n.set_process(false)
 	salon.partie.sait = Partie._tout_su()
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	chat.oublie()
 	chat._attendu = false
 	chat.folie.raconte.connect(func(q: String) -> void: _raconte.append(q))

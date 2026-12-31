@@ -30,7 +30,7 @@ func _ready() -> void:
 	await _images(60)
 	_prepare()
 	salon.ui.guide.set_process(false)
-	salon.ui._mots.passe()
+	salon.ui._mots.passe_tout()
 	chat._attendu = false
 	await _images(10)
 	print(

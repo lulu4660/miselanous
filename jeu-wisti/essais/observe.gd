@@ -27,7 +27,7 @@ func _ready() -> void:
 	for n in int(minutes * 60 * 30):
 		await get_tree().process_frame
 		while salon.ui._mots.ouvert():
-			salon.ui._mots.passe()
+			salon.ui._mots.passe_tout()
 		heurts.releve("%.0f s" % (n / 30.0))
 		for k in salon.duo.chats.size():
 			var c: Chat = salon.duo.chats[k]

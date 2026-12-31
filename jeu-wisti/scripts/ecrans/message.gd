@@ -44,6 +44,14 @@ func passe() -> void:
 		_ferme(not _file[0].question)
 
 
+## Tout ce qui attendait, d'un coup.
+func passe_tout() -> void:
+	for i in 30:
+		if _file.is_empty():
+			return
+		passe()
+
+
 func _ouvre() -> void:
 	var m: Dictionary = _file[0]
 	visible = true
@@ -92,14 +100,14 @@ func _fait_parler(m: Dictionary, l: Label) -> void:
 		_lui = null
 		return
 	Luciano.etiquette(_boite)
-	var pied := Vector2(size.x * 0.5, _boite.position.y + 40.0)
+	var place := Rect2(_boite.position, _boite.size)
 	if _lui:
-		_lui.reste(pied)
+		_lui.reste(place)
 	else:
 		_lui = Luciano.new()
 		add_child(_lui)
 		move_child(_lui, 0)
-		_lui.arrive(pied, 1330.0, Luciano.BUSTE)
+		_lui.arrive(place)
 	_lui.parle(m.geste, l)
 
 

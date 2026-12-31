@@ -20,11 +20,10 @@ const HISTOIRE: Array[String] = [
 	"Chez toi, tu les nourris, tu les caresses, tu joues avec eux… et tu les regardes grandir.",
 	"Comment choisir ? Entre nous, en général, ce sont eux qui choisissent.",
 	"Les flèches te mènent d'un enclos à l'autre. Prends ton temps, et fais leur connaissance.",
-	"Ton cœur bat un peu plus fort ? C'est eux.\nFais-moi confiance, je suis médecin.",
+	"Ton cœur bat un peu plus fort ? C'est eux.\nOu alors c'est moi. À surveiller.",
 ]
 ## Ce que fait Luciano en disant chacune.
 const GESTES := ["salut", "explique", "deux", "idee", "pense", "montre", "pouce"]
-const LUI := 1500.0  ## sa hauteur, debout sur la carte
 ## Devant le dernier enclos : entre les deux, un petit miaulement.
 const SECRET: Array[String] = [
 	"Et celui du fond…\nOn dirait qu'il est vide.",
@@ -87,7 +86,7 @@ func _raconte(attend: float) -> void:
 	t.parallel().tween_callback(_suite.bind(true)).set_delay(attend)
 
 
-## geste : c'est Luciano qui parle, debout sur la carte.
+## geste : c'est Luciano qui parle, derrière la carte.
 func _dit(mots: String, geste := "") -> void:
 	_nouvelle_carte(330.0)
 	var l := Ui.recit(_carte, mots, Rect2(60, 34, FICHE - 120.0, 250), 50)
@@ -103,8 +102,8 @@ func _luciano(geste: String, l: Label) -> void:
 	if _lui == null:
 		_lui = Luciano.new(Luciano.BLOUSE)
 		add_child(_lui)
-		_lui.arrive(Vector2(size.x * 0.5 + 100.0, _place().y + 16.0), LUI)
-	move_child(_lui, _carte.get_index())  # derrière la carte
+		_lui.arrive(Rect2(_place(), _carte.size))
+	_carte.move_to_front()  # il est toujours derrière la carte
 	_lui.parle(geste, l)
 	if _page + 1 < GESTES.size():
 		Luciano.prepare(Luciano.BLOUSE, GESTES[_page + 1])

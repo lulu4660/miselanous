@@ -100,6 +100,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t < 0.0:
 		_t = 0.5
+		Luciano.passe_la_tete(self, 0.5)
 		if _bas.visible and _page:
 			_page.rafraichit()
 		if _haut.visible:
