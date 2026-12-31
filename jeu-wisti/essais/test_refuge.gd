@@ -126,7 +126,18 @@ func _luciano() -> void:
 		while m.ouvert():
 			m.passe()
 	_verifie("parfois il en rajoute %s" % [suites], suites == [1, 2, 1, 2])
+	salon.partie.sait.erase("luciano")  # une partie d'avant lui, un nouveau jour
+	for jour in ["2001-01-01", "2001-01-02", "2001-01-03"]:
+		m.passe_tout()
+		Luciano.passe_te_voir(salon.ui, jour)
+		_verifie("il se présente d'abord", not m.ouvert())
 	salon.partie.sait["luciano"] = true
+	var venu := 0
+	for i in 60:
+		Luciano.passe_te_voir(salon.ui, str(i))
+		venu += int(m.ouvert())
+		m.passe_tout()
+	_verifie("puis il passe souvent (%d jours sur 60)" % venu, venu > 25 and venu < 55)
 	Luciano._vient = 0.4
 	await _attend(1.2)
 	_verifie("il passe la tête tout seul", m.ouvert() and m._lui != null)

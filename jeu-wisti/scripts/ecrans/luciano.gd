@@ -251,7 +251,7 @@ static func reste_dans_le_coin(ui: Interface) -> void:
 
 ## Deux jours sur trois, il commence la journée par une de ses phrases.
 static func passe_te_voir(ui: Interface, jour: String) -> void:
-	if existe() and hash(jour) % 3 != 0:
+	if existe() and hash(jour) % 3 != 0 and ui.partie.sait.has("luciano"):
 		_drague(ui)
 
 
