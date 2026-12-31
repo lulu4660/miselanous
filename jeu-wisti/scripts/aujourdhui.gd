@@ -83,7 +83,7 @@ func _possible(i: String) -> bool:
 	if i in JOUETS or i in ["brosse", "eau"]:
 		return partie.a(i) > 0
 	if TOUTES[i].has("beau"):
-		return Meteo.ici().genre in ["soleil", "nuages"]
+		return Meteo.ici().genre in ["soleil", "nuages", "brouillard"]
 	return true
 
 

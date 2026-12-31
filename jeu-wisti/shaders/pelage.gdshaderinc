@@ -166,6 +166,11 @@ void fragment() {
 		f_n = -vers_soleil;
 	}
 #endif
+	mediump float brume = dans_la_brume(v_monde, CAMERA_POSITION_WORLD) * 0.42;
+	if (brume > 0.0) {
+		ALBEDO = vec3(1.0 - brume);
+		EMISSION = mix(EMISSION, air_dehors.rgb, brume);
+	}
 	f_t = t;
 	f_v = v;
 }

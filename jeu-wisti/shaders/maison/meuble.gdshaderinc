@@ -139,6 +139,11 @@ void fragment() {
 		EMISSION += vu * fresnel * brillant * 1.6;
 	}
 	EMISSION += c * fini.y * allume;
+	mediump float brume = dans_la_brume(v_monde, CAMERA_POSITION_WORLD);
+	if (brume > 0.0) {
+		ALBEDO *= 1.0 - brume;
+		EMISSION = mix(EMISSION, air_dehors.rgb, brume);
+	}
 	if (choisi != 0.0) EMISSION = mix(EMISSION, choisi > 0.0 ? vec3(0.42, 1.05, 0.50) : vec3(1.4, 0.20, 0.14), 0.22 + 0.10 * sin(TIME * 5.0));
 }
 void light() {

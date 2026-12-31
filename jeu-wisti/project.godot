@@ -227,6 +227,10 @@ reverberes={
 "type": "float",
 "value": 0.0
 }
+air_du_temps={
+"type": "vec4",
+"value": Vector4(0, 0.3, 0, 0)
+}
 lampe={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

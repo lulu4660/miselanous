@@ -44,5 +44,10 @@ void fragment() {
 		mediump float k = 1.0 - max(dot(vers, v_n), 0.0);
 		EMISSION += lit_flou(sur_le_tour(reflect(-vers, v_n))) * brille * (0.05 + 0.5 * k * k * k * k) * (0.6 + 0.8 * g.b);
 	}
+	mediump float brume = dans_la_brume(v_monde, CAMERA_POSITION_WORLD);
+	if (brume > 0.0) {
+		ALBEDO *= 1.0 - brume;
+		EMISSION = mix(EMISSION, air_dehors.rgb, brume);
+	}
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += v_soleil * ATTENUATION; }

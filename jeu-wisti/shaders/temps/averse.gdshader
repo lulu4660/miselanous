@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, world_vertex_coords, fog_disabled;
 global uniform vec4 temps; // ciel couvert, pluie, neige qui tombe, neige par terre
 global uniform vec3 jour_dehors;
+global uniform vec4 air_du_temps; // brouillard, vent, éclair, givre
 uniform int quoi = 0; // 0 pluie, 1 neige, 2 ronds dans l'eau
 uniform vec4 bornes = vec4(-3.0, -3.0, 3.0, 3.0); // le jardin, pour les ronds
 uniform vec3 boite = vec3(5.2, 4.2, 5.2);
@@ -24,7 +25,8 @@ void vertex() {
 		VERTEX = vec3(la.x, 0.013, la.y) + vec3(c.x, 0.0, c.y) * (0.03 + 0.13 * f);
 		v_a *= (1.0 - f) * force;
 	} else {
-		vec3 vit = quoi == 1 ? vec3(0.10, -0.55 - 0.25 * h.w, 0.05) : vec3(0.55, -7.5 - 1.5 * h.w, 0.25);
+		float w = air_du_temps.y;
+		vec3 vit = quoi == 1 ? vec3(0.02 + 2.4 * w * w, -0.55 - 0.25 * h.w, 0.01 + 0.9 * w * w) : vec3(0.1 + 4.0 * w * w, -7.5 - 1.5 * h.w, 0.05 + 1.8 * w * w);
 		vec3 p = h.xyz * boite + vit * TIME;
 		if (quoi == 1) p.xz += vec2(sin(TIME * (0.6 + h.y) + h.x * 40.0), cos(TIME * (0.5 + h.x) + h.y * 40.0)) * 0.16;
 		vec3 ici = CAMERA_POSITION_WORLD - INV_VIEW_MATRIX[2].xyz * 2.6;
@@ -34,7 +36,7 @@ void vertex() {
 		vec3 cote;
 		vec3 haut;
 		if (quoi == 1) {
-			float t = 0.007 + 0.010 * h.w;
+			float t = 0.006 + 0.014 * h.w * h.w * (0.5 + 0.5 * temps.z);
 			cote = INV_VIEW_MATRIX[0].xyz * t;
 			haut = INV_VIEW_MATRIX[1].xyz * t;
 		} else {

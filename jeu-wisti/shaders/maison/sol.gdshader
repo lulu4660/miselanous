@@ -39,7 +39,7 @@ void fragment() {
 	}
 	mediump float ciree = cire;
 	if (plein_air > 0.5) {
-		c = sous_la_neige(mouille(c), 1.0, m);
+		c = sous_la_neige(givree(mouille(c), 1.0, g.b), 1.0, m);
 		ciree = max(cire, temps.y * 0.8) * (1.0 - temps.w);
 	}
 	mediump vec3 chat = ombre_des_chats(v_monde);
@@ -73,6 +73,11 @@ void fragment() {
 		if (ombre_2.z < 0.05 && r2 == clamp(r2, 0.01, 0.99)) lui = max(lui, textureLod(ombres_ici, (r2 + 1.0) * 0.5, 0.0).r * ombre_2.w);
 		vu *= 1.0 - 0.80 * lui;
 		EMISSION += min(vu, vec3(1.6)) * fresnel * ciree * pose * mix(0.2, 1.0, touche) * mix(0.35, 1.0, o) * (0.75 + 0.5 * g.b);
+	}
+	mediump float brume = dans_la_brume(v_monde, CAMERA_POSITION_WORLD);
+	if (brume > 0.0) {
+		ALBEDO *= 1.0 - brume;
+		EMISSION = mix(EMISSION, air_dehors.rgb, brume);
 	}
 }
 

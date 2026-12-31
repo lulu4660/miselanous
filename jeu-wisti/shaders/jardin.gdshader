@@ -4,6 +4,7 @@ uniform sampler2D image : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D image2 : source_color, filter_linear_mipmap, repeat_disable;
 global uniform float melange;
 global uniform vec4 temps; // ciel couvert, pluie, neige qui tombe, neige par terre
+global uniform vec4 air_du_temps; // brouillard, vent, éclair, givre
 uniform float moitie = 0.0;
 uniform bool retourne = false; // vu dans l'autre sens, ce n'est plus le même jardin
 uniform float eclat = 1.5; // dehors, il fait bien plus clair
@@ -33,6 +34,23 @@ void fragment() {
 			mediump float a = neige ? smoothstep(0.22, 0.10, length(f + (g - 0.5) * 0.4)) * 0.9 : smoothstep(0.24, 0.0, abs(f.x)) * smoothstep(0.42, 0.1, abs(f.y)) * 0.30;
 			c += vec3(0.50, 0.53, 0.56) * a * step(1.0 - 0.6 * max(temps.y, temps.z), g);
 		}
+	}
+	if (air_du_temps.w > 0.0) c = mix(c, dot(c, vec3(0.30, 0.55, 0.15)) * vec3(0.90, 0.98, 1.10) + vec3(0.05, 0.06, 0.08), air_du_temps.w * 0.62 * smoothstep(0.20, 0.50, uv.y * 2.0 - moitie)); // il gèle : tout pâlit
+	if (air_du_temps.x > 0.0) { // au loin on ne voit plus rien, au pied du mur on devine l'herbe
+		mediump vec3 air = vec3(dot(textureLod(image, vec2(0.5, 0.25 + 0.5 * step(0.5, moitie)), 7.0).rgb, vec3(0.34, 0.50, 0.16))) * vec3(1.06, 1.10, 1.16);
+		mediump float loin = smoothstep(1.05, 0.45, uv.y * 2.0 - moitie);
+		c = mix(c, air, min(air_du_temps.x * 1.3, 1.0) * mix(0.62, 0.97, loin));
+	}
+	c += air_du_temps.z * vec3(0.30, 0.34, 0.46) * smoothstep(0.75, 0.2, uv.y * 2.0 - moitie);
+	if (temps.y > 0.0) { // des gouttes sur le carreau : chacune montre le jardin à l'envers
+		vec2 q = UV * vec2(17.0, 13.0);
+		vec2 id = floor(q);
+		vec2 h = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))) * 43758.5453);
+		vec2 f = (fract(q) - 0.28 - 0.44 * h) * vec2(1.0, 0.82);
+		float gros = 0.06 + 0.17 * h.x * h.y;
+		mediump float a = smoothstep(gros, gros * 0.72, length(f)) * step(fract(h.x * 7.3 + h.y * 3.1), 0.25 + 0.5 * temps.y);
+		c = mix(c, texture(image, vec2(uv.x, uv.y - f.y * 0.55)).rgb * (0.92 - f.y * 1.6), a * 0.75);
+		c += a * vec3(0.55, 0.60, 0.64) * smoothstep(gros * 0.42, 0.0, length(f + gros * vec2(0.30, 0.38))) * 0.8;
 	}
 	ALBEDO = c * eclat;
 }

@@ -21,6 +21,7 @@ var partie := Partie.new()
 var ui: Interface
 var objets: Objets
 var bruitages: Bruitages
+var ciel: Ciel  ## le temps qu'il fait dehors
 var effets: Effets
 var betises: Betises
 var carton: Carton
@@ -119,6 +120,8 @@ func _ready() -> void:
 	bruitages = Bruitages.new(self)
 	add_child(bruitages)
 	add_child(Musique.new(self))
+	ciel = Ciel.new(self)
+	add_child(ciel)
 	effets = Effets.new()
 	add_child(effets)
 	betises = Betises.new(self)
@@ -201,6 +204,8 @@ func _notification(quoi: int) -> void:
 			vie.au_revoir()
 	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
 		finesse.recommence()
+		if ciel:
+			ciel.reveille()
 		if _parti > 0.0 and chat and refuge == null:
 			vie.reprend(_parti)
 			if promenade == null and maison.en_main() == null:

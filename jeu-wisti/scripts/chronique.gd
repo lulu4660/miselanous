@@ -263,6 +263,41 @@ const ACTES := [
 	},
 	{
 		ou = "maison",
+		h = [0, 24],
+		pese = 9.0,
+		note = 3,
+		image = "vu_orage",
+		ciel = "orage",
+		mots =
+		[
+			"L'orage a grondé très fort. {lui} s'est fait tout petit en attendant que ça passe.",
+			"Au premier coup de tonnerre, {lui} a filé se cacher. Au deuxième, il a bâillé."
+		]
+	},
+	{
+		ou = "maison",
+		h = [6, 20],
+		pese = 5.0,
+		note = 1,
+		image = "vu_brouillard",
+		ciel = "brouillard",
+		mots =
+		[
+			"Il y avait du brouillard. {lui} a cherché le jardin par la fenêtre. Plus de jardin !",
+			"{lui} a surveillé le brouillard un long moment. On ne sait jamais."
+		]
+	},
+	{
+		ou = "jardin",
+		h = [7, 20],
+		pese = 4.0,
+		note = 2,
+		image = "vu_brouillard",
+		ciel = "brouillard",
+		mots = ["{lui} s'est promené dans le brouillard. Il est revenu les moustaches pleines de perles."]
+	},
+	{
+		ou = "maison",
 		h = [7, 20],
 		pese = 4.0,
 		note = 3,
@@ -566,6 +601,7 @@ func _bouge(t: float, ou: String) -> float:
 func _choisit(t: float, ou: String, fait: Dictionary) -> Dictionary:
 	var h := heure(t)
 	var ciel: String = Meteo.a(t).genre
+	var comme: String = {orage = "pluie", brouillard = "nuages"}.get(ciel, ciel)
 	var mois: float = Time.get_date_dict_from_unix_time(int(t)).month
 	var poids := PackedFloat32Array()
 	var l := []
@@ -573,9 +609,9 @@ func _choisit(t: float, ou: String, fait: Dictionary) -> Dictionary:
 		var a: Dictionary = ACTES[i]
 		if a.ou != ou or not _dans(h, a.h) or (a.has("deux") and not _deux):
 			continue
-		if a.has("ciel") and a.ciel != ciel:
+		if a.has("ciel") and not a.ciel in [ciel, comme]:
 			continue
-		if not a.has("ciel") and ou == "jardin" and ciel in ["pluie", "neige"]:
+		if not a.has("ciel") and ou == "jardin" and comme in ["pluie", "neige"]:
 			continue
 		if a.has("mois") and not _dans(mois, a.mois):
 			continue

@@ -5,7 +5,6 @@ const vec2 ETENDUE = vec2(40.0, 32.0);
 // Ce qui change avec l'heure (scripts/balade/quartier.gd) :
 global uniform vec3 jour_dehors; // le ciel et les rebonds
 global uniform vec3 or_dehors; // le soleil, ou la lune
-global uniform vec4 air_dehors; // au loin, tout se fond dans l'air ; w : son épaisseur
 global uniform float reverberes; // 0 éteints, 1 allumés
 mediump vec3 jour(mediump vec3 c) { return c * c * jour_dehors; }
 mediump vec3 plein_soleil(mediump float a) { return or_dehors * a * a * 2.9; }
@@ -22,10 +21,9 @@ mediump vec3 pres_des_lampes(vec3 p) {
 	}
 	return FLAMME * reverberes * s * 0.80;
 }
-mediump float voile_d_air(float d) { return air_dehors.w * (1.0 - exp(-pow(max(d - 7.0, 0.0) / 36.0, 1.3))); }
 mediump vec3 dans_l_air(mediump vec3 c, float d) { return mix(c, air_dehors.rgb, voile_d_air(d)); }
 vec2 vent(vec3 p, float t) {
-	return vec2(sin(t * 0.9 + p.x * 0.7 + p.z * 0.4) + 0.5 * sin(t * 2.1 + p.x * 1.9), cos(t * 0.75 + p.z * 0.8) + 0.5 * sin(t * 1.7 + p.z * 2.3 + p.x));
+	return (0.55 + 1.5 * air_du_temps.y) * vec2(sin(t * 0.9 + p.x * 0.7 + p.z * 0.4) + 0.5 * sin(t * 2.1 + p.x * 1.9), cos(t * 0.75 + p.z * 0.8) + 0.5 * sin(t * 1.7 + p.z * 2.3 + p.x));
 }
 // Le ciel peint, dans une direction donnée.
 vec2 place_ciel(vec3 d) {

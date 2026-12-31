@@ -68,6 +68,21 @@ func _init(m := {}) -> void:
 
 
 func vaut(quoi: String) -> Variant:
+	var v: Variant = _vaut_sans_brume(quoi)
+	var b := brume()
+	if b <= 0.0 or quoi != "air":
+		return v
+	# dans le brouillard, tout se fond dans la clarté du ciel
+	var c: Vector3 = Lumieres.grise(_vaut_sans_brume("jour"), 1.0) * 0.60
+	c = Vector3(v.x, v.y, v.z).lerp(c, b)
+	return Vector4(c.x, c.y, c.z, lerpf(v.w, 0.985, minf(b * 1.6, 1.0)))
+
+
+func brume() -> float:
+	return moment.get("brume", 0.0)
+
+
+func _vaut_sans_brume(quoi: String) -> Variant:
 	var v: Variant = lerp(MOMENTS[moment.de][quoi], MOMENTS[moment.vers][quoi], moment.k)
 	var g := couvert()
 	if g <= 0.0:

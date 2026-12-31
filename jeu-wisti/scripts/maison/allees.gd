@@ -125,7 +125,7 @@ func _libres() -> bool:
 
 ## Sous la pluie, on ne traîne pas dehors.
 func _vite_a_l_abri() -> float:
-	return 2.5 if au_jardin() and Meteo.ici().genre == "pluie" else 1.0
+	return 2.5 if au_jardin() and Meteo.mouille() else 1.0
 
 
 func _peut_partir(c: Chat) -> bool:
@@ -159,7 +159,7 @@ func _en_a_envie(c: Chat) -> bool:
 	if not au_jardin():
 		k *= lerpf(1.0, 0.35, Heure.nuit())
 		k *= 0.25 if minf(b.ventre, b.soif) < 0.25 else 1.0
-		k *= 0.2 if Meteo.ici().genre == "pluie" else 1.0  # un chat n'aime pas être mouillé
+		k *= 0.2 if Meteo.mouille() else 1.0  # un chat n'aime pas être mouillé
 	return randf() < k
 
 

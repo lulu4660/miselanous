@@ -56,6 +56,7 @@ var _nuit: AudioStreamPlayer
 var _dehors: AudioStreamPlayer
 var _pluie: AudioStreamPlayer  ## sur nous, au jardin et en balade
 var _carreau: AudioStreamPlayer  ## et derrière les vitres
+var _souffle: AudioStreamPlayer  ## le vent
 
 
 func _init(s: Node3D) -> void:
@@ -78,6 +79,7 @@ func _init(s: Node3D) -> void:
 	_dehors = _fil("dehors", &"Air")
 	_pluie = _fil("v_pluie", &"Air")
 	_carreau = _fil("v_carreau", &"Air")
+	_souffle = _fil("v_vent", &"Air")
 	for f in ResourceLoader.list_directory("res://sons"):
 		if f.begins_with("v_") or f.begins_with("ui_"):
 			_a_preparer.append(f.get_basename())
@@ -178,7 +180,12 @@ func _process(delta: float) -> void:
 	var ouvert := maxf(jardin, 1.0 - dedans)
 	_monte(_pluie, ouvert * pluie * 0.34, delta, 1.2)
 	_monte(_carreau, (1.0 - ouvert) * pluie * 0.26, delta, 1.2)
-	nuit *= 1.0 - pluie  # sous la pluie, plus un grillon, plus un oiseau
+	var ciel := Meteo.ici() if Heure.sous_le_ciel() else {}
+	var vent := smoothstep(0.35, 1.0, ciel.get("vent", 0.0))
+	_monte(_souffle, vent * lerpf(0.13, 0.42, ouvert), delta, 0.8)
+	# sous la pluie et dans la neige, plus un grillon, plus un oiseau ; et l'hiver, pas de grillons
+	nuit *= (1.0 - pluie) * smoothstep(4.0, 11.0, ciel.get("degres", 15.0))
+	pluie = maxf(pluie, 0.75 * ciel.get("neige", 0.0))
 	_monte(_nuit, (dedans * 0.10 + jardin * 0.16) * nuit, delta, 1.2)  # les grillons
 	_monte(_dehors, jardin * 0.30 * (1.0 - nuit) * (1.0 - 0.8 * pluie), delta, 1.2)
 	for nom: String in FILS:

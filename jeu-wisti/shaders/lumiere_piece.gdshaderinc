@@ -110,5 +110,15 @@ mediump vec3 feuille_enneigee(mediump vec3 c, mediump float dessus, mediump floa
 	mediump float k = temps.w * smoothstep(0.62, 0.86, dessus * 0.62 + ton * 0.52);
 	return mix(c, mix(vec3(0.34, 0.42, 0.60), vec3(0.80, 0.83, 0.90), smoothstep(0.25, 0.9, ton)), k * 0.94);
 }
+global uniform vec4 air_dehors; // au loin, tout se fond dans l'air ; w : son épaisseur
+global uniform vec4 air_du_temps; // brouillard, vent, éclair, givre
+mediump float voile_d_air(float d) { return air_dehors.w * (1.0 - exp(-pow(max(d - mix(7.0, 0.8, air_du_temps.x), 0.0) / mix(36.0, 7.5, min(air_du_temps.x * 1.25, 1.0)), 1.3))); }
+// Sous le ciel, le brouillard noie aussi ce qui est tout près ; par beau temps, rien à faire.
+mediump float dans_la_brume(vec3 ou, vec3 oeil) {
+	if (air_du_temps.x <= 0.0 || max(plein_air, dehors) < 0.5) return 0.0;
+	return voile_d_air(distance(ou, oeil));
+}
+// Il a gelé : tout ce qui regarde le ciel blanchit un peu, par paillettes.
+mediump vec3 givree(mediump vec3 c, mediump float dessus, mediump float grain) { return mix(c, vec3(0.62, 0.70, 0.80), air_du_temps.w * dessus * (0.22 + 0.45 * smoothstep(0.45, 0.8, grain))); }
 // La pluie fonce la pierre, la terre et le bois.
 mediump vec3 mouille(mediump vec3 c) { return c * mix(1.0, 0.62, temps.y); }

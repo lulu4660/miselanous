@@ -126,6 +126,8 @@ func _ready() -> void:
 				p.sauve()
 				Parties.reprend(1)
 				s.ui.va(PageParties.new.bind(s.ui))
+			"ciel":
+				s.ui.va(PageMeteo.new.bind(s.ui))
 			"infos":
 				s.ui.va(PageInfos.new.bind(s.ui))
 			"betises":  # le carnet ; un numéro : cette page-là

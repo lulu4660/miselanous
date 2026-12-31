@@ -26,7 +26,7 @@ void fragment() {
 	mediump float bande = texture(coup, m * vec2(0.012, 0.031)).b;
 	c *= mix(vec3(0.93, 0.94, 1.0), vec3(1.05, 1.02, 0.97), texture(coup, m * 0.23).r);
 	c = mix(c, c * mix(vec3(0.72, 0.86, 0.80), vec3(1.42, 1.18, 0.86), bande), smoothstep(3.0, 14.0, loin));
-	c = sous_la_neige(c, 1.0, m);
+	c = sous_la_neige(givree(c, 1.0, g.b), 1.0, m);
 	mediump float voile = voile_d_air(loin);
 	ALBEDO = c * (1.0 - voile);
 	EMISSION = mix(c * v_clarte, air_dehors.rgb, voile);

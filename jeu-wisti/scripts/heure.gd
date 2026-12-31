@@ -100,6 +100,9 @@ static func vu() -> Dictionary:
 	var temps := Meteo.nombres()
 	if temps != Vector4.ZERO:
 		m.temps = temps
+	var brume := Meteo.brume()
+	if brume > 0.0:
+		m.brume = brume
 	return m
 
 
@@ -134,6 +137,6 @@ static func penche(envies: Dictionary) -> void:
 	if not sous_le_ciel():
 		return
 	var ciel: String = Meteo.ici().genre
-	if ciel in ["pluie", "neige"]:  # rien de tel que de regarder tomber la pluie, bien au sec
+	if ciel in ["pluie", "neige", "orage"]:  # rien de tel que de regarder tomber la pluie, bien au sec
 		for e: String in envies:
 			envies[e] *= {fenetre = 2.4, soleil = 0.2, coussin = 1.4}.get(e, 1.0)

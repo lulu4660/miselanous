@@ -49,6 +49,7 @@ void vertex() {
 void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
+	c = givree(c, smoothstep(0.35, 0.0, v_h), 0.7);
 	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.55, 0.0, v_h) * 0.9); // seules les pointes dépassent
 	mediump float creuse = mix(0.80, 1.06, smoothstep(0.0, 0.8, v_h)); // au pied, on se confond avec le sol
 	mediump float voile = voile_d_air(v_loin);

@@ -7,6 +7,7 @@ const CREDITS := (
 	+ "Modèle 3D de départ : « 3d modelling my cat: Fripouille » de guillaume.bolis (Sketchfab), "
 	+ "licence CC BY 4.0, remodelé et animé pour ce jeu. "
 	+ "Meubles et plantes : Poly Haven (CC0), repeints pour ce jeu. "
+	+ "Le temps qu'il fait : Open-Meteo.com et MET Norway (CC BY 4.0). "
 	+ "Écritures : Cabin (The Cabin Project Authors) et M PLUS Rounded 1c (The Rounded M+ Project "
 	+ "Authors), licence OFL. Fait avec Godot Engine (licence MIT)."
 )

@@ -156,6 +156,7 @@ void fragment() {
 	f_vu = avant_ecran(f_piece);
 	ALBEDO = vec3(1.0);
 	EMISSION = f_vu;
+	if (air_du_temps.x > 0.0 && max(plein_air, dehors) > 0.5) EMISSION = mix(EMISSION, air_dehors.rgb, voile_d_air(-VERTEX.z) * 0.42);
 }
 
 void light() {

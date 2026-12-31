@@ -76,6 +76,16 @@ def gouttes(combien,a,b,duree):
 q=.55*bande(D,900,7000,1)[:n]*(1+.16*lent(n,.35))+.35*bande(D,250,900)[:n]*(1+.2*lent(n,.5)); x=q+1.5*gouttes(1500,1200,4800,(.004,.014))+1.1*gouttes(260,480,1500,(.012,.030))
 ecrit("pluie",en_boucle(x,6.),.42,22050,True)
 y=1.5*passe(q,700,"low",2)+1.2*passe(gouttes(520,900,2400,(.006,.018)),2600)+.9*gouttes(46,520,1100,(.018,.045)); ecrit("carreau",en_boucle(y,6.),.40,22050,True)
+# --- le vent dans les branches, et le tonnerre : tout près il craque puis roule, au loin il ne fait que rouler
+g=np.random.default_rng(97); D=8.6; n=int(D*F); souffle=(.35+.65*np.clip(lent(n,1.1)*.5+.5,0,1.4)); v=.9*bande(D,160,620,1)[:n]*souffle+.35*bande(D,620,1900,1)[:n]*souffle**2.2+.10*bande(D,2500,5200,1)[:n]*souffle**3
+ecrit("vent",en_boucle(v,8.),.42,22050,True)
+def tonnerre(D,craque,roule):
+    n=int(D*F); t=T(D)[:n]; x=bande(D,38,150,1)[:n]*np.clip(.55+.75*lent(n,.22),0,2)*np.exp(-t*roule)*np.clip(t*(9 if craque else 1.8),0,1)
+    x=x*2.4+.8*bande(D,150,420,1)[:n]*np.clip(.3+.8*lent(n,.12),0,2)*np.exp(-t*roule*1.7)*np.clip(t*9,0,1)
+    if craque:
+        for i in range(9): i0=int((.02+.30*g.uniform()**1.5)*F); d=g.uniform(.05,.16); c=bande(d,500,5200,1)*np.exp(-T(d)*g.uniform(24,50))*g.uniform(.5,1.5); m=min(len(c),n-i0); x[i0:i0+m]+=c[:m]*1.5
+    return x*np.clip((D-t)*2,0,1)
+ecrit("tonnerre0",tonnerre(4.6,True,.85),.80,22050); ecrit("tonnerre1",tonnerre(5.4,False,.60),.55,22050)
 # --- la chatière : le battant de plastique tape dans son cadre, l'aimant claque, et il vibre un peu
 g=np.random.default_rng(47)
 def battant(h): t=T(.16); return sum(a*np.sin(2*np.pi*h*r*t+g.uniform(0,6))*np.exp(-t*d) for r,a,d in((1,1,44),(1.62,.6,60),(2.4,.35,85),(3.9,.18,120)))+.55*bande(.16,500,3200)*np.exp(-t*95)

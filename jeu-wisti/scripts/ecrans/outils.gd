@@ -9,6 +9,7 @@ var _avec: Control  ## les boutons, quand on est avec lui
 var _heure: Label  ## la petite heure, quand on est à la maison
 var _degres: Label  ## et le temps qu'il fait
 var _ciel: TextureRect
+var _temps: Touche  ## le petit ciel se touche : le temps qui vient
 var _coin: Control  ## la litière à portée de doigt, quand on est à la maison
 var _coin_dit := ""
 var _ampoule: Touche
@@ -67,6 +68,7 @@ func pose() -> void:
 	_degres.add_theme_font_size_override("font_size", 44)
 	_degres.add_theme_color_override("font_color", Color("3a7fb5"))
 	_ciel = Ui.image(self, "vu_soleil", Rect2(size.x - 402, size.y - 88, 64, 64))
+	_temps = Ui.touche(self, "", Rect2(size.x - 420, size.y - 100, 210, 92), _ouvre_le_ciel)
 	_main = Ui.image(self, "main", Rect2(0, 0, 150, 150))
 	_main.pivot_offset = Vector2(75, 75)
 	_main.visible = false
@@ -86,6 +88,7 @@ func regle(k: float) -> void:
 	_avec.visible = k > 0.02
 	for n: Control in [_heure, _degres, _ciel]:
 		n.modulate.a = 1.0 - k
+	_temps.visible = k < 0.5 and _ciel.visible
 	if _coin:
 		_coin.modulate.a = 1.0 - k
 		_coin.visible = k < 0.98
@@ -95,11 +98,17 @@ func ferme() -> void:
 	montre_main("", Vector2.ZERO)
 
 
+func _ouvre_le_ciel() -> void:
+	if not ui.occupe():
+		ui.va(PageMeteo.new.bind(ui))
+
+
 func rafraichit() -> void:
 	var h := Time.get_time_dict_from_system()
 	_heure.text = "%02d:%02d" % [h.hour, h.minute]
 	_ciel.visible = Heure.sous_le_ciel()
 	_degres.visible = _ciel.visible
+	_temps.visible = _ciel.visible and ui.salon.promenade == null and _heure.modulate.a > 0.5
 	if _ciel.visible:
 		_degres.text = "%d°" % roundi(Meteo.ici().degres)
 		_ciel.texture = Ui.image_de(Meteo.image())
