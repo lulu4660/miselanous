@@ -135,6 +135,25 @@ func _verse_partout() -> void:
 
 
 ## Une partie toute neuve : la pièce existe, on y va d'un doigt, et on en revient.
+## Pendant le titre, l'image prend tout l'écran ; ensuite, les boutons doivent être dans son cadre.
+func _apres_le_titre() -> void:
+	salon.ouvre(false, true)
+	await _images(20)
+	salon.ui.ouverture.fini.emit()
+	await _images(5)
+	while salon.ui._mots.ouvert():
+		salon.ui._mots.passe()
+	var o: Outils = salon.ui.outils
+	var dans := Rect2(Vector2.ZERO, salon.ui.cadre.size)
+	var bouton: Control = o._coin.get_child(0)
+	_verifie("après le titre, le bouton est dans l'image", dans.encloses(bouton.get_rect()))
+	_verifie("l'heure aussi", dans.encloses(o._heure.get_rect()) and o.is_visible_in_tree())
+
+
+func _texte(l: Label) -> String:
+	return l.text.replace("\n", " ")
+
+
 func _coin() -> void:
 	var neuve := Foyer.new()
 	_verifie(
@@ -144,6 +163,7 @@ func _coin() -> void:
 	var f: Foyer = salon.partie.foyer
 	_verifie("une ancienne maison le reçoit aussi", f.rang(Foyer.LITIERE) >= 0)
 	_verifie("il y a un bac dedans", Litiere.bacs(f).size() == 1)
+	await _apres_le_titre()
 	salon.ui.maison()
 	await _images(30)
 	_verifie("le bouton « litière » est là, à la maison", await _tape_le_bouton("litière"))
@@ -153,6 +173,10 @@ func _coin() -> void:
 	await _images(40)
 	_verifie("les deux chats y sont", duo.chats.all(func(c: Chat) -> bool: return c.visible))
 	_verifie("on y voit le bac", _lit().ici() != null)
+	while salon.ui._mots.ouvert():  # le premier bonjour, après le titre
+		print("      ", salon.ui._mots.find_children("*", "Label", true, false).map(_texte))
+		salon.ui._mots.passe()
+		await _images(20)
 	_verifie("là-bas, il ramène au salon", await _tape_le_bouton("salon"))
 	await _attend(func() -> bool: return not _la(), 6)
 	_verifie("et on y est", not _la())

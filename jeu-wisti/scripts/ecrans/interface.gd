@@ -122,9 +122,7 @@ func _place() -> void:
 	rideau.size = _taille
 	if ouverture:
 		ouverture.pose(_taille, marge)
-	outils.size = cadre.size
-	traces.size = cadre.size
-	outils.pose()
+	_taille_les_outils()
 	_pile.resize(mini(_pile.size(), 1))
 	if _pile.is_empty():
 		_pile.append(PageMaison.new.bind(self))
@@ -163,6 +161,7 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 			ouverture = null
 			salon.camera.set_perspective(30.0, 0.05, 14.0)
 			_taille_la_piece()
+			_taille_les_outils()  # le titre prenait tout l'écran : ils seraient hors de l'image
 			_range()
 			ensuite.call()
 	)
@@ -252,6 +251,12 @@ func _bords() -> float:
 	var libre := DisplayServer.get_display_safe_area()
 	var bord := maxf(libre.position.y, fen.y - libre.end.y)
 	return clampf(bord * _taille.y / maxf(fen.y, 1.0), 0.0, 160.0)
+
+
+func _taille_les_outils() -> void:
+	outils.size = cadre.size
+	traces.size = cadre.size
+	outils.pose()
 
 
 ## Les deux écrans glissent ensemble, d'un seul mouvement.
