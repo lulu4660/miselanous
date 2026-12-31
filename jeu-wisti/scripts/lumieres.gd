@@ -122,6 +122,8 @@ var _ombree := {}
 var _abat_jour := AbatJour.new()
 var _lueurs: Lueurs
 var _lucioles: Lueurs
+var _ciel_vu := Vector3.ZERO  ## ce qu'on a dit aux ombreurs, avant toute fête
+var _jour := Vector3.ZERO
 var _salle: Salle
 var _lampes: Array[Dictionary] = []
 var _tetes := PackedVector3Array([AILLEURS, AILLEURS])
@@ -298,7 +300,15 @@ func _sous_le_ciel(m: Dictionary, allumees: float) -> Vector3:
 			g, h.vaut(g.get_slice("_", 0).replace("or", "soleil"))
 		)
 	RenderingServer.global_shader_parameter_set("reverberes", 0.0)
-	return h.vaut("jour")
+	_jour = h.vaut("jour")
+	return _jour
+
+
+## Un feu d'artifice : ce qui se voit du ciel, dans leurs yeux et dans l'herbe, en prend la couleur.
+func luit(c: Vector3) -> void:
+	RenderingServer.global_shader_parameter_set("ciel_vu", _ciel_vu + c * 6.0)
+	if _au_jardin:
+		RenderingServer.global_shader_parameter_set("jour_dehors", _jour + c * 0.55)
 
 
 static func _nuit(etat: String) -> String:
@@ -346,6 +356,7 @@ func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void
 			v = _salle.nombres(toutes[i])
 		globales["vitre_%da" % (i + 1)] = v[0]
 		globales["vitre_%db" % (i + 1)] = v[1]
+	_ciel_vu = globales.ciel_vu
 	for g: String in globales:
 		RenderingServer.global_shader_parameter_set(g, globales[g])
 	_dit_les_sources(toutes, globales.ciel_vu, une, allumees)

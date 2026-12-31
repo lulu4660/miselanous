@@ -85,7 +85,22 @@ static func a_venir(p: Partie, a_deux: bool, t0: float) -> Array[Dictionary]:
 	for k in 3:  # une petite pensée, de loin en loin
 		var qui := "bibou" if a_deux and k == 1 else "wisti"
 		l.append(_une(t0 + (5.0 + 5.0 * k) * 86400.0, qui, LOIN[k % LOIN.size()]))
+	l.append_array(_a_minuit(t0))
 	return l
+
+
+## Le 31 décembre, un peu avant minuit : la seule qui vienne la nuit.
+static func _a_minuit(t0: float) -> Array[Dictionary]:
+	var t := t0 + Fetes.avant_minuit() - 600.0
+	if Fetes.avant_minuit() < 1800.0:  # c'est un autre jour, ou c'est déjà l'heure
+		return []
+	var n := _une(
+		t,
+		"wisti",
+		["C'est bientôt minuit…", "{lui} est déjà assis devant la fenêtre. Il t'attend."]
+	)
+	n.quand = t
+	return [n]
 
 
 static func _une(quand: float, qui: String, dit: Array) -> Dictionary:

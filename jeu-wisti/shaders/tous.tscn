@@ -54,9 +54,10 @@
 [ext_resource type="Shader" path="res://shaders/rayons/tour.gdshader" id="51"]
 [ext_resource type="Shader" path="res://shaders/reflet.gdshader" id="52"]
 [ext_resource type="Shader" path="res://shaders/rideau.gdshader" id="53"]
-[ext_resource type="Shader" path="res://shaders/temps/averse.gdshader" id="54"]
-[ext_resource type="Shader" path="res://shaders/temps/traces.gdshader" id="55"]
-[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="56"]
+[ext_resource type="Shader" path="res://shaders/surprises/artifice.gdshader" id="54"]
+[ext_resource type="Shader" path="res://shaders/temps/averse.gdshader" id="55"]
+[ext_resource type="Shader" path="res://shaders/temps/traces.gdshader" id="56"]
+[ext_resource type="Shader" path="res://shaders/terrasse.gdshader" id="57"]
 
 [sub_resource type="ShaderMaterial" id="m0"]
 shader = ExtResource("0")
@@ -229,6 +230,9 @@ shader = ExtResource("55")
 [sub_resource type="ShaderMaterial" id="m56"]
 shader = ExtResource("56")
 
+[sub_resource type="ShaderMaterial" id="m57"]
+shader = ExtResource("57")
+
 [node name="Tous" type="Node3D"]
 
 [node name="balou" type="MeshInstance3D" parent="."]
@@ -393,11 +397,14 @@ material_override = SubResource("m52")
 [node name="rideau" type="ColorRect" parent="."]
 material = SubResource("m53")
 
-[node name="temps_averse" type="MeshInstance3D" parent="."]
+[node name="surprises_artifice" type="MeshInstance3D" parent="."]
 material_override = SubResource("m54")
 
-[node name="temps_traces" type="MeshInstance3D" parent="."]
+[node name="temps_averse" type="MeshInstance3D" parent="."]
 material_override = SubResource("m55")
 
-[node name="terrasse" type="MeshInstance3D" parent="."]
+[node name="temps_traces" type="MeshInstance3D" parent="."]
 material_override = SubResource("m56")
+
+[node name="terrasse" type="MeshInstance3D" parent="."]
+material_override = SubResource("m57")

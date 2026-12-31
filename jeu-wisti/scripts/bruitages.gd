@@ -40,6 +40,8 @@ const VERSIONS := {
 	motte = 3,
 	seau = 3,
 	creuse = 4,
+	fusee = 3,
+	bouquet = 4,
 }
 
 static var _ici: Bruitages

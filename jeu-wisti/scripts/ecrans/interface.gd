@@ -13,6 +13,7 @@ var partie: Partie
 var vue: SubViewport
 var cadre: TextureRect
 var avec := false  ## vrai quand on est avec Wisti
+var fete := false  ## une surprise se joue : les autres mots attendent
 var marge := 0.0  ## ce que l'encoche et les coins du téléphone mangent
 var outils: Outils
 var rideau: Rideau
@@ -453,8 +454,13 @@ func efface_bulle() -> void:
 	_bulle.efface()
 
 
-## Vrai quand un message, le rideau ou le titre prend toute la place.
+## Ce n'est pas le moment de dire autre chose : un message est là, ou une fête bat son plein.
 func occupe() -> bool:
+	return fete or pris()
+
+
+## Vrai quand un message, le rideau ou le titre prend toute la place.
+func pris() -> bool:
 	return ouverture != null or rideau.ferme or _mots.ouvert() or (_k > 0.0 and _k < 1.0)
 
 

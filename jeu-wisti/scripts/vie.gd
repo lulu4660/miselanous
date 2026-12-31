@@ -11,6 +11,7 @@ var salon: Node3D
 var partie: Partie
 var histoires: Array[Dictionary] = []  ## à raconter
 var aujourdhui: Aujourdhui
+var surprises: Surprises
 var _t := 0.0
 var _dit := false  ## on t'a parlé des envies du jour
 var _parti := {}  ## depuis quand chacun est de l'autre côté
@@ -20,6 +21,8 @@ func _init(s: Node3D) -> void:
 	salon = s
 	partie = s.partie
 	name = "Vie"
+	surprises = Surprises.new(s)
+	add_child(surprises)
 
 
 ## Le jeu s'ouvre : ce qui s'est passé depuis la dernière fois.

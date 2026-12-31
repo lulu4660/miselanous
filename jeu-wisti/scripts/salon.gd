@@ -417,7 +417,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if not e.pressed:
 			_patients.erase(e.index)
-		elif promenade == null and ui.occupe():
+		elif promenade == null and ui.pris():
 			var vise := not ui.rideau.ferme and _vise_lui(ui.vers_piece(e.position))
 			_patients[e.index] = {ou = e.position, lui = vise}
 	elif e is InputEventScreenDrag and _patients.has(e.index):
@@ -438,7 +438,7 @@ func _vise_lui(p: Vector2) -> bool:
 
 ## Le doigt s'est posé pendant que l'image se rangeait, et il est toujours là : il compte aussi.
 func _reprend_le_patient() -> void:
-	if _patients.is_empty() or ui.occupe():
+	if _patients.is_empty() or ui.pris():
 		return
 	var i: int = _patients.keys()[0]
 	var ou: Vector2 = _patients[i].ou
@@ -543,7 +543,7 @@ func _leve(p: Vector2) -> void:
 
 func _tourne_vue(geste: Vector2) -> void:
 	_lacet_voulu += geste.x
-	_tangage_voulu = clampf(_tangage_voulu + geste.y, 0.03, 0.85)
+	_tangage_voulu = clampf(_tangage_voulu + geste.y, minf(0.03, _tangage_voulu), 0.85)
 
 
 func _debut(p: Vector2) -> void:
@@ -852,7 +852,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	tombe = tombe or farces.rouleau.a_voir() and farces.chat == chat
 	if tombe:
 		but = but.lerp(gobelet.ou() if gobelet.a_voir() else farces.rouleau.ou(), 0.58)
-	but = maison.balou.cadre(duo.cadre(but, smoothstep(AVEC, LOIN, _recul)))
+	but = vie.surprises.cadre(maison.balou.cadre(duo.cadre(but, smoothstep(AVEC, LOIN, _recul))))
 	# de loin, on voit un peu plus la pièce et un peu moins le parquet
 	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage

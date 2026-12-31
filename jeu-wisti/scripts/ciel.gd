@@ -91,7 +91,7 @@ func eclair(pres: float) -> void:
 
 func _tonne() -> void:
 	var dedans := 0.7 if not (Lieux.au_jardin() or _salon.promenade) else 1.0
-	var nom := "v_tonnerre%d" % (0 if _pres > 0.55 else 1)
+	var nom := "tonnerre%d" % (0 if _pres > 0.55 else 1)
 	Bruitages.joue(nom, lerpf(0.35, 0.95, _pres) * dedans, randf_range(0.9, 1.06))
 	if _pres < 0.35 or _salon.promenade:
 		return

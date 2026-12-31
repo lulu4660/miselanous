@@ -99,7 +99,7 @@ func ferme() -> void:
 
 
 func _ouvre_le_ciel() -> void:
-	if not ui.occupe():
+	if not ui.pris():
 		ui.va(PageMeteo.new.bind(ui))
 
 

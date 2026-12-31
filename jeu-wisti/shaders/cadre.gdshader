@@ -6,6 +6,7 @@ uniform vec2 vu = vec2(1080.0, 1400.0); // la part de l'image qui n'est pas sous
 uniform float rayon = 34.0;
 uniform float coins = 0.16;
 uniform float papier = 0.045;
+uniform vec3 lueur = vec3(0.0); // un feu d'artifice : toute la pièce en prend la couleur, un instant
 uniform sampler2D grain : filter_linear, repeat_enable; // un hasard par carreau (atelier/interface_grain.py)
 float bruit(vec2 p) {
 	vec2 i = floor(p);
@@ -18,5 +19,5 @@ void fragment() {
 	vec2 p = UV * taille;
 	float g = bruit(p * 0.5) * 0.6 + bruit(p * 0.22 + 7.0) * 0.4;
 	vec2 b = max(abs(p - taille * 0.5) - taille * 0.5 + rayon, vec2(0.0));
-	COLOR = vec4(texture(TEXTURE, UV).rgb * v * (1.0 - papier * g), 1.0 - smoothstep(-0.8, 0.8, length(b) - rayon));
+	COLOR = vec4(texture(TEXTURE, UV).rgb * (1.0 + lueur) * v * (1.0 - papier * g), 1.0 - smoothstep(-0.8, 0.8, length(b) - rayon));
 }
