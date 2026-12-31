@@ -51,6 +51,26 @@ func _balaie(sens: float) -> void:
 	await _attend(2.2)
 
 
+## Tout ce qui est écrit à l'écran.
+func _ecrit_ici() -> PackedStringArray:
+	var tout := PackedStringArray()
+	for l: Label in salon.ui.ouverture.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree():
+			tout.append(l.text)
+	return tout
+
+
+func _dit_ceci(mots: String) -> bool:
+	return mots in _ecrit_ici()
+
+
+## Avant leur enclos, rien ne trahit la surprise : ni leurs noms, ni leur silhouette.
+func _aucun_nom(r: Refuge) -> bool:
+	var tout := " ".join(_ecrit_ici())
+	var caches: bool = r._eux[Refuge.A_NOUS].all(func(c: Chat) -> bool: return not c.visible)
+	return caches and not ("Wisti" in tout or "Bibou" in tout)
+
+
 func _lit_le_texte() -> void:
 	for k in Accueil.HISTOIRE.size():
 		await _attend(0.6)
@@ -67,17 +87,31 @@ func _adopte() -> void:
 	_verifie("on commence par le premier enclos", r.ici == 0)
 	var l := _touches().filter(func(t: Touche) -> bool: return "adopter" in _nom(t))
 	_verifie("ceux-là sont déjà réservés", l.is_empty())
+	_verifie("rien n'annonce Wisti et Bibou", _aucun_nom(r))
 	await _balaie(1.0)
 	_verifie("rien avant le premier", r.ici == 0)
 	for t in _touches():  # sa seule flèche : à droite
 		await _clique(t.get_global_rect().get_center())
 	await _attend(2.2)
 	_verifie("la flèche mène au suivant", r.ici == 1)
+	_verifie("toujours rien", _aucun_nom(r))
 	await _balaie(-1.0)
-	_verifie("on arrive au troisième en glissant", r.ici == 2)
+	_verifie("on arrive au troisième en glissant", r.ici == Refuge.A_NOUS)
 	_verifie("les autres ne travaillent pas", r._eux[0][0].process_mode == PROCESS_MODE_DISABLED)
+	_verifie("il a l'air vide", _dit_ceci(Accueil.SECRET[0]) and _aucun_nom(r))
+	await _clique(Vector2(540, 900))
+	await _attend(0.3)
+	_verifie("on entend une petite voix", r._eux[Refuge.A_NOUS][0]._voix.playing)
+	await _attend(2.0)
+	_verifie("on dresse l'oreille", _dit_ceci(Accueil.SECRET[1]) and _aucun_nom(r))
+	await _clique(Vector2(540, 900))
+	await _clique(Vector2(540, 900))  # un doigt pressé ne casse rien
+	await _attend(6.5)
+	_verifie("les voilà", r.decouverts and _dit_ceci("Wisti et Bibou"))
 	await _balaie(1.0)
-	_verifie("Wisti et Bibou sont au milieu", r.ici == Refuge.MILIEU)
+	_verifie("on peut retourner voir les autres", r.ici == 1)
+	await _balaie(-1.0)
+	_verifie("et revenir", r.ici == Refuge.A_NOUS and _dit_ceci("Wisti et Bibou"))
 	for c: Chat in r._eux[r.ici]:
 		var p: Vector2 = _point(c.visage())
 		_verifie(
@@ -220,6 +254,11 @@ func _anciens() -> void:
 	await _attend(1.0)
 	await _lit_le_texte_deja_la()
 	await _balaie(-1.0)
+	await _balaie(-1.0)
+	for k in 2:
+		await _clique(Vector2(540, 900))
+		await _attend(2.5)
+	await _attend(5.0)
 	await _touche("Les adopter")
 	await _attend_que(func() -> bool: return salon.refuge == null, 12.0)
 	await _attend_que(func() -> bool: return not salon.ui.rideau.ferme, 12.0)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://covyv001e5jcu"
-path="res://.godot/imported/titre_deux.png-884011c249c754520dbecb5e7f078c98.ctex"
+uid="uid://dg6iftcbqch8j"
+path="res://.godot/imported/marche_tricolore.png-3e170029a490aa95be52a9ede8229283.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/ui/titre_deux.png"
-dest_files=["res://.godot/imported/titre_deux.png-884011c249c754520dbecb5e7f078c98.ctex"]
+source_file="res://textures/intro/marche_tricolore.png"
+dest_files=["res://.godot/imported/marche_tricolore.png-3e170029a490aa95be52a9ede8229283.ctex"]
 
 [params]
 

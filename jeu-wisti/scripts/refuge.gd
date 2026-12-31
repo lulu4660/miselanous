@@ -1,12 +1,14 @@
 class_name Refuge
 extends Node
-## Le tout début : un refuge, trois enclos, deux chats dans chacun. Wisti et Bibou sont au milieu,
-## et ce sont eux qui rentrent à la maison ; les autres ont déjà trouvé leur famille.
+## Le tout début : un refuge, trois enclos, deux chats dans chacun. Les deux premiers couples ont
+## déjà trouvé leur famille. Le dernier enclos a l'air vide : c'est une surprise. On entend une
+## petite voix, et Wisti et Bibou arrivent. Rien ne doit parler d'eux avant.
 
 const PAS := 1.8  ## d'un enclos à l'autre (m)
 const LOIN := 2.95
 const GLISSE := 0.42
-const MILIEU := 1  ## l'enclos de Wisti et Bibou
+const A_NOUS := 2  ## l'enclos de Wisti et Bibou, tout au fond
+const CACHETTE := 0.95  ## il est plus large que l'image : ils y attendent, hors de vue
 const ADIEU := 3.4  ## le temps de les voir venir, avant de rentrer
 ## mois : leur âge ; robe : ce qui n'est ni Wisti ni Bibou (textures/robes).
 const ENCLOS: Array[Dictionary] = [
@@ -18,16 +20,17 @@ const ENCLOS: Array[Dictionary] = [
 		pris = "Une famille vient les chercher samedi.",
 	},
 	{
-		noms = "Wisti et Bibou",
-		eux = [{q = "wisti", nom = "Wisti", mois = 3.0}, {q = "bibou", nom = "Bibou", mois = 6.0}],
-		mots = "Le petit veut tout attraper, le grand veille sur lui. Ils sont inséparables.",
-		pris = "",
-	},
-	{
 		noms = "Brume et Moka",
 		eux = [{q = "gris", nom = "Brume", mois = 60.0}, {q = "tigre", nom = "Moka", mois = 4.0}],
 		mots = "Brume adore les genoux. Moka la suit partout, sur ses petites pattes.",
 		pris = "Une dame leur prépare déjà un panier.",
+	},
+	{
+		noms = "Wisti et Bibou",
+		eux = [{q = "wisti", nom = "Wisti", mois = 3.0}, {q = "bibou", nom = "Bibou", mois = 6.0}],
+		mots =
+		"Le petit veut tout attraper, le grand veille sur lui. On dirait qu'ils t'attendaient.",
+		pris = "",
 	},
 ]
 ## Où ils se tiennent dans leur enclos : à gauche, à droite.
@@ -36,9 +39,10 @@ const LA := [Vector3(-0.23, 0, 0.22), Vector3(0.21, 0, 0.14)]
 static var force := false  ## pour les essais : on commence par le refuge
 
 var salon: Node3D
-var ici := MILIEU  ## l'enclos qu'on regarde
+var ici := 0  ## l'enclos qu'on regarde
+var decouverts := false  ## Wisti et Bibou se sont montrés
 
-var _a_l_ombre := MILIEU  ## celui dont les chats ont leurs ombres
+var _a_l_ombre := 0  ## celui dont les chats ont leurs ombres
 var _eux: Array[Array] = []
 var _x := 0.0
 var _v := 0.0
@@ -107,18 +111,18 @@ static func plan() -> Dictionary:
 		var x := (k - 1) * PAS
 		trous.append({i = "fenetre_simple", c = 0, m = 0, u = x})
 		objets.append({i = "refuge_barriere", c = 0, x = x, y = 0.0, z = 0.90, a = 0.0})
-	for x: float in [-1.5, -0.5, 0.5, 1.5]:
-		objets.append({i = "refuge_cloison", c = 0, x = x * PAS, y = 0.0, z = -0.03, a = 0.0})
+	for x: float in [-1.5 * PAS, -0.5 * PAS, 0.5 * PAS, 1.5 * PAS + CACHETTE]:
+		objets.append({i = "refuge_cloison", c = 0, x = x, y = 0.0, z = -0.03, a = 0.0})
 	(
 		objets
 		. append_array(
 			[
 				{i = "panier_chat", c = 0, x = -PAS - 0.45, y = 0.0, z = -0.55, a = 0.2},
 				{i = "arbre_petit", c = 1, x = -PAS + 0.50, y = 0.0, z = -0.60, a = 0.0},
-				{i = "panier_donut", c = 2, x = 0.46, y = 0.0, z = -0.55, a = 0.0},
-				{i = "griffoir_poteau", c = 0, x = -0.52, y = 0.0, z = -0.62, a = 0.0},
-				{i = "igloo", c = 0, x = PAS + 0.45, y = 0.0, z = -0.55, a = -0.3},
-				{i = "gamelles", c = 0, x = PAS - 0.48, y = 0.0, z = -0.62, a = 0.0},
+				{i = "panier_donut", c = 2, x = PAS + 0.46, y = 0.0, z = -0.55, a = 0.0},
+				{i = "griffoir_poteau", c = 0, x = PAS - 0.52, y = 0.0, z = -0.62, a = 0.0},
+				{i = "igloo", c = 0, x = 0.45, y = 0.0, z = -0.55, a = -0.3},
+				{i = "gamelles", c = 0, x = -0.48, y = 0.0, z = -0.62, a = 0.0},
 				{
 					i = "tableau_poissons",
 					c = 0,
@@ -128,8 +132,8 @@ static func plan() -> Dictionary:
 					z = -1.0,
 					a = 0.0
 				},
-				{i = "enseigne_coeur", c = 0, m = 0, x = 0.05, y = 0.54, z = -1.0, a = 0.0},
-				{i = "papillons", c = 1, m = 0, x = PAS - 0.10, y = 0.50, z = -1.0, a = 0.0},
+				{i = "enseigne_coeur", c = 0, m = 0, x = PAS + 0.05, y = 0.54, z = -1.0, a = 0.0},
+				{i = "papillons", c = 1, m = 0, x = -0.10, y = 0.50, z = -1.0, a = 0.0},
 			]
 		)
 	)
@@ -139,7 +143,7 @@ static func plan() -> Dictionary:
 	return {
 		genre = "refuge",
 		nom = "Le refuge",
-		bornes = [-PAS * 1.5 - 0.05, -1.0, PAS * 1.5 + 0.05, 2.6],
+		bornes = [-PAS * 1.5 - 0.05, -1.0, PAS * 1.5 + CACHETTE + 0.05, 2.6],
 		haut = 2.6,
 		sol = {i = "petits_carreaux", c = 0},
 		plafond = "#F6F0E4",
@@ -161,7 +165,11 @@ func installe() -> void:
 			c.automatique = true
 			c.guide = _que_faire.bind(c, i, k)
 			var etat := "assis" if k == 0 else "couche"
-			Duo.met(c, etat, _place(i, k), Chat._cap(_place(i, k), _oeil(i)) + (0.3 if k else -0.2))
+			var cap := Chat._cap(_place(i, k), _oeil(i)) + (0.3 if k else -0.2)
+			if i == A_NOUS:
+				Duo.met(c, "assis", _place(i, k) + Vector3(1.25 + 0.05 * k, 0, 0.05), -PI * 0.5)
+			else:
+				Duo.met(c, etat, _place(i, k), cap)
 			deux.append(c)
 		_eux.append(deux)
 	for n in _la_maison():
@@ -188,6 +196,8 @@ func _la_maison() -> Array[Node]:
 func ecoute(a: Accueil) -> void:
 	a.regarde.connect(va)
 	a.adopte.connect(_adopte.bind(a))
+	a.appelle.connect(_une_petite_voix)
+	a.decouvre.connect(_les_voila)
 
 
 func _le_chat(qui: String) -> Chat:
@@ -219,8 +229,9 @@ func _oeil(i: int) -> Vector3:
 func _montre(i: int) -> void:
 	for j in _eux.size():
 		for c: Chat in _eux[j]:
-			c.visible = j == ici or j == i
-			c.process_mode = PROCESS_MODE_INHERIT if c.visible else PROCESS_MODE_DISABLED
+			c.visible = (j == ici or j == i) and (j != A_NOUS or decouverts)
+			var vit := c.visible or j == ici  # cachés, on les entend quand même
+			c.process_mode = PROCESS_MODE_INHERIT if vit else PROCESS_MODE_DISABLED
 
 
 ## On passe devant l'enclos d'à côté.
@@ -237,11 +248,45 @@ func va(i: int) -> void:
 		c._t_regard = 6.0
 
 
+## L'enclos a l'air vide, et pourtant.
+func _une_petite_voix() -> void:
+	_montre(ici)
+	_eux[A_NOUS][0].miaule(true)
+
+
+## Les voilà : le petit d'abord, la queue haute, et le grand juste derrière.
+func _les_voila() -> void:
+	decouverts = true
+	_montre(ici)
+	_t_voix = 5.0
+	for k in 2:
+		var c: Chat = _eux[A_NOUS][k]
+		var la := _place(A_NOUS, k)
+		var cap := Chat._cap(la, _oeil(A_NOUS))
+		c.oublie()
+		c._plan = [
+			Envies.pose("debout", 0.5, 0.15 + 0.9 * k),
+			{fais = "va", vers = la, allure = 0.8 - 0.1 * k, cap = cap, queue = 1.0},
+			Envies.pose("assis", 0.9, 9.0),
+		]
+		c._regard_libre = Vector3.INF
+		c._t_regard = 12.0
+	await get_tree().create_timer(3.4).timeout
+	if _presse or not is_inside_tree():
+		return
+	_eux[A_NOUS][0].miaule(true)
+	for c: Chat in _eux[A_NOUS]:
+		salon.effets.brille(c.visage() + Vector3(0, 0.10, 0.05))
+
+
 ## Chacun s'occupe ; Wisti et Bibou, eux, viennent te voir.
 func _que_faire(c: Chat, i: int, k: int) -> void:
+	if i == A_NOUS and not decouverts:
+		c._plan.append(Envies.pose("assis", 1.0, 3.0))
+		return
 	var la := _place(i, k)
 	var plan: Array[Dictionary] = []
-	var moi := i == 1 and k == 0
+	var moi := i == A_NOUS and k == 0
 	match randi() % 4:
 		0:
 			plan = [Envies.pose("assis", 1.2, randf_range(4.0, 7.0))]
@@ -258,7 +303,7 @@ func _que_faire(c: Chat, i: int, k: int) -> void:
 				plan.append(Envies.pose(["pain", "allonge"].pick_random(), 1.4, 9.0))
 				plan.append(Envies.pose("couche", 1.2, 1.5))
 		3:
-			if i == 1:  # jusqu'à la barrière, la queue haute
+			if i == A_NOUS:  # jusqu'à la barrière, la queue haute
 				var devant := la + Vector3(-0.05 + 0.10 * k, 0, 0.30)
 				var cap := Chat._cap(devant, _oeil(i))
 				plan = [
@@ -278,7 +323,7 @@ func _que_faire(c: Chat, i: int, k: int) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_t_voix -= delta
-	if _t_voix < 0.0:
+	if _t_voix < 0.0 and (ici != A_NOUS or decouverts):
 		_t_voix = randf_range(4.0, 8.0)
 		var c: Chat = _eux[ici].pick_random()
 		if c.etat in ["assis", "couche", "debout"]:
@@ -316,14 +361,14 @@ func _adopte(a: Accueil) -> void:
 	a.s_efface("Bienvenue dans la famille !")
 	Bruits.joue("gagne")
 	for m: Meuble in salon.piece.salle.meubles:  # la barrière s'ouvre : elle rentre dans le sol
-		if m.o.i == "refuge_barriere" and absf(m.o.x) < 0.1:
+		if m.o.i == "refuge_barriere" and absf(m.o.x - PAS) < 0.1:
 			var t := create_tween()
 			t.tween_property(m, "position:y", -0.36, 0.7).set_trans(Tween.TRANS_CUBIC)
 	for k in 2:
-		var c: Chat = _eux[1][k]
+		var c: Chat = _eux[A_NOUS][k]
 		c.oublie()
-		var devant := _place(1, k) + Vector3(0.06 - 0.17 * k, 0, 0.44 - 0.05 * k)
-		var cap := Chat._cap(devant, _oeil(1))
+		var devant := _place(A_NOUS, k) + Vector3(0.06 - 0.17 * k, 0, 0.44 - 0.05 * k)
+		var cap := Chat._cap(devant, _oeil(A_NOUS))
 		c._plan = [
 			Envies.pose("debout", 0.7, 0.2),
 			{fais = "va", vers = devant, allure = 0.6, cap = cap, queue = 1.0},
@@ -331,7 +376,7 @@ func _adopte(a: Accueil) -> void:
 		]
 		c._regard_libre = Vector3.INF
 		c._t_regard = 8.0
-	_eux[1][0].miaule(true)
+	_eux[A_NOUS][0].miaule(true)
 	await get_tree().create_timer(ADIEU).timeout
 	salon.ui.rideau.change("En route pour la maison !", Callable(), _rentre.bind(a))
 

@@ -111,7 +111,7 @@ static func copie(nom: String) -> String:
 	if tout.is_empty():
 		return ""
 	for d: Array in [
-		[OS.SYSTEM_DIR_PICTURES, "/Wisti", "Images"],
+		[OS.SYSTEM_DIR_PICTURES, "/Calicats", "Images"],
 		[OS.SYSTEM_DIR_DOWNLOADS, "", "Téléchargements"]
 	]:
 		var ou := OS.get_system_dir(d[0])
@@ -120,7 +120,7 @@ static func copie(nom: String) -> String:
 		ou += d[1]
 		if not DirAccess.dir_exists_absolute(ou):
 			DirAccess.make_dir_recursive_absolute(ou)
-		ou += "/wisti_" + nom
+		ou += "/calicats_" + nom
 		var f := FileAccess.open(ou, FileAccess.WRITE)
 		if f == null:
 			continue

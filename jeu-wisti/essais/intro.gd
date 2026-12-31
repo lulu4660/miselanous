@@ -1,5 +1,6 @@
 extends Node
-## L'intro, image par image : dossier, heure (matin, jour, or, soir, nuit), puis des instants, en
+## L'intro, image par image : dossier, heure (matin, jour, or, soir, nuit ; « neuve » : personne n'a
+## encore joué), puis des instants, en
 ## images à 20 par seconde. « touche » : à partir de là, on a touché l'écran pour la passer.
 ## godot --path . --fixed-fps 20 --resolution 540x1205 res://essais/intro.tscn -- dossier nuit 30 80
 
@@ -9,7 +10,10 @@ func _ready() -> void:
 	Partie.efface()
 	var f := ConfigFile.new()
 	f.set_value("reglages", "heure", a[1])
-	f.save(Partie.CHEMIN)
+	f.set_value("wisti", "vu", 1.0)
+	f.set_value("fin", "version", 1)
+	if a[1] != "neuve":
+		f.save(Partie.CHEMIN)
 	var intro: Intro = load("res://intro.tscn").instantiate()
 	add_child(intro)
 	var n := 0

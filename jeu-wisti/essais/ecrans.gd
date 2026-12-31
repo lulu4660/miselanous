@@ -195,6 +195,8 @@ func _ready() -> void:
 				s.ui.ouverture.va(int(q[1]) - s.refuge.ici)
 				for c: Chat in s.refuge._eux[s.refuge.ici]:
 					print(c.qui, " ", c.position, " ", c.etat)
+			"secret":  # l'enclos qui a l'air vide : on touche pour la suite
+				s.ui.ouverture._suite_du_secret()
 			"adopte":
 				s.ui.ouverture.adopte.emit()
 				continue

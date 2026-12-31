@@ -5,6 +5,8 @@ extends Ouverture
 
 signal regarde(lequel: int)
 signal adopte
+signal appelle  ## dans l'enclos vide, une petite voix
+signal decouvre
 
 const PAPIER := Color("fffdf7")
 const BORD := Color("e0a83a")
@@ -13,8 +15,13 @@ const HAUTE := 640.0
 const PLUS_HAUT := 0.43  ## où ils sont dans l'écran, au-dessus de la fiche
 const HISTOIRE: Array[String] = [
 	"Te voilà au refuge du quartier.\nIci, des chats attendent une famille.",
-	"Tu peux en adopter deux aujourd'hui : ceux qui partagent le même enclos ne se quittent pas.",
-	"Il y a trois enclos.\nPrends ton temps, et va les voir.",
+	"Ceux qui partagent un enclos ne se quittent pas : on les adopte toujours par deux.",
+	"Prends ton temps, et va faire leur connaissance.",
+]
+## Devant le dernier enclos : entre les deux, un petit miaulement.
+const SECRET: Array[String] = [
+	"Et celui du fond…\nOn dirait qu'il est vide.",
+	"Chut…\nTu as entendu ?",
 ]
 
 var reviens := Callable()  ## une autre partie attend : de quoi y retourner
@@ -23,7 +30,9 @@ var _marge := 0.0
 var _retour: Touche
 var _carte: Control
 var _page := -1  ## la phrase du début qu'on lit ; -1 : on fait le tour
-var _ici := Refuge.MILIEU
+var _ici := 0
+var _secret := -1  ## où l'on en est de la surprise ; -1 : pas encore, ou déjà passée
+var _decouverts := false
 var _de := Vector2.INF  ## là où le doigt s'est posé
 var _t_carte := 0.0
 
@@ -70,9 +79,9 @@ func _raconte(attend: float) -> void:
 	t.parallel().tween_callback(_suite.bind(true)).set_delay(attend)
 
 
-func _dit() -> void:
+func _dit(mots: String) -> void:
 	_nouvelle_carte(330.0)
-	var l := Ui.recit(_carte, HISTOIRE[_page], Rect2(60, 34, FICHE - 120.0, 250), 50)
+	var l := Ui.recit(_carte, mots, Rect2(60, 34, FICHE - 120.0, 250), 50)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	Ui.image(_carte, "continuer", Rect2(FICHE - 100.0, 238, 72, 72))
 	Bruits.joue("message")
@@ -83,10 +92,32 @@ func _suite(debut := false) -> void:
 		return
 	_page += 1
 	if _page < HISTOIRE.size():
-		_dit()
+		_dit(HISTOIRE[_page])
 		return
 	_page = -1
-	va(-1)
+	_fiche(_ici)
+
+
+## Le dernier enclos : rien, une petite voix, puis les voilà.
+func _suite_du_secret() -> void:
+	if _carte == null or _t_carte < 0.35:
+		return
+	_secret += 1
+	_retire_la_carte()
+	if _secret < SECRET.size():
+		appelle.emit()
+		await _attends(1.5)
+		_dit(SECRET[_secret])
+	else:
+		decouvre.emit()
+		await _attends(5.2)
+		_secret = -1
+		_decouverts = true
+		_fiche(_ici)
+
+
+func _attends(duree: float) -> Signal:
+	return get_tree().create_timer(duree).timeout
 
 
 ## La fiche d'un enclos (voir Refuge.ENCLOS).
@@ -149,9 +180,9 @@ func _fleche(place: Rect2, sens: int) -> void:
 	t.add_child(pointe)
 
 
-## Où l'on en est : un point par enclos.
+## Où l'on en est : un point par enclos, et rien qui annonce le dernier.
 func _points(i: int) -> void:
-	var n := Refuge.ENCLOS.size()
+	var n := Refuge.ENCLOS.size() - int(not _decouverts)
 	for k in n:
 		var grand := 24.0 if k == i else 16.0
 		var c := Vector2(FICHE * 0.5 + (k - (n - 1) * 0.5) * 48.0, 458.0)
@@ -161,9 +192,17 @@ func _points(i: int) -> void:
 
 func va(sens: int) -> void:
 	var i := clampi(_ici + sens, 0, Refuge.ENCLOS.size() - 1)
-	if i != _ici:
-		regarde.emit(i)
+	if i == _ici:
+		return
+	regarde.emit(i)
+	if i != Refuge.A_NOUS or _decouverts:
 		_fiche(i)
+		return
+	_ici = i
+	_secret = 0
+	_retire_la_carte()
+	await _attends(1.3)
+	_dit(SECRET[0])
 
 
 ## Le rideau est tombé : on est chez toi.
@@ -174,19 +213,24 @@ func termine() -> void:
 
 ## On les a choisis : la fiche descend, il ne reste qu'eux.
 func s_efface(mots: String) -> void:
-	if _carte:
-		var c := _carte
-		_carte = null
-		var t := create_tween()
-		t.tween_property(c, "position:y", size.y + 40.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(
-			Tween.EASE_IN
-		)
-		t.tween_callback(c.queue_free)
+	_retire_la_carte()
 	var l := Ui.texte(self, mots, Rect2(40, size.y * 0.74, size.x - 80.0, 170), 66, PAPIER)
 	l.add_theme_color_override("font_outline_color", Color("3a2529"))
 	l.add_theme_constant_override("outline_size", 22)
 	l.modulate.a = 0.0
 	create_tween().tween_property(l, "modulate:a", 1.0, 0.5).set_delay(0.5)
+
+
+func _retire_la_carte() -> void:
+	if _carte == null:
+		return
+	var c := _carte
+	_carte = null
+	var t := create_tween()
+	t.tween_property(c, "position:y", size.y + 40.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(
+		Tween.EASE_IN
+	)
+	t.tween_callback(c.queue_free)
 
 
 func _nouvelle_carte(haute: float) -> void:
@@ -231,6 +275,8 @@ func _gui_input(e: InputEvent) -> void:
 		commence()
 	elif _page >= 0:
 		_suite()
+	elif _secret >= 0:
+		_suite_du_secret()
 	elif _carte and absf(glisse.x) > 90.0 and absf(glisse.x) > absf(glisse.y):
 		Bruits.joue("page")
 		va(-int(signf(glisse.x)))

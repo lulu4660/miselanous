@@ -1,20 +1,21 @@
 class_name Intro
 extends CanvasLayer
-## MISE DE CÔTÉ : le jeu s'ouvre sans elle. Pour la remettre : run/main_scene="res://intro.tscn"
-## dans project.godot, et retirer ses fichiers de exclude_filter (export_presets.cfg).
-##
-## La première chose qu'on voit : Wisti et Bibou rentrent à la maison par le chemin, passent la
-## chatière, et nous regardent par la fenêtre. Pendant ce temps, tout le jeu se prépare derrière le
-## dessin, sans que rien ne saute. Le paysage est peint par atelier/ecrans/intro.py ; eux deux sont
-## photographiés dans le jeu (marcheurs.gd).
+## La première chose qu'on voit : deux chatons trottent sur le chemin, passent la chatière, et nous
+## regardent par la fenêtre. La toute première fois, cette maison est le refuge ; après, c'est chez
+## toi. Pendant ce temps, tout le jeu se prépare derrière le dessin, sans que rien ne saute.
+## Ni Wisti ni Bibou ici : on ne les découvre qu'au refuge. Le paysage est peint par
+## atelier/ecrans/intro.py, les chatons, l'enseigne et le papillon par atelier/ecrans/chatons.py.
 
 const L := 1080.0  ## la largeur du dessin ; les hauteurs se comptent depuis le chemin
 const SOL := 500.0  ## du chemin au bas de l'écran
 const FEUILLE := 1620.0  ## la largeur d'une couche qui tourne
 const VITE := 330.0  ## leur pas : aucune patte ne glisse
 const PAS := Vector2(440, 330)
-const CADENCE := 15.6
-const GROS := 1.15
+const IMAGES := 16  ## pour un trot entier
+const GROS := 1.05
+const CADENCE := VITE / (2.0 * 61.5 * GROS) * IMAGES  ## 61.5 : FOULEE (chatons.py)
+const EUX: Array[String] = ["roux", "tricolore"]
+const ENSEIGNE := Rect2(945, -1092, 470, 147)  ## sous la gouttière, au-dessus de la fenêtre
 const PORTE := 508.0  ## où est la chatière dans la façade, et la fenêtre
 const FENETRE := Rect2(960, 500, 440, 490)
 const FACADE := 1390.0  ## du haut de la façade au chemin
@@ -91,6 +92,9 @@ var _eux: Array[Dictionary] = []
 var _tetes: Array[TextureRect] = []
 var _lueurs: Array[TextureRect] = []
 var _mots: Label
+var _suite := ""  ## ce qu'on lit une fois la maison là
+var _papillon: TextureRect
+var _premiere := false  ## personne n'a encore joué : c'est au refuge qu'ils vont
 var _pas: Array[TextureRect] = []
 var _vue := 0.0  ## de combien on a avancé
 var _file := VITE
@@ -208,14 +212,21 @@ func _dessine() -> void:
 	_passage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feuille.add_child(_passage)
 	_marcheurs(m)
+	_papillon = _image("papillon", Vector2(300, sol - 700.0), m, 0.0)
+	var ailes := AtlasTexture.new()
+	ailes.atlas = _papillon.texture
+	ailes.region = Rect2(0, 0, 120, 120)
+	_papillon.texture = ailes
+	_papillon.size = Vector2(120, 120)
+	_papillon.pivot_offset = Vector2(60, 60)
+	_papillon.visible = m.etoiles < 0.5  # la nuit, il dort
 	_couche("cache", 118.0, 1.0, 0.004, 0.0, m)
 	_couches[-1].seul = true
 	_couche("devant", 20.0, 1.5, 0.006, 0.0, m)
 	_brille(m)
 	_mots = Ui.texte(_feuille, "", Rect2(0, _taille.y - 210, _taille.x, 80), 50, Color("fff6df"))
-	_mots.text = "Wisti rentre à la maison…"
-	if Duo.possible():
-		_mots.text = "Wisti et Bibou rentrent à la maison…"
+	_mots.text = "Tout au bout du chemin…" if _premiere else "On rentre à la maison…"
+	_suite = "…il y a un refuge pour les chats." if _premiere else ""
 	_mots.add_theme_color_override("font_outline_color", Color("23392f"))
 	_mots.add_theme_constant_override("outline_size", 20)
 	_mots.modulate.a = 0.0
@@ -243,10 +254,13 @@ func _dessine() -> void:
 	_ambiance()
 
 
-## Les couleurs de l'heure qu'il est.
+## Les couleurs de l'heure qu'il est ; au refuge, c'est toujours une belle fin d'après-midi.
 func _heure() -> Dictionary:
 	var f := ConfigFile.new()
-	if f.load(Partie.CHEMIN) == OK:
+	_premiere = Partie.lit(Partie.CHEMIN) == null and Partie.lit(Partie.SECOURS) == null
+	if _premiere:
+		Heure.choix = "or"
+	elif f.load(Partie.CHEMIN) == OK:
 		Heure.choix = f.get_value("reglages", "heure", "")
 	var q := Heure.moment()
 	var a: Dictionary = MOMENTS[q.de]
@@ -321,20 +335,21 @@ func _facade_et_fenetre(m: Dictionary) -> void:
 	vitre.position = FENETRE.position + Vector2(0, haut)
 	vitre.size = FENETRE.size
 	_maison.add_child(vitre)
-	for qui: String in ["wisti", "bibou"]:
-		var ou := "res://prive/assis_%s.png" % qui
-		if (qui == "bibou" and not Duo.possible()) or not ResourceLoader.exists(ou):
-			continue
+	for qui in EUX:
 		var t := TextureRect.new()
-		t.texture = load(ou)
+		t.texture = load("res://textures/intro/assis_%s.png" % qui)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.size = t.texture.get_size() * 1.02
-		t.position = Vector2(8.0 if qui == "wisti" else 196.0, FENETRE.size.y + 20.0)
+		t.size = t.texture.get_size() * 0.82
+		t.position = Vector2(194.0 if qui == EUX[1] else 0.0, FENETRE.size.y + 20.0)
 		t.material = _matiere("intro", {teinte = m.teinte.lerp(Vector3.ONE, 0.6 * m.lampes)})
 		vitre.add_child(t)
 		_tetes.append(t)
 	_image("maison", Vector2(0, haut), m, 0.0, _maison)
+	if _premiere:
+		var pancarte := _image("enseigne", ENSEIGNE.position, m, 0.0, _maison)
+		pancarte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pancarte.size = ENSEIGNE.size
 	_battant = _image("battant", Vector2(PORTE - 98.0, -245.0), m, 0.0, _maison)
 	_battant.pivot_offset = Vector2(98.0, 14.0)
 	if m.lampes > 0.2:  # la lanterne et la fenêtre éclairent le mur
@@ -398,15 +413,10 @@ static func _halo() -> GradientTexture2D:
 	return t
 
 
-## Eux deux ; sans leurs images (elles ne sont que dans l'application), deux ombres de chat.
 func _marcheurs(m: Dictionary) -> void:
-	for q: Array in [["bibou", 170.0, 0.45], ["wisti", 560.0, 0.0]]:
-		if q[0] == "bibou" and not Duo.possible():
-			continue
-		var ou := "res://prive/marche_%s.png" % q[0]
-		var vrai := ResourceLoader.exists(ou)
+	for q: Array in [[EUX[0], 160.0, 0.45], [EUX[1], 580.0, 0.0]]:
 		var a := AtlasTexture.new()
-		a.atlas = load(ou) if vrai else Ui.image_de("trotteur")
+		a.atlas = load("res://textures/intro/marche_%s.png" % q[0])
 		var ombre := TextureRect.new()
 		ombre.texture = _halo()
 		ombre.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -423,8 +433,7 @@ func _marcheurs(m: Dictionary) -> void:
 		var clair: Vector3 = m.teinte.lerp(Vector3.ONE, 0.18)
 		i.material = _matiere("intro", {teinte = clair, brume = m.brume, loin = 0.05 * m.etoiles})
 		_passage.add_child(i)
-		var pas := PAS if vrai else Vector2(Rideau.PAS)
-		_eux.append({quoi = i, ombre = ombre, x = q[1], pas = pas, phase = q[2], dedans = false})
+		_eux.append({quoi = i, ombre = ombre, x = q[1], phase = q[2], dedans = false})
 
 
 func _ambiance() -> void:
@@ -453,10 +462,11 @@ func _process(delta: float) -> void:
 	_t_etape += delta
 	match _etape:
 		"chemin":
-			if _t > LONG:
+			if _t > (LONG + 1.0 if _premiere else LONG):
 				_facade = _vue + _taille.x + 40.0
 				_maison.visible = true
 				_va("arrive")
+				_dit_la_suite()
 		"arrive":
 			# la chatière s'arrête à droite de l'écran ; on freine en douceur
 			var reste := _facade + PORTE - _taille.x * 0.69 - _vue
@@ -476,7 +486,7 @@ func _process(delta: float) -> void:
 				_tetes[i].position.y = (
 					lerpf(FENETRE.size.y + 20.0, haut, k) + 3.0 * sin(_t * 1.7 + i)
 				)
-			if pret and _t_etape > (0.9 if _presse else 1.7):
+			if pret and _t_etape > (0.9 if _presse else 2.0):
 				_va("fin")
 				_s_ouvre()
 	if _presse and pret and _etape in ["chemin", "arrive"]:
@@ -506,6 +516,7 @@ func _place(delta: float) -> void:
 	_passage.size.x = trou + 34.0 if _facade < INF else _taille.x
 	for c in _eux:
 		_marche(c, delta, sol, trou)
+	_volete(delta, sol)
 	_balance(delta)
 	for i in _lueurs.size():
 		_lueurs[i].modulate.a *= 1.0 + 0.012 * sin(_t * (7.0 + 3.0 * i))
@@ -519,16 +530,16 @@ func _marche(c: Dictionary, delta: float, sol: float, trou: float) -> void:
 	if c.dedans:
 		return
 	c.x += (VITE - _file) * delta
-	c.phase += delta * CADENCE / 12.0
-	var k := int(c.phase * 12.0) % 12
-	c.quoi.texture.region = Rect2(Vector2(k % 4, k / 4) * c.pas, c.pas)
+	c.phase += delta * CADENCE / IMAGES
+	var k := int(c.phase * IMAGES) % IMAGES
+	c.quoi.texture.region = Rect2(Vector2(k % 4, k / 4) * PAS, PAS)
 	var entre := smoothstep(trou - 330.0, trou - 40.0, c.x) if _facade < INF else 0.0
-	c.quoi.position = Vector2(c.x - 240.0, sol - 288.0 + 6.0 * entre)
-	c.quoi.scale = Vector2(1.0, 1.0 - 0.16 * entre)
+	c.quoi.position = Vector2(c.x - 240.0, sol - 268.0 + 6.0 * entre)
+	c.quoi.scale = Vector2(1.0 - 0.06 * entre, 1.0 - 0.25 * entre)
 	c.ombre.position = Vector2(c.x - 215.0, sol + 22.0)
 	if _facade == INF:
 		return
-	if c.x > trou - 175.0 and not c.get("pousse", false):  # son nez touche le battant
+	if c.x > trou - 150.0 and not c.get("pousse", false):  # son nez touche le battant
 		c.pousse = true
 		_claque_v += 11.0
 		_clac(1.0)
@@ -536,6 +547,34 @@ func _marche(c: Dictionary, delta: float, sol: float, trou: float) -> void:
 		c.dedans = true
 		c.quoi.visible = false
 		c.ombre.visible = false
+
+
+## Le papillon les précède, puis se pose au-dessus de la fenêtre et bat des ailes doucement.
+func _volete(delta: float, sol: float) -> void:
+	var but := Vector2(_eux[1].x + 150.0 + 70.0 * sin(_t * 1.3), sol - 560.0 + 60.0 * sin(_t * 2.1))
+	var pose := _facade < INF and _file < 160.0
+	if pose:
+		but = _maison.position + Vector2(ENSEIGNE.end.x - 96.0, ENSEIGNE.position.y - 36.0)
+		if not _premiere:
+			but = _maison.position + Vector2(FENETRE.end.x - 60.0, FENETRE.end.y - FACADE - 46.0)
+	var reste := but - _papillon.position
+	_papillon.position += reste * (1.0 - exp(-delta * 2.6))
+	var la := pose and reste.length() < 14.0
+	if not la:
+		_papillon.position.y += 5.0 * sin(_t * 17.0)
+	var bat := fposmod(_t, 1.5) < 0.22 if la else fposmod(_t * 8.5, 1.0) < 0.5
+	_papillon.texture.region.position.x = 120.0 if bat else 0.0
+	_papillon.rotation = clampf(reste.x * 0.0012, -0.35, 0.35) if not la else 0.12
+
+
+func _dit_la_suite() -> void:
+	if _suite == "":
+		return
+	var t := create_tween()
+	t.tween_interval(0.9)
+	t.tween_property(_mots, "self_modulate:a", 0.0, 0.25)
+	t.tween_callback(func() -> void: _mots.text = _suite)
+	t.tween_property(_mots, "self_modulate:a", 1.0, 0.35)
 
 
 func _balance(delta: float) -> void:

@@ -1,10 +1,12 @@
-# Wisti
+# Câlicats
 
 Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir et blanc, dans l'esprit des jeux de compagnie réalistes.
 
 État : version 0.31.0, un dessin animé : tout est peint à la gouache, sous la lumière de l'heure qu'il est, avec deux écrans l'un au-dessus de l'autre.
 
-- **Le titre** : la pièce en plein écran, Wisti au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
+- **L'intro** : deux chatons dessinés trottent jusqu'à la maison (la première fois : jusqu'au refuge), pendant que tout le jeu se charge derrière.
+- **Le refuge** : trois enclos ; les deux premiers couples sont réservés, le dernier a l'air vide, puis Wisti et Bibou arrivent. Rien, avant, ne parle d'eux : c'est une surprise.
+- **Le titre** : la pièce en plein écran, les chats au soleil. On touche, et l'image se range à sa place. Au début, une main montre chaque geste (à revoir dans « Infos », « Les gestes »).
 - **La maison** : la pièce en haut, le menu en bas (affaires, sortir, aménager, sa fiche). Le grand rond doré mène à lui.
 - **Aménager** : on commence dans une pièce vide, avec une bourse et cinq cadeaux dans la réserve. La vue passe au-dessus ; on choisit parmi 360 meubles, 25 papiers peints, 18 sols, 15 tapis et 5 rideaux, on glisse, on tourne, on change chaque couleur, on range ou on vend, on perce des fenêtres et des portes, et on annule jusqu'à quarante gestes. Tout s'essaie avant d'acheter.
 - **Le jardin** : on touche une porte-fenêtre (ou Sortir, puis Jardin), les chats courent à la porte et sortent. Pelouse où chaque touffe bouge, papillons, rouge-gorge, étang où ils boivent, herbe où ils se roulent. Il s'aménage comme une pièce : arbres, fleurs, potager, mobilier, bassins, lampes, clôtures, allées, façade, et on l'agrandit.
@@ -60,7 +62,7 @@ Jeu Android (Godot 4.8) : vivre avec Wisti, un chat noir, et Bibou, un chat noir
 | `atelier/piece/` | l'ancien salon, peint à l'avance (jusqu'à la 0.28 ; ses meubles sont repris par `atelier/maison/anciens.py`, et le jardin en vient toujours) : `./piece.sh` (une demi-heure). `heures.py` tient les cinq moments de la journée : chaque lumière (soleil, ciel, chaque lampe) est calculée seule, puis dosée. `2_cuisson.py` lance les rayons dans Cycles, `pinceau.py` repeint chaque image coup par coup, `3_peinture.py` range le tout, `decoupe.py` sépare les meubles pour ne dessiner que ceux qu'on voit |
 | `atelier/quartier/` | refait le quartier : `./quartier.sh`. `plan.py` tient le plan (allées, maisons, arbres, endroits), `batit.py` construit, `cuit.py` lance les rayons, `carte.py` peint la carte, `harnais.py` taille le harnais sur lui, `enveloppe.py` mesure les formes de son corps pour la laisse |
 | `atelier/icone.py` | peint l'icône |
-| `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `titre.py` le nom du jeu, `trotteur.gd` et `trotteur.py` sa silhouette qui marche devant la lune, `sons.py` les bruits des boutons, la boîte à musique, le jardin et la fontaine, `bruitages.py` ses pas, ses croquettes, ses jouets, et `musique.py` les deux musiques (tout est composé et calculé ici, sans aucun enregistrement ; demande `ffmpeg`) |
+| `atelier/ecrans/` | dessine toute l'interface : `dessins.py` les icônes et les objets, `fonds.py` les fonds à l'aquarelle, `portrait.py` son portrait, `logo.py` le nom du jeu et son icône, `chatons.py` les deux chatons de l'intro, `trotteur.gd` et `trotteur.py` sa silhouette qui marche devant la lune, `sons.py` les bruits des boutons, la boîte à musique, le jardin et la fontaine, `bruitages.py` ses pas, ses croquettes, ses jouets, et `musique.py` les deux musiques (tout est composé et calculé ici, sans aucun enregistrement ; demande `ffmpeg`) |
 | `atelier/photos/` | pose le vrai pelage et les vrais iris de Wisti : `WISTI_PHOTOS=/dossier ./photos.sh` ; `5_oreilles.py` règle la forme de ses oreilles sur leurs contours |
 | `atelier/photos/robe/` | sa tête, son cou, sa nuque et le sens de ses poils, réglés sur ses deux photos de référence : `./robe.sh` donne les étapes. La robe ne contient aucune lumière peinte : tous les reflets viennent du salon |
 | `atelier/bibou/` | Bibou, d'après ses photos : `BIBOU=/dossier ./bibou.sh` donne les étapes. Il a le même squelette et les mêmes mouvements que Wisti ; sa forme est une forme de plus dans `modeles/wisti.glb` (posée par `13_bibou.py`), et sa robe a deux couleurs |

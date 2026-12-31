@@ -251,7 +251,10 @@ func change_de_partie(ouvre_l_autre: Callable) -> void:
 		return
 	partie.fermee = true
 	Parties.oublie()
-	get_tree().reload_current_scene()
+	if get_tree().current_scene == self and Partie.lit(Partie.CHEMIN) == null:
+		get_tree().change_scene_to_file("res://intro.tscn")  # une neuve commence par le chemin
+	else:
+		get_tree().reload_current_scene()
 
 
 ## Le premier mot du jour.
