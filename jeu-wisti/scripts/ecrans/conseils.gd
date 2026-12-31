@@ -99,5 +99,6 @@ static func bienvenue(connu: bool, eux: String) -> String:
 		)
 	return (
 		"Voici %s. Leur maison est encore toute vide !\n" % eux
-		+ "Voilà %d pièces et quelques affaires pour commencer." % Maisonnee.BOURSE
+		+ "Voilà %d pièces et quelques affaires pour commencer.\n" % Maisonnee.BOURSE
+		+ "Leur coin litière, juste à côté, est déjà prêt."
 	)

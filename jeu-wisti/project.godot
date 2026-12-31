@@ -4,7 +4,7 @@ config_version=5
 
 config/quit_on_go_back=false
 config/name="Wisti"
-config/version="0.34.1"
+config/version="0.35.0"
 run/main_scene="res://intro.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.086, 0.078, 0.102, 1)

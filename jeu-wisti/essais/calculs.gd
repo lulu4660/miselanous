@@ -4,7 +4,7 @@ extends Node
 ## Une image à 60 par seconde laisse 16,7 ms ; un téléphone va deux à trois fois moins vite qu'ici.
 
 const IMAGES := 900
-const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
+const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "litiere", "balade"]
 ## Au-delà, une nouveauté a alourdi le jeu : complet.sh le signale.
 ## En « étalons », le temps d'un petit calcul toujours pareil, refait à côté : la machine des essais
 ## va plus ou moins vite d'un moment à l'autre. La 0.27, à 60 images par seconde : 1,7 à 2,1 dans
@@ -12,7 +12,7 @@ const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balade"]
 ## la pièce (deux fois un chat, et presque rien de plus), 5,8 quand on en porte un.
 ## 0.34 : deux corps pleins, qui se contournent et contournent tout, valent 0,4 étalon de plus
 ## 0.34.1 : la balle, de 6,8 à 7,5 selon l'heure ; la 0.34.0 fait 5 % de plus au même moment
-const LIMITES := {"balade": 7.0, "porter": 8.2, "plumeau": 7.0, "balle": 7.8}
+const LIMITES := {"litiere": 8.4, "balade": 7.0, "porter": 8.2, "plumeau": 7.0, "balle": 7.8}
 const LIMITE := 6.6
 
 var salon: Node3D
@@ -135,6 +135,42 @@ func _porter() -> void:
 	salon.chat.porter.prend()
 	await _joue(IMAGES)
 	salon.chat.porter.pose()
+
+
+## On nettoie leur litière, sans s'arrêter : le sable se laboure et s'éboule, un point à la fois.
+func _litiere() -> void:
+	var m: Maisonnee = salon.maison
+	m._y_va(m.foyer.rang(Foyer.LITIERE))
+	for i in 6:
+		Bac.ajoute(Litiere.bacs(m.foyer)[0])
+	m.litiere.ici().a_jour()
+	while salon.ui._mots.ouvert():
+		salon.ui._mots.passe()
+	salon.ui.maison()
+	await _calme(90)
+	m.litiere.nettoie()
+	await _calme(240)
+	await _joue(IMAGES / 2, _laboure)
+	print("        phase %d, %d mottes au seau" % [m.litiere.jeu.phase, m.litiere.jeu.jetees])
+	m.litiere.finit()
+	m._y_va(0)
+	salon.ui.avec_wisti()
+	await _calme(60)
+
+
+func _laboure(i: int) -> void:
+	var jeu: Nettoyage = salon.maison.litiere.jeu
+	var p := Vector3(0.17 * sin(i * 0.045), Bac.SABLE, 0.22 * sin(i * 0.11))
+	var e: InputEvent = InputEventScreenTouch.new() if i == 0 else InputEventScreenDrag.new()
+	if i == 0:
+		e.pressed = true
+	e.position = salon.ui.depuis_piece(salon.camera.unproject_position(jeu.to_global(p)))
+	jeu.geste(e)
+
+
+func _calme(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
 
 
 func _balade() -> void:

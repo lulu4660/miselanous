@@ -344,7 +344,7 @@ func _bout() -> Vector2:
 ## Elle creuse, elle pousse, et ce qu'elle rencontre monte dessus.
 func _laboure(v: Vector2, vite: float) -> void:
 	if v.length() > 0.0004:
-		var pas := clampi(ceili(v.length() / 0.012), 1, 3)
+		var pas := 1 if v.length() < 0.028 else 2
 		var bout := _bout()
 		for i in pas:
 			var la := bout - v * (1.0 - (i + 1.0) / pas)

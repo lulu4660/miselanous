@@ -492,6 +492,8 @@ func reflete(piece: Piece) -> void:
 static func met(c: Chat, etat: String, ou: Vector3, cap: float, etage := Lieux.SOL) -> void:
 	if c.cascade.actif():
 		c.cascade.arrete()
+	if c.allure.pantin.actif and not c.porter.actif:
+		c.allure.pantin.fini()  # sinon son corps continuerait de tomber, pour rien
 	c.oublie()
 	c.etat = etat
 	c.etage = etage

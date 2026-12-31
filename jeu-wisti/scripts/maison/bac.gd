@@ -10,6 +10,8 @@ const FOND := -0.052
 const N := Vector2i(112, 152)  ## les points où sa hauteur est gardée
 const MAILLE := Vector2i(38, 54)
 const PLAT := 0.010  ## ses vagues, quand personne n'y a touché
+const COULE := 0.00002  ## en dessous, ça ne coule plus
+const PAR_IMAGE := 1300.0  ## tant de points à revoir par image, pas plus
 const TALUS := 0.0030  ## d'un point au suivant, le sable ne tient pas plus raide que ça
 const PLEIN := 9  ## au-delà, plus personne n'y met les pattes
 const PIPI := 0
@@ -25,7 +27,10 @@ var _image := Image.new()
 var _texture: ImageTexture
 var _neuf: ImageTexture
 var _ligne := 0  ## où en est le sable qui s'éboule
-var _remue := 0.0  ## encore tant de secondes à le regarder couler
+var _de := N  ## le coin où il est remué : de cette case…
+var _a := -Vector2i.ONE  ## … à celle-ci
+var _de_suite := N  ## et là où il coule encore : au tour d'après
+var _a_suite := -Vector2i.ONE
 
 
 func _init(meuble: Meuble) -> void:
@@ -142,13 +147,20 @@ func bosse(ou: Vector2, haut: float, large: float, plafond := 0.030) -> void:
 	var pas := DEMI * 2.0 / Vector2(N)
 	var r := Vector2(large, large) * 2.2 / pas
 	var k := 1.0 / (large * large)
-	for j in range(maxi(ceili(c.y - r.y), 0), mini(floori(c.y + r.y), N.y - 1) + 1):
+	var i0 := maxi(ceili(c.x - r.x), 0)
+	var i1 := mini(floori(c.x + r.x), N.x - 1)
+	var j0 := maxi(ceili(c.y - r.y), 0)
+	var j1 := mini(floori(c.y + r.y), N.y - 1)
+	var h := _h
+	for j in range(j0, j1 + 1):
 		var dy := (j - c.y) * pas.y
-		for i in range(maxi(ceili(c.x - r.x), 0), mini(floori(c.x + r.x), N.x - 1) + 1):
+		var ligne := haut * exp(-dy * dy * k)
+		var ici := j * N.x + i0
+		for i in range(i0, i1 + 1):
 			var dx := (i - c.x) * pas.x
-			var ici := j * N.x + i
-			_h[ici] = clampf(_h[ici] + haut * exp(-(dx * dx + dy * dy) * k), FOND, plafond)
-	_a_bouge()
+			h[ici] = clampf(h[ici] + ligne * exp(-dx * dx * k), FOND, plafond)
+			ici += 1
+	_a_bouge(i0, j0, i1, j1)
 
 
 ## La pelle avance. ou : le milieu de son bout ; cap : vers où elle pointe (0 : le fond du bac).
@@ -156,60 +168,62 @@ func bosse(ou: Vector2, haut: float, large: float, plafond := 0.030) -> void:
 func laboure(ou: Vector2, cap: float, prend: float) -> float:
 	const DEMI_L := 0.050  # la moitié de sa largeur
 	const LONG := 0.105
-	const ENTRE := 0.0112  # d'une fente à l'autre
+	const POUSSE := 0.045  # jusqu'où il s'entasse devant
+	const RAIES := TAU / 0.0112  # d'une fente à l'autre
 	var devant := Vector2(sin(cap), -cos(cap))
 	var cote := Vector2(-devant.y, devant.x)
 	var pas := DEMI * 2.0 / Vector2(N)
-	var c := _case(ou - devant * LONG * 0.35)
-	var r := Vector2(0.105, 0.105) / pas
+	# le rectangle, à peine plus grand qu'elle, où quelque chose va bouger
+	var c := _case(ou - devant * (LONG - POUSSE) * 0.5)
+	var r := (cote.abs() * (DEMI_L + 0.034) + devant.abs() * (LONG + POUSSE) * 0.5) / pas
 	var i0 := maxi(ceili(c.x - r.x), 0)
 	var i1 := mini(floori(c.x + r.x), N.x - 1)
 	var j0 := maxi(ceili(c.y - r.y), 0)
 	var j1 := mini(floori(c.y + r.y), N.y - 1)
+	var h := _h
 	var ote := 0.0
+	var cases := PackedInt32Array()
 	var poids := PackedFloat32Array()
-	poids.resize(maxi((i1 - i0 + 1) * (j1 - j0 + 1), 0))
 	var total := 0.0
-	var n := 0
+	var x0 := ((i0 + 0.5) / N.x * 2.0 - 1.0) * DEMI.x - ou.x
 	for j in range(j0, j1 + 1):
 		var y := ((j + 0.5) / N.y * 2.0 - 1.0) * DEMI.y - ou.y
+		var u := x0 * cote.x + y * cote.y  # en travers de la pelle
+		var w := x0 * devant.x + y * devant.y  # le long : 0 au bout, négatif vers le manche
+		var ici := j * N.x + i0
 		for i in range(i0, i1 + 1):
-			var x := ((i + 0.5) / N.x * 2.0 - 1.0) * DEMI.x - ou.x
-			var u := x * cote.x + y * cote.y  # en travers de la pelle
-			var w := x * devant.x + y * devant.y  # le long : 0 au bout, négatif vers le manche
 			var au := absf(u)
-			if w < 0.002 and w > -LONG and au < DEMI_L + 0.004:
-				var ici := j * N.x + i
-				# le bout est au fond, le talon affleure ; derrière lui, les fentes ont laissé des raies
-				var k := -w / LONG
-				var lame := lerpf(-0.030, -0.005, k) + 0.0016 * cos(u * TAU / ENTRE)
-				var h := _h[ici]
-				if h > lame:
-					var plus := (h - lame) * minf(1.0, (DEMI_L + 0.004 - au) * 160.0)
-					_h[ici] = h - plus
-					ote += plus
-			elif w > -LONG and w < 0.045 and au < DEMI_L + 0.034:
-				# ce qu'elle pousse : un bourrelet devant, et un sillon de chaque côté
-				var d := maxf(w, 0.0) if au < DEMI_L else maxf(w, 0.0) + (au - DEMI_L) * 1.25
-				var p := (
-					maxf(1.0 - d / 0.040, 0.0)
-					* (1.0 if w > -0.03 else maxf(1.0 + (w + 0.03) * 22.0, 0.0))
-				)
-				if au >= DEMI_L:
-					p *= 0.55
-				poids[n] = p
-				total += p
-			n += 1
+			if w > -LONG and w < POUSSE:
+				if w < 0.002 and au < DEMI_L + 0.004:
+					# le bout est au fond, le talon affleure ; derrière, les fentes ont laissé des raies
+					var plus := h[ici] - lerpf(-0.030, -0.005, -w / LONG) - 0.0016 * cos(u * RAIES)
+					if plus > 0.0:
+						plus *= minf(1.0, (DEMI_L + 0.004 - au) * 160.0)
+						h[ici] -= plus
+						ote += plus
+				elif au < DEMI_L + 0.034:
+					# ce qu'elle pousse : un bourrelet devant, et un sillon de chaque côté
+					var d := maxf(w, 0.0)
+					var p := 1.0
+					if au >= DEMI_L:
+						d += (au - DEMI_L) * 1.25
+						p = 0.55
+					if w < -0.03:
+						p *= 1.0 + (w + 0.03) * 22.0
+					p *= 1.0 - d / 0.040
+					if p > 0.0:
+						cases.append(ici)
+						poids.append(p)
+						total += p
+			ici += 1
+			u += pas.x * cote.x
+			w += pas.x * devant.x
 	if total > 0.0 and ote > 0.0:
 		var rend := ote * (1.0 - prend) / total
-		n = 0
-		for j in range(j0, j1 + 1):
-			for i in range(i0, i1 + 1):
-				if poids[n] > 0.0:
-					var ici := j * N.x + i
-					_h[ici] = minf(_h[ici] + poids[n] * rend, 0.034)
-				n += 1
-	_a_bouge()
+		for n in cases.size():
+			var ici := cases[n]
+			h[ici] = minf(h[ici] + poids[n] * rend, 0.034)
+	_a_bouge(i0, j0, i1, j1)
 	return ote * prend * pas.x * pas.y
 
 
@@ -372,36 +386,59 @@ func prend(i: int) -> Meuble:
 # ---------------------------------------------------------------- le temps
 
 
-func _a_bouge() -> void:
-	_remue = 1.4
+func _a_bouge(i0: int, j0: int, i1: int, j1: int) -> void:
+	_de_suite = _de_suite.min(Vector2i(i0, j0))
+	_a_suite = _a_suite.max(Vector2i(i1, j1))
 	set_process(true)
 
 
-## Trop raide, le sable coule ; un morceau du bac à chaque image.
-func _process(delta: float) -> void:
-	_remue -= delta
-	var fin := mini(_ligne + 34, N.y - 1)
-	for j in range(_ligne, fin):
-		var i := j * N.x
-		var bout := i + N.x - 1
-		while i < bout:
-			var h := _h[i]
-			var d := h - _h[i + 1]
-			if d > TALUS or d < -TALUS:
-				d = (d - signf(d) * TALUS) * 0.3
-				h -= d
-				_h[i + 1] += d
-			d = h - _h[i + N.x]
-			if d > TALUS or d < -TALUS:
-				d = (d - signf(d) * TALUS) * 0.3
-				h -= d
-				_h[i + N.x] += d
-			_h[i] = h
-			i += 1
-	_ligne = 0 if fin >= N.y - 1 else fin
-	_envoie()
-	if _remue < 0.0:
+## Une pente trop raide s'éboule, un peu à la fois, et seulement là où quelque chose a bougé.
+func _process(_delta: float) -> void:
+	if _ligne > _a.y:  # un tour de plus
+		_de = (_de_suite - Vector2i.ONE).max(Vector2i.ZERO)
+		_a = (_a_suite + Vector2i.ONE).min(N - Vector2i(2, 2))
+		_de_suite = N
+		_a_suite = -Vector2i.ONE
+		_ligne = _de.y
+	if _a.x < _de.x:  # plus rien ne coule
+		_envoie()
 		set_process(false)
+		return
+	var h := _h
+	var i0 := _de.x
+	var i1 := _a.x
+	var fin := mini(_ligne + ceili(PAR_IMAGE / float(i1 - i0 + 1)), _a.y + 1)
+	for j in range(_ligne, fin):
+		var k := j * N.x + i0
+		var a := h[k]
+		for i in range(i0, i1 + 1):
+			var a_cote := h[k + 1]
+			var d := a - a_cote
+			if d > TALUS or d < -TALUS:
+				d = (d - signf(d) * TALUS) * 0.3
+				a -= d
+				a_cote += d
+				if d > COULE or d < -COULE:
+					_coule_la(i, j)
+			var dessous := h[k + N.x]
+			d = a - dessous
+			if d > TALUS or d < -TALUS:
+				d = (d - signf(d) * TALUS) * 0.3
+				a -= d
+				h[k + N.x] = dessous + d
+				if d > COULE or d < -COULE:
+					_coule_la(i, j)
+			h[k] = a
+			a = a_cote
+			k += 1
+		h[k] = a
+	_ligne = fin
+	_envoie()
+
+
+func _coule_la(i: int, j: int) -> void:
+	_de_suite = _de_suite.min(Vector2i(i, j))
+	_a_suite = _a_suite.max(Vector2i(i + 1, j + 1))
 
 
 func _envoie() -> void:
