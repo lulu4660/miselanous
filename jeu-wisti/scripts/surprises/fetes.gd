@@ -5,6 +5,7 @@ const LUNAISON := 29.530588853
 const PLEINE := 6.2  ## la lune avance de 12° par jour : une seule nuit passe aussi près (degrés)
 
 static var actives := not OS.has_feature("editor")  ## essais : le jour qu'il est ne change rien
+static var _vu := 0
 static var decale := 0.0  ## essais : de combien on avance l'horloge (s)
 
 
@@ -49,3 +50,11 @@ static func pleine_lune(t := la()) -> bool:
 	var h: float = fposmod(t / 3600.0 + Time.get_time_zone_from_system().bias / 60.0, 24.0)
 	var minuit: float = t + (24.0 - h if h >= 12.0 else -h) * 3600.0
 	return lune(minuit) < PLEINE
+
+
+## Essais : le temps du calendrier passe aussi vite que celui du jeu.
+static func suis_le_jeu(delta: float) -> void:
+	var t := Time.get_ticks_usec()
+	if _vu > 0:
+		decale += delta - (t - _vu) / 1e6
+	_vu = t

@@ -92,7 +92,7 @@ static func a_venir(p: Partie, a_deux: bool, t0: float) -> Array[Dictionary]:
 ## Le 31 décembre, un peu avant minuit : la seule qui vienne la nuit.
 static func _a_minuit(t0: float) -> Array[Dictionary]:
 	var t := t0 + Fetes.avant_minuit() - 600.0
-	if Fetes.avant_minuit() < 1800.0:  # c'est un autre jour, ou c'est déjà l'heure
+	if not Fetes.actives or Fetes.avant_minuit() < 1800.0:  # c'est un autre jour, ou c'est déjà l'heure
 		return []
 	var n := _une(
 		t,

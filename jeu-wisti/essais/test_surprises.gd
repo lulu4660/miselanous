@@ -22,6 +22,10 @@ func _ready() -> void:
 	get_tree().quit(mini(_echecs, 1))
 
 
+func _process(delta: float) -> void:
+	Fetes.suis_le_jeu(delta)
+
+
 func _ouvre(moment := "nuit") -> void:
 	Heure.choix = moment
 	if moment == "nuit":
@@ -91,6 +95,14 @@ func _nouvel_an() -> void:
 	var h := Fetes.la() + Fetes.avant_minuit()
 	var une := l.filter(func(q: Dictionary) -> bool: return absf(q.quand - h + 600.0) < 5.0)
 	_verifie("une nouvelle, dix minutes avant minuit", une.size() == 1)
+	# l'un des deux est dehors, et on garde toujours le plein jour chez soi : ça ne change rien
+	Heure.choix = "jour"
+	salon.partie.heure = "jour"
+	var bibou: Chat = salon.maison.allees.l_autre()
+	salon.maison.allees.dehors[bibou.qui] = true
+	salon.maison.allees._disparait(bibou)
+	_on_est("2026-12-31T23:59:12")
+	_verifie("il rentre à temps", await _jusqu_a(24.0, func() -> bool: return bibou.visible))
 	_on_est("2026-12-31T23:59:37")
 	var parti: bool = await _jusqu_a(4.0, func() -> bool: return n.en_cours)
 	_verifie("un peu avant minuit, tout se prépare", parti)
@@ -105,7 +117,9 @@ func _nouvel_an() -> void:
 	await _jusqu_a(30.0, func() -> bool: return n._t > 6.0)
 	var v: Dictionary = salon.piece.salle.vitres()[0]
 	for c: Chat in salon.duo.chats:
-		var loin: Vector3 = (c.position - salon.piece.salle.sur_le_mur(v.m, v.u, 0.0)) * Vector3(1, 0, 1)
+		var loin: Vector3 = (
+			(c.position - salon.piece.salle.sur_le_mur(v.m, v.u, 0.0)) * Vector3(1, 0, 1)
+		)
 		_verifie("%s est assis devant la vitre" % c.qui, c.etat == "assis" and loin.length() < 1.6)
 	_verifie("ils regardent le ciel", salon.chat._regard_libre.y > 0.8)
 	_verifie("la pièce en prend la couleur", await _jusqu_a(8.0, _ca_luit))
@@ -120,6 +134,7 @@ func _nouvel_an() -> void:
 	_verifie("et de retour à la fenêtre", n.en_cours and salon.piece.eteint)
 	var fini: bool = await _jusqu_a(100.0, func() -> bool: return not n.en_cours)
 	_verifie("tout a été tiré", fini and n._fait == NouvelAn.PARTITION.size())
+	_verifie("la lumière d'avant est revenue", Heure.choix == "jour")
 	_verifie("on a rallumé", not salon.piece.eteint and not salon.ui.fete)
 	_verifie("Luciano présente ses vœux", salon.ui._mots.ouvert())
 	salon.ui._mots.passe_tout()
@@ -135,8 +150,24 @@ func _nouvel_an() -> void:
 	_on_est("2027-01-02T20:10:00")
 	await _attends(3.0)
 	_verifie("le 2, c'est fini", not n.en_cours)
+	await _sans_fenetre(n)
 
 
 func _ca_luit() -> bool:
 	var v: Vector3 = salon.ui.cadre.material.get_shader_parameter("lueur")
 	return v.length() > 0.1
+
+
+## Une pièce sans une seule fenêtre : on regarde du jardin.
+func _sans_fenetre(n: NouvelAn) -> void:
+	salon.ui._mots.passe_tout()
+	salon.partie.foyer.pieces[0].trous = []
+	salon.maison._y_va(0)
+	await _attends(0.5)
+	if not salon.piece.salle.vitres().is_empty():
+		print("  (il reste une vitre)")
+	_on_est("2027-01-01T20:10:00")
+	var ici: bool = await _jusqu_a(5.0, func() -> bool: return n.en_cours)
+	var dehors: bool = salon.maison.allees.au_jardin()
+	_verifie("sans fenêtre, on sort", ici and dehors == salon.piece.salle.vitres().is_empty())
+	n._finit(false)

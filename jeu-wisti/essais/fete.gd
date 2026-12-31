@@ -55,3 +55,7 @@ func nouvel_an(salon: Node3D) -> void:
 	var minuit := Time.get_unix_time_from_datetime_string("2027-01-01T00:00:00")
 	var ici: float = Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0
 	Fetes.decale = minuit + t0 - ici
+
+
+func _process(delta: float) -> void:
+	Fetes.suis_le_jeu(delta)

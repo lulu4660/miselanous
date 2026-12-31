@@ -8,6 +8,7 @@ const COMPTE := 10
 const DURE := 74.0  ## le feu d'artifice (s)
 const BOUQUET_FINAL := 13.0
 const TARD := 3.0  ## jusqu'à quelle heure, dans la nuit du 31
+const SOIR := 18  ## et à partir de quand, le premier janvier
 const DEHORS := 13.0  ## au jardin, à quelle distance derrière la clôture (m)
 const PAR_DELA := 0.22  ## à la fenêtre, juste devant le jardin peint (m)
 ## Ce qui s'ouvre à un moment précis : [quand, forme, x, y, taille, or ou non].
@@ -49,6 +50,9 @@ var _lacet := 0.0
 var _tangage := 0.0
 var _k := 0.0
 var _dirige := false
+var _vraie := false  ## le vrai minuit : on suit l'horloge
+var _combien := 0  ## ceux qui sont assis
+var _ici := []
 var _noir := false
 var _decompte: Decompte
 var _lueur := Color.BLACK
@@ -79,12 +83,24 @@ func _regarde() -> void:
 		var reste := Fetes.avant_minuit(d)
 		if d.hour >= 17 and reste > 120.0 and s.libre():
 			_annonce()
+		if reste <= 100.0 and not _vu() and s.tranquille():
+			_appelle_tout_le_monde()
 		if reste <= PREPARE and not _vu() and s.libre():
 			_commence(-reste)
 	elif d.month == 1 and d.day == 1:
 		_an = int(d.year)
-		if not _vu() and s.libre() and (d.hour < TARD or Heure.nuit() > 0.9):
+		if not _vu() and s.libre() and (d.hour < TARD or d.hour >= SOIR):
 			_commence(-3.4 if d.hour >= TARD else -5.4)
+
+
+## Celui qui est de l'autre côté du mur rentre à temps.
+func _appelle_tout_le_monde() -> void:
+	var allees: Allees = s.salon.maison.allees
+	var c := allees.absent()
+	if c == null or allees._attendu == c:
+		return
+	allees.appelle(c)
+	allees._t[c.qui] = 0.0
 
 
 func _vu() -> bool:
@@ -113,6 +129,9 @@ func _commence(t: float) -> void:
 	_dit = 99
 	_prochain = 3.2
 	_dirige = true
+	_vraie = t < -PREPARE * 0.3 or Fetes.avant_minuit() >= 0.0
+	Heure.choix = "nuit"  # même pour qui garde toujours le plein jour chez soi
+	_appelle_tout_le_monde()
 	s.salon.objets.range_tout()
 	s.salon.ui.fete = true
 	s.salon.ui.efface_bulle()
@@ -142,9 +161,11 @@ func _s_installe() -> void:
 		_assieds(ou, Vector3(1, 0, 0), PI)
 		return
 	var l := _salle.vitres()
-	if l.is_empty():
-		feu.visible = false
-		_dirige = false
+	if l.is_empty():  # pas une fenêtre : on sort
+		var j: int = s.salon.partie.foyer.rang(Foyer.JARDIN)
+		if j >= 0:
+			s.salon.maison._y_va(j)
+			_s_installe()
 		return
 	var v: Dictionary = l[0]
 	var n: Vector3 = Salle.VERS[v.m]
@@ -171,31 +192,43 @@ func _cadre(large: float, bas: float, haut: float, taille: float) -> void:
 
 ## Tous les deux assis côte à côte, le nez en l'air.
 func _assieds(ou: Vector3, cote: Vector3, cap: float) -> void:
-	var l: Array = s.salon.duo.chats.filter(func(c: Chat) -> bool: return c.visible)
+	var passe: Chat = s.salon.maison.allees._qui  # celui-là finit d'abord de passer la chatière
+	var l: Array = s.salon.duo.chats.filter(func(c: Chat) -> bool: return c.visible and c != passe)
+	_combien = l.size()
+	_ici = [ou, cote, cap]
 	l.sort_custom(
 		func(a: Chat, b: Chat) -> bool: return a.position.dot(cote) < b.position.dot(cote)
 	)
 	for i in l.size():
 		var c: Chat = l[i]
 		var x := (i - (l.size() - 1) * 0.5) * 0.52
+		var la: Vector3 = c.lieux.accessible(ou + cote * x)
+		var deja: bool = c.etat == "assis" and c.position.distance_to(la) < 0.35
 		c.oublie()
-		if c.etage != Lieux.SOL:
+		if deja:
+			pass
+		elif c.etage != Lieux.SOL:
 			c._plan.append_array(Envies.descend(c.etage))
 		elif c.etat in Chat.PAR_COUCHE:
 			c._plan.append(Envies.pose("couche", 1.0, 0.2))
-		var la: Vector3 = c.lieux.accessible(ou + cote * x)
-		c._plan.append({fais = "va", vers = la, allure = 0.95, cap = cap})
+		if not deja:
+			c._plan.append({fais = "va", vers = la, allure = 0.95, cap = cap})
 		c._plan.append(Envies.pose("assis", 1.0, DURE + 14.0 - minf(_t, 0.0)))
 
 
 func _vit(delta: float) -> void:
 	var avant := _t
 	_t += delta
+	if _vraie and _t < 0.0:
+		_t = minf(-Fetes.avant_minuit(), 0.0) if Fetes.avant_minuit() >= 0.0 else 0.0
 	if not s.chez_nous():
 		_finit(false)
 		return
 	if s.salon.partie.foyer.ou != _piece:
 		_s_installe()
+	var allees: Allees = s.salon.maison.allees
+	if s.salon.duo.chats.size() > _combien and not allees.en_travers():
+		_assieds(_ici[0], _ici[1], _ici[2])
 	_eteins(_t > -COMPTE and _t < DURE + 1.5)
 	if _t < 0.0:
 		_compte()
@@ -304,6 +337,7 @@ func cadre(but: Vector3) -> Vector3:
 
 func _finit(jusqu_au_bout: bool) -> void:
 	en_cours = false
+	Heure.choix = s.salon.partie.heure
 	s.salon.ui.fete = false
 	_eteins(false)
 	s.salon._tangage_voulu = maxf(s.salon._tangage_voulu, 0.14)
