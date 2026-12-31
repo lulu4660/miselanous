@@ -103,11 +103,13 @@ func _nouvel_an() -> void:
 	salon.maison.allees._disparait(bibou)
 	_on_est("2026-12-31T23:59:12")
 	_verifie("il rentre à temps", await _jusqu_a(24.0, func() -> bool: return bibou.visible))
+	salon.ui.ouvre_affaires()  # une page est ouverte : elle se referme
 	_on_est("2026-12-31T23:59:37")
 	var parti: bool = await _jusqu_a(4.0, func() -> bool: return n.en_cours)
 	_verifie("un peu avant minuit, tout se prépare", parti)
 	if not parti:
 		return
+	_verifie("la page s'est refermée", salon.ui.a_la_maison())
 	_verifie("les autres mots attendent", salon.ui.occupe() and not salon.ui.pris())
 	await _jusqu_a(30.0, func() -> bool: return n._t > -9.0)
 	_verifie("on a éteint", salon.piece.eteint)

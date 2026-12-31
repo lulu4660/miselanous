@@ -83,14 +83,24 @@ func _regarde() -> void:
 		var reste := Fetes.avant_minuit(d)
 		if d.hour >= 17 and reste > 120.0 and s.libre():
 			_annonce()
+		if reste <= 200.0 and not _vu() and s.chez_nous():
+			var balou: Balou = s.salon.maison.balou
+			balou._attend = maxf(balou._attend, 240.0)  # il viendra un autre jour
 		if reste <= 100.0 and not _vu() and s.tranquille():
 			_appelle_tout_le_monde()
-		if reste <= PREPARE and not _vu() and s.libre():
+		if reste <= PREPARE and not _vu() and _pret():
 			_commence(-reste)
 	elif d.month == 1 and d.day == 1:
 		_an = int(d.year)
-		if not _vu() and s.libre() and (d.hour < TARD or d.hour >= SOIR):
+		if not _vu() and _pret() and (d.hour < TARD or d.hour >= SOIR):
 			_commence(-3.4 if d.hour >= TARD else -5.4)
+
+
+## On n'attend que la fin d'une phrase, ou qu'on ait posé le chat : une page, elle, se referme.
+func _pret() -> bool:
+	if not s.chez_nous() or s.salon.ui.pris():
+		return false
+	return not s.salon.maison.balou.la() and not s.salon.chat.porter.actif
 
 
 ## Celui qui est de l'autre côté du mur rentre à temps.
@@ -133,6 +143,8 @@ func _commence(t: float) -> void:
 	Heure.choix = "nuit"  # même pour qui garde toujours le plein jour chez soi
 	_appelle_tout_le_monde()
 	s.salon.objets.range_tout()
+	if not s.salon.ui.a_la_maison():
+		s.salon.ui.maison()
 	s.salon.ui.fete = true
 	s.salon.ui.efface_bulle()
 	feu = Artifice.new(_an)

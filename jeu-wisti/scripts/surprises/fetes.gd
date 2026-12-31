@@ -4,7 +4,8 @@ class_name Fetes
 const LUNAISON := 29.530588853
 const PLEINE := 6.2  ## la lune avance de 12° par jour : une seule nuit passe aussi près (degrés)
 
-static var actives := not OS.has_feature("editor")  ## essais : le jour qu'il est ne change rien
+## Essais : le jour qu'il est ne change rien.
+static var actives := not OS.has_feature("editor") or OS.has_environment("FETES")
 static var _vu := 0
 static var decale := 0.0  ## essais : de combien on avance l'horloge (s)
 
