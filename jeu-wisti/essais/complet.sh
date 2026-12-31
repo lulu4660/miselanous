@@ -56,7 +56,7 @@ balou() { echo "balou_visite test_balou" | lance; }
 litiere() { for q in ${PARTIES:-coin note visites petits nettoie quitte sale}; do echo "litiere_$q test_litiere $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 # le tout début : le refuge, l'adoption, puis les chatons qui grandissent
-refuge() { for q in ${PARTIES:-debut quitte grandir anciens}; do echo "refuge_$q test_refuge $q"; done | lance; }
+refuge() { for q in ${PARTIES:-debut quitte grandir anciens luciano}; do echo "refuge_$q test_refuge $q"; done | lance; }
 balade() { for q in ${PARTIES:-entiere conduite rencontres carte}; do echo "balade_$q test_balade $q"; done | lance; }
 # seules sur la machine, pour que les temps veuillent dire quelque chose
 mesures() {

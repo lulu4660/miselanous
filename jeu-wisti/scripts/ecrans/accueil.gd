@@ -14,10 +14,17 @@ const FICHE := 1000.0
 const HAUTE := 640.0
 const PLUS_HAUT := 0.43  ## où ils sont dans l'écran, au-dessus de la fiche
 const HISTOIRE: Array[String] = [
-	"Te voilà au refuge du quartier.\nIci, des chats attendent une famille.",
+	"Bonjour, et bienvenue au refuge !\nLuciano de Reggiano, vétérinaire.",
+	"Ici, des chats attendent une famille.\nAujourd'hui, la famille, c'est toi.",
 	"Ceux qui partagent un enclos ne se quittent pas : on les adopte toujours par deux.",
-	"Prends ton temps, et va faire leur connaissance.",
+	"Chez toi, tu les nourris, tu les caresses, tu joues avec eux… et tu les regardes grandir.",
+	"Comment choisir ? Entre nous, en général, ce sont eux qui choisissent.",
+	"Les flèches te mènent d'un enclos à l'autre. Prends ton temps, et fais leur connaissance.",
+	"Ton cœur bat un peu plus fort ? C'est eux.\nFais-moi confiance, je suis médecin.",
 ]
+## Ce que fait Luciano en disant chacune.
+const GESTES := ["salut", "explique", "deux", "idee", "pense", "montre", "pouce"]
+const LUI := 1500.0  ## sa hauteur, debout sur la carte
 ## Devant le dernier enclos : entre les deux, un petit miaulement.
 const SECRET: Array[String] = [
 	"Et celui du fond…\nOn dirait qu'il est vide.",
@@ -29,6 +36,7 @@ var reviens := Callable()  ## une autre partie attend : de quoi y retourner
 var _marge := 0.0
 var _retour: Touche
 var _carte: Control
+var _lui: Luciano
 var _page := -1  ## la phrase du début qu'on lit ; -1 : on fait le tour
 var _ici := 0
 var _secret := -1  ## où l'on en est de la surprise ; -1 : pas encore, ou déjà passée
@@ -79,22 +87,42 @@ func _raconte(attend: float) -> void:
 	t.parallel().tween_callback(_suite.bind(true)).set_delay(attend)
 
 
-func _dit(mots: String) -> void:
+## geste : c'est Luciano qui parle, debout sur la carte.
+func _dit(mots: String, geste := "") -> void:
 	_nouvelle_carte(330.0)
 	var l := Ui.recit(_carte, mots, Rect2(60, 34, FICHE - 120.0, 250), 50)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	Ui.image(_carte, "continuer", Rect2(FICHE - 100.0, 238, 72, 72))
 	Bruits.joue("message")
+	if geste != "" and Luciano.existe():
+		_luciano(geste, l)
+
+
+func _luciano(geste: String, l: Label) -> void:
+	Luciano.etiquette(_carte)
+	if _lui == null:
+		_lui = Luciano.new(Luciano.BLOUSE)
+		add_child(_lui)
+		_lui.arrive(Vector2(size.x * 0.5 + 100.0, _place().y + 16.0), LUI)
+	move_child(_lui, _carte.get_index())  # derrière la carte
+	_lui.parle(geste, l)
+	if _page + 1 < GESTES.size():
+		Luciano.prepare(Luciano.BLOUSE, GESTES[_page + 1])
 
 
 func _suite(debut := false) -> void:
 	if not debut and _t_carte < 0.35:
 		return
+	if _lui and _lui.finit_sa_phrase():
+		return
 	_page += 1
 	if _page < HISTOIRE.size():
-		_dit(HISTOIRE[_page])
+		_dit(HISTOIRE[_page], GESTES[_page])
 		return
 	_page = -1
+	if _lui:
+		_lui.s_en_va()
+		_lui = null
 	_fiche(_ici)
 
 

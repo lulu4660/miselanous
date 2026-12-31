@@ -193,7 +193,7 @@ func _absence() -> void:
 		await _images(20)
 
 
-## Trois minutes de va-et-vient sans y toucher, dans une maison pleine puis au jardin.
+## Cinq minutes de va-et-vient sans y toucher, dans une maison pleine puis au jardin.
 func _longtemps() -> void:
 	salon.ui.maison()
 	var passages := [0, 0]
@@ -204,7 +204,7 @@ func _longtemps() -> void:
 		if lieu == 1:
 			salon.maison.va_dans(salon.partie.foyer.rang("jardin"))
 		var bloque := 0
-		for t in 30 * 90:
+		for t in 30 * 150:
 			await get_tree().process_frame
 			for c in allees.tous:
 				allees._t[c.qui] = minf(allees._t[c.qui], 22.0)

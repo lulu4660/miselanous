@@ -269,18 +269,25 @@ func _bonjour(connu: bool) -> void:
 		ui.message("Voici Bibou ! Il vient vivre avec Wisti.\nTouche-le pour t'occuper de lui.")
 	if not partie.sait.has("maison"):
 		maison.bienvenue(connu)
-		ui.message(Conseils.bienvenue(connu, eux))
+		Luciano.se_presente(ui, not connu)
+		ui.luciano(Conseils.bienvenue(connu, eux), "explique")
+		Luciano.reste_dans_le_coin(ui)
 		if not connu:
 			partie.nouveau_jour()  # le premier : demain, ils auront un jour de plus
 	elif partie.nouveau_jour():
 		maison.nouveau_jour(eux)
 		duo.prend_un_jour()
+		Luciano.passe_te_voir(ui, partie.dernier_jour)
 	if connu and not partie.sait.has("jardin"):
 		maison.montre_le_jardin()
 	partie.sait["jardin"] = true
 	if connu and not partie.sait.has("coin"):
 		maison.litiere.montre_le_coin()
 	partie.sait["coin"] = true
+	if connu and partie.sait.has("maison") and not partie.sait.has("luciano"):
+		Luciano.se_presente(ui, false)
+		Luciano.reste_dans_le_coin(ui)
+	partie.sait["luciano"] = true
 	partie.sait["bibou"] = partie.sait.has("bibou") or duo.deux()
 	vie.raconte()
 	if connu and partie.grandi < 0 and duo.deux() and not partie.sait.has("refuge"):

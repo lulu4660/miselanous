@@ -10,6 +10,7 @@ var _boite: Control
 var _t := 0.0
 var _patte: Control
 var _marge := 0.0
+var _lui: Luciano  ## celui qui parle, quand c'est Luciano
 
 
 func _init() -> void:
@@ -22,8 +23,13 @@ func pose(taille: Vector2, marge: float) -> void:
 	_marge = marge
 
 
-func dit(mots: String, suite := Callable(), question := false) -> void:
-	_file.append({mots = mots, suite = suite, question = question})
+## geste : c'est Luciano qui le dit, et ce qu'il fait en le disant.
+func dit(mots: String, suite := Callable(), question := false, geste := "") -> void:
+	if geste != "" and not Luciano.existe():
+		geste = ""
+	if geste != "":
+		Luciano.prepare(Luciano.CHEZ_TOI, geste)
+	_file.append({mots = mots, suite = suite, question = question, geste = geste})
 	if _file.size() == 1:
 		_ouvre()
 
@@ -67,6 +73,7 @@ func _ouvre() -> void:
 		_patte = null
 	else:
 		_patte = Ui.image(_boite, "continuer", Rect2(900, haute - 92.0, 72, 72))
+	_fait_parler(m, l)
 	_boite.pivot_offset = _boite.size * 0.5
 	_boite.scale = Vector2.ONE * 0.86
 	_boite.modulate.a = 0.0
@@ -75,6 +82,25 @@ func _ouvre() -> void:
 		Tween.EASE_OUT
 	)
 	t.tween_property(_boite, "modulate:a", 1.0, 0.12)
+
+
+## Luciano se tient derrière la boîte ; il reste là tant que c'est lui qui parle.
+func _fait_parler(m: Dictionary, l: Label) -> void:
+	if m.geste == "":
+		if _lui:
+			_lui.s_en_va()
+		_lui = null
+		return
+	Luciano.etiquette(_boite)
+	var pied := Vector2(size.x * 0.5, _boite.position.y + 40.0)
+	if _lui:
+		_lui.reste(pied)
+	else:
+		_lui = Luciano.new()
+		add_child(_lui)
+		move_child(_lui, 0)
+		_lui.arrive(pied, 1330.0, Luciano.BUSTE)
+	_lui.parle(m.geste, l)
 
 
 func _process(delta: float) -> void:
@@ -87,6 +113,8 @@ func _process(delta: float) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and _t > 0.25:
 		accept_event()
+		if _lui and _lui.finit_sa_phrase():
+			return
 		if not _file.is_empty() and not _file[0].question:
 			Bruits.joue("clic")
 			_ferme(true)
@@ -97,6 +125,9 @@ func _ferme(oui: bool) -> void:
 	_boite.queue_free()
 	_boite = null
 	visible = false
+	if _lui and _file.is_empty():
+		_lui.queue_free()
+		_lui = null
 	if oui and m.suite.is_valid():
 		m.suite.call()
 	if not _file.is_empty() and _boite == null:

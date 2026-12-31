@@ -65,7 +65,7 @@ func objet(nom: String) -> void:
 	if not OBJETS.has(nom) or ui.partie.sait.has("objet_" + nom):
 		return
 	ui.partie.sait["objet_" + nom] = true
-	ui.bulle(OBJETS[nom], "objet_" + nom, 5.5)
+	ui.bulle(OBJETS[nom], Luciano.portrait("objet_" + nom), 5.5)
 
 
 ## Le premier geste qu'il ne connaît pas encore, si c'est le moment d'en parler.
@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 		if _calme > ATTEND and _repos <= 0.0:
 			montre = nom
 			_t = 0.0
-			ui.bulle(PAS[nom][0], PAS[nom][1], INSISTE)
+			ui.bulle(PAS[nom][0], Luciano.portrait(PAS[nom][1]), INSISTE)
 	elif nom != montre or _t > INSISTE:
 		if nom != montre:
 			ui.efface_bulle()

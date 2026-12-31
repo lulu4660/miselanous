@@ -28,6 +28,8 @@ var _bas: Control
 var _page: Page
 var _pile: Array[Callable] = []
 var _mots: Message
+var _geste := ""  ## le dernier geste de Luciano
+var _conseils := 0
 var _cadres: Array[Control] = []  ## les pointillés autour de son portrait
 var _t := 0.0
 var _t_page: Tween
@@ -436,6 +438,11 @@ func message(mots: String, suite := Callable()) -> void:
 	_mots.dit(mots, suite)
 
 
+## Luciano vient le dire lui-même, avec ce geste ; sans ses dessins, c'est un message ordinaire.
+func luciano(mots: String, geste: String, suite := Callable()) -> void:
+	_mots.dit(mots, suite, false, geste)
+
+
 ## Un petit mot en passant : il s'en va tout seul.
 func bulle(mots: String, image := "", dure := Bulle.DURE) -> void:
 	_bulle.dit(mots, image, dure)
@@ -543,12 +550,21 @@ func humeur() -> Array[String]:
 	return ["calme", "Tranquille"]
 
 
-## L'ampoule : ce qui lui ferait plaisir.
+## L'ampoule : ce qui lui ferait plaisir. C'est Luciano qui le dit, et parfois il en rajoute.
 func conseil() -> void:
+	_geste = Luciano.un_geste(_geste)
 	if salon.promenade:
-		message(Duo.dit(Conseils.dehors()))
+		luciano(Duo.dit(Conseils.dehors()), _geste)
 	else:
-		message(Conseils.donne(partie, salon.chat, avec))
+		luciano(Conseils.donne(partie, salon.chat, avec), _geste)
+	_conseils += 1
+	if not Luciano.existe():
+		return
+	if _conseils % 4 == 2:
+		luciano(Luciano.clin(), "pouce")
+	elif _conseils % 4 == 0:
+		var d := Luciano.doux()
+		luciano(d[1], d[0])
 
 
 ## Vrai si l'ampoule doit s'allumer.

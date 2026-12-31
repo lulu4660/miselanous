@@ -2,9 +2,9 @@ extends "res://essais/test_jeu.gd"
 ## Le tout début, joué au doigt : le titre, le petit texte, les trois enclos, l'adoption ; puis les
 ## jours qui passent et les chatons qui grandissent ; et ceux qui jouaient déjà.
 ## godot --headless --fixed-fps 30 --path . res://essais/test_refuge.tscn -- debut
-## parties : debut quitte grandir anciens
+## parties : debut quitte grandir anciens luciano
 
-const CELLES_LA := ["debut", "quitte", "grandir", "anciens"]
+const CELLES_LA := ["debut", "quitte", "grandir", "anciens", "luciano"]
 
 
 func _ready() -> void:
@@ -78,8 +78,72 @@ func _lit_le_texte() -> void:
 			func(l: Label) -> bool: return l.text == Accueil.HISTOIRE[k]
 		)
 		_verifie("le texte dit sa phrase %d" % (k + 1), dit)
-		await _clique(Vector2(540, 900))
+		_verifie("rien n'y trahit la surprise", not _nomme(Accueil.HISTOIRE[k]))
+		await _tourne_la_page()
 	await _attend(2.0)
+
+
+## À la maison, c'est lui qui donne les conseils ; et sans ses dessins, le jeu parle comme avant.
+func _luciano() -> void:
+	await _ouvre(false)
+	var m: Message = salon.ui._mots
+	var coupes := {}
+	while m.ouvert():
+		m.passe()
+		await _attend(0.3)
+	for t: String in [Luciano.BLOUSE, Luciano.CHEZ_TOI]:
+		var gestes: Array = Accueil.GESTES if t == Luciano.BLOUSE else Luciano.GESTES
+		if t == Luciano.CHEZ_TOI:
+			gestes = gestes + ["salut", "pouce"] + Luciano.DOUX.map(func(d: Array): return d[0])
+		for g: String in gestes:
+			for k in 2:
+				var la := ResourceLoader.exists(Luciano._chemin(t, g, k))
+				_verifie("dessin %s %s %d" % [t, g, k], la)
+	_verifie("un geste par phrase", Accueil.GESTES.size() == Accueil.HISTOIRE.size())
+	for d: Array in Luciano.DOUX:
+		salon.ui.luciano(d[1], d[0])
+	for c: String in Luciano.CLINS + [Conseils.bienvenue(true, "Wisti et Bibou")]:
+		salon.ui.luciano(c, "pouce")
+	var lus := 0
+	while m.ouvert():
+		_verifie("il est là", m._lui != null and m._lui.bavarde())
+		await _clique(Vector2(540, 1500))
+		if m._lui.bavarde():  # touché trop tôt
+			await _attend(0.3)
+			await _clique(Vector2(540, 1500))
+		_verifie("sa phrase est finie", m.ouvert() and not m._lui.bavarde())
+		Lecture.coupes(salon.ui, coupes)
+		await _clique(Vector2(540, 1500))
+		lus += 1
+		await _attend(0.1)
+	_verifie("tout se lit (%d) %s" % [lus, coupes], coupes.is_empty() and lus == 17)
+	_verifie("il est reparti", m._lui == null)
+	var suites := []
+	for i in 4:
+		salon.ui.conseil()
+		suites.append(m._file.size())
+		while m.ouvert():
+			m.passe()
+	_verifie("parfois il en rajoute %s" % [suites], suites == [1, 2, 1, 2])
+	Luciano.absent = true
+	salon.ui.conseil()
+	_verifie("sans lui, on a quand même le conseil", m.ouvert() and m._lui == null)
+	m.passe()
+	Luciano.absent = false
+
+
+func _nomme(mots: String) -> bool:
+	return "Wisti" in mots or "Bibou" in mots
+
+
+## Luciano parle encore : la première touche finit sa phrase, la suivante tourne la page.
+func _tourne_la_page() -> void:
+	var a: Accueil = salon.ui.ouverture
+	if a._lui and a._lui.bavarde():
+		var page := a._page
+		await _clique(Vector2(540, 900))
+		_verifie("il finit sa phrase", a._page == page and not a._lui.bavarde())
+	await _clique(Vector2(540, 900))
 
 
 func _adopte() -> void:
@@ -270,8 +334,8 @@ func _anciens() -> void:
 
 func _lit_le_texte_deja_la() -> void:
 	for k in Accueil.HISTOIRE.size():
-		await _clique(Vector2(540, 900))
-		await _attend(0.6)
+		await _attend(0.4)
+		await _tourne_la_page()
 	await _attend(2.0)
 
 
