@@ -70,7 +70,7 @@ static func propose(s: Node3D) -> void:
 		await s.get_tree().create_timer(1.2, false).timeout
 		if not is_instance_valid(s) or s.refuge or p.sait.has("refuge"):
 			return
-		var calme: bool = s.ui.en_jeu() and s.ui.a_la_maison() and not s.ui._mots.ouvert()
+		var calme: bool = s.ui.en_jeu() and s.ui.a_la_maison() and not s.ui.occupe()
 		if calme and not s.maison.amenage:
 			break
 	p.sait["refuge"] = true

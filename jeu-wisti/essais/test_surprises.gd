@@ -125,6 +125,14 @@ func _nouvel_an() -> void:
 		_verifie("%s est assis devant la vitre" % c.qui, c.etat == "assis" and loin.length() < 1.6)
 	_verifie("ils regardent le ciel", salon.chat._regard_libre.y > 0.8)
 	_verifie("la pièce en prend la couleur", await _jusqu_a(8.0, _ca_luit))
+	# une envie, un jeu à deux : il oublie qu'il regardait le ciel, puis il revient
+	salon.chat.oublie()
+	salon.chat._plan.append(Envies.pose("toilette", 0.6, 60.0))
+	await _attends(0.4)
+	_verifie(
+		"il revient à sa place",
+		await _jusqu_a(12.0, func() -> bool: return salon.chat.etat == "assis")
+	)
 	# on change de pièce, puis on revient : le ciel suit
 	salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
 	await _attends(4.0)

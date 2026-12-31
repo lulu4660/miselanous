@@ -53,6 +53,8 @@ var _dirige := false
 var _vraie := false  ## le vrai minuit : on suit l'horloge
 var _combien := 0  ## ceux qui sont assis
 var _ici := []
+var _places := {}  ## chat -> où il s'assoit
+var _t_rappel := 0.0
 var _noir := false
 var _decompte: Decompte
 var _lueur := Color.BLACK
@@ -211,21 +213,53 @@ func _assieds(ou: Vector3, cote: Vector3, cap: float) -> void:
 	l.sort_custom(
 		func(a: Chat, b: Chat) -> bool: return a.position.dot(cote) < b.position.dot(cote)
 	)
+	_places.clear()
 	for i in l.size():
 		var c: Chat = l[i]
 		var x := (i - (l.size() - 1) * 0.5) * 0.52
-		var la: Vector3 = c.lieux.accessible(ou + cote * x)
-		var deja: bool = c.etat == "assis" and c.position.distance_to(la) < 0.35
-		c.oublie()
-		if deja:
-			pass
-		elif c.etage != Lieux.SOL:
-			c._plan.append_array(Envies.descend(c.etage))
-		elif c.etat in Chat.PAR_COUCHE:
-			c._plan.append(Envies.pose("couche", 1.0, 0.2))
-		if not deja:
-			c._plan.append({fais = "va", vers = la, allure = 0.95, cap = cap})
-		c._plan.append(Envies.pose("assis", 1.0, DURE + 14.0 - minf(_t, 0.0)))
+		_places[c] = c.lieux.accessible(ou + cote * x)
+		_a_sa_place(c)
+
+
+func _a_sa_place(c: Chat) -> void:
+	var la: Vector3 = _places[c]
+	var deja: bool = c.etat == "assis" and c.position.distance_to(la) < 0.35
+	c.oublie()
+	if deja:
+		pass
+	elif c.etage != Lieux.SOL:
+		c._plan.append_array(Envies.descend(c.etage))
+	elif c.etat in Chat.PAR_COUCHE:
+		c._plan.append(Envies.pose("couche", 1.0, 0.2))
+	if not deja:
+		c._plan.append({fais = "va", vers = la, allure = 0.95, cap = _ici[2]})
+	var reste := maxf(DURE + 14.0 - _t, 1.0)
+	c._plan.append(Envies.pose("assis", 1.0, reste).merged({fete = true}))
+
+
+## Un jeu à deux, une caresse, une envie de sortir : il s'est égaré, on le rappelle.
+func _rappelle(delta: float) -> void:
+	_t_rappel -= delta
+	var allees: Allees = s.salon.maison.allees
+	for c: Chat in s.salon.duo.chats:
+		allees._t[c.qui] = maxf(allees._t.get(c.qui, 0.0), 25.0)
+	if _t_rappel > 0.0 or _t > DURE - 6.0:
+		return
+	_t_rappel = 0.6
+	for c: Chat in s.salon.duo.chats:
+		var libre: bool = not (
+			c == allees._qui
+			or c.porter.actif
+			or c.cascade.actif()
+			or c.allure.saut > 0.0
+			or c._caresse > 0.05
+			or c._va_sauter()
+		)
+		var y_va: bool = (
+			c._etape.has("fete") or c._plan.any(func(e: Dictionary) -> bool: return e.has("fete"))
+		)
+		if libre and not y_va and _places.has(c):
+			_a_sa_place(c)
 
 
 func _vit(delta: float) -> void:
@@ -241,6 +275,7 @@ func _vit(delta: float) -> void:
 	var allees: Allees = s.salon.maison.allees
 	if s.salon.duo.chats.size() > _combien and not allees.en_travers():
 		_assieds(_ici[0], _ici[1], _ici[2])
+	_rappelle(delta)
 	_eteins(_t > -COMPTE and _t < DURE + 1.5)
 	if _t < 0.0:
 		_compte()
