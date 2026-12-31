@@ -54,6 +54,26 @@ const CLINS := [
 	"Je note : très douée… et très jolie.\nC'est pour le dossier.",
 	"Si tu ne trouves pas, appelle-moi.\nSi tu trouves, appelle-moi aussi.",
 ]
+## On tapote ses lunettes ; à la cinquième fois : [il les essuie, puis il avoue].
+const LUNETTES := [
+	[
+		"Hé, mes lunettes !\nAttends, il y a des traces de doigts partout…",
+		"Voilà. Je te vois de nouveau.\nEnfin, toi… je te vois même les yeux fermés."
+	],
+	[
+		"Encore ? Je venais de les nettoyer !\nBon. Un petit coup de chiffon…",
+		"Sans elles, tout est flou. Sauf toi.\nLa science n'explique pas pourquoi."
+	],
+	[
+		"C'est fragile, ces choses-là, tu sais.\nUn peu comme moi.",
+		"Quoi, je suis tout rouge ?\nC'est la lampe. C'est sûrement la lampe."
+	],
+	[
+		"Cinq fois. Tu as touché mes lunettes cinq fois.\nJe compte, figure-toi.",
+		"Bon, j'avoue : je les salis exprès.\nComme ça, tu t'approches."
+	],
+]
+const VERRES := Rect2(0.32, 0.135, 0.36, 0.115)  ## où elles sont dans ses dessins
 const GESTES := ["explique", "idee", "montre", "calme"]
 
 static var absent := false  ## pour les essais : comme si ses dessins manquaient
@@ -182,6 +202,18 @@ func finit_sa_phrase() -> bool:
 	if is_instance_valid(_label):
 		_label.visible_ratio = 1.0
 	_montre(0)
+	return true
+
+
+## p : là où l'on a touché, dans le repère de son parent. Elles bougent, et ça tinte.
+func touche_ses_lunettes(p: Vector2, combien: int) -> bool:
+	var q := (p - position - _image.position) / _image.size
+	if _part or not VERRES.has_point(q) or not ResourceLoader.exists(_chemin(tenue, "essuie", 0)):
+		return false
+	Bruits.joue("tinte", 0.94 + 0.06 * combien)
+	var t := create_tween()
+	for a: float in [0.022, -0.016, 0.008, 0.0]:
+		t.tween_property(_image, "rotation", a * (1.0 + 0.25 * combien), 0.055)
 	return true
 
 

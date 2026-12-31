@@ -10,6 +10,7 @@ var cible := Vector3(0, 0.3, 2)  ## point regardé, en coordonnées monde
 var attention := 1.0  ## 0 = ne suit pas la cible
 var paupieres := 0.06  ## 0 ouvert, 1 fermé
 var clin := 0.0
+var clin_d_oeil := [0.0, 0.0]  ## un seul des deux yeux : gauche, droite
 var oreilles_arriere := 0.0
 var entend: Array[Vector3] = [Vector3.INF, Vector3.INF]  ## ce que chaque oreille écoute, monde
 var ecoute_fort := PackedFloat32Array([1.0, 1.0])  ## un vrai bruit : 1 ; un rien, au loin : moins
@@ -47,8 +48,9 @@ var _onde := 0.0  ## où en est le balancement de la queue
 
 
 ## Fermeture des paupières : 1 fermé, 0 au repos, négatif quand il écarquille les yeux.
-func ferme() -> float:
-	return clampf(paupieres + (1.0 - paupieres) * clin, -0.4, 1.0)
+func ferme(k := 0) -> float:
+	var c := maxf(clin, clin_d_oeil[k] as float)
+	return clampf(paupieres + (1.0 - paupieres) * c, -0.4, 1.0)
 
 
 func _os_id(nom: String) -> int:
@@ -158,7 +160,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var repos := s.get_bone_global_rest(_os_id("oeil." + c)).basis
 		var haut := (Vector3.UP - repos.y.normalized() * repos.y.normalized().y).normalized()
 		dessus[k] = (s.global_transform.basis * pose.basis * repos.inverse() * haut).normalized()
-		var f := ferme()
+		var f := ferme(k)
 		var h := _os_id("paupH." + c)
 		var b := _os_id("paupB." + c)
 		var gh := s.get_bone_global_pose(h)

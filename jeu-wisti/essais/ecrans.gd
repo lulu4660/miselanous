@@ -195,6 +195,14 @@ func _ready() -> void:
 				s.ouvre(false, true)
 				while s.ui.rideau.ferme:
 					await get_tree().process_frame
+			"titre_la":  # son nom est arrivé
+				await get_tree().create_timer(1.4).timeout
+			"chat_du_titre":  # un petit coup sur le chat du titre, puis tant de secondes
+				var ti: Titre = s.ui.ouverture._titre
+				ti.touche(ti.get_transform() * (Titre.TETE.get_center() * Titre.DE))
+				await get_tree().create_timer(float(q[1])).timeout
+			"attend_titre":
+				await get_tree().create_timer(float(q[1])).timeout
 			"commence":  # on touche le titre
 				s.ui.ouverture._t = 1.0
 				s.ui.ouverture.commence()

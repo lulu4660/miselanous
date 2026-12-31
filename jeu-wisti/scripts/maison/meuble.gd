@@ -34,6 +34,8 @@ func _init(objet: Dictionary) -> void:
 		bac = Bac.new(self)
 		mv = bac.m
 		add_child(bac)
+	if ce.has("toile"):
+		add_child(Toile.new(ce.toile))
 	recolore()
 	replace()
 	extra_cull_margin = 0.02

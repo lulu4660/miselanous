@@ -308,7 +308,10 @@ func finit(entier: bool) -> void:
 func _trouve(r: Dictionary) -> void:
 	(r.corps as CPUParticles3D).emitting = false
 	var partie := _p.partie
-	if r.contient == "pieces":
+	if r.contient == "lettre":
+		_p.salon.vie.surprises.lettre.rapporte()
+		_p.dit("Il a trouvé un bout de papier déchiré.\nOn dirait une lettre…", "morceau", "papier")
+	elif r.contient == "pieces":
 		var n := randi_range(12, 40)
 		partie.pieces += n
 		_p.bilan.pieces += n

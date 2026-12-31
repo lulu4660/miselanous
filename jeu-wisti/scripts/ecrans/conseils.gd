@@ -35,6 +35,20 @@ const MAISON := [
 	"Une bibliothèque, un tapis, un coussin au soleil : ils y trouveront vite leur place.",
 ]
 
+## Ce qu'on raconte : des surprises sont cachées, en voilà des bouts.
+const RUMEURS := [
+	"On raconte que le chat du titre est très chatouilleux. Surtout du nez.",
+	"Luciano tient beaucoup à ses lunettes. N'y touche pas trop souvent...",
+	"Le carton est livré vide. Normalement.",
+	"Il y a un portrait très majestueux au magasin. Essaie donc de le revendre.",
+	"Entre chats, on se salue en secret : le nez, une oreille, l'autre, et encore le nez.",
+	"Un miroir par terre, et le voilà qui s'admire. Regarde bien son reflet.",
+	"Les soirs de pleine lune, les chats du jardin ont des choses à se dire.",
+	"Certains matins, il y a quelqu'un de plus au jardin. Marche doucement.",
+	"Quand il neige pour de vrai dehors, va faire un tour au jardin.",
+	"Il y a des jours qui comptent plus que les autres. La maison s'en souvient.",
+]
+
 const A_DEUX := [
 	"Touche l'autre chat, ou son petit portrait rond : c'est de lui que tu t'occupes.",
 	"Laisse-les vivre : ils se saluent, se courent après, et parfois ils dorment ensemble.",
@@ -83,8 +97,10 @@ static func donne(p: Partie, c: Chat, avec: bool) -> String:
 	if avec and c.excitation > 0.5:
 		return "Regarde ses pupilles toutes rondes : il a très envie de jouer !"
 	var toutes := MAISON + IDEES + (A_DEUX if c.compagnon else [])
-	_i = (_i + 1) % toutes.size()
-	return toutes[_i]
+	_i += 1
+	if _i % 4 == 3:  # de temps en temps, une rumeur
+		return RUMEURS[(_i / 4) % RUMEURS.size()]
+	return toutes[(_i - _i / 4) % toutes.size()]
 
 
 ## Le tout premier mot : la maison est vide, et elle est à toi.

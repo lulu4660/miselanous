@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg26v6tnp5oda"
-path="res://.godot/imported/titre.png-7de2d0b51692f8ca885dec03d779ed5f.ctex"
+uid="uid://c8j62ji3vb0f3"
+path="res://.godot/imported/titre_tete_ravi.png-6111d71a75e9a81260b37c141e6b382b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/ui/titre.png"
-dest_files=["res://.godot/imported/titre.png-7de2d0b51692f8ca885dec03d779ed5f.ctex"]
+source_file="res://textures/ui/titre_tete_ravi.png"
+dest_files=["res://.godot/imported/titre_tete_ravi.png-6111d71a75e9a81260b37c141e6b382b.ctex"]
 
 [params]
 

@@ -53,6 +53,7 @@ func commence() -> void:
 	salon.gros_plan(false)
 	salon._oublie_les_doigts()
 	_les_chats(false)
+	salon.vie.surprises.laisse_la_place(true)
 	amenage = Amenage.new(salon)
 	add_child(amenage)
 	regarde_au_loin()
@@ -78,6 +79,7 @@ func finit() -> void:
 	amenage.queue_free()
 	amenage = null
 	regarde_au_loin()
+	salon.vie.surprises.laisse_la_place(false)
 	salon.piece.refait_la_lumiere()
 	salon.piece.amenagee()
 	_les_chats(true)
@@ -176,6 +178,7 @@ func _y_va(i: int, par_la_porte := false) -> void:
 		if deja:
 			allees.installe(deja)
 		balou.change_de_piece()
+		salon.vie.surprises.change_de_piece()
 		salon._place_camera(1.0)
 	salon.ui.arrive_dans_la_piece()
 	salon.sauve()

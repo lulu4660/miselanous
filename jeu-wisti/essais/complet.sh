@@ -54,7 +54,7 @@ ciel() { echo "ciel_temps test_ciel" | lance; }
 # le chien du voisin : il saute la clôture, il vient à la fenêtre, et ils filent
 balou() { echo "balou_visite test_balou" | lance; }
 # les petites surprises cachées
-surprises() { for q in ${PARTIES:-sons nouvel_an}; do echo "surprises_$q test_surprises $q"; done | lance; }
+surprises() { for q in ${PARTIES:-sons nouvel_an fete lettre scenes objets}; do echo "surprises_$q test_surprises $q"; done | lance; }
 litiere() { for q in ${PARTIES:-coin note visites petits nettoie quitte sale}; do echo "litiere_$q test_litiere $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 # le tout début : le refuge, l'adoption, puis les chatons qui grandissent

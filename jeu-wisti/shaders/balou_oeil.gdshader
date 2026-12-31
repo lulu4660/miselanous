@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "res://shaders/chat_peint.gdshaderinc"
 uniform float pupille = 0.42; // sa part de l'iris
+uniform float ferme = 0.0; // 1 : il dort, la paupière est descendue
 varying vec3 v_oeil;
 varying vec3 v_monde;
 
@@ -38,6 +39,12 @@ void fragment() {
 	EMISSION = avant_ecran(vu);
 	// une étincelle, toujours : c'est elle qui le rend vivant
 	EMISSION += vec3(0.85, 0.9, 1.0) * smoothstep(0.955, 0.985, dot(normalize(s + vec3(0.0)), normalize(vec3(0.30, 0.42, 0.86)))) * (0.25 + 0.75 * v_jour.w) * 0.8;
+	// la paupière, sombre comme son masque, et la fente en dessous
+	float bord = mix(1.4, -0.55 - 0.25 * (1.0 - s.x * s.x), smoothstep(0.0, 1.0, ferme));
+	float paupiere = smoothstep(bord - 0.05, bord + 0.05, s.y);
+	vec3 poil = vec3(0.034, 0.024, 0.019) * (0.8 + 0.4 * smoothstep(-0.6, 0.6, s.y));
+	ALBEDO = mix(ALBEDO, poil, paupiere);
+	EMISSION = mix(EMISSION, avant_ecran(poil * clarte(n) * 1.5), paupiere);
 }
 
 void light() {

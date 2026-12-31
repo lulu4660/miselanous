@@ -34,6 +34,8 @@ const POSES := {
 	appel =
 	{bas = 0.0, avance = -0.05, tangue = 0.50, dos = 0.10, cou = -0.80, jeu = 1.0, queue = 1.25},
 	couche = {bas = -0.40, tangue = -0.05, cou = 0.05, couche = 1.0},
+	dort =
+	{bas = -0.405, tangue = 0.02, dos = 0.06, cou = 1.0, couche = 1.0, queue = -0.7, dort = 1.0},
 	ramasse = {bas = -0.13, tangue = -0.10, cou = 0.1, queue = 0.2},
 	envol = {tangue = -0.42, cou = 0.30, vol = 1.0, queue = 0.7},
 	plane = {tangue = 0.0, cou = 0.05, vol = 2.0, queue = 0.6},
@@ -109,12 +111,20 @@ func _init() -> void:
 		"jeu",
 		"couche",
 		"vol",
-		"debout"
+		"debout",
+		"dort"
 	]:
 		_r[q] = 0.0
 
 
 func _ready() -> void:
+	replante()
+
+
+## Il est déjà dans cette posture, sans y arriver peu à peu.
+func tout_de_suite() -> void:
+	for q: String in _r:
+		_r[q] = POSES[pose].get(q, 0.0)
 	replante()
 
 
@@ -341,6 +351,7 @@ func _tient_son_corps(delta: float) -> void:
 	_r.galop = lerpf(_r.get("galop", 0.0), galop * pas, 1.0 - exp(-6.0 * delta))
 	var g: float = _r.galop * (1.0 - minf(_r.vol, 1.0))
 	var respire := sin(_t * lerpf(1.6, 13.0, souffle)) * lerpf(0.004, 0.0035, souffle)
+	respire = lerpf(respire, sin(_t * 1.75) * 0.014, _r.dort)
 	var bas: float = (
 		_r.bas
 		+ 0.011 * pas * sin(2.0 * w + 0.6) * (1.0 - g)
@@ -384,7 +395,7 @@ func _tient_son_corps(delta: float) -> void:
 	_suit("cou2", "cou1", Basis(Vector3.UP, _regard.x * 0.30) * Basis(Vector3.RIGHT, cou * 0.5))
 	# sa tête reste d'aplomb quoi que fasse le corps
 	var droite: float = -penchee - _r.dos - cou + _r.tete
-	var haut_bas: float = 0.24 + _regard.y * _r.vise
+	var haut_bas: float = 0.24 + _regard.y * _r.vise + 0.10 * _r.dort
 	_suit(
 		"tete",
 		"cou2",
@@ -392,7 +403,7 @@ func _tient_son_corps(delta: float) -> void:
 			Basis(Vector3.RIGHT, droite)
 			* Basis(Vector3.UP, _regard.x * 0.42)
 			* Basis(Vector3.RIGHT, haut_bas - 0.16 * _jappe)
-			* Basis(Vector3.BACK, penche * 0.42)
+			* Basis(Vector3.BACK, penche * 0.42 + 0.14 * _r.dort)
 		)
 	)
 	var ferme: float = _sk.get_meta("ouvre")
@@ -556,6 +567,7 @@ func _vit() -> void:
 	for y in _yeux:
 		var k: float = y.get_meta("cote")
 		y.rotation = Vector3(0.06 + 0.10 * _regard.y, k * 0.10 + 0.15 * _regard.x, 0.0)
+		(y.material_override as ShaderMaterial).set_shader_parameter("ferme", _r.dort)
 	_langue.visible = gueule > 0.12
 	if _langue.visible:
 		var m: ShaderMaterial = _langue.material_override

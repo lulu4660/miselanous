@@ -11,6 +11,8 @@ var _t := 0.0
 var _patte: Control
 var _marge := 0.0
 var _lui: Luciano  ## celui qui parle, quand c'est Luciano
+var _tapes := 0  ## combien de fois, coup sur coup, on a tapoté ses lunettes
+var _t_tape := 9.0
 
 
 func _init() -> void:
@@ -113,6 +115,7 @@ func _fait_parler(m: Dictionary, l: Label) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_t_tape += delta
 	if visible and _patte:
 		_patte.pivot_offset = _patte.size * 0.5
 		_patte.scale = Vector2.ONE * (1.0 + 0.10 * sin(_t * 5.0))
@@ -121,11 +124,35 @@ func _process(delta: float) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and _t > 0.25:
 		accept_event()
+		if _lui and _lui.touche_ses_lunettes(e.position, _tapes):
+			_sur_ses_lunettes()
+			return
 		if _lui and _lui.finit_sa_phrase():
 			return
 		if not _file.is_empty() and not _file[0].question:
 			Bruits.joue("clic")
 			_ferme(true)
+
+
+## Cinq fois de suite : il les enlève, les essuie, et en dit trop. Puis il reprend où il en était.
+func _sur_ses_lunettes() -> void:
+	_tapes = _tapes + 1 if _t_tape < 1.6 else 1
+	_t_tape = 0.0
+	if _tapes < 5 or _file[0].geste in ["essuie", "rougit"]:
+		return
+	_tapes = 0
+	var ui := get_parent() as Interface
+	var n := int(ui.partie.sait.get("lunettes", 0))
+	ui.partie.sait["lunettes"] = n + 1
+	var l: Array = Luciano.LUNETTES[n % Luciano.LUNETTES.size()]
+	for k: int in [1, 0]:
+		var g: String = ["essuie", "rougit"][k]
+		Luciano.prepare(Luciano.CHEZ_TOI, g)
+		_file.push_front({mots = l[k], suite = Callable(), question = false, geste = g})
+	_boite.queue_free()
+	_ouvre()
+	Bruits.joue("essuie")
+	ui.salon.vie.surprises.trouve("lunettes")
 
 
 func _ferme(oui: bool) -> void:

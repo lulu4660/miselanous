@@ -9,6 +9,24 @@ uniform float choisi = 0.0; // on est en train de le déplacer : 1 il va là, -1
 uniform sampler2D image : source_color, filter_linear_mipmap_anisotropic, repeat_disable; // sa peinture ; la transparence dit ce qui change de couleur
 uniform vec4 teinte = vec4(1.0, 1.0, 1.0, 0.0);
 #endif
+#ifdef REGARD
+uniform sampler2D yeux : source_color, filter_linear_mipmap, repeat_disable; // ses iris, à leur place quand il regarde devant lui
+uniform vec2 regard = vec2(0.0); // de combien ils bougent
+uniform float clin = 0.0;
+
+// La transparence de l'image dit où est le blanc de l'œil : un iris n'en sort jamais.
+mediump vec3 ses_yeux(mediump vec4 peint, vec2 ou) {
+	mediump vec4 iris = texture(yeux, ou - regard);
+	mediump vec3 c = mix(peint.rgb, iris.rgb, iris.a * peint.a);
+	if (clin > 0.0) { // l'œil gauche fermé : la paupière, et le trait des cils
+		vec2 q = (ou - vec2(0.4276, 0.408)) / vec2(0.040, 0.034);
+		c = mix(c, vec3(0.90, 0.56, 0.37), smoothstep(1.06, 0.94, length(q)));
+		mediump float trait = abs(q.y - 0.15 + 0.62 * (1.0 - q.x * q.x) - 0.35);
+		c = mix(c, vec3(0.03, 0.012, 0.01), smoothstep(0.19, 0.10, trait) * smoothstep(1.0, 0.9, abs(q.x)));
+	}
+	return c;
+}
+#endif
 varying vec3 v_monde;
 varying vec3 v_n;
 varying vec3 v_peint; // zone, creux, arête
@@ -69,6 +87,9 @@ void fragment() {
 	mediump float relief = 1.0;
 #ifdef IMAGE
 	mediump vec4 peint = texture(image, UV2 + (g.rg - 0.5) * 0.0016);
+#ifdef REGARD
+	peint = vec4(ses_yeux(peint, UV2 + (g.rg - 0.5) * 0.0016), 0.0);
+#endif
 	c = mix(peint.rgb, teinte.rgb * dot(peint.rgb, vec3(0.45, 0.75, 0.30)), teinte.a * peint.a) * (0.92 + 0.16 * g.b);
 #else
 	int matiere = int(couleur.a + 0.5);

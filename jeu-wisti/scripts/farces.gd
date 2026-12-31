@@ -329,7 +329,7 @@ func _repart() -> void:
 
 
 ## Il te voit, là, derrière la vitre. Pourquoi tu ne joues pas ?
-func _s_impatiente() -> void:
+func tape_a_la_vitre() -> void:
 	_t_toque = 170.0
 	chat.oublie()
 	var ou := chat.lieux.accessible(Lieux.autour(Vector3(0, 0, 0.40)))
@@ -374,7 +374,7 @@ func _process(delta: float) -> void:
 		and not chat._joue()
 		and not (chat.porter.actif or chat.cascade.actif() or chat.folie.actif())
 	):
-		_s_impatiente()
+		tape_a_la_vitre()
 
 
 ## Il n'a rien d'autre en tête : ni toi qui rentres, ni son bol, ni une bêtise en cours.

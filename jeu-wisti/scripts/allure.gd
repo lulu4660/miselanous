@@ -1165,7 +1165,7 @@ func _se_faufile(delta: float) -> void:
 ## Rien à faire, il ne passera pas : à lui de changer d'idée.
 func renonce() -> bool:
 	if perche:
-		return _bloque > 1.3 or _autour > 4.5
+		return _bloque > 1.3 or _autour > 4.5 or _pietine > 4.5
 	return _essais > (0 if _allure > 1.4 else 2) or _autour > 3.0 or _pietine > 4.5
 
 

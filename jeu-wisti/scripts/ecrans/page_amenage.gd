@@ -267,6 +267,8 @@ static func _image_du_rayon(quoi: String) -> String:
 
 
 static func vignette(quoi: String) -> String:
+	if quoi == "portrait_roi":
+		return "res://prive/vignette_roi.webp"
 	return (
 		"res://maison/vignettes/%s.webp" % quoi.replace("/", "_").replace("clotures_", "cloture_")
 	)

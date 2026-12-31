@@ -529,7 +529,9 @@ func _leve(p: Vector2) -> void:
 	if _mode == "tourne" and _appui < bref and _ecart < Porter.TENU * 1.5:
 		if ui.avec:
 			_appelle(p)
-		elif not farces.touche_une_lampe(p) and not maison.sorties.touche(p):
+		elif not (
+			vie.surprises.touche(p) or farces.touche_une_lampe(p) or maison.sorties.touche(p)
+		):
 			ui.avec_wisti()
 	elif _mode == "objet":
 		objets.lache()

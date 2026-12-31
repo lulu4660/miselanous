@@ -12,6 +12,7 @@ const VERSIONS := {
 	aboie_loin = 3,
 	geint = 2,
 	truffe = 2,
+	ronfle_chien = 2,
 	feule = 2,
 	chatiere = 3,
 	pas_bois = 4,

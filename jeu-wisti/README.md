@@ -141,7 +141,7 @@ Porté, ou quand il tombe, ce n'est plus lui qui décide : `pantin.gd` calcule s
 
 ## Crédits
 
-Écritures : Cabin et M PLUS Rounded 1c, licence OFL (textes dans `polices/`).
+Écritures : Cabin, M PLUS Rounded 1c et Caveat, licence OFL (textes dans `polices/`).
 
 Meubles et plantes du salon : [Poly Haven](https://polyhaven.com), licence CC0.
 

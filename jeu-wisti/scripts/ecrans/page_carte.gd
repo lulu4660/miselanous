@@ -23,6 +23,11 @@ func _init(i: Interface) -> void:
 	bandeau("brun", "Balade", Color("6d4620"), true, true)
 	if _prevues.is_empty():
 		_prevues = Rencontres.tire()
+		if ui.salon.vie.surprises.lettre.manque("balade"):  # la première lueur : celle du chemin
+			for r in _prevues:
+				if r.quoi == "tresor":
+					r.contient = "lettre"
+					break
 	_trajet = Trajet.new(partie.souffle())
 	Ui.plaque(corps, PLACE.grow(7), Ui.boite(Color("fffdf6"), 26, Color("e0a83a"), 5))
 	_carte = Carte.new(PLACE)

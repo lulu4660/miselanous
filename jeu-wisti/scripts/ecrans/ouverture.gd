@@ -4,6 +4,7 @@ extends Control
 ## On touche : l'image se range à sa place et les menus montent, sans jamais couper.
 
 signal fini
+signal eternue  ## on a taquiné le chat du titre
 
 const MONTE := 1.15  ## le temps que tout se range
 const AXE := 0.60  ## où il est dans la hauteur de l'écran
@@ -12,7 +13,7 @@ const LARGE := 0.86  ## la vue, un peu plus serrée qu'à la maison
 var plein := 1.0  ## 1 : tout l'écran, 0 : le jeu est en place
 var axe := AXE
 
-var _titre: TextureRect
+var _titre: Titre
 var _mots: Label
 var _t := 0.0
 var _la := false  ## le rideau est ouvert : avant, rien ne s'écrit et rien ne s'écoute
@@ -22,10 +23,10 @@ var _arrive: Tween
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_titre = Ui.image(self, "titre", Rect2())
-	_titre.size = Vector2(900, 476)
-	_titre.pivot_offset = _titre.size * 0.5
+	_titre = Titre.new()
+	add_child(_titre)
 	_titre.modulate.a = 0.0
+	_titre.eternue.connect(eternue.emit)
 	_mots = Ui.texte(self, "Touche l'écran", Rect2(0, 0, 900, 90), 58, Color("fff6df"))
 	_mots.add_theme_color_override("font_outline_color", Color("3a2529"))
 	_mots.add_theme_constant_override("outline_size", 22)
@@ -70,7 +71,8 @@ func _process(delta: float) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed:
 		accept_event()
-		commence()
+		if _part or not _titre.touche(e.position):
+			commence()
 
 
 func commence() -> void:

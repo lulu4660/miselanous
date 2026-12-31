@@ -172,6 +172,30 @@ func arrive() -> bool:
 	return true
 
 
+## Un matin, il est déjà là, endormi. etape : ce qu'il fait jusqu'à ce qu'on le siffle.
+func est_deja_la(p: Vector3, cap: float, etape: Callable) -> bool:
+	if la() or not _le_prepare() or not _choisit_la_cloture():
+		return false
+	_total = 0.0
+	_k = 0
+	_humeur = ""
+	ou = "jardin"
+	corps.position = p
+	corps.rotation.y = cap
+	corps.sol = 0.0
+	corps.pose = "dort"
+	corps.souffle = 0.0
+	corps.joie = 0.0
+	corps.tout_de_suite()
+	corps.show()
+	course.stoppe()
+	course.libre = false
+	_etapes = [etape, _on_le_siffle, _retourne_a_la_cloture, _par_dessus.bind(false), _file]
+	_suivante()
+	vient.emit(ou)
+	return true
+
+
 func _le_prepare() -> bool:
 	if corps:
 		return true

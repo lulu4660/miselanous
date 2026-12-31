@@ -17,6 +17,10 @@ static var _mailles := {}  ## identifiant -> la maille, tant que quelqu'un s'en 
 static func tout() -> Dictionary:
 	if _tout.is_empty():
 		_tout = _lit("res://maison/meubles.json")
+		if not Toile.existe():  # sans son portrait, le cadre n'a rien à faire au catalogue
+			for i: String in _tout.keys():
+				if _tout[i].has("toile"):
+					_tout.erase(i)
 	return _tout
 
 

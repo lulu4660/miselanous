@@ -87,6 +87,12 @@ def boucle(c,nm,t,b,q,l=.0085,h=.0085,e=.0013):         # petite boucle carrée
         for ax,u,v in((cc,a,bb),(a,bb,cc),(-a,cc,bb),(bb,cc,a),(-bb,a,cc)):
             k=len(p); p+=[o+ax-u-v,o+ax+u-v,o+ax+u+v,o+ax-u+v]; n+=[ax/np.linalg.norm(ax)+.25*w/np.linalg.norm(w) for w in(-u-v,u-v,u+v,v-u)]; i+=[(k,k+1,k+2),(k,k+2,k+3)]
         p=np.array(p); i=np.array(i); n=np.array(n); g=np.cross(p[i[:,1]]-p[i[:,0]],p[i[:,2]]-p[i[:,0]]); z=(g*n[i[:,0]]).sum(1)<0; i[z]=i[z][:,[0,2,1]]; ajoute(p,n,np.zeros((len(p),2)),1,np.tile(q,(len(p),1)),i)
+def ecrit(nom,attache,qa):
+    Z={k:np.concatenate(v) for k,v in sorties.items()}; q=Z["q"]; w=q[:,:len(noms)]; o=np.argsort(-w,axis=1)[:,:8]; ww=np.take_along_axis(w,o,1); ww/=ww.sum(1,keepdims=True); f=q[:,len(noms):].reshape(len(q),-1,6); K=f.shape[1]
+    tri=Z["i"].reshape(-1,3); g=np.cross(Z["p"][tri[:,1]]-Z["p"][tri[:,0]],Z["p"][tri[:,2]]-Z["p"][tri[:,0]]); s=(g*Z["n"][tri].mean(1)).sum(1)>0; tri[s]=tri[s][:,[0,2,1]]      # Godot : sens des aiguilles
+    r=lambda a,n=6:np.round(a,n).ravel().tolist()
+    json.dump(dict(p=r(Z["p"]),n=r(Z["n"],4),u=r(Z["u"],5),m=Z["m"].astype(int).tolist(),os=o.ravel().tolist(),w=r(ww,5),i=tri.ravel().tolist(),formes=[r(f[:,k,:3]) for k in range(K)],attache=attache.round(5).tolist(),attache_os=[noms[k] for k in np.argsort(-qa[:len(noms)])[:1]]),open(W+"../out/quartier/"+nom+LUI+".json","w"))
+    print(nom,len(Z["p"]),"points",len(tri),"triangles, attache",attache.round(3),noms[int(np.argmax(qa[:len(noms)]))])
 if __name__=="__main__":
     c1,c2=O["cou1"],O["cou2"]; axe=c2-c1; axe/=np.linalg.norm(axe)
     ou=json.load(open(W+"harnais_reglage.json")) if os.path.exists(W+"harnais_reglage.json") else {}
@@ -101,8 +107,4 @@ if __name__=="__main__":
     k,p,nm,t,b,q=lieu(R2,lambda p,n:p[:,1]-abs(p[:,0])*3); attache=p+nm*.0125; anneau(p+nm*.0095,t,.0068,.00105,q,cote=nm); qa=q
     for R,x in((R1,.7),(R2,.6)): k,p,nm,t,b,q=lieu(R,lambda p,n:-abs(n[:,0]-x)-(n[:,1]<0)*2.); boucle(p+nm*(EPAIS+.0006),nm,t,b,q)
     k,p,nm,t,b,q=lieu(R1,lambda p,n:p[:,2]-abs(p[:,0])*3-p[:,1]*.6); anneau(p+nm*.0035+np.array((0,-.0085,.001)),np.array((1.,0,0)),.0040,.0007,q,cote=(0,0,1.)); pastille(p+nm*.0045+np.array((0,-.0215,.0015)),np.array((0,.10,1.)),.0098,.0011,q,2)
-    Z={k:np.concatenate(v) for k,v in sorties.items()}; q=Z["q"]; w=q[:,:len(noms)]; o=np.argsort(-w,axis=1)[:,:8]; ww=np.take_along_axis(w,o,1); ww/=ww.sum(1,keepdims=True); f=q[:,len(noms):].reshape(len(q),-1,6); K=f.shape[1]
-    tri=Z["i"].reshape(-1,3); g=np.cross(Z["p"][tri[:,1]]-Z["p"][tri[:,0]],Z["p"][tri[:,2]]-Z["p"][tri[:,0]]); s=(g*Z["n"][tri].mean(1)).sum(1)>0; tri[s]=tri[s][:,[0,2,1]]      # Godot : sens des aiguilles
-    r=lambda a,n=6:np.round(a,n).ravel().tolist()
-    json.dump(dict(p=r(Z["p"]),n=r(Z["n"],4),u=r(Z["u"],5),m=Z["m"].astype(int).tolist(),os=o.ravel().tolist(),w=r(ww,5),i=tri.ravel().tolist(),formes=[r(f[:,k,:3]) for k in range(K)],attache=attache.round(5).tolist(),attache_os=[noms[k] for k in np.argsort(-qa[:len(noms)])[:1]]),open(W+"../out/quartier/harnais"+LUI+".json","w"))
-    print("harnais",len(Z["p"]),"points",len(tri),"triangles, attache",attache.round(3),noms[int(np.argmax(qa[:len(noms)]))])
+    ecrit("harnais",attache,qa)

@@ -663,6 +663,7 @@ func _vie(n: int) -> void:
 	var marche := [0, 0]
 	var longue := 0
 	var ancres := [Vector3.INF, Vector3.INF]
+	var caps := [0.0, 0.0]
 	var vole := 0.0
 	var hier := [Vector3.ZERO, Vector3.ZERO]
 	var depuis := [0, 0]
@@ -701,17 +702,22 @@ func _vie(n: int) -> void:
 			var c := eux[i]
 			var libre := c.allure.saut <= 0.0 and not c.cascade.actif() and c.endroit != "coussin"
 			# un détour peut être long, quand l'autre bouche le passage ; mais il avance
-			if c.etat != "marche" or c.allure.place.distance_to(ancres[i]) > 0.30:
+			# s'il tourne (avant de se coucher, après sa queue), il n'est pas coincé non plus
+			var vire := absf(angle_difference(c.allure.cap, caps[i])) > 0.6
+			if c.etat != "marche" or c.allure.place.distance_to(ancres[i]) > 0.30 or vire:
 				marche[i] = 0
 				ancres[i] = c.allure.place
+				caps[i] = c.allure.cap
 			if c.allure.en_route() and c.allure._halte <= 0.0:  # les pauses, il les choisit
 				marche[i] += 1
 			if marche[i] == 30 * 6:
 				print(
 					(
-						"      %s n'arrive pas : à %s, cap %.2f, vers %s, touche %s, %s"
+						"      %s n'arrive pas : étage %d %s à %s, cap %.2f, vers %s, touche %s, %s"
 						% [
 							c.qui,
+							c.etage,
+							Lieux.perche(c.etage).get("m", c),
 							c.position,
 							c.rotation.y,
 							c._etape.get("vers"),

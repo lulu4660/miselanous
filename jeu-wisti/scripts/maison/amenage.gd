@@ -11,6 +11,11 @@ const REVENTE := 0.5
 const PAS := 40  ## combien de gestes on peut annuler
 const PENCHE := 0.92  ## d'où l'on regarde (rad)
 const VIF := 11.0
+const REFUS := [  ## son portrait en roi ne se vend pas
+	"Vendre Sa Majesté ?\nJamais. Elle vient de te faire les gros yeux.",
+	"Ce tableau n'a pas de prix.\nEnfin si. Mais on ne te le dira pas.",
+	"Sa Majesté veut bien changer de mur.\nPas de maison.",
+]
 
 var salon: Node3D
 var piece: Piece
@@ -609,6 +614,9 @@ func _y_tient() -> bool:
 func range_le() -> void:
 	if o.is_empty() or essai or _y_tient():
 		return
+	if Meubles.fiche(o.i).has("garde"):
+		_sa_majeste_refuse()
+		return
 	_photographie()
 	for q in poser.portes(o):
 		foyer.recoit(Foyer.nom_de(q))
@@ -635,6 +643,15 @@ func vend() -> void:
 	_retire(o)
 	_laisse()
 	_fini("achete")
+
+
+## Il y a des choses qui ne se vendent pas.
+func _sa_majeste_refuse() -> void:
+	Bruits.joue("refuse")
+	var n := int(partie.sait.get("roi_refuse", 0))
+	partie.sait["roi_refuse"] = n + 1
+	salon.ui.message(REFUS[n % REFUS.size()])
+	salon.vie.surprises.trouve("roi")
 
 
 func _retire(q: Dictionary) -> void:

@@ -159,6 +159,7 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 	add_child(ouverture)
 	move_child(ouverture, rideau.get_index())
 	_place()
+	ouverture.eternue.connect(func() -> void: salon.vie.surprises.trouve("logo"))
 	ouverture.fini.connect(
 		func() -> void:
 			ouverture.queue_free()

@@ -35,6 +35,8 @@ func _init(s: Node3D) -> void:
 func _volume() -> float:
 	if not salon.partie.musique or not salon.partie.son or salon.objets.sorti == "musique":
 		return 0.0
+	if salon.vie.surprises.lune.en_cours:  # on les écoute
+		return 0.0
 	if salon.promenade:
 		return 0.26
 	if not salon.ui.avec:

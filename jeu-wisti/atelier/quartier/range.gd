@@ -9,6 +9,11 @@ var _octets: PackedByteArray
 
 
 func _init() -> void:
+	_harnais("noeud")
+	_harnais("noeud_bibou")
+	if "noeud" in OS.get_cmdline_user_args():
+		quit()
+		return
 	_harnais("harnais")
 	_harnais("harnais_bibou")
 	if "harnais" in OS.get_cmdline_user_args():

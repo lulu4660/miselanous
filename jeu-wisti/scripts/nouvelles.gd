@@ -86,13 +86,35 @@ static func a_venir(p: Partie, a_deux: bool, t0: float) -> Array[Dictionary]:
 		var qui := "bibou" if a_deux and k == 1 else "wisti"
 		l.append(_une(t0 + (5.0 + 5.0 * k) * 86400.0, qui, LOIN[k % LOIN.size()]))
 	l.append_array(_a_minuit(t0))
+	l.append_array(_jours_de_fete(t0))
+	return l
+
+
+## Le matin d'un jour qui compte (la Saint-Valentin, vos dates) : il se passe quelque chose.
+static func _jours_de_fete(t0: float) -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	if not Fetes.actives:
+		return l
+	for k in range(1, 15):  # les deux semaines à venir
+		var t := t0 + k * 86400.0
+		t += (9.3 - Chronique.heure(t)) * 3600.0
+		var d := Time.get_datetime_dict_from_unix_time(
+			int(t + Time.get_time_zone_from_system().bias * 60.0)
+		)
+		if not JourDeFete.du(d).is_empty():
+			var n := _une(
+				t, "wisti", ["Tu devrais venir voir…", "Il se passe quelque chose à la maison."]
+			)
+			n.quand = t
+			l.append(n)
 	return l
 
 
 ## Le 31 décembre, un peu avant minuit : la seule qui vienne la nuit.
 static func _a_minuit(t0: float) -> Array[Dictionary]:
 	var t := t0 + Fetes.avant_minuit() - 600.0
-	if not Fetes.actives or Fetes.avant_minuit() < 1800.0:  # c'est un autre jour, ou c'est déjà l'heure
+	# c'est un autre jour, ou c'est déjà l'heure
+	if not Fetes.actives or Fetes.avant_minuit() < 1800.0:
 		return []
 	var n := _une(
 		t,

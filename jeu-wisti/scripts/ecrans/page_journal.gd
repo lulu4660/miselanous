@@ -22,6 +22,9 @@ func _init(i: Interface, absence: Array = []) -> void:
 	bandeau(
 		"brun", "Pendant ton absence" if _retour else "Leur journal", Color("6d4620"), not _retour
 	)
+	var lettre: Lettre = ui.salon.vie.surprises.lettre
+	if not _retour and lettre.entiere():
+		Ui.touche(corps, "lettre", Ui.r(34, 0, 28, 28), lettre.ouvre)
 	_feuille = Control.new()
 	_feuille.size = corps.size
 	_feuille.mouse_filter = Control.MOUSE_FILTER_IGNORE

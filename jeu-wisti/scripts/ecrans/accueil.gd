@@ -299,7 +299,8 @@ func _gui_input(e: InputEvent) -> void:
 	var glisse: Vector2 = e.position - _de if _de.is_finite() else Vector2.ZERO
 	_de = Vector2.INF
 	if not _part:
-		commence()
+		if not _titre.touche(e.position):
+			commence()
 	elif _page >= 0:
 		_suite()
 	elif _secret >= 0:

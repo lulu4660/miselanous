@@ -882,7 +882,7 @@ func _visage(delta: float) -> void:
 		o.set_shader_parameter("axe", vivant.axes[k])
 		o.set_shader_parameter("dessus", vivant.dessus[k])
 		o.set_shader_parameter("angle", vivant.angles[k])
-		o.set_shader_parameter("ferme", vivant.ferme())
+		o.set_shader_parameter("ferme", vivant.ferme(k))
 	_respire += (
 		delta * lerpf(1.5 if etat in DORMEUSES else 2.1, 4.2, maxf(excitation * 0.6, allure.effort))
 	)

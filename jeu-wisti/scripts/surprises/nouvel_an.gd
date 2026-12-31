@@ -396,6 +396,7 @@ func _finit(jusqu_au_bout: bool) -> void:
 	_decompte = null
 	if not jusqu_au_bout:
 		return
+	s.trouve("nouvel_an")
 	var ui: Interface = s.salon.ui
 	ui.luciano(
 		"Bonne année !\nMa résolution : te faire sourire au moins autant que les chats.", "salut"

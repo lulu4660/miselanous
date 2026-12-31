@@ -1,6 +1,7 @@
 class_name Harnais
 extends MeshInstance3D
-## Le harnais de promenade, taillé sur son corps (atelier/quartier/harnais.py). Il suit la peau.
+## Le harnais de promenade, taillé sur son corps (atelier/quartier/harnais.py), ou son nœud de fête
+## (noeud.py). Il suit la peau.
 
 var _chat: Chat
 var _os: String
@@ -10,15 +11,18 @@ var _poids := PackedFloat32Array()
 var _formes := PackedVector3Array()  ## ce que chaque forme de la peau le déplace
 
 
-func _init(chat: Chat) -> void:
+func _init(chat: Chat, quoi := "harnais") -> void:
 	_chat = chat
-	mesh = load("res://decor/quartier/harnais%s.res" % ("_bibou" if chat.qui == "bibou" else ""))
+	mesh = load("res://decor/quartier/%s%s.res" % [quoi, "_bibou" if chat.qui == "bibou" else ""])
 	var peau := chat._maille
 	skin = peau.skin
 	skeleton = NodePath("..")
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/dehors/harnais.gdshader")
-	m.set_shader_parameter("murs", Robe.plie(load("res://decor/quartier/autour.hdr")))
+	if quoi == "harnais":
+		m.shader = load("res://shaders/dehors/harnais.gdshader")
+		m.set_shader_parameter("murs", Robe.plie(load("res://decor/quartier/autour.hdr")))
+	else:
+		m.shader = load("res://shaders/surprises/noeud.gdshader")
 	material_override = m
 	extra_cull_margin = 0.3
 	_os = mesh.get_meta("os")
