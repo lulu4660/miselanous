@@ -11,11 +11,13 @@ const LA_BAS := Vector2(70.0, 190.0)
 const DEVANT := 0.60  ## il s'arrête là, devant le battant (m)
 const DERRIERE := 0.76  ## tout entier de l'autre côté
 const VITE := 0.42
+const EN_FUITE := 1.6
 
 var salon: Node3D
 var maison: Maisonnee
 var tous: Array[Chat] = []  ## les deux, où qu'ils soient
 var dehors := {}  ## qui est au jardin
+var panique := false  ## Balou est là : on rentre ventre à terre, et tous à la fois
 
 var _t := {}  ## l'envie d'aller voir ailleurs : dans combien de temps
 var _qui: Chat  ## celui qui est en travers
@@ -231,7 +233,7 @@ func _traverse(delta: float, c: Chat, sens: float, t: Dictionary) -> bool:
 	var n: Vector3 = Salle.VERS[int(t.m)] * -sens  # là où il va
 	var seuil := s.sur_le_mur(int(t.m), t.u, 0.0)
 	if _qui == null:
-		if sens > 0.0 and absent():
+		if sens > 0.0 and absent() and not panique:
 			return true  # l'autre vient de sortir : il reste avec toi
 		_qui = c
 		_sens = sens
@@ -240,9 +242,10 @@ func _traverse(delta: float, c: Chat, sens: float, t: Dictionary) -> bool:
 		c.allure.passage = true
 		c.allure.tout_droit = true
 		if c.etat != "marche":
-			c.va("marche", 0.40)
+			c.va("marche", 0.14 if panique else 0.40)
+		var vite := EN_FUITE if panique else VITE
 		c.allure.suit(
-			PackedVector3Array([seuil - n * 0.16, seuil + n * 1.05]), VITE, atan2(n.x, n.z)
+			PackedVector3Array([seuil - n * 0.16, seuil + n * 1.05]), vite, atan2(n.x, n.z)
 		)
 	elif _qui != c:
 		return false  # l'autre est en travers : chacun son tour
@@ -263,7 +266,9 @@ func _traverse(delta: float, c: Chat, sens: float, t: Dictionary) -> bool:
 	if fait < (DERRIERE if sens > 0.0 else 0.50):
 		return false
 	_finit(c)
-	if sens > 0.0:
+	if sens > 0.0 and panique:
+		maison.balou.fuite.a_l_abri(c)
+	elif sens > 0.0:
 		dehors[c.qui] = not au_jardin()
 		_disparait(c)
 		_t[c.qui] = randf_range(LA_BAS.x, LA_BAS.y)
@@ -339,6 +344,7 @@ func _compte() -> void:
 ## Tu passes dans une autre pièce, et ceux qui étaient avec toi te suivent. Rend celui qui t'y
 ## attendait déjà.
 func change_de_cote() -> Chat:
+	maison.balou.fuite.tous_la()
 	for c: Chat in salon.duo.chats:
 		dehors[c.qui] = au_jardin()
 	for c in tous:

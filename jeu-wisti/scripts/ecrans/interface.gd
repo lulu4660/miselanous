@@ -350,6 +350,9 @@ func rentrer() -> void:
 func avec_wisti() -> void:
 	if avec:
 		return
+	if not salon.chat.visible:
+		bulle("%s s'est mis à l'abri dans la maison !" % Duo.nom, Duo.portrait(salon.chat))
+		return
 	avec = true
 	salon.appelle_toi()
 

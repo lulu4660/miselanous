@@ -5,9 +5,14 @@ extends Node
 
 const VOIX := 10  ## combien de bruits peuvent se chevaucher
 ## ceux qui durent
-const FILS := ["caresse", "brosse", "roule", "mecanique", "sable", "tamis", "verse"]
+const FILS := ["caresse", "brosse", "roule", "mecanique", "sable", "tamis", "verse", "halete"]
 ## Combien de versions de chaque bruit : jamais deux fois le même à la suite.
 const VERSIONS := {
+	aboie = 3,
+	aboie_loin = 3,
+	geint = 2,
+	truffe = 2,
+	feule = 2,
 	chatiere = 3,
 	pas_bois = 4,
 	pas_tapis = 4,
@@ -125,6 +130,12 @@ static func joue(
 		Attention.bruit(ou, force, nom.get_slice("_", 0), de)
 	if is_instance_valid(_ici) and _ici.is_inside_tree():
 		_ici.bruit(nom, force, hauteur)
+
+
+## Un bruit qui dure, tant qu'on le redit à chaque image.
+static func dure(nom: String, force: float) -> void:
+	if is_instance_valid(_ici):
+		_ici._voulu[nom] = maxf(_ici._voulu[nom], force)
 
 
 func bruit(nom: String, force: float, hauteur: float) -> void:

@@ -288,6 +288,7 @@ func nettoie(b: Bac = null) -> void:
 		return
 	if salon.ui.avec:
 		salon.ui.maison()
+	maison.balou.efface()
 	salon.range_objet()
 	salon.gros_plan(false)
 	salon._oublie_les_doigts()

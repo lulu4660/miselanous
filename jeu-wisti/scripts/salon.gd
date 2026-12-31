@@ -341,6 +341,7 @@ func part_en_balade(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> v
 
 
 func _sort(chemin: PackedVector2Array, prevues: Array[Dictionary]) -> void:
+	maison.balou.efface()
 	partie.nettete = finesse.niveau
 	partie.reglee = partie.reglee or finesse.sure()
 	sauve()
@@ -596,7 +597,7 @@ func _au_bord(p: Vector2) -> bool:
 
 ## Un doigt est large : posé juste à côté de lui, il le touche aussi.
 func _est_sur_lui(p: Vector2, large := Porter.TENU) -> bool:
-	for i in 9:
+	for i in 9 if chat.visible else 0:
 		var q := p if i == 0 else p + Vector2.from_angle(i * PI * 0.25) * large
 		if chat.touche(camera.project_ray_origin(q), camera.project_ray_normal(q)):
 			return true
@@ -617,7 +618,8 @@ func _appelle(p: Vector2) -> void:
 		if la.distance_to(p) < 70.0 and not camera.is_position_behind(gobelet.ou()):
 			gobelet.ramasse()
 			return
-	if farces.touche(p) or maison.sorties.touche(p):
+	var b := maison.balou
+	if b.touche(p) or farces.touche(p) or maison.sorties.touche(p) or b.appelle(p):
 		return
 	var ou := Lieux.touche(camera.project_ray_origin(p), camera.project_ray_normal(p))
 	if ou.is_empty():
@@ -826,8 +828,8 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	if chat.etat in Chat.COUCHEES:
 		haut = 0.13 * chat.taille
 	var avant := chat.global_basis.z
-	var tete := chat.visage()
-	var croupe := chat.croupe()
+	var tete := maison.balou.a_sa_place(chat.visage())
+	var croupe := maison.balou.a_sa_place(chat.croupe())
 	var but := chat.position.lerp((tete + croupe) * 0.5, 0.75)
 	but.y = chat.position.y + haut
 	# elle regarde un peu devant lui quand il avance
@@ -843,7 +845,7 @@ func _place_camera(k: float, delta := 0.0) -> void:
 	tombe = tombe or farces.rouleau.a_voir() and farces.chat == chat
 	if tombe:
 		but = but.lerp(gobelet.ou() if gobelet.a_voir() else farces.rouleau.ou(), 0.58)
-	but = duo.cadre(but, smoothstep(AVEC, LOIN, _recul))
+	but = maison.balou.cadre(duo.cadre(but, smoothstep(AVEC, LOIN, _recul)))
 	# de loin, on voit un peu plus la pièce et un peu moins le parquet
 	but.y += 0.10 * smoothstep(AVEC, LOIN, _recul)
 	# de près, on cadre son visage

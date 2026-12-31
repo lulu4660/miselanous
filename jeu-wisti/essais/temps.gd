@@ -1,7 +1,7 @@
 extends Node
 ## Le temps qu'il fait, en images : fichier, lieu (salon, jardin), temps (soleil, nuages,
 ## pluie, neige), moment (matin, jour, or, soir, nuit), et ce qui passe (herisson, ecureuil).
-## godot --path . --fixed-fps 30 --resolution 540x1205 res://essais/temps.tscn -- /tmp/a.png jardin pluie jour
+## godot --path . --fixed-fps 30 res://essais/temps.tscn -- /tmp/a.png jardin pluie jour
 
 
 func _ready() -> void:
@@ -41,7 +41,9 @@ func _ready() -> void:
 		oeil.look_at_from_position(ou + Vector3(0.1, 0.35, 1.3), ou + Vector3(-0.15, 0.07, 0))
 		oeil.current = true
 	if OS.has_environment("OEIL"):  # x,y,z d'où l'on regarde, puis vers où
-		var n := Array(OS.get_environment("OEIL").split(",")).map(func(t: String) -> float: return float(t))
+		var n := Array(OS.get_environment("OEIL").split(",")).map(
+			func(t: String) -> float: return float(t)
+		)
 		var loupe := Camera3D.new()
 		loupe.fov = 40.0
 		salon.ui.vue.add_child(loupe)

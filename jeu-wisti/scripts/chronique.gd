@@ -15,6 +15,20 @@ const ACTES := [
 	# ---- à la maison
 	{
 		ou = "maison",
+		h = [8, 21],
+		pese = 0.7,
+		note = 2,
+		image = "portrait_balou",
+		balou = true,
+		mots =
+		[
+			"Balou est venu coller son nez à la fenêtre. {lui} l'a regardé de très haut.",
+			"Une truffe à la vitre : Balou ! {lui} a fait le gros dos, puis il s'est caché."
+		],
+		donne = {jeu = 0.1}
+	},
+	{
+		ou = "maison",
 		h = [9, 18],
 		pese = 3.0,
 		note = 1,
@@ -294,7 +308,8 @@ const ACTES := [
 		note = 2,
 		image = "vu_brouillard",
 		ciel = "brouillard",
-		mots = ["{lui} s'est promené dans le brouillard. Il est revenu les moustaches pleines de perles."]
+		mots =
+		["{lui} s'est promené dans le brouillard. Il est revenu les moustaches pleines de perles."]
 	},
 	{
 		ou = "maison",
@@ -434,6 +449,21 @@ const ACTES := [
 			"Promenade de nuit pour {lui}, à pas de velours."
 		],
 		donne = {jeu = 0.15}
+	},
+	{
+		ou = "jardin",
+		h = [8, 21],
+		pese = 1.5,
+		note = 3,
+		image = "portrait_balou",
+		balou = true,
+		rentre = true,
+		mots =
+		[
+			"Balou a sauté la clôture ! {lui} est rentré à toute vitesse, la queue en écouvillon.",
+			"Balou voulait jouer. {lui}, non : il a passé la chatière sans même la toucher."
+		],
+		donne = {jeu = 0.2}
 	},
 	{
 		ou = "jardin",
@@ -615,6 +645,8 @@ func _choisit(t: float, ou: String, fait: Dictionary) -> Dictionary:
 			continue
 		if a.has("mois") and not _dans(mois, a.mois):
 			continue
+		if a.has("balou") and not (Balou.existe() and partie.sait.has("balou")):
+			continue  # on ne l'a pas encore rencontré
 		if a.has("faut") and not _a(a.faut, ou):
 			continue
 		if not _deux and "{autre}" in "".join(a.mots):

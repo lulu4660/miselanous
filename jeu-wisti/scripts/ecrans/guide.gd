@@ -97,7 +97,7 @@ func _c_est_le_moment(nom: String, chat: Chat) -> bool:
 
 func _process(delta: float) -> void:
 	_constate()
-	var libre: bool = ui.salon._mode == ""
+	var libre: bool = ui.salon._mode == "" and not ui.salon.maison.balou.la()
 	var nom := _prochain()
 	_repos -= delta
 	if montre == "":

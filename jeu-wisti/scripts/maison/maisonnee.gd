@@ -17,6 +17,7 @@ var foyer: Foyer
 var amenage: Amenage
 var sorties: Sorties
 var allees: Allees
+var balou: Balou
 var litiere: Litiere
 
 
@@ -28,6 +29,8 @@ func _init(s: Node3D) -> void:
 	add_child(sorties)
 	allees = Allees.new(self)
 	add_child(allees)
+	balou = Balou.new(self)
+	add_child(balou)
 	litiere = Litiere.new(self)
 	add_child(litiere)
 
@@ -44,6 +47,7 @@ func en_main() -> Node3D:
 func commence() -> void:
 	if en_main() or salon.ui.occupe():
 		return
+	balou.efface()
 	salon.range_objet()
 	salon.farces.range_tout()
 	salon.gros_plan(false)
@@ -171,6 +175,7 @@ func _y_va(i: int, par_la_porte := false) -> void:
 		_reviennent(par_la_porte)
 		if deja:
 			allees.installe(deja)
+		balou.change_de_piece()
 		salon._place_camera(1.0)
 	salon.ui.arrive_dans_la_piece()
 	salon.sauve()

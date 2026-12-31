@@ -76,6 +76,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	aujourdhui.suit(delta)
 	_suit_les_visiteurs()
+	if salon.maison.balou.la():  # Balou est là : le reste attendra
+		return
 	if not _dit and _t > 14.0 and salon.ui.a_la_maison() and not salon.ui.occupe():
 		_dit = true
 		_parle_des_envies()

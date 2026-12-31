@@ -51,6 +51,8 @@ eux() { for q in ${PARTIES:-chatiere appel lieux absence nouvelles anciennes lon
 maison() { for q in ${PARTIES:-regles doigt pieces neuf vie0 vie1 vie2 vie3}; do echo "maison_$q test_maison $q"; done | lance; }
 # leur coin à eux : le bac, ses visites, et le petit jeu de la pelle
 ciel() { echo "ciel_temps test_ciel" | lance; }
+# le chien du voisin : il saute la clôture, il vient à la fenêtre, et ils filent
+balou() { echo "balou_visite test_balou" | lance; }
 litiere() { for q in ${PARTIES:-coin note visites petits nettoie quitte sale}; do echo "litiere_$q test_litiere $q"; done | lance; }
 mains() { for q in ${PARTIES:-maison avec plumeau balle souris brosse croquettes erreurs lancement}; do echo "mains_$q test_mains $q"; done | lance; }
 # le tout début : le refuge, l'adoption, puis les chatons qui grandissent
@@ -80,5 +82,5 @@ ouvre() {
 		else echec "ouvre $q : $(grep "handle_crash\|SCRIPT ERROR" "$p.txt" | head -2)"; fi
 	done
 }
-for m in ${@:-code ciel refuge jeu deux eux maison litiere folies farces mains balade ouvre mesures}; do echo "== $m"; "$m"; done
+for m in ${@:-code ciel balou refuge jeu deux eux maison litiere folies farces mains balade ouvre mesures}; do echo "== $m"; "$m"; done
 echo; if [ ! -s "$D/echecs" ]; then echo "TOUT VA BIEN"; else echo "$(wc -l < "$D/echecs") PROBLEME(S), voir $D"; cat "$D/echecs"; exit 1; fi

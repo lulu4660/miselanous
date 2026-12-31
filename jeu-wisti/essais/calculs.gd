@@ -4,7 +4,7 @@ extends Node
 ## Une image à 60 par seconde laisse 16,7 ms ; un téléphone va deux à trois fois moins vite qu'ici.
 
 const IMAGES := 900
-const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "litiere", "balade"]
+const JEUX := ["repos", "marche", "plumeau", "balle", "porter", "balou", "litiere", "balade"]
 ## Au-delà, une nouveauté a alourdi le jeu : complet.sh le signale.
 ## En « étalons », le temps d'un petit calcul toujours pareil, refait à côté : la machine des essais
 ## va plus ou moins vite d'un moment à l'autre. La 0.27, à 60 images par seconde : 1,7 à 2,1 dans
@@ -138,6 +138,21 @@ func _porter() -> void:
 
 
 ## On nettoie leur litière, sans s'arrêter : le sable se laboure et s'éboule, un point à la fois.
+## Balou passe au jardin : lui, les deux chats qui filent, puis lui et toi.
+func _balou() -> void:
+	if not Balou.existe():
+		await _joue(30)
+		return
+	salon.ui.maison()
+	salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
+	for i in 60:
+		await get_tree().process_frame
+	salon.maison.balou.arrive()
+	await _joue(IMAGES)
+	salon.maison.balou.efface()
+	salon.maison._y_va(salon.partie.foyer.dernier)
+
+
 func _litiere() -> void:
 	var m: Maisonnee = salon.maison
 	m._y_va(m.foyer.rang(Foyer.LITIERE))
