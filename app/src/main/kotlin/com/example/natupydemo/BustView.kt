@@ -2,10 +2,11 @@ package com.example.natupydemo
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.opengl.GLES20
+import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.view.MotionEvent
+import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -13,17 +14,18 @@ import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.sqrt
 import natupy.PointSet
 
 /** The mannequin in 3D. Drag to turn it. */
 @SuppressLint("ViewConstructor")
 class BustView(context: Context) : GLSurfaceView(context) {
-    private val scene = BustRenderer()
+    private val scene = BustRenderer(::coarser)
     private var lastX = 0f
     private var lastY = 0f
 
     init {
-        setEGLContextClientVersion(2)
+        setEGLContextClientVersion(3)
         setEGLConfigChooser(SmoothEdges)
         preserveEGLContextOnPause = true
         setRenderer(scene)
@@ -48,10 +50,15 @@ class BustView(context: Context) : GLSurfaceView(context) {
 
     fun setShape(bust: Bust) = scene.setShape(bust)
 
-    /** [height] in metres and [turn] in radians are the movement of the whole trunk. */
-    fun show(displacement: List<PointSet>, height: Double, turn: Double) {
-        scene.show(displacement, height.toFloat(), Math.toDegrees(turn).toFloat())
+    /** Draws the chest with this displacement and the trunk and arms at this [step] of the motion. */
+    fun show(displacement: List<PointSet>, motion: Motion, step: Int) {
+        scene.show(displacement, motion, step)
         requestRender()
+    }
+
+    /** Fewer pixels, for phones that cannot keep up. */
+    private fun coarser(scale: Float) {
+        post { holder.setFixedSize((width * scale).toInt(), (height * scale).toInt()) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -73,7 +80,7 @@ private object SmoothEdges : GLSurfaceView.EGLConfigChooser {
         for (samples in intArrayOf(4, 0)) {
             val wanted = intArrayOf(
                 EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16,
-                EGL10.EGL_RENDERABLE_TYPE, 4, // EGL_OPENGL_ES2_BIT
+                EGL10.EGL_RENDERABLE_TYPE, 0x40, // EGL_OPENGL_ES3_BIT
                 EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL10.EGL_SAMPLES, samples, EGL10.EGL_NONE,
             )
             val found = arrayOfNulls<EGLConfig>(1)
@@ -84,7 +91,7 @@ private object SmoothEdges : GLSurfaceView.EGLConfigChooser {
     }
 }
 
-private class BustRenderer : GLSurfaceView.Renderer {
+private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView.Renderer {
     @Volatile var yaw = -30f
     @Volatile var pitch = 5f
     @Volatile var heat = false
@@ -93,210 +100,246 @@ private class BustRenderer : GLSurfaceView.Renderer {
     // Written by the main thread and read by the GL thread, both under the lock.
     private val lock = Any()
     private var bust: Bust? = null
-    private val vertices = FloatArray(Bust.VERTICES * Bust.STRIDE)
+    private val changing = FloatArray(Body.changing * Bust.STRIDE)
     private var ready = false
-    private var newRest: FloatArray? = null
+    private var newShape = false
     private var height = 0f
     private var turn = 0f
+    private val bones = FloatArray(16 * Bone.entries.size)
 
-    private val vertexBuffer = floats(vertices.size)
-    private val restBuffer = floats(Bust.VERTICES * Bust.CLOTH)
-    private val indices = Body.triangles
-    private val indexBuffer = ByteBuffer.allocateDirect(2 * indices.size).order(ByteOrder.nativeOrder())
-        .asShortBuffer().apply { put(indices); position(0) }
+    private val changingBuffer = floats(changing.size)
+    private val drawnBones = bones.copyOf()
+    private var body = 0
+    private var shadow = 0
+    private val buffers = IntArray(6)
+    private val shadowMap = IntArray(1)
+    private val shadowFrame = IntArray(1)
+    private val screen = IntArray(1)
 
-    private var program = 0
+    private var width = 1
+    private var heightPx = 1
     private val projection = FloatArray(16)
+    private val light = FloatArray(16)
     private val view = FloatArray(16)
-    private val model = FloatArray(16)
-    private val modelView = FloatArray(16)
-    private val all = FloatArray(16)
+
+    private var scale = 1f
+    private var pictures = 0
+    private var since = 0L
 
     fun setShape(bust: Bust) = synchronized(lock) {
         this.bust = bust
-        ready = false
-        newRest = bust.cloth
+        bust.still.copyInto(changing, endIndex = changing.size)
+        newShape = true
     }
 
-    fun show(displacement: List<PointSet>, height: Float, turn: Float) = synchronized(lock) {
-        bust?.fill(displacement, vertices)
-        this.height = height
-        this.turn = turn
+    fun show(displacement: List<PointSet>, motion: Motion, step: Int) = synchronized(lock) {
+        bust?.fill(displacement, changing)
+        height = motion.height(step).toFloat()
+        turn = Math.toDegrees(motion.turn(step)).toFloat()
+        Pose.write(motion.arm(step), motion.bend, bones)
         ready = bust != null
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        program = GLES20.glCreateProgram()
-        for ((type, source) in listOf(GLES20.GL_VERTEX_SHADER to VERTEX, GLES20.GL_FRAGMENT_SHADER to FRAGMENT)) {
-            val shader = GLES20.glCreateShader(type)
-            GLES20.glShaderSource(shader, source)
-            GLES20.glCompileShader(shader)
-            val ok = IntArray(1)
-            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, ok, 0)
-            check(ok[0] != 0) { "shader: " + GLES20.glGetShaderInfoLog(shader) }
-            GLES20.glAttachShader(program, shader)
+        body = program("body")
+        shadow = program("shadow")
+        GLES30.glGenBuffers(buffers.size, buffers, 0)
+        upload(REST, floats(Body.rest.size).put(Body.rest), 4 * Body.rest.size)
+        upload(CLOTH, bytes(Body.cloth), Body.cloth.size)
+        upload(BONES, bytes(Body.bones), Body.bones.size)
+        upload(WEIGHTS, bytes(Body.weights), Body.weights.size)
+        val triangles = ByteBuffer.allocateDirect(4 * Body.triangles.size).order(ByteOrder.nativeOrder())
+        triangles.asIntBuffer().put(Body.triangles)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, buffers[TRIANGLES])
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, triangles.capacity(), triangles, GLES30.GL_STATIC_DRAW)
+        synchronized(lock) { newShape = bust != null } // the buffers of an earlier surface are gone
+
+        GLES30.glGenTextures(1, shadowMap, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap[0])
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE)
+        for ((name, value) in listOf(
+            GLES30.GL_TEXTURE_COMPARE_MODE to GLES30.GL_COMPARE_REF_TO_TEXTURE,
+            GLES30.GL_TEXTURE_MIN_FILTER to GLES30.GL_LINEAR,
+            GLES30.GL_TEXTURE_MAG_FILTER to GLES30.GL_LINEAR,
+            GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE,
+            GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE,
+        )) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, name, value)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, screen, 0)
+        GLES30.glGenFramebuffers(1, shadowFrame, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFrame[0])
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap[0], 0,
+        )
+        GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
+        GLES30.glReadBuffer(GLES30.GL_NONE)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen[0])
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glClearColor(0.80f, 0.815f, 0.835f, 1f)
+        lightMatrix()
+    }
+
+    /** The light stays with the camera: a box 1.24 m wide around the body, seen along KEY in body.frag. */
+    private fun lightMatrix() {
+        val f = floatArrayOf(0.4575f, -0.5083f, -0.7295f)
+        val size = sqrt(f[0] * f[0] + f[2] * f[2])
+        val s = floatArrayOf(-f[2] / size, 0f, f[0] / size)
+        val u = floatArrayOf(s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0])
+        for ((row, axis) in listOf(s, u, f).withIndex()) {
+            for (i in 0..2) light[4 * i + row] = axis[i] / LIGHT_REACH
+            light[12 + row] = axis[2] * DISTANCE / LIGHT_REACH
         }
-        GLES20.glLinkProgram(program)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glClearColor(0.89f, 0.90f, 0.915f, 1f)
+        light[15] = 1f
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
-        // 0.66 m must fit in the height and 0.60 m in the width, seen from 1.6 m.
+        this.width = width
+        heightPx = height
+        // 0.60 m must fit both ways: from the neck to the hips.
         val aspect = width.toFloat() / height
-        val half = maxOf(0.33f, 0.30f / aspect) * 0.5f / 1.6f
+        val half = maxOf(0.30f, 0.30f / aspect) * 0.5f / DISTANCE
         Matrix.frustumM(projection, 0, -half * aspect, half * aspect, -half, half, 0.5f, 4f)
+        pictures = 0
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        watchSpeed()
         // Only copying is done under the lock, so that drawing never holds up the simulation.
         synchronized(lock) {
-            if (!ready) return
-            newRest?.let {
-                restBuffer.position(0)
-                restBuffer.put(it)
-                newRest = null
+            val shape = bust
+            if (!ready || shape == null) {
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                return
             }
-            vertexBuffer.position(0)
-            vertexBuffer.put(vertices)
+            if (newShape) {
+                upload(SHAPE, floats(shape.still.size).put(shape.still), 4 * shape.still.size)
+                newShape = false
+            }
+            changingBuffer.position(0)
+            changingBuffer.put(changing).position(0)
+            bones.copyInto(drawnBones)
             Matrix.setIdentityM(view, 0)
-            Matrix.translateM(view, 0, 0f, 0f, -1.6f)
+            Matrix.translateM(view, 0, 0f, 0f, -DISTANCE)
             Matrix.rotateM(view, 0, pitch, 1f, 0f, 0f)
             Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
-            Matrix.setIdentityM(model, 0)
-            Matrix.translateM(model, 0, 0f, height + 0.065f, 0f)
-            Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
-            Matrix.multiplyMM(modelView, 0, view, 0, model, 0)
-            Matrix.multiplyMM(all, 0, projection, 0, modelView, 0)
+            Matrix.translateM(view, 0, 0f, height + 0.065f, 0f)
+            Matrix.rotateM(view, 0, turn, 0f, 1f, 0f)
         }
-        GLES20.glUseProgram(program)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uAll"), 1, false, all, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uModelView"), 1, false, modelView, 0)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uHeat"), if (heat) 1f else 0f)
-        attribute("aPosition", 3, Bust.STRIDE, 0, vertexBuffer)
-        attribute("aNormal", 3, Bust.STRIDE, 3, vertexBuffer)
-        attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
-        attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
-        attribute("aRest", 4, Bust.CLOTH, 0, restBuffer)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[SHAPE])
+        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, 4 * changing.size, changingBuffer)
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFrame[0])
+        GLES30.glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE)
+        GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
+        use(shadow)
+        draw()
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen[0])
+        GLES30.glViewport(0, 0, width, heightPx)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap[0])
+        use(body)
         val cartoon = cartoon
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uCartoon"), if (cartoon) 1f else 0f)
-        val ink = GLES20.glGetUniformLocation(program, "uInk")
+        GLES30.glUniformMatrix4fv(at("uProjection"), 1, false, projection, 0)
+        GLES30.glUniform1i(at("uShadow"), 0)
+        GLES30.glUniform1i(at("uStyle"), if (cartoon) 2 else if (heat) 1 else 0)
         if (cartoon) { // the outline is the back of a slightly larger body
-            GLES20.glEnable(GLES20.GL_CULL_FACE)
-            GLES20.glCullFace(GLES20.GL_FRONT)
-            GLES20.glUniform1f(ink, 0.0016f)
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
-            GLES20.glDisable(GLES20.GL_CULL_FACE)
+            GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glCullFace(GLES30.GL_FRONT)
+            GLES30.glUniform1f(at("uInk"), 0.0016f)
+            draw()
+            GLES30.glDisable(GLES30.GL_CULL_FACE)
         }
-        GLES20.glUniform1f(ink, 0f)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        GLES30.glUniform1f(at("uInk"), 0f)
+        draw()
     }
 
-    private fun attribute(name: String, size: Int, stride: Int, offset: Int, buffer: FloatBuffer) {
-        val at = GLES20.glGetAttribLocation(program, name)
-        buffer.position(offset)
-        GLES20.glEnableVertexAttribArray(at)
-        GLES20.glVertexAttribPointer(at, size, GLES20.GL_FLOAT, false, 4 * stride, buffer)
+    /** Draws with fewer pixels when the phone manages less than about 30 pictures per second. */
+    private fun watchSpeed() {
+        val now = System.nanoTime()
+        if (pictures++ == 0) since = now
+        if (pictures <= 40) return
+        val each = (now - since) / 40e6
+        pictures = 0
+        if (each > 32 && scale > 0.5f) {
+            scale -= 0.17f
+            coarser(scale)
+        }
+    }
+
+    private var current = 0
+
+    private fun at(uniform: String) = GLES30.glGetUniformLocation(current, uniform)
+
+    private fun use(program: Int) {
+        current = program
+        GLES30.glUseProgram(program)
+        GLES30.glUniformMatrix4fv(at("uBones"), Bone.entries.size, false, drawnBones, 0)
+        GLES30.glUniformMatrix4fv(at("uView"), 1, false, view, 0)
+        GLES30.glUniformMatrix4fv(at("uLight"), 1, false, light, 0)
+        for (i in 0..7) GLES30.glDisableVertexAttribArray(i)
+        attribute("aPosition", SHAPE, 3, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 0)
+        attribute("aNormal", SHAPE, 3, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 12)
+        attribute("aMoved", SHAPE, 1, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 24)
+        attribute("aShade", SHAPE, 1, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 28)
+        attribute("aRest", REST, 4, GLES30.GL_FLOAT, 16, 0)
+        attribute("aCloth", CLOTH, 1, GLES30.GL_UNSIGNED_BYTE, 1, 0)
+        attribute("aBones", BONES, 4, GLES30.GL_UNSIGNED_BYTE, 4, 0)
+        attribute("aWeights", WEIGHTS, 4, GLES30.GL_UNSIGNED_BYTE, 4, 0, normalized = true)
+    }
+
+    private fun attribute(name: String, buffer: Int, size: Int, type: Int, stride: Int, offset: Int, normalized: Boolean = false) {
+        val at = GLES30.glGetAttribLocation(current, name)
+        if (at < 0) return // this program does not need it
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[buffer])
+        GLES30.glEnableVertexAttribArray(at)
+        GLES30.glVertexAttribPointer(at, size, type, normalized, stride, offset)
+    }
+
+    private fun draw() {
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, buffers[TRIANGLES])
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, Body.triangles.size, GLES30.GL_UNSIGNED_INT, 0)
+    }
+
+    private fun upload(buffer: Int, data: Buffer, size: Int) {
+        data.position(0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[buffer])
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, size, data, GLES30.GL_DYNAMIC_DRAW)
+    }
+
+    private fun program(name: String): Int {
+        val program = GLES30.glCreateProgram()
+        for ((type, file) in listOf(GLES30.GL_VERTEX_SHADER to "$name.vert", GLES30.GL_FRAGMENT_SHADER to "$name.frag")) {
+            val source = checkNotNull(Body::class.java.getResourceAsStream("/$file")) { "$file is missing" }
+            val shader = GLES30.glCreateShader(type)
+            GLES30.glShaderSource(shader, source.use { String(it.readBytes()) })
+            GLES30.glCompileShader(shader)
+            val ok = IntArray(1)
+            GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, ok, 0)
+            check(ok[0] != 0) { "shader: $file " + GLES30.glGetShaderInfoLog(shader) }
+            GLES30.glAttachShader(program, shader)
+        }
+        GLES30.glLinkProgram(program)
+        val ok = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, ok, 0)
+        check(ok[0] != 0) { "shader: $name " + GLES30.glGetProgramInfoLog(program) }
+        return program
     }
 
     private companion object {
+        const val DISTANCE = 2f // m from the camera to the body
+        const val LIGHT_REACH = 0.62f
+        const val SHADOW_SIZE = 2048
+
+        // Places in the list of buffers.
+        const val SHAPE = 0
+        const val REST = 1
+        const val CLOTH = 2
+        const val BONES = 3
+        const val WEIGHTS = 4
+        const val TRIANGLES = 5
+
         fun floats(n: Int): FloatBuffer = ByteBuffer.allocateDirect(4 * n).order(ByteOrder.nativeOrder()).asFloatBuffer()
-
-        const val VERTEX = """
-            uniform mat4 uAll;
-            uniform mat4 uModelView;
-            uniform float uInk;
-            attribute vec3 aPosition;
-            attribute vec3 aNormal;
-            attribute vec4 aRest;
-            attribute float aMoved;
-            attribute float aHollow;
-            varying vec3 vNormal;
-            varying vec4 vRest;
-            varying float vMoved;
-            varying float vHollow;
-            void main() {
-                gl_Position = uAll * vec4(aPosition + aNormal * uInk, 1.0);
-                vNormal = (uModelView * vec4(aNormal, 0.0)).xyz;
-                vRest = aRest;
-                vMoved = aMoved;
-                vHollow = aHollow;
-            }
-        """
-
-        // The top is drawn on the standing shape, so the cloth follows the surface.
-        const val FRAGMENT = """
-            #ifdef GL_FRAGMENT_PRECISION_HIGH
-            precision highp float;
-            #else
-            precision mediump float;
-            #endif
-            uniform float uHeat;
-            uniform float uCartoon;
-            uniform float uInk;
-            varying vec3 vNormal;
-            varying vec4 vRest;
-            varying float vMoved;
-            varying float vHollow;
-            void main() {
-                if (uInk > 0.0) {
-                    gl_FragColor = vec4(0.13, 0.08, 0.12, 1.0);
-                    return;
-                }
-                float edge = vRest.w;
-                // Leggings start under the hem of the top.
-                float legs = 1.0 - smoothstep(-0.2035, -0.2025, vRest.y);
-                float top = smoothstep(-0.0005, 0.0005, edge);
-
-                if (uCartoon > 0.5) {
-                    vec3 normal = gl_FrontFacing ? normalize(vNormal) : -normalize(vNormal);
-                    vec3 sun = vec3(-0.451, 0.551, 0.702);
-                    float lit = dot(normal, sun) - 0.55 * vHollow;
-                    float bright = smoothstep(0.24, 0.26, lit);
-                    float deep = smoothstep(-0.12, -0.10, lit);
-                    vec3 fabric = mix(mix(vec3(0.10, 0.17, 0.36), vec3(0.16, 0.28, 0.54), deep), vec3(0.25, 0.44, 0.76), bright);
-                    vec3 body = mix(mix(vec3(0.76, 0.47, 0.43), vec3(0.91, 0.65, 0.57), deep), vec3(1.0, 0.86, 0.77), bright);
-                    // White trim and ink lines along the edge of the top.
-                    fabric = mix(fabric, mix(vec3(0.74, 0.77, 0.88), vec3(0.97), bright), 1.0 - smoothstep(0.0066, 0.0070, edge));
-                    vec3 tights = mix(mix(vec3(0.09, 0.09, 0.14), vec3(0.15, 0.15, 0.22), deep), vec3(0.23, 0.24, 0.33), bright);
-                    vec3 paint = mix(mix(body, tights, legs), fabric, top);
-                    float line = min(abs(edge), abs(edge - 0.0070));
-                    paint = mix(vec3(0.13, 0.08, 0.12), paint, smoothstep(0.0004, 0.0009, line));
-                    gl_FragColor = vec4(paint, 1.0);
-                    return;
-                }
-
-                // Ribbed cloth, with a plain hem and its seam.
-                float rib = sin(atan(vRest.x, vRest.z) * 0.11 / 0.0036 * 6.28318);
-                float hem = 1.0 - smoothstep(0.0068, 0.0076, edge);
-                float seam = exp(-pow((edge - 0.0076) / 0.0006, 2.0));
-                vec3 cloth = vec3(0.040, 0.105, 0.215) * (1.0 + 0.16 * rib * (1.0 - hem)) * (1.0 - 0.45 * seam);
-                // Skin, with the contact shadow of the cloth.
-                vec3 skin = vec3(0.60, 0.375, 0.27) * (1.0 - 0.45 * exp(-max(-edge, 0.0) / 0.0022));
-                vec3 color = mix(mix(skin, vec3(0.028, 0.030, 0.038), legs), cloth, top);
-
-                float h = clamp(vMoved / 0.04, 0.0, 1.0);
-                vec3 map = mix(vec3(0.16, 0.28, 0.55), vec3(0.03, 0.46, 0.26), smoothstep(0.0, 0.35, h));
-                map = mix(map, vec3(0.90, 0.62, 0.04), smoothstep(0.35, 0.65, h));
-                map = mix(map, vec3(0.70, 0.03, 0.02), smoothstep(0.65, 1.0, h));
-                color = mix(color, map, uHeat);
-
-                vec3 n = gl_FrontFacing ? normalize(vNormal) : -normalize(vNormal);
-                vec3 key = vec3(-0.451, 0.551, 0.702);
-                float wrap = 0.12;
-                float direct = max(0.0, (dot(n, key) + wrap) / (1.0 + wrap));
-                float side = max(0.0, dot(n, vec3(0.81, 0.12, 0.57)));
-                float open = 1.0 - 0.75 * vHollow;
-                vec3 light = vec3(1.0, 0.96, 0.90) * 1.15 * direct * (1.0 - 0.4 * vHollow)
-                    + vec3(0.75, 0.85, 1.0) * 0.20 * side * open
-                    + mix(vec3(0.13, 0.115, 0.105), vec3(0.27, 0.30, 0.34), 0.5 + 0.5 * n.y) * open;
-                float shine = pow(max(0.0, dot(n, normalize(key + vec3(0.0, 0.0, 1.0)))), 28.0);
-                float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
-                color = color * light + (0.05 * (1.0 - top) + 0.008) * shine * open + 0.035 * rim * open;
-                gl_FragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
-            }
-        """
+        fun bytes(a: ByteArray): ByteBuffer = ByteBuffer.allocateDirect(a.size).put(a)
     }
 }

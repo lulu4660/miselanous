@@ -3,29 +3,54 @@ package com.example.natupydemo
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The sculpted body without the chest, made by tools/body.py. */
+/** The dressed body made by tools/body.py: clothes and the skin they leave free, without a head. */
 object Body {
     val count: Int
-    /** Three numbers per vertex, in metres. */
+    /** Vertices whose place depends on the size of the chest; they come first. */
+    val chest: Int
+    /** The chest and the vertices beside it, whose normals change with it. */
+    val changing: Int
+    /** Joints at which the bones turn, three numbers each, in the order of [Bone]. */
+    val joints: FloatArray
+    /** Three numbers per vertex in metres, for a medium chest. */
     val position: FloatArray
-    /** Distance to the edge of the top in metres, positive inside. */
-    val edge: FloatArray
-    /** 1 on the trunk, 0 on the arms. */
-    val trunk: FloatArray
-    /** How little light reaches the surface, 0 to 1. */
-    val shade: FloatArray
-    /** Three unsigned shorts per triangle. */
-    val triangles: ShortArray
+    /** What to add for a small and for a large chest. */
+    val small: FloatArray
+    val large: FloatArray
+    /** Place on the body before it was posed, and distance to the edge of the top: four numbers per vertex. */
+    val rest: FloatArray
+    /** How little light reaches each vertex, 0 to 1, for a medium, small and large chest. */
+    val shade: List<FloatArray>
+    val cloth: ByteArray
+    /** Four bones per vertex and how much each one counts, 255 in all. */
+    val bones: ByteArray
+    val weights: ByteArray
+    val triangles: IntArray
 
     init {
         val stream = checkNotNull(Body::class.java.getResourceAsStream("/body.bin")) { "body.bin is missing" }
         val data = ByteBuffer.wrap(stream.use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
         count = data.int
         val faces = data.int
-        position = FloatArray(3 * count) { data.short / 20000f }
-        edge = FloatArray(count) { data.short / 20000f }
-        trunk = FloatArray(count) { (data.get().toInt() and 0xff) / 255f }
-        shade = FloatArray(count) { (data.get().toInt() and 0xff) / 255f }
-        triangles = ShortArray(3 * faces) { data.short }
+        chest = data.int
+        changing = data.int
+        check(data.int == Bone.entries.size)
+        fun shorts(n: Int, unit: Float) = FloatArray(n) { data.short * unit }
+        fun bytes(n: Int) = ByteArray(n).also { data.get(it) }
+        joints = FloatArray(3 * Bone.entries.size) { data.float }
+        position = shorts(3 * count, 5e-5f)
+        small = shorts(3 * chest, 1e-5f)
+        large = shorts(3 * chest, 1e-5f)
+        val place = shorts(3 * count, 5e-5f)
+        val edge = shorts(count, 2e-5f)
+        rest = FloatArray(4 * count) { if (it % 4 < 3) place[3 * (it / 4) + it % 4] else edge[it / 4] }
+        shade = List(3) { bytes(count).let { b -> FloatArray(count) { i -> (b[i].toInt() and 0xff) / 255f } } }
+        cloth = bytes(count)
+        bones = bytes(4 * count)
+        weights = bytes(4 * count)
+        triangles = IntArray(3 * faces) { data.int }
     }
 }
+
+/** The bones that can turn. Everything else follows the trunk. */
+enum class Bone { TRUNK, ARM_L, FOREARM_L, HAND_L, ARM_R, FOREARM_R, HAND_R, THIGH_L, CALF_L, THIGH_R, CALF_R }

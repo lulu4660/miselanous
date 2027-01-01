@@ -16,13 +16,16 @@ mouvement du thorax. **Corps adultes uniquement.**
 Pour obtenir un APK : `gradlew.bat :app:assembleDebug`, puis `app/build/outputs/apk/debug/app-debug.apk`.
 Android 8.0 ou plus récent.
 
-## Le buste 3D
+## Le corps 3D
 
-`Bust.kt` ajuste un dôme (pente douce en haut, arrondi en bas, pli dessous) aux 19 points au repos, puis le déplace avec eux. Entre les points,
-la surface est une interpolation lisse, pas un résultat du modèle. Le débardeur est un habillage : il reste affiché
-quel que soit le maintien choisi.
+Le corps est celui d'une femme adulte, habillée d'un débardeur et d'un legging. Il vient de
+[MakeHuman](https://github.com/makehumancommunity/mpfb2) (maillage et morphologies en CC0) et se fabrique avec
+`python3 tools/body.py <dossier mpfb2> app/src/main/resources/body.bin` (numpy et scipy). La peau sous les vêtements
+n'est pas dans le fichier.
 
-Le corps sans la poitrine (`app/src/main/resources/body.bin`) est sculpté par `python3 tools/body.py app/src/main/resources/body.bin`.
+`Bust.kt` choisit la taille de la poitrine selon le volume, puis la fait suivre les 19 points de NatuPy. Entre les
+points, c'est une moyenne lisse, pas un résultat du modèle. `Pose.kt` balance les bras, `body.frag` dessine la peau,
+le tissu et les ombres. La tenue ne change pas avec le maintien choisi.
 
 ## Utiliser la bibliothèque
 

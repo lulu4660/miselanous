@@ -167,7 +167,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         // Shaping the body takes a moment: the previous one stays on screen meanwhile.
         val current = models
         Thread {
-            val shape = Bust(current.map { it.rest })
+            val shape = Bust(current[0].volumeMl, current.map { it.rest })
             runOnUiThread { if (models === current) bust.setShape(shape) }
         }.start()
         step = 0
@@ -198,7 +198,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         } else {
             // 60 pictures per second are enough for the body, even on a 120 Hz screen.
             if (step - drawn >= SIM_HZ / 60 || step < drawn) {
-                bust.show(moved, motion.height(step - 1), motion.turn(step - 1))
+                bust.show(moved, motion, step - 1)
                 drawn = step
             }
         }

@@ -20,6 +20,9 @@ interface Motion {
     /** Height (m, around the mean) and turn (rad) of the trunk, for display only. */
     fun height(step: Int): Double = 0.0
     fun turn(step: Int): Double = 0.0
+
+    /** How far the elbows are bent, in degrees, for display only. */
+    val bend: Double get() = 0.0
 }
 
 object Still : Motion {
@@ -34,6 +37,7 @@ class Cycle(
     private val bounce: Double,
     private val twist: Double,
     private val armSwing: Double,
+    override val bend: Double = 0.0,
 ) : Motion {
     private val drives = driveFromPoses(
         List(frames) { Vec3(0.0, 1.19 + height(it), 0.0) },
@@ -57,8 +61,8 @@ class Cycle(
     override fun turn(step: Int) = twist * sin(angle(step % frames))
 
     companion object {
-        fun run() = Cycle(frames = 96, bounces = 2, bounce = 0.04, twist = 0.10, armSwing = 0.6)
-        fun walk() = Cycle(frames = 132, bounces = 2, bounce = 0.02, twist = 0.07, armSwing = 0.4)
+        fun run() = Cycle(frames = 96, bounces = 2, bounce = 0.04, twist = 0.10, armSwing = 0.6, bend = 82.0)
+        fun walk() = Cycle(frames = 132, bounces = 2, bounce = 0.02, twist = 0.07, armSwing = 0.4, bend = 14.0)
         fun twist() = Cycle(frames = 120, bounces = 1, bounce = 0.0, twist = 0.5, armSwing = 0.0)
     }
 }
