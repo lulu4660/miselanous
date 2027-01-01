@@ -4,7 +4,8 @@
     <string name="display">Affichage</string>
     <string name="turn_hint">Glisse le doigt sur le buste pour le tourner.</string>
     <string name="heat_hint">Déplacement : bleu = 0 mm, jaune = 25 mm, rouge = 40 mm et plus.</string>
-    <string name="volume">Volume (mL, un côté)</string>
+    <string name="volume">Volume d\'un côté : %1$.0f mL</string>
+    <string name="speed">Vitesse : × %1$.2f</string>
     <string name="condition">Maintien</string>
     <string name="motion">Mouvement</string>
     <string name="softness">Souplesse : %1$.2f</string>

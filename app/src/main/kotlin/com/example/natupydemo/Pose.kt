@@ -3,7 +3,7 @@ package com.example.natupydemo
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Turns the arms. All matrices are 4x4, column by column, as OpenGL wants them. */
+/** Turns arms and legs. All matrices are 4x4, column by column, as OpenGL wants them. */
 object Pose {
     private const val SWING_DEG = 31.0 // one arm at arm = 1: NatuPy counts 62 degrees between the two
 
@@ -12,8 +12,9 @@ object Pose {
      *
      * @param arm arm swing as in the model, -1 to 1: + is the left arm forward
      * @param bend how far the elbows are bent, in degrees
+     * @param thigh how far the left thigh is swung forward, in degrees; the right one goes back as much
      */
-    fun write(arm: Double, bend: Double, out: FloatArray) {
+    fun write(arm: Double, bend: Double, thigh: Double, out: FloatArray) {
         for (b in Bone.entries) identity(out, 16 * b.ordinal)
         for ((side, shoulder) in listOf(1.0 to Bone.ARM_L, -1.0 to Bone.ARM_R)) {
             val forward = side * arm
@@ -24,6 +25,11 @@ object Pose {
             upper.copyInto(out, 16 * shoulder.ordinal)
             lower.copyInto(out, 16 * (shoulder.ordinal + 1))
             lower.copyInto(out, 16 * (shoulder.ordinal + 2))
+        }
+        for ((side, hip) in listOf(1.0 to Bone.THIGH_L, -1.0 to Bone.THIGH_R)) {
+            val leg = about(hip, turn(-side * thigh, 0.0))
+            leg.copyInto(out, 16 * hip.ordinal)
+            leg.copyInto(out, 16 * (hip.ordinal + 1))
         }
     }
 

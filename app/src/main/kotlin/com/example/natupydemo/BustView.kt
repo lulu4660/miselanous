@@ -50,9 +50,9 @@ class BustView(context: Context) : GLSurfaceView(context) {
 
     fun setShape(bust: Bust, outfit: Outfit) = scene.setShape(bust, outfit)
 
-    /** Draws the chest with this displacement and the trunk and arms at this [step] of the motion. */
-    fun show(displacement: List<PointSet>, motion: Motion, step: Int) {
-        scene.show(displacement, motion, step)
+    /** Draws the chest with this displacement, the cloth with this [sway] and the body at this [step] of the motion. */
+    fun show(displacement: List<PointSet>, sway: Sway, motion: Motion, step: Int) {
+        scene.show(displacement, sway, motion, step)
         requestRender()
     }
 
@@ -105,8 +105,7 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     private var outfit = Outfit()
     private var ready = false
     private var newShape = false
-    private var height = 0f
-    private var turn = 0f
+    private val trunk = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private val bones = FloatArray(16 * Bone.entries.size)
 
     private val changingBuffer = floats(changing.size)
@@ -123,6 +122,7 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     private val projection = FloatArray(16)
     private val light = FloatArray(16)
     private val view = FloatArray(16)
+    private val moved = FloatArray(16)
 
     private var scale = 1f
     private var pictures = 0
@@ -136,11 +136,15 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
         newShape = true
     }
 
-    fun show(displacement: List<PointSet>, motion: Motion, step: Int) = synchronized(lock) {
-        bust?.fill(displacement, changing)
-        height = motion.height(step).toFloat()
-        turn = Math.toDegrees(motion.turn(step)).toFloat()
-        Pose.write(motion.arm(step), motion.bend, bones)
+    fun show(displacement: List<PointSet>, sway: Sway, motion: Motion, step: Int) = synchronized(lock) {
+        bust?.fill(displacement, sway.offset, changing)
+        val r = motion.rotation(step)
+        for (row in 0..2) for (column in 0..2) trunk[4 * column + row] = r[row][column].toFloat()
+        val p = motion.position(step)
+        trunk[12] = p.x.toFloat()
+        trunk[13] = p.y.toFloat()
+        trunk[14] = p.z.toFloat()
+        Pose.write(motion.arm(step), motion.bend(step), motion.thigh(step), bones)
         ready = bust != null
     }
 
@@ -230,8 +234,9 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
             Matrix.translateM(view, 0, 0f, 0f, -DISTANCE)
             Matrix.rotateM(view, 0, pitch, 1f, 0f, 0f)
             Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
-            Matrix.translateM(view, 0, 0f, height + 0.065f, 0f)
-            Matrix.rotateM(view, 0, turn, 0f, 1f, 0f)
+            Matrix.translateM(view, 0, 0f, 0.065f, 0f)
+            Matrix.multiplyMM(moved, 0, view, 0, trunk, 0)
+            moved.copyInto(view)
         }
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[SHAPE])
         GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, 4 * size, changingBuffer)

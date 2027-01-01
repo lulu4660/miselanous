@@ -117,6 +117,24 @@ class SwayModelTest {
         assertThrows(bad) { model.step(0.01, SwayModel.atRest(), 1.5) }
     }
 
+    @Test fun blendMeetsTheModelsAndStaysBetweenThem() {
+        val exact = SwayBlend(400.0, Condition.BRA, adult = true)
+        val model = SwayModel(400.0, Condition.BRA, adult = true)
+        for (i in 0 until 60) synthetic(i * DT).let { (d, p) ->
+            assertArrayEquals(model.step(DT, d, p).values, exact.step(DT, d, p).values, 0.0)
+        }
+        val low = SwayModel(300.0, Condition.NONE, adult = true)
+        val high = SwayModel(400.0, Condition.NONE, adult = true)
+        val middle = SwayBlend(325.0, Condition.NONE, adult = true)
+        for (i in 0 until 60) synthetic(i * DT).let { (d, p) ->
+            val a = low.step(DT, d, p).values
+            val b = high.step(DT, d, p).values
+            assertArrayEquals(DoubleArray(57) { 0.75 * a[it] + 0.25 * b[it] }, middle.step(DT, d, p).values, 1e-12)
+        }
+        assertThrows(IllegalArgumentException::class.java) { SwayBlend(1000.0, Condition.NONE, adult = true) }
+        assertThrows(NotAdultException::class.java) { SwayBlend(325.0, Condition.NONE, adult = false) }
+    }
+
     @Test fun armSwingIsLimited() {
         assertEquals(1.0, armSwing(31.0, -31.0), 0.0)
         assertEquals(-1.0, armSwing(-90.0, 90.0), 0.0)

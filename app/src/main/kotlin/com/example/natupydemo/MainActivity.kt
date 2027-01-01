@@ -18,10 +18,11 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import kotlin.math.roundToInt
 import natupy.BodyPoint
 import natupy.Condition
 import natupy.Side
-import natupy.SwayModel
+import natupy.SwayBlend
 
 class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallback {
     private lateinit var points: PointsView
@@ -36,8 +37,11 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     private lateinit var conditions: Spinner
     private var softness = 1.0
     private var damping = 1.0
+    private var speed = 1.0
+    private var chosenMotion = 0
     private var motion: Motion = Cycle.run()
-    private var models: List<SwayModel> = emptyList()
+    private val sway = Sway()
+    private var models: List<SwayBlend> = emptyList()
 
     private var shown = BUST
     private var step = 0
@@ -68,9 +72,9 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
                 shown = it
                 showPicture()
             }
-            val volumes = SwayModel.VOLUMES_ML
-            addChoice(this, R.string.volume, volumes.map { it.toString().removeSuffix(".0") }, volumes.indexOf(volume)) {
-                volume = volumes[it]
+            val sizes = SwayBlend.RANGE
+            addSlider(this, R.string.volume, from = sizes.start, to = sizes.endInclusive, now = volume, live = false) {
+                volume = it
                 restart()
             }
             conditions = addChoice(this, R.string.condition, resources.getStringArray(R.array.conditions).toList(), condition.ordinal) {
@@ -78,6 +82,10 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
                 restart()
             }
             addChoice(this, R.string.motion, resources.getStringArray(R.array.motions).toList(), 0) { selectMotion(it) }
+            addSlider(this, R.string.speed, from = 0.7, to = 1.3, now = speed, live = false) {
+                speed = it
+                selectMotion(chosenMotion)
+            }
             addSlider(this, R.string.softness, from = 1.0, to = 2.0) {
                 softness = it
                 tune()
@@ -168,29 +176,43 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         return spinner
     }
 
-    private fun addSlider(parent: LinearLayout, label: Int, from: Double, to: Double, onChange: (Double) -> Unit) {
-        val text = TextView(this).apply { this.text = getString(label, from) }
+    /** @param live false = tell the new value only when the finger leaves the slider, for what takes a moment */
+    private fun addSlider(
+        parent: LinearLayout, label: Int, from: Double, to: Double, now: Double = from, live: Boolean = true,
+        onChange: (Double) -> Unit,
+    ) {
+        val text = TextView(this).apply { this.text = getString(label, now) }
         parent.addView(text)
         parent.addView(SeekBar(this).apply {
-            max = 100
+            max = STEPS
+            progress = ((now - from) / (to - from) * STEPS).roundToInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                private var touched = false
+
                 override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val value = from + (to - from) * progress / 100
+                    val value = from + (to - from) * progress / STEPS
                     text.text = getString(label, value)
-                    onChange(value)
+                    if (live || !touched) onChange(value)
                 }
 
-                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStartTrackingTouch(bar: SeekBar?) {
+                    touched = true
+                }
+
+                override fun onStopTrackingTouch(bar: SeekBar?) {
+                    touched = false
+                    if (!live && bar != null) onChange(from + (to - from) * bar.progress / STEPS)
+                }
             })
         })
     }
 
     private fun selectMotion(index: Int) {
+        chosenMotion = index
         motion = when (index) {
-            0 -> Cycle.run()
-            1 -> Cycle.walk()
-            2 -> Cycle.twist()
+            0 -> Cycle.run(speed)
+            1 -> Cycle.walk(speed)
+            2 -> Cycle.twist(speed)
             3 -> Still
             else -> PhoneMotion()
         }
@@ -209,8 +231,9 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     /** The model describes adult bodies only, which is what adult = true states. */
     private fun restart() {
-        models = listOf(Side.LEFT, Side.RIGHT).map { SwayModel(volume, condition, adult = true, it, softness, damping) }
+        models = listOf(Side.LEFT, Side.RIGHT).map { SwayBlend(volume, condition, adult = true, it, softness, damping) }
         shapeBody()
+        sway.reset()
         step = 0
         pending = 0.0
         lastFrame = 0L
@@ -241,6 +264,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             val drive = motion.drive(step)
             val arm = motion.arm(step)
             moved = models.map { it.step(dt, drive, arm) }
+            sway.step(dt, drive)
             pending -= dt
             step++
         }
@@ -250,7 +274,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         } else {
             // 60 pictures per second are enough for the body, even on a 120 Hz screen.
             if (step - drawn >= SIM_HZ / 60 || step < drawn) {
-                bust.show(moved, motion, step - 1)
+                bust.show(moved, sway, motion, step - 1)
                 drawn = step
             }
         }
@@ -293,6 +317,8 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     }
 
     private companion object {
+        const val STEPS = 200 // of a slider
+
         /** Positions in the "displays" list. */
         const val BUST = 0
         const val HEAT = 1

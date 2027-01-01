@@ -27,6 +27,9 @@ n'est pas dans le fichier.
 points, c'est une moyenne lisse, pas un résultat du modèle. `Pose.kt` balance les bras, `body.frag` dessine la peau,
 le tissu et les ombres.
 
+Les mouvements (`Motions.kt`) sont inventés, pas mesurés : rebond, balancement, torsion et inclinaison du tronc, phase
+des bras et des jambes. Le balancement des vêtements amples (`Sway`) est un simple pendule, sans lien avec NatuPy.
+
 ## La garde-robe
 
 `Outfit.kt` décrit les vêtements : encolure, manches, longueur, ampleur, tissu, motif, fermeture. `cut.glsl` les découpe
@@ -51,6 +54,8 @@ Une instance par côté et par mouvement, ou `reset()` entre deux mouvements. 60
 - Les noms suivent Kotlin : `driveFromPoses`, `armSwing`, `BodyPoint.N3`, `Side.LEFT`.
 - `adult` est obligatoire ; `false` lève `NotAdultException`.
 - L'outil en ligne de commande et les scripts de validation FEM ne sont pas repris.
+- `SwayBlend` accepte tout volume entre 100 et 984,55 mL en mélangeant les deux tailles voisines. Ce mélange est un ajout de
+  ce portage ; il n'a pas été comparé aux simulations d'origine.
 
 ## Tests
 

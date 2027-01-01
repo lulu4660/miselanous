@@ -16,8 +16,8 @@ import natupy.PointSet
  * The dressed body with a chest of the chosen size, which follows the displacement of the 19 points of each side.
  *
  * The shape comes from MakeHuman. Its size follows [volumeMl]; the movement between the points is a smooth
- * average of the points around, not a result of the model. Loose clothes hang from the widest place above them;
- * they do not swing by themselves.
+ * average of the points around, not a result of the model. Loose clothes hang from the widest place above them
+ * and swing as [Sway] says.
  */
 class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
     companion object {
@@ -44,8 +44,12 @@ class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
     val changing = if (outfit.top.drape > 0f) Body.loose else Body.changing
     private val moving: IntArray
     private val influence: Array<FloatArray>
+    /** Vertices of loose cloth, how much each swings, how far it is from the body, and its direction from the axis. */
+    private val swinging: IntArray
+    private val swing: Array<FloatArray>
     private val shaded: IntArray
     private val faces: IntArray
+    private val onlySwinging: IntArray
     private val sum = FloatArray(3 * Body.count)
     /** The body as it is now: the normals also need the vertices next to those that change. */
     private val now: FloatArray
@@ -85,6 +89,22 @@ class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
             val fold = own.filter { soft[it] > 0.15f * most }.minOf { still[STRIDE * it + 1] }
             floatArrayOf(still[STRIDE * tip], still[STRIDE * tip + 1], fold)
         }
+        // Where the points lie on this body, and how much each is blurred by averaging: see below.
+        val places = List(2 * POINTS) { i ->
+            val (tipX, tipY, fold) = sides[i / POINTS]
+            val tip = rests[i / POINTS][BodyPoint.N3]
+            val q = rests[i / POINTS][BodyPoint.entries[i % POINTS]]
+            val low = BodyPoint.entries.minOf { rests[0][it].y } - 0.02
+            val dy = q.y - tip.y
+            doubleArrayOf(tipX + q.x - tip.x, tipY + if (dy < 0) dy * (tipY - fold) / (tip.y - low) else dy)
+        }
+        val blur = Array(2 * POINTS) { i ->
+            val w = DoubleArray(2 * POINTS) { j ->
+                exp(-((places[i][0] - places[j][0]).let { it * it } + (places[i][1] - places[j][1]).let { it * it }) / (2 * REACH * REACH))
+            }
+            val all = w.sum()
+            DoubleArray(w.size) { w[it] / all }
+        }
         val lowest = BodyPoint.entries.minOf { rests[0][it].y } - 0.02
         for (v in 0 until changing) {
             val own = if (v < Body.chest) ((soft[v] / most - 0.03f * (1 - outfit.top.drape)) / (0.42f + 0.45f * outfit.top.drape)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } else 0f
@@ -107,12 +127,31 @@ class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
             }
             val all = w.sum()
             movingList += v
-            influenceList += FloatArray(w.size) { (w[it] / all * amount).toFloat() }
+            // Averaging flattens the movement. Adding what it takes away at the points gives most of it back.
+            influenceList += FloatArray(w.size) { i ->
+                var lost = 0.0
+                for (k in w.indices) lost += w[k] * blur[k][i]
+                ((2 * w[i] - lost) / all * amount).toFloat()
+            }
         }
         moving = movingList.toIntArray()
         influence = influenceList.toTypedArray()
 
+        val chestHeight = sides[0][1]
+        swinging = (0 until changing).filter { hanging[it] > 0.001f && still[STRIDE * it + 1] < chestHeight }.toIntArray()
+        swing = Array(swinging.size) { k ->
+            val o = STRIDE * swinging[k]
+            val x = still[o]
+            val z = still[o + 2] - AXIS
+            val r = hypot(x, z)
+            val gap = hanging[swinging[k]]
+            val depth = ((chestHeight - still[o + 1]) / 0.35f).coerceIn(0f, 1f)
+            floatArrayOf((gap / 0.02f).coerceAtMost(1f) * depth * sqrt(depth), gap, x / r, z / r, r)
+        }
+
         shaded = IntArray(changing) { it }
+        val moves = moving.toHashSet()
+        onlySwinging = swinging.filter { it !in moves }.toIntArray()
         val near = ArrayList<Int>()
         val t = Body.triangles
         for (k in t.indices step 3) {
@@ -199,8 +238,8 @@ class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
         return hanging
     }
 
-    /** Write the first [changing] vertices for the displacement of the left and right side. */
-    fun fill(displacement: List<PointSet>, to: FloatArray) {
+    /** Write the first [changing] vertices for the displacement of the left and right side and the [Sway] of the cloth. */
+    fun fill(displacement: List<PointSet>, sway: DoubleArray, to: FloatArray) {
         val d = FloatArray(6 * POINTS) { displacement[it / (3 * POINTS)].values[it % (3 * POINTS)].toFloat() }
         for (m in moving.indices) {
             val w = influence[m]
@@ -217,6 +256,22 @@ class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
             now[o + 1] = still[o + 1] + y
             now[o + 2] = still[o + 2] + z
             now[o + 6] = sqrt(x * x + y * y + z * z)
+        }
+        // What only swings has not been put back by the loop above.
+        for (v in onlySwinging) for (i in 0..2) now[STRIDE * v + i] = still[STRIDE * v + i]
+        for (k in swinging.indices) {
+            val (amount, gap, sx, sz, r) = swing[k]
+            var x = amount * (sway[0].toFloat() + sz * r * sway[2].toFloat())
+            var z = amount * (sway[1].toFloat() - sx * r * sway[2].toFloat())
+            // The body is in the way: cloth can only come in as far as it hangs free.
+            val out = x * sx + z * sz
+            if (out < -0.8f * gap) {
+                x -= (out + 0.8f * gap) * sx
+                z -= (out + 0.8f * gap) * sz
+            }
+            val o = STRIDE * swinging[k]
+            now[o] += x
+            now[o + 2] += z
         }
         normals(shaded, faces, now)
         now.copyInto(to, endIndex = changing * STRIDE)
