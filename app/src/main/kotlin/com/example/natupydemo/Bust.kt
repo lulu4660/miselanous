@@ -31,6 +31,8 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
     private val shaded: IntArray
     private val faces: IntArray
     private val sum = FloatArray(3 * Body.count)
+    /** The body as it is now: the normals also need the vertices next to those that change. */
+    private val now: FloatArray
 
     init {
         val larger = volumeMl > MEDIUM_ML
@@ -45,6 +47,7 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
             still[STRIDE * v + 7] = medium + abs(size) * (Body.shade[if (larger) 2 else 1][v] - medium)
         }
         normals(IntArray(Body.count) { it }, Body.triangles, still)
+        now = still.copyOf()
 
         // Where the chest is soft: where it differs most between small and large.
         val soft = FloatArray(Body.chest) { v ->
@@ -99,7 +102,7 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
     }
 
     /** Write the first [Body.changing] vertices for the displacement of the left and right side. */
-    fun fill(displacement: List<PointSet>, out: FloatArray) {
+    fun fill(displacement: List<PointSet>, to: FloatArray) {
         val d = FloatArray(6 * POINTS) { displacement[it / (3 * POINTS)].values[it % (3 * POINTS)].toFloat() }
         for (m in moving.indices) {
             val w = influence[m]
@@ -112,12 +115,13 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
                 z += w[i] * d[3 * i + 2]
             }
             val o = moving[m] * STRIDE
-            out[o] = still[o] + x
-            out[o + 1] = still[o + 1] + y
-            out[o + 2] = still[o + 2] + z
-            out[o + 6] = sqrt(x * x + y * y + z * z)
+            now[o] = still[o] + x
+            now[o + 1] = still[o + 1] + y
+            now[o + 2] = still[o + 2] + z
+            now[o + 6] = sqrt(x * x + y * y + z * z)
         }
-        normals(shaded, faces, out)
+        normals(shaded, faces, now)
+        now.copyInto(to, endIndex = Body.changing * STRIDE)
     }
 
     /** Average of the directions of the surrounding triangles. */
