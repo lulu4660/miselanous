@@ -9,7 +9,9 @@ import android.view.MotionEvent
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 import natupy.PointSet
 
@@ -22,7 +24,7 @@ class BustView(context: Context) : GLSurfaceView(context) {
 
     init {
         setEGLContextClientVersion(2)
-        setEGLConfigChooser(8, 8, 8, 0, 24, 0)
+        setEGLConfigChooser(SmoothEdges)
         preserveEGLContextOnPause = true
         setRenderer(scene)
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -54,6 +56,23 @@ class BustView(context: Context) : GLSurfaceView(context) {
         lastX = event.x
         lastY = event.y
         return true
+    }
+}
+
+/** Four samples per pixel where the phone offers it, for smooth outlines. */
+private object SmoothEdges : GLSurfaceView.EGLConfigChooser {
+    override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+        for (samples in intArrayOf(4, 0)) {
+            val wanted = intArrayOf(
+                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16,
+                EGL10.EGL_RENDERABLE_TYPE, 4, // EGL_OPENGL_ES2_BIT
+                EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL10.EGL_SAMPLES, samples, EGL10.EGL_NONE,
+            )
+            val found = arrayOfNulls<EGLConfig>(1)
+            val count = IntArray(1)
+            if (egl.eglChooseConfig(display, wanted, found, 1, count) && count[0] > 0) return checkNotNull(found[0])
+        }
+        error("no suitable OpenGL configuration")
     }
 }
 
@@ -110,7 +129,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
         }
         GLES20.glLinkProgram(program)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glClearColor(0.953f, 0.957f, 0.965f, 1f)
+        GLES20.glClearColor(0.89f, 0.90f, 0.915f, 1f)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -143,6 +162,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
             attribute("aPosition", 3, Bust.STRIDE, 0, vertexBuffer)
             attribute("aNormal", 3, Bust.STRIDE, 3, vertexBuffer)
             attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
+            attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
             attribute("aRest", 3, 3, 0, restBuffer)
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
         }
@@ -165,18 +185,21 @@ private class BustRenderer : GLSurfaceView.Renderer {
             attribute vec3 aNormal;
             attribute vec3 aRest;
             attribute float aMoved;
+            attribute float aHollow;
             varying vec3 vNormal;
             varying vec3 vRest;
             varying float vMoved;
+            varying float vHollow;
             void main() {
                 gl_Position = uAll * vec4(aPosition, 1.0);
                 vNormal = (uModelView * vec4(aNormal, 0.0)).xyz;
                 vRest = aRest;
                 vMoved = aMoved;
+                vHollow = aHollow;
             }
         """
 
-        // The outline of the top is drawn on the standing shape, so the cloth follows the surface.
+        // The top is drawn on the standing shape, so the cloth follows the surface.
         const val FRAGMENT = """
             #ifdef GL_FRAGMENT_PRECISION_HIGH
             precision highp float;
@@ -187,24 +210,45 @@ private class BustRenderer : GLSurfaceView.Renderer {
             varying vec3 vNormal;
             varying vec3 vRest;
             varying float vMoved;
+            varying float vHollow;
             void main() {
                 float x = abs(vRest.x);
                 float y = vRest.y;
+                // Distance to the edge of the top, in metres, positive inside.
                 float u = x / 0.072;
-                float neck = 0.105 + 0.1 * u * u * u * u;
-                float arm = 0.118 + 0.08 * (1.0 - smoothstep(0.03, 0.11, y));
-                float top = (1.0 - smoothstep(neck - 0.0008, neck + 0.0008, y))
-                    * (1.0 - smoothstep(arm - 0.0008, arm + 0.0008, x))
-                    * smoothstep(-0.2008, -0.1992, y);
-                vec3 color = mix(vec3(0.80, 0.78, 0.75), vec3(0.18, 0.38, 0.60), top);
+                float neck = (0.105 + 0.1 * u * u * u * u - y) / sqrt(1.0 + 30.0 * u * u * u * u * u * u);
+                float arm = 0.118 + 0.08 * (1.0 - smoothstep(0.03, 0.11, y)) - x;
+                float edge = min(min(neck, arm), y + 0.20);
+                float top = smoothstep(-0.0005, 0.0005, edge);
+
+                // Ribbed cloth, with a plain hem and its seam.
+                float rib = sin(atan(vRest.x, vRest.z) * 0.11 / 0.0036 * 6.28318);
+                float hem = 1.0 - smoothstep(0.0068, 0.0076, edge);
+                float seam = exp(-pow((edge - 0.0076) / 0.0006, 2.0));
+                vec3 cloth = vec3(0.040, 0.105, 0.215) * (1.0 + 0.16 * rib * (1.0 - hem)) * (1.0 - 0.45 * seam);
+                // Skin, with the contact shadow of the cloth.
+                vec3 skin = vec3(0.60, 0.375, 0.27) * (1.0 - 0.45 * exp(-max(-edge, 0.0) / 0.0022));
+                vec3 color = mix(skin, cloth, top);
+
                 float h = clamp(vMoved / 0.04, 0.0, 1.0);
-                vec3 map = mix(vec3(0.45, 0.58, 0.78), vec3(0.15, 0.72, 0.55), smoothstep(0.0, 0.35, h));
-                map = mix(map, vec3(0.97, 0.82, 0.20), smoothstep(0.35, 0.65, h));
-                map = mix(map, vec3(0.86, 0.16, 0.12), smoothstep(0.65, 1.0, h));
+                vec3 map = mix(vec3(0.16, 0.28, 0.55), vec3(0.03, 0.46, 0.26), smoothstep(0.0, 0.35, h));
+                map = mix(map, vec3(0.90, 0.62, 0.04), smoothstep(0.35, 0.65, h));
+                map = mix(map, vec3(0.70, 0.03, 0.02), smoothstep(0.65, 1.0, h));
                 color = mix(color, map, uHeat);
+
                 vec3 n = gl_FrontFacing ? normalize(vNormal) : -normalize(vNormal);
-                float light = 0.32 + 0.10 * n.y + 0.75 * max(0.0, dot(n, vec3(-0.45, 0.55, 0.70)));
-                gl_FragColor = vec4(color * light, 1.0);
+                vec3 key = vec3(-0.451, 0.551, 0.702);
+                float wrap = 0.12;
+                float direct = max(0.0, (dot(n, key) + wrap) / (1.0 + wrap));
+                float side = max(0.0, dot(n, vec3(0.81, 0.12, 0.57)));
+                float open = 1.0 - 0.75 * vHollow;
+                vec3 light = vec3(1.0, 0.96, 0.90) * 1.15 * direct * (1.0 - 0.4 * vHollow)
+                    + vec3(0.75, 0.85, 1.0) * 0.20 * side * open
+                    + mix(vec3(0.13, 0.115, 0.105), vec3(0.27, 0.30, 0.34), 0.5 + 0.5 * n.y) * open;
+                float shine = pow(max(0.0, dot(n, normalize(key + vec3(0.0, 0.0, 1.0)))), 28.0);
+                float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+                color = color * light + (0.05 * (1.0 - top) + 0.008) * shine * open + 0.035 * rim * open;
+                gl_FragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
             }
         """
     }

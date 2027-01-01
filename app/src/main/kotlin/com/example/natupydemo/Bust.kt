@@ -20,12 +20,13 @@ class Bust(rests: List<PointSet>) {
     companion object {
         const val AROUND = 160
         const val ROWS = 110
-        /** Position, normal, displacement in metres. */
-        const val STRIDE = 7
+        /** Position, normal, displacement in metres, hollowness (0 = open, 1 = deep fold). */
+        const val STRIDE = 8
         private const val ARC = 0.11 // m per radian, to measure distances on the unrolled torso
         private const val WIDTH = 0.034 // m, reach of each point
         private const val SMOOTHING = 0.03
         private const val CONTROLS = 38
+        private val REACHES = intArrayOf(2, 6)
 
         /** Height, half width, depth to the front, depth to the back. */
         private val PROFILE = arrayOf(
@@ -72,7 +73,21 @@ class Bust(rests: List<PointSet>) {
         private fun radius(p: DoubleArray, angle: Double): Double {
             val depth = if (cos(angle) >= 0) p[2] else p[3]
             val n = 2.3
-            return ((abs(sin(angle)) / p[1]).pow(n) + (abs(cos(angle)) / depth).pow(n)).pow(-1 / n)
+            return ((abs(sin(angle)) / p[1]).pow(n) + (abs(cos(angle)) / depth).pow(n)).pow(-1 / n) + relief(angle, p[0])
+        }
+
+        private fun bump(x: Double, width: Double) = exp(-x * x / (2 * width * width))
+
+        /** Collarbones, notch of the neck, shoulder blades and spine: a few millimetres each. */
+        private fun relief(angle: Double, y: Double): Double {
+            val a = abs(angle)
+            val collar = 0.0075 * bump(y - (0.158 + 0.020 * (a / 1.2)), 0.0065) * bump(a - 0.62, 0.34)
+            val above = -0.0045 * bump(y - (0.180 + 0.014 * (a / 1.2)), 0.008) * bump(a - 0.75, 0.28)
+            val notch = -0.007 * bump(y - 0.172, 0.010) * bump(a, 0.13)
+            val neck = 0.0035 * bump(a - 0.45 - 2.5 * (y - 0.2), 0.14) * bump(y - 0.235, 0.03)
+            val blade = 0.007 * bump(y - 0.085, 0.045) * bump(PI - a - 0.85, 0.28)
+            val spine = -0.008 * bump(PI - a, 0.13) * bump(y + 0.03, 0.14)
+            return collar + above + notch + neck + blade + spine
         }
 
         private fun kernel(ds: Double, dy: Double) = exp(-(ds * ds + dy * dy) / (2 * WIDTH * WIDTH))
@@ -143,6 +158,7 @@ class Bust(rests: List<PointSet>) {
             val o = v * STRIDE
             for (i in 0..2) out[o + i] = rest[3 * v + i]
             out[o + 6] = 0f
+            out[o + 7] = 0f
         }
         for (m in moving.indices) {
             val w = influence[m]
@@ -179,6 +195,23 @@ class Bust(rests: List<PointSet>) {
             out[o + 3] = nx / size
             out[o + 4] = ny / size
             out[o + 5] = nz / size
+        }
+        // How far the surroundings stand in front of the surface, at about 1 and 3 cm.
+        for (r in 0 until ROWS) for (k in 0 until AROUND) {
+            val o = (r * AROUND + k) * STRIDE
+            var hollow = 0f
+            for (reach in REACHES) {
+                var sum = 0f
+                for (n in 0..3) {
+                    val row = (r + if (n == 0) reach else if (n == 1) -reach else 0).coerceIn(0, ROWS - 1)
+                    val column = (k + AROUND + if (n == 2) reach else if (n == 3) -reach else 0) % AROUND
+                    val q = (row * AROUND + column) * STRIDE
+                    sum += (out[q] - out[o]) * out[o + 3] + (out[q + 1] - out[o + 1]) * out[o + 4] +
+                        (out[q + 2] - out[o + 2]) * out[o + 5]
+                }
+                hollow += sum / (4 * reach * 0.005f)
+            }
+            out[o + 7] = (1.6f * hollow).coerceIn(0f, 1f)
         }
     }
 

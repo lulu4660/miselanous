@@ -35,7 +35,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     private var motion: Motion = Cycle.run()
     private var models: List<SwayModel> = emptyList()
 
-    private var display = BUST
+    private var shown = BUST
     private var step = 0
     private var lastFrame = 0L
     private var pending = 0.0
@@ -55,7 +55,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             addView(status)
             addView(hint)
             addChoice(this, R.string.display, resources.getStringArray(R.array.displays).toList(), 0) {
-                display = it
+                shown = it
                 bust.visibility = if (it == POINTS) View.GONE else View.VISIBLE
                 points.visibility = if (it == POINTS) View.VISIBLE else View.GONE
                 bust.heat = it == HEAT
@@ -147,7 +147,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     private fun showHint() {
         hint.text = when {
-            motion !is PhoneMotion -> if (display == HEAT) getString(R.string.heat_hint) else if (display == BUST) getString(R.string.turn_hint) else ""
+            motion !is PhoneMotion -> if (shown == HEAT) getString(R.string.heat_hint) else if (shown == BUST) getString(R.string.turn_hint) else ""
             sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null -> getString(R.string.sensor_missing)
             else -> getString(R.string.sensor_hint)
         }
@@ -180,7 +180,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             step++
         }
         if (moved.isEmpty()) return
-        if (display == POINTS) {
+        if (shown == POINTS) {
             points.show(models.map { it.rest }, models.zip(moved) { model, d -> model.positions(d) })
         } else {
             bust.show(moved, motion.height(step - 1), motion.turn(step - 1))
