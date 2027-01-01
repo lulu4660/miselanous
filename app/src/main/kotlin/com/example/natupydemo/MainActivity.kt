@@ -37,6 +37,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     private var shown = BUST
     private var step = 0
+    private var drawn = 0
     private var lastFrame = 0L
     private var pending = 0.0
     private var resumed = false
@@ -163,7 +164,12 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     /** The model describes adult bodies only, which is what adult = true states. */
     private fun restart() {
         models = listOf(Side.LEFT, Side.RIGHT).map { SwayModel(volume, condition, adult = true, it, softness, damping) }
-        bust.setShape(Bust(models.map { it.rest }))
+        // Shaping the body takes a moment: the previous one stays on screen meanwhile.
+        val current = models
+        Thread {
+            val shape = Bust(current.map { it.rest })
+            runOnUiThread { if (models === current) bust.setShape(shape) }
+        }.start()
         step = 0
         pending = 0.0
         lastFrame = 0L
@@ -190,7 +196,11 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         if (shown == POINTS) {
             points.show(models.map { it.rest }, models.zip(moved) { model, d -> model.positions(d) })
         } else {
-            bust.show(moved, motion.height(step - 1), motion.turn(step - 1))
+            // 60 pictures per second are enough for the body, even on a 120 Hz screen.
+            if (step - drawn >= SIM_HZ / 60 || step < drawn) {
+                bust.show(moved, motion.height(step - 1), motion.turn(step - 1))
+                drawn = step
+            }
         }
         status.text = getString(R.string.status, 1000 * moved[0][BodyPoint.N3].y)
     }

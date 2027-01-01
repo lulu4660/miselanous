@@ -22,6 +22,8 @@ Android 8.0 ou plus récent.
 la surface est une interpolation lisse, pas un résultat du modèle. Le débardeur est un habillage : il reste affiché
 quel que soit le maintien choisi.
 
+Le corps sans la poitrine (`app/src/main/resources/body.bin`) est sculpté par `python3 tools/body.py app/src/main/resources/body.bin`.
+
 ## Utiliser la bibliothèque
 
 ```kotlin

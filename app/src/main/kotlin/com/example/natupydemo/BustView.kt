@@ -58,7 +58,7 @@ class BustView(context: Context) : GLSurfaceView(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_MOVE) {
             scene.yaw += (event.x - lastX) * 200 / width
-            scene.pitch = (scene.pitch + (event.y - lastY) * 200 / width).coerceIn(-60f, 60f)
+            scene.pitch = (scene.pitch + (event.y - lastY) * 200 / width).coerceIn(-35f, 35f)
             requestRender()
         }
         lastX = event.x
@@ -100,8 +100,8 @@ private class BustRenderer : GLSurfaceView.Renderer {
     private var turn = 0f
 
     private val vertexBuffer = floats(vertices.size)
-    private val restBuffer = floats(Bust.VERTICES * 3)
-    private val indices = Bust.indices()
+    private val restBuffer = floats(Bust.VERTICES * Bust.CLOTH)
+    private val indices = Body.triangles
     private val indexBuffer = ByteBuffer.allocateDirect(2 * indices.size).order(ByteOrder.nativeOrder())
         .asShortBuffer().apply { put(indices); position(0) }
 
@@ -115,7 +115,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
     fun setShape(bust: Bust) = synchronized(lock) {
         this.bust = bust
         ready = false
-        newRest = bust.rest
+        newRest = bust.cloth
     }
 
     fun show(displacement: List<PointSet>, height: Float, turn: Float) = synchronized(lock) {
@@ -143,9 +143,9 @@ private class BustRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        // 0.50 m must fit in the height and in the width, seen from 1.6 m.
+        // 0.56 m must fit in the height and in the width, seen from 1.6 m.
         val aspect = width.toFloat() / height
-        val half = maxOf(0.25f, 0.25f / aspect) * 0.5f / 1.6f
+        val half = maxOf(0.28f, 0.28f / aspect) * 0.5f / 1.6f
         Matrix.frustumM(projection, 0, -half * aspect, half * aspect, -half, half, 0.5f, 4f)
     }
 
@@ -166,7 +166,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(view, 0, pitch, 1f, 0f, 0f)
             Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
             Matrix.setIdentityM(model, 0)
-            Matrix.translateM(model, 0, 0f, height - 0.015f, 0f)
+            Matrix.translateM(model, 0, 0f, height + 0.005f, 0f)
             Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
             Matrix.multiplyMM(modelView, 0, view, 0, model, 0)
             Matrix.multiplyMM(all, 0, projection, 0, modelView, 0)
@@ -179,7 +179,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
         attribute("aNormal", 3, Bust.STRIDE, 3, vertexBuffer)
         attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
         attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
-        attribute("aRest", 3, 3, 0, restBuffer)
+        attribute("aRest", 4, Bust.CLOTH, 0, restBuffer)
         val cartoon = cartoon
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uCartoon"), if (cartoon) 1f else 0f)
         val ink = GLES20.glGetUniformLocation(program, "uInk")
@@ -210,11 +210,11 @@ private class BustRenderer : GLSurfaceView.Renderer {
             uniform float uInk;
             attribute vec3 aPosition;
             attribute vec3 aNormal;
-            attribute vec3 aRest;
+            attribute vec4 aRest;
             attribute float aMoved;
             attribute float aHollow;
             varying vec3 vNormal;
-            varying vec3 vRest;
+            varying vec4 vRest;
             varying float vMoved;
             varying float vHollow;
             void main() {
@@ -237,7 +237,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
             uniform float uCartoon;
             uniform float uInk;
             varying vec3 vNormal;
-            varying vec3 vRest;
+            varying vec4 vRest;
             varying float vMoved;
             varying float vHollow;
             void main() {
@@ -245,13 +245,9 @@ private class BustRenderer : GLSurfaceView.Renderer {
                     gl_FragColor = vec4(0.13, 0.08, 0.12, 1.0);
                     return;
                 }
-                float x = abs(vRest.x);
-                float y = vRest.y;
-                // Distance to the edge of the top, in metres, positive inside.
-                float u = x / 0.072;
-                float neck = (0.105 + 0.1 * u * u * u * u - y) / sqrt(1.0 + 30.0 * u * u * u * u * u * u);
-                float arm = 0.118 + 0.08 * (1.0 - smoothstep(0.03, 0.11, y)) - x;
-                float edge = min(min(neck, arm), y + 0.20);
+                float edge = vRest.w;
+                // Leggings start under the hem of the top.
+                float legs = 1.0 - smoothstep(-0.2035, -0.2025, vRest.y);
                 float top = smoothstep(-0.0005, 0.0005, edge);
 
                 if (uCartoon > 0.5) {
@@ -264,7 +260,8 @@ private class BustRenderer : GLSurfaceView.Renderer {
                     vec3 body = mix(mix(vec3(0.76, 0.47, 0.43), vec3(0.91, 0.65, 0.57), deep), vec3(1.0, 0.86, 0.77), bright);
                     // White trim and ink lines along the edge of the top.
                     fabric = mix(fabric, mix(vec3(0.74, 0.77, 0.88), vec3(0.97), bright), 1.0 - smoothstep(0.0066, 0.0070, edge));
-                    vec3 paint = mix(body, fabric, top);
+                    vec3 tights = mix(mix(vec3(0.09, 0.09, 0.14), vec3(0.15, 0.15, 0.22), deep), vec3(0.23, 0.24, 0.33), bright);
+                    vec3 paint = mix(mix(body, tights, legs), fabric, top);
                     float line = min(abs(edge), abs(edge - 0.0070));
                     paint = mix(vec3(0.13, 0.08, 0.12), paint, smoothstep(0.0004, 0.0009, line));
                     gl_FragColor = vec4(paint, 1.0);
@@ -278,7 +275,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
                 vec3 cloth = vec3(0.040, 0.105, 0.215) * (1.0 + 0.16 * rib * (1.0 - hem)) * (1.0 - 0.45 * seam);
                 // Skin, with the contact shadow of the cloth.
                 vec3 skin = vec3(0.60, 0.375, 0.27) * (1.0 - 0.45 * exp(-max(-edge, 0.0) / 0.0022));
-                vec3 color = mix(skin, cloth, top);
+                vec3 color = mix(mix(skin, vec3(0.028, 0.030, 0.038), legs), cloth, top);
 
                 float h = clamp(vMoved / 0.04, 0.0, 1.0);
                 vec3 map = mix(vec3(0.16, 0.28, 0.55), vec3(0.03, 0.46, 0.26), smoothstep(0.0, 0.35, h));
