@@ -18,7 +18,7 @@ Android 8.0 ou plus récent.
 
 ## Le buste 3D
 
-`Bust.kt` fait passer la surface d'un mannequin par les 19 points au repos, puis la déplace avec eux. Entre les points,
+`Bust.kt` ajuste un dôme (pente douce en haut, arrondi en bas, pli dessous) aux 19 points au repos, puis le déplace avec eux. Entre les points,
 la surface est une interpolation lisse, pas un résultat du modèle. Le débardeur est un habillage : il reste affiché
 quel que soit le maintien choisi.
 

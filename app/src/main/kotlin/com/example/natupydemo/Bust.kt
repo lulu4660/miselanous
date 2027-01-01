@@ -2,6 +2,7 @@ package com.example.natupydemo
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
@@ -19,7 +20,12 @@ import natupy.PointSet
 class Bust(rests: List<PointSet>) {
     companion object {
         const val AROUND = 160
-        const val ROWS = 110
+        const val ROWS = 150
+        private const val TORSO = AROUND * ROWS
+        private const val ARM_AROUND = 36
+        private const val ARM_ROWS = 50
+        const val VERTICES = TORSO + 2 * ARM_ROWS * ARM_AROUND
+        private const val BARE = 1f
         /** Position, normal, displacement in metres, hollowness (0 = open, 1 = deep fold). */
         const val STRIDE = 8
         private const val ARC = 0.11 // m per radian, to measure distances on the unrolled torso
@@ -30,27 +36,39 @@ class Bust(rests: List<PointSet>) {
 
         /** Height, half width, depth to the front, depth to the back. */
         private val PROFILE = arrayOf(
-            doubleArrayOf(-0.27, 0.132, 0.088, 0.088),
+            doubleArrayOf(-0.42, 0.172, 0.100, 0.120),
+            doubleArrayOf(-0.33, 0.160, 0.096, 0.108),
+            doubleArrayOf(-0.26, 0.136, 0.088, 0.090),
             doubleArrayOf(-0.19, 0.122, 0.084, 0.082),
             doubleArrayOf(-0.09, 0.134, 0.084, 0.092),
             doubleArrayOf(0.00, 0.143, 0.082, 0.099),
             doubleArrayOf(0.08, 0.151, 0.073, 0.102),
-            doubleArrayOf(0.13, 0.160, 0.064, 0.098),
-            doubleArrayOf(0.165, 0.156, 0.055, 0.088),
-            doubleArrayOf(0.190, 0.125, 0.048, 0.076),
-            doubleArrayOf(0.208, 0.085, 0.044, 0.066),
+            doubleArrayOf(0.13, 0.143, 0.064, 0.098),
+            doubleArrayOf(0.165, 0.122, 0.055, 0.086),
+            doubleArrayOf(0.190, 0.096, 0.048, 0.074),
+            doubleArrayOf(0.208, 0.074, 0.044, 0.065),
             doubleArrayOf(0.235, 0.060, 0.043, 0.056),
-            doubleArrayOf(0.300, 0.056, 0.044, 0.052),
+            doubleArrayOf(0.290, 0.056, 0.044, 0.052),
+            doubleArrayOf(0.360, 0.056, 0.046, 0.054),
         )
 
         /** Two triangles per cell, as unsigned shorts. */
         fun indices(): ShortArray {
-            val out = ShortArray((ROWS - 1) * AROUND * 6)
+            val out = ShortArray(((ROWS - 1) * AROUND + 2 * (ARM_ROWS - 1) * ARM_AROUND) * 6)
             var n = 0
             for (r in 0 until ROWS - 1) for (k in 0 until AROUND) {
                 val a = r * AROUND + k
                 val b = r * AROUND + (k + 1) % AROUND
                 for (i in intArrayOf(a, b, a + AROUND, b, b + AROUND, a + AROUND)) out[n++] = i.toShort()
+            }
+            for (side in 0..1) for (r in 0 until ARM_ROWS - 1) for (k in 0 until ARM_AROUND) {
+                val first = TORSO + (side * ARM_ROWS + r) * ARM_AROUND
+                val a = first + k
+                val b = first + (k + 1) % ARM_AROUND
+                // Rows go down and the right arm is mirrored, so the winding differs between the sides.
+                val p = if (side == 0) b else a
+                val q = if (side == 0) a else b
+                for (i in intArrayOf(p, q, p + ARM_AROUND, q, q + ARM_AROUND, p + ARM_AROUND)) out[n++] = i.toShort()
             }
             return out
         }
@@ -93,55 +111,88 @@ class Bust(rests: List<PointSet>) {
         private fun kernel(ds: Double, dy: Double) = exp(-(ds * ds + dy * dy) / (2 * WIDTH * WIDTH))
     }
 
-    /** Standing positions, three numbers per vertex. */
-    val rest = FloatArray(AROUND * ROWS * 3)
+    /** Standing positions, three numbers per vertex. The arms are marked by y = [BARE], outside the top. */
+    val rest = FloatArray(VERTICES * 3)
     private val moving: IntArray
     private val influence: Array<FloatArray>
+    private val still = FloatArray(VERTICES * STRIDE)
+    private val shaded: IntArray
+    private val contact = FloatArray(VERTICES)
+
+    /** Arc length on the unrolled torso, height, and distance in front of the bare torso of one control point. */
+    private class Control(val s: Double, val y: Double, val bulge: Double)
+
+    /** Shape of one breast: a dome with a soft upper slope, a full lower half and a fold underneath. */
+    private class Dome(val s: Double, val y: Double, val below: Double) {
+        fun at(ps: Double, py: Double): Double {
+            val dx = (ps - s) * if (s > 0) 1 else -1 // + = outwards
+            val dy = py - y
+            val far = sqrt(dx * dx + dy * dy)
+            if (far < 1e-9) return 1.0
+            val up = smooth(-0.35, 1.0, dy / far)
+            val down = smooth(0.1, 1.0, -dy / far)
+            val width = if (dx > 0) 0.082 else 0.076
+            val tall = below + (0.135 - below) * smooth(-0.3, 0.5, dy / far)
+            val u = 1 - (dx / width).pow(2) - (dy / tall).pow(2)
+            val soft = 0.5 * (u + sqrt(u * u + 0.0025))
+            return soft.pow(0.90 + 0.50 * up - 0.18 * down)
+        }
+
+        private fun smooth(a: Double, b: Double, x: Double): Double {
+            val t = ((x - a) / (b - a)).coerceIn(0.0, 1.0)
+            return t * t * (3 - 2 * t)
+        }
+    }
 
     init {
-        // Control points on the unrolled torso, then anchors that keep the surroundings still.
-        val s = ArrayList<Double>()
-        val y = ArrayList<Double>()
-        val bulge = ArrayList<Double>()
+        val controls = ArrayList<Control>()
         for (set in rests) for (i in 0 until 19) {
             val (px, py, pz) = List(3) { set.values[3 * i + it] }
-            val angle = kotlin.math.atan2(px, pz)
-            s += angle * ARC
-            y += py
-            bulge += sqrt(px * px + pz * pz) - radius(at(py), angle)
+            val angle = atan2(px, pz)
+            controls += Control(angle * ARC, py, sqrt(px * px + pz * pz) - radius(at(py), angle))
         }
-        check(s.size == CONTROLS)
-        val lowest = y.min()
-        for (k in -6..6) for (h in listOf(lowest - 0.045, 0.135)) {
-            s += k * 0.03
-            y += h
-            bulge += 0.0
+        check(controls.size == CONTROLS)
+        // The dome sits on the tip; its height is the one that fits the points best.
+        val fold = controls.minOf { it.y } - 0.020
+        val domes = listOf(0, 19).map { side ->
+            val tip = controls[side + 14]
+            val y = tip.y + 0.006
+            Dome(tip.s, y, y - fold)
         }
-        for (side in listOf(-1, 1)) for (k in 0..4) {
-            s += side * 0.20
-            y += -0.06 + 0.04 * k
-            bulge += 0.0
-        }
-        val n = s.size
-        val inverse = invert(Array(n) { i ->
-            DoubleArray(n) { j -> kernel(s[i] - s[j], y[i] - y[j]) + if (i == j) SMOOTHING else 0.0 }
-        })
+        fun dome(s: Double, y: Double) = domes.maxOf { it.at(s, y) }
+        val fit = controls.sumOf { it.bulge * dome(it.s, it.y) } / controls.sumOf { dome(it.s, it.y).pow(2) }
 
-        val rows = rows()
+        // Anchors keep the surroundings still: along the fold, above the chest and on the sides.
+        for (k in -7..7) for (h in listOf(fold - 0.012, 0.145)) controls += Control(k * 0.027, h, 0.0)
+        for (side in listOf(-1, 1)) for (k in 0..4) controls += Control(side * 0.205, -0.06 + 0.04 * k, 0.0)
+        val n = controls.size
+        val inverse = invert(Array(n) { i ->
+            DoubleArray(n) { j ->
+                kernel(controls[i].s - controls[j].s, controls[i].y - controls[j].y) + if (i == j) SMOOTHING else 0.0
+            }
+        })
+        // What the dome leaves over at the points is spread smoothly around them.
+        val left = DoubleArray(n) { if (it < CONTROLS) controls[it].let { c -> c.bulge - fit * dome(c.s, c.y) } else 0.0 }
+
+        val rows = rows(fold)
         val movingList = ArrayList<Int>()
         val influenceList = ArrayList<FloatArray>()
         val near = DoubleArray(n)
         for (r in 0 until ROWS) for (k in 0 until AROUND) {
             val angle = 2 * PI * k / AROUND - PI
             val p = rows[r]
-            var out = radius(p, angle)
+            var out = radius(p, angle) + fit * dome(angle * ARC, p[0])
             val v = r * AROUND + k
-            for (j in 0 until n) near[j] = kernel(angle * ARC - s[j], p[0] - y[j])
-            if (near.max() > 1e-4) {
+            for (j in 0 until n) near[j] = kernel(angle * ARC - controls[j].s, p[0] - controls[j].y)
+            if (near.max() > 1e-3) {
                 val w = DoubleArray(n) { i -> (0 until n).sumOf { j -> near[j] * inverse[j][i] } }
-                for (i in 0 until n) out += w[i] * bulge[i]
-                movingList += v
-                influenceList += FloatArray(CONTROLS) { w[it].toFloat() }
+                for (i in 0 until n) out += w[i] * left[i]
+                // Nothing moves below the fold.
+                val free = ((p[0] - fold + 0.012) / 0.022).coerceIn(0.0, 1.0)
+                if (free > 0) {
+                    movingList += v
+                    influenceList += FloatArray(CONTROLS) { (w[it] * free * free * (3 - 2 * free)).toFloat() }
+                }
             }
             rest[3 * v] = (out * sin(angle)).toFloat()
             rest[3 * v + 1] = p[0].toFloat()
@@ -149,17 +200,106 @@ class Bust(rests: List<PointSet>) {
         }
         moving = movingList.toIntArray()
         influence = influenceList.toTypedArray()
+
+        for (v in 0 until TORSO) for (i in 0..2) still[v * STRIDE + i] = rest[3 * v + i]
+        arms()
+        // Soft shadow where arm and trunk come close.
+        for (v in 0 until TORSO) {
+            val x = abs(rest[3 * v].toDouble())
+            val gap = Arm.distance(x, rest[3 * v + 1].toDouble(), rest[3 * v + 2].toDouble())
+            if (rest[3 * v + 1] < 0.13) contact[v] = (0.6 * exp(-max(0.0, gap) / 0.016)).toFloat()
+        }
+        val everything = IntArray(TORSO) { it }
+        shade(everything, still)
+        // Only vertices close to a moving one need new normals and shadows.
+        val touched = BooleanArray(TORSO)
+        for (m in moving) for (dr in -6..6 step 2) for (dk in -6..6 step 2) {
+            val r = m / AROUND + dr
+            if (r in 0 until ROWS) touched[r * AROUND + (m % AROUND + dk + AROUND) % AROUND] = true
+        }
+        shaded = everything.filter { touched[it] }.toIntArray()
     }
+
+    /** Upper arm along the trunk, for the left side; the right one is mirrored. */
+    private object Arm {
+        private val LINE = arrayOf( // x, y, z, radius
+            doubleArrayOf(0.088, 0.160, -0.014, 0.014),
+            doubleArrayOf(0.130, 0.140, -0.014, 0.036),
+            doubleArrayOf(0.155, 0.098, -0.014, 0.0455),
+            doubleArrayOf(0.168, 0.040, -0.015, 0.043),
+            doubleArrayOf(0.180, -0.060, -0.016, 0.039),
+            doubleArrayOf(0.191, -0.160, -0.014, 0.034),
+            doubleArrayOf(0.201, -0.260, -0.004, 0.035),
+            doubleArrayOf(0.210, -0.440, 0.020, 0.030),
+        )
+        val TOP = LINE.first()[1]
+        val BOTTOM = LINE.last()[1]
+
+        /** Smooth curve through the line above (monotone in y, so it can be looked up by height). */
+        fun at(y: Double): DoubleArray {
+            val i = (0 until LINE.size - 2).firstOrNull { y > LINE[it + 1][1] } ?: (LINE.size - 2)
+            val p = LINE[i]
+            val q = LINE[i + 1]
+            val h = q[1] - p[1]
+            val t = ((y - p[1]) / h).coerceIn(0.0, 1.0)
+            return DoubleArray(4) { c ->
+                val m = slope(i, c) * h
+                val n = slope(i + 1, c) * h
+                (2 * t * t * t - 3 * t * t + 1) * p[c] + (t * t * t - 2 * t * t + t) * m +
+                    (3 * t * t - 2 * t * t * t) * q[c] + (t * t * t - t * t) * n
+            }
+        }
+
+        private fun slope(i: Int, c: Int): Double {
+            val a = LINE[max(0, i - 1)]
+            val b = LINE[minOf(LINE.size - 1, i + 1)]
+            return (b[c] - a[c]) / (b[1] - a[1])
+        }
+
+        fun distance(x: Double, y: Double, z: Double): Double {
+            val a = at(y)
+            return sqrt((x - a[0]).pow(2) + (z - a[2]).pow(2)) - a[3]
+        }
+    }
+
+    private fun arms() {
+        for (side in 0..1) for (r in 0 until ARM_ROWS) for (k in 0 until ARM_AROUND) {
+            val v = TORSO + (side * ARM_ROWS + r) * ARM_AROUND + k
+            // The first rows close the shoulder with a half ball, the others follow the arm.
+            val cap = 12
+            val lift = if (r < cap) PI / 2 * (1 - r / cap.toDouble()) else 0.0
+            val y = if (r < cap) Arm.TOP else Arm.TOP + (Arm.BOTTOM - Arm.TOP) * (r - cap) / (ARM_ROWS - 1 - cap)
+            val a = Arm.at(y)
+            val turn = 2 * PI * k / ARM_AROUND
+            val flat = a[3] * cos(lift)
+            val x = a[0] + flat * sin(turn)
+            val z = a[2] + 1.08 * flat * cos(turn)
+            val sign = if (side == 0) 1f else -1f
+            val o = v * STRIDE
+            still[o] = sign * x.toFloat()
+            still[o + 1] = (y + 0.85 * a[3] * sin(lift)).toFloat()
+            still[o + 2] = z.toFloat()
+            still[o + 3] = sign * (sin(turn) * cos(lift)).toFloat()
+            val b = Arm.at(y - 0.004)
+            val lean = -((a[3] - b[3]) + sin(turn) * (a[0] - b[0]) + cos(turn) * (a[2] - b[2])) / 0.004
+            still[o + 4] = (sin(lift) + lean * cos(lift)).toFloat()
+            still[o + 5] = (cos(turn) * cos(lift)).toFloat()
+            // The side facing the trunk gets less light.
+            val inner = max(0.0, -sin(turn)) * ((0.13 - y) / 0.05).coerceIn(0.0, 1.0)
+            still[o + 7] = (0.7 * inner).toFloat()
+            rest[3 * v + 1] = BARE
+        }
+    }
+
+    private var started = false
 
     /** Write all vertices ([STRIDE] numbers each) for the displacement of the left and right side. */
     fun fill(displacement: List<PointSet>, out: FloatArray) {
-        val d = FloatArray(3 * CONTROLS) { displacement[it / 57].values[it % 57].toFloat() }
-        for (v in 0 until AROUND * ROWS) {
-            val o = v * STRIDE
-            for (i in 0..2) out[o + i] = rest[3 * v + i]
-            out[o + 6] = 0f
-            out[o + 7] = 0f
+        if (!started) {
+            still.copyInto(out)
+            started = true
         }
+        val d = FloatArray(3 * CONTROLS) { displacement[it / 57].values[it % 57].toFloat() }
         for (m in moving.indices) {
             val w = influence[m]
             var x = 0f
@@ -171,12 +311,19 @@ class Bust(rests: List<PointSet>) {
                 z += w[i] * d[3 * i + 2]
             }
             val o = moving[m] * STRIDE
-            out[o] += x
-            out[o + 1] += y
-            out[o + 2] += z
+            out[o] = still[o] + x
+            out[o + 1] = still[o + 1] + y
+            out[o + 2] = still[o + 2] + z
             out[o + 6] = sqrt(x * x + y * y + z * z)
         }
-        for (r in 0 until ROWS) for (k in 0 until AROUND) {
+        shade(shaded, out)
+    }
+
+    /** Normals, and how far the surroundings stand in front of the surface at about 1 and 3 cm. */
+    private fun shade(which: IntArray, out: FloatArray) {
+        for (v in which) {
+            val r = v / AROUND
+            val k = v % AROUND
             val right = (r * AROUND + (k + 1) % AROUND) * STRIDE
             val left = (r * AROUND + (k + AROUND - 1) % AROUND) * STRIDE
             val up = (minOf(r + 1, ROWS - 1) * AROUND + k) * STRIDE
@@ -191,14 +338,10 @@ class Bust(rests: List<PointSet>) {
             val ny = az * bx - ax * bz
             val nz = ax * by - ay * bx
             val size = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-12f)
-            val o = (r * AROUND + k) * STRIDE
+            val o = v * STRIDE
             out[o + 3] = nx / size
             out[o + 4] = ny / size
             out[o + 5] = nz / size
-        }
-        // How far the surroundings stand in front of the surface, at about 1 and 3 cm.
-        for (r in 0 until ROWS) for (k in 0 until AROUND) {
-            val o = (r * AROUND + k) * STRIDE
             var hollow = 0f
             for (reach in REACHES) {
                 var sum = 0f
@@ -211,7 +354,7 @@ class Bust(rests: List<PointSet>) {
                 }
                 hollow += sum / (4 * reach * 0.005f)
             }
-            out[o + 7] = (1.6f * hollow).coerceIn(0f, 1f)
+            out[o + 7] = (1.6f * hollow + contact[v]).coerceIn(0f, 1f)
         }
     }
 
@@ -222,14 +365,15 @@ class Bust(rests: List<PointSet>) {
         return profile(low)
     }
 
-    /** Rows at equal distances along the outline, so that the shoulders are as fine as the chest. */
-    private fun rows(): List<DoubleArray> {
-        val fine = List(2001) { profile(it * (PROFILE.size - 1) / 2000.0) }
+    /** Rows at equal distances along the outline, closer together around the fold. */
+    private fun rows(fold: Double): List<DoubleArray> {
+        val fine = List(4001) { profile(it * (PROFILE.size - 1) / 4000.0) }
         val length = DoubleArray(fine.size)
         for (i in 1 until fine.size) {
             val a = fine[i - 1]
             val b = fine[i]
-            length[i] = length[i - 1] + sqrt((b[0] - a[0]).pow(2) + (b[1] - a[1]).pow(2))
+            val dense = 1 + 1.6 * bump(b[0] - fold - 0.008, 0.022)
+            length[i] = length[i - 1] + dense * sqrt((b[0] - a[0]).pow(2) + (b[1] - a[1]).pow(2))
         }
         var i = 0
         return List(ROWS) { r ->

@@ -84,13 +84,13 @@ private class BustRenderer : GLSurfaceView.Renderer {
     // Written by the main thread and read by the GL thread, both under the lock.
     private val lock = Any()
     private var bust: Bust? = null
-    private val vertices = FloatArray(Bust.AROUND * Bust.ROWS * Bust.STRIDE)
+    private val vertices = FloatArray(Bust.VERTICES * Bust.STRIDE)
     private var ready = false
     private var height = 0f
     private var turn = 0f
 
     private val vertexBuffer = floats(vertices.size)
-    private val restBuffer = floats(Bust.AROUND * Bust.ROWS * 3)
+    private val restBuffer = floats(Bust.VERTICES * 3)
     private val indices = Bust.indices()
     private val indexBuffer = ByteBuffer.allocateDirect(2 * indices.size).order(ByteOrder.nativeOrder())
         .asShortBuffer().apply { put(indices); position(0) }
@@ -134,9 +134,9 @@ private class BustRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        // 0.68 m must fit in the height and 0.46 m in the width, seen from 1.6 m.
+        // 0.50 m must fit in the height and in the width, seen from 1.6 m.
         val aspect = width.toFloat() / height
-        val half = maxOf(0.34f, 0.23f / aspect) * 0.5f / 1.6f
+        val half = maxOf(0.25f, 0.25f / aspect) * 0.5f / 1.6f
         Matrix.frustumM(projection, 0, -half * aspect, half * aspect, -half, half, 0.5f, 4f)
     }
 

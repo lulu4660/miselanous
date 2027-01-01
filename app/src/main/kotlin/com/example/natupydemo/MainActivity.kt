@@ -44,8 +44,10 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        points = PointsView(this).apply { visibility = View.GONE }
+        points = PointsView(this)
         bust = BustView(this)
+        // Lets the emulator test open each display directly.
+        shown = intent.getIntExtra("display", BUST).coerceIn(BUST, POINTS)
         status = TextView(this)
         hint = TextView(this)
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -54,12 +56,9 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             setPadding(pad, 0, pad, pad)
             addView(status)
             addView(hint)
-            addChoice(this, R.string.display, resources.getStringArray(R.array.displays).toList(), 0) {
+            addChoice(this, R.string.display, resources.getStringArray(R.array.displays).toList(), shown) {
                 shown = it
-                bust.visibility = if (it == POINTS) View.GONE else View.VISIBLE
-                points.visibility = if (it == POINTS) View.VISIBLE else View.GONE
-                bust.heat = it == HEAT
-                showHint()
+                showPicture()
             }
             val volumes = SwayModel.VOLUMES_ML
             addChoice(this, R.string.volume, volumes.map { it.toString().removeSuffix(".0") }, volumes.indexOf(volume)) {
@@ -90,8 +89,15 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             addView(pictures, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(controls)
         })
-        showHint()
+        showPicture()
         restart()
+    }
+
+    private fun showPicture() {
+        bust.visibility = if (shown == POINTS) View.GONE else View.VISIBLE
+        points.visibility = if (shown == POINTS) View.VISIBLE else View.GONE
+        bust.heat = shown == HEAT
+        showHint()
     }
 
     private fun addChoice(parent: LinearLayout, label: Int, items: List<String>, selected: Int, onChange: (Int) -> Unit) {
