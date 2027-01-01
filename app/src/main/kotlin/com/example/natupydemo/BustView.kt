@@ -95,6 +95,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
     private var bust: Bust? = null
     private val vertices = FloatArray(Bust.VERTICES * Bust.STRIDE)
     private var ready = false
+    private var newRest: FloatArray? = null
     private var height = 0f
     private var turn = 0f
 
@@ -114,8 +115,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
     fun setShape(bust: Bust) = synchronized(lock) {
         this.bust = bust
         ready = false
-        restBuffer.position(0)
-        restBuffer.put(bust.rest).position(0)
+        newRest = bust.rest
     }
 
     fun show(displacement: List<PointSet>, height: Float, turn: Float) = synchronized(lock) {
@@ -151,8 +151,14 @@ private class BustRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        // Only copying is done under the lock, so that drawing never holds up the simulation.
         synchronized(lock) {
             if (!ready) return
+            newRest?.let {
+                restBuffer.position(0)
+                restBuffer.put(it)
+                newRest = null
+            }
             vertexBuffer.position(0)
             vertexBuffer.put(vertices)
             Matrix.setIdentityM(view, 0)
@@ -164,28 +170,28 @@ private class BustRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
             Matrix.multiplyMM(modelView, 0, view, 0, model, 0)
             Matrix.multiplyMM(all, 0, projection, 0, modelView, 0)
-            GLES20.glUseProgram(program)
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uAll"), 1, false, all, 0)
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uModelView"), 1, false, modelView, 0)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uHeat"), if (heat) 1f else 0f)
-            attribute("aPosition", 3, Bust.STRIDE, 0, vertexBuffer)
-            attribute("aNormal", 3, Bust.STRIDE, 3, vertexBuffer)
-            attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
-            attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
-            attribute("aRest", 3, 3, 0, restBuffer)
-            val cartoon = cartoon
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uCartoon"), if (cartoon) 1f else 0f)
-            val ink = GLES20.glGetUniformLocation(program, "uInk")
-            if (cartoon) { // the outline is the back of a slightly larger body
-                GLES20.glEnable(GLES20.GL_CULL_FACE)
-                GLES20.glCullFace(GLES20.GL_FRONT)
-                GLES20.glUniform1f(ink, 0.0016f)
-                GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
-                GLES20.glDisable(GLES20.GL_CULL_FACE)
-            }
-            GLES20.glUniform1f(ink, 0f)
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
         }
+        GLES20.glUseProgram(program)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uAll"), 1, false, all, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uModelView"), 1, false, modelView, 0)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uHeat"), if (heat) 1f else 0f)
+        attribute("aPosition", 3, Bust.STRIDE, 0, vertexBuffer)
+        attribute("aNormal", 3, Bust.STRIDE, 3, vertexBuffer)
+        attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
+        attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
+        attribute("aRest", 3, 3, 0, restBuffer)
+        val cartoon = cartoon
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uCartoon"), if (cartoon) 1f else 0f)
+        val ink = GLES20.glGetUniformLocation(program, "uInk")
+        if (cartoon) { // the outline is the back of a slightly larger body
+            GLES20.glEnable(GLES20.GL_CULL_FACE)
+            GLES20.glCullFace(GLES20.GL_FRONT)
+            GLES20.glUniform1f(ink, 0.0016f)
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+            GLES20.glDisable(GLES20.GL_CULL_FACE)
+        }
+        GLES20.glUniform1f(ink, 0f)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
     }
 
     private fun attribute(name: String, size: Int, stride: Int, offset: Int, buffer: FloatBuffer) {
