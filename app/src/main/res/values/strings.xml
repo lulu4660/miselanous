@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NatuPy Démo</string>
+    <string name="volume">Volume (mL, un côté)</string>
+    <string name="condition">Maintien</string>
+    <string name="motion">Mouvement</string>
+    <string name="softness">Souplesse : %1$.2f</string>
+    <string name="damping">Amortissement : %1$.2f</string>
+    <string name="front">Face</string>
+    <string name="side">Profil</string>
+    <string name="status">Point N3, vertical : %1$+.1f mm</string>
+    <string name="sensor_hint">Tiens le téléphone droit devant toi et bouge-le.</string>
+    <string name="sensor_missing">Ce téléphone n\'a pas d\'accéléromètre.</string>
+    <string-array name="conditions">
+        <item>Aucun</item>
+        <item>Soutien-gorge</item>
+        <item>Brassière de sport (peu fiable)</item>
+        <item>Bikini</item>
+    </string-array>
+    <string-array name="motions">
+        <item>Course</item>
+        <item>Marche</item>
+        <item>Torsion</item>
+        <item>Immobile</item>
+        <item>Capteurs du téléphone</item>
+    </string-array>
+</resources>

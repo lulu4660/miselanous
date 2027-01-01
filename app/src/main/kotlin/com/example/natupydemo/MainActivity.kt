@@ -1,0 +1,198 @@
+package com.example.natupydemo
+
+import android.app.Activity
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Bundle
+import android.view.Choreographer
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.TextView
+import natupy.BodyPoint
+import natupy.Condition
+import natupy.Side
+import natupy.SwayModel
+
+class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallback {
+    private lateinit var view: PointsView
+    private lateinit var status: TextView
+    private lateinit var hint: TextView
+    private lateinit var sensors: SensorManager
+
+    private var volume = 400.0
+    private var condition = Condition.NONE
+    private var softness = 1.0
+    private var damping = 1.0
+    private var motion: Motion = Cycle.run()
+    private var models: List<SwayModel> = emptyList()
+
+    private var step = 0
+    private var lastFrame = 0L
+    private var pending = 0.0
+    private var resumed = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        view = PointsView(this)
+        status = TextView(this)
+        hint = TextView(this)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, 0, pad, pad)
+            addView(status)
+            addView(hint)
+            val volumes = SwayModel.VOLUMES_ML
+            addChoice(this, R.string.volume, volumes.map { it.toString().removeSuffix(".0") }, volumes.indexOf(volume)) {
+                volume = volumes[it]
+                restart()
+            }
+            addChoice(this, R.string.condition, resources.getStringArray(R.array.conditions).toList(), condition.ordinal) {
+                condition = Condition.entries[it]
+                restart()
+            }
+            addChoice(this, R.string.motion, resources.getStringArray(R.array.motions).toList(), 0) { selectMotion(it) }
+            addSlider(this, R.string.softness, from = 1.0, to = 2.0) {
+                softness = it
+                tune()
+            }
+            addSlider(this, R.string.damping, from = 1.0, to = 0.25) {
+                damping = it
+                tune()
+            }
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true // keeps the content clear of the system bars
+            addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(controls)
+        })
+        restart()
+    }
+
+    private fun addChoice(parent: LinearLayout, label: Int, items: List<String>, selected: Int, onChange: (Int) -> Unit) {
+        parent.addView(TextView(this).apply { setText(label) })
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
+        spinner.setSelection(selected)
+        spinner.contentDescription = getString(label)
+        var current = selected
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (position != current) {
+                    current = position
+                    onChange(position)
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        parent.addView(spinner)
+    }
+
+    private fun addSlider(parent: LinearLayout, label: Int, from: Double, to: Double, onChange: (Double) -> Unit) {
+        val text = TextView(this).apply { this.text = getString(label, from) }
+        parent.addView(text)
+        parent.addView(SeekBar(this).apply {
+            max = 100
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val value = from + (to - from) * progress / 100
+                    text.text = getString(label, value)
+                    onChange(value)
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        })
+    }
+
+    private fun selectMotion(index: Int) {
+        motion = when (index) {
+            0 -> Cycle.run()
+            1 -> Cycle.walk()
+            2 -> Cycle.twist()
+            3 -> Still
+            else -> PhoneMotion()
+        }
+        hint.text = when {
+            motion !is PhoneMotion -> ""
+            sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null -> getString(R.string.sensor_missing)
+            else -> getString(R.string.sensor_hint)
+        }
+        listen()
+        restart()
+    }
+
+    /** The model describes adult bodies only, which is what adult = true states. */
+    private fun restart() {
+        models = listOf(Side.LEFT, Side.RIGHT).map { SwayModel(volume, condition, adult = true, it, softness, damping) }
+        step = 0
+        pending = 0.0
+        lastFrame = 0L
+    }
+
+    private fun tune() = models.forEach { it.tune(softness, damping) }
+
+    override fun doFrame(now: Long) {
+        if (!resumed) return
+        Choreographer.getInstance().postFrameCallback(this)
+        // Fixed simulation steps, whatever the refresh rate. A long pause is skipped, not caught up.
+        if (lastFrame != 0L) pending += ((now - lastFrame) / 1e9).coerceAtMost(0.1)
+        lastFrame = now
+        val dt = 1.0 / SIM_HZ
+        var moved = emptyList<natupy.PointSet>()
+        while (pending >= dt) {
+            val drive = motion.drive(step)
+            val arm = motion.arm(step)
+            moved = models.map { it.step(dt, drive, arm) }
+            pending -= dt
+            step++
+        }
+        if (moved.isEmpty()) return
+        view.show(models.map { it.rest }, models.zip(moved) { model, d -> model.positions(d) })
+        status.text = getString(R.string.status, 1000 * moved[0][BodyPoint.N3].y)
+    }
+
+    private fun listen() {
+        sensors.unregisterListener(this)
+        if (!resumed || motion !is PhoneMotion) return
+        for (type in intArrayOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)) {
+            sensors.getDefaultSensor(type)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val phone = motion as? PhoneMotion ?: return
+        when (event.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> phone.onAccelerometer(event.values)
+            Sensor.TYPE_GYROSCOPE -> phone.onGyroscope(event.values)
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        lastFrame = 0L
+        listen()
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    override fun onPause() {
+        resumed = false
+        sensors.unregisterListener(this)
+        Choreographer.getInstance().removeFrameCallback(this)
+        super.onPause()
+    }
+}
