@@ -29,7 +29,7 @@ for display in 0 1 2 3; do
   done
   if [ -z "$ok" ]; then
     adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-    adb logcat -d | grep -E "natupydemo|AndroidRuntime|GLThread|EGL|ANR in" | tail -40
+adb logcat -d | grep -E "AndroidRuntime: |GLThread|shader:|F DEBUG|Fatal signal|has died|ANR in|lowmemorykiller" | head -70
     exit 1
   fi
   adb shell pidof $P
