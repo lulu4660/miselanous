@@ -5,7 +5,7 @@ Le modèle calcule, image par image, le déplacement de 19 points de la poitrine
 mouvement du thorax. **Corps adultes uniquement.**
 
 - `natupy/` : la bibliothèque, en Kotlin pur, sans dépendance
-- `app/` : une appli de démo (buste 3D de mannequin adulte habillé, carte des déplacements, 19 points, réglages, mouvements prédéfinis ou capteurs du téléphone)
+- `app/` : une appli de démo (buste 3D de mannequin adulte habillé, rendu réaliste ou anime, carte des déplacements, 19 points, réglages, mouvements prédéfinis ou capteurs du téléphone)
 
 ## Lancer la démo
 

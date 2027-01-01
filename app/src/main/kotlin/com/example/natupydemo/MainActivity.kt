@@ -47,7 +47,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         points = PointsView(this)
         bust = BustView(this)
         // Lets the emulator test open each display directly.
-        shown = intent.getIntExtra("display", BUST).coerceIn(BUST, POINTS)
+        shown = intent.getIntExtra("display", BUST).coerceIn(BUST, CARTOON)
         status = TextView(this)
         hint = TextView(this)
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -97,6 +97,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         bust.visibility = if (shown == POINTS) View.GONE else View.VISIBLE
         points.visibility = if (shown == POINTS) View.VISIBLE else View.GONE
         bust.heat = shown == HEAT
+        bust.cartoon = shown == CARTOON
         showHint()
     }
 
@@ -153,7 +154,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     private fun showHint() {
         hint.text = when {
-            motion !is PhoneMotion -> if (shown == HEAT) getString(R.string.heat_hint) else if (shown == BUST) getString(R.string.turn_hint) else ""
+            motion !is PhoneMotion -> if (shown == HEAT) getString(R.string.heat_hint) else if (shown != POINTS) getString(R.string.turn_hint) else ""
             sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null -> getString(R.string.sensor_missing)
             else -> getString(R.string.sensor_hint)
         }
@@ -234,5 +235,6 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         const val BUST = 0
         const val HEAT = 1
         const val POINTS = 2
+        const val CARTOON = 3
     }
 }

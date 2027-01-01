@@ -38,6 +38,14 @@ class BustView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
 
+    /** Flat colours, sharp shadows and ink outlines. */
+    var cartoon: Boolean
+        get() = scene.cartoon
+        set(value) {
+            scene.cartoon = value
+            requestRender()
+        }
+
     fun setShape(bust: Bust) = scene.setShape(bust)
 
     /** [height] in metres and [turn] in radians are the movement of the whole trunk. */
@@ -80,6 +88,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = -30f
     @Volatile var pitch = 5f
     @Volatile var heat = false
+    @Volatile var cartoon = false
 
     // Written by the main thread and read by the GL thread, both under the lock.
     private val lock = Any()
@@ -164,6 +173,17 @@ private class BustRenderer : GLSurfaceView.Renderer {
             attribute("aMoved", 1, Bust.STRIDE, 6, vertexBuffer)
             attribute("aHollow", 1, Bust.STRIDE, 7, vertexBuffer)
             attribute("aRest", 3, 3, 0, restBuffer)
+            val cartoon = cartoon
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uCartoon"), if (cartoon) 1f else 0f)
+            val ink = GLES20.glGetUniformLocation(program, "uInk")
+            if (cartoon) { // the outline is the back of a slightly larger body
+                GLES20.glEnable(GLES20.GL_CULL_FACE)
+                GLES20.glCullFace(GLES20.GL_FRONT)
+                GLES20.glUniform1f(ink, 0.0016f)
+                GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+                GLES20.glDisable(GLES20.GL_CULL_FACE)
+            }
+            GLES20.glUniform1f(ink, 0f)
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
         }
     }
@@ -181,6 +201,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
         const val VERTEX = """
             uniform mat4 uAll;
             uniform mat4 uModelView;
+            uniform float uInk;
             attribute vec3 aPosition;
             attribute vec3 aNormal;
             attribute vec3 aRest;
@@ -191,7 +212,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
             varying float vMoved;
             varying float vHollow;
             void main() {
-                gl_Position = uAll * vec4(aPosition, 1.0);
+                gl_Position = uAll * vec4(aPosition + aNormal * uInk, 1.0);
                 vNormal = (uModelView * vec4(aNormal, 0.0)).xyz;
                 vRest = aRest;
                 vMoved = aMoved;
@@ -207,11 +228,17 @@ private class BustRenderer : GLSurfaceView.Renderer {
             precision mediump float;
             #endif
             uniform float uHeat;
+            uniform float uCartoon;
+            uniform float uInk;
             varying vec3 vNormal;
             varying vec3 vRest;
             varying float vMoved;
             varying float vHollow;
             void main() {
+                if (uInk > 0.0) {
+                    gl_FragColor = vec4(0.13, 0.08, 0.12, 1.0);
+                    return;
+                }
                 float x = abs(vRest.x);
                 float y = vRest.y;
                 // Distance to the edge of the top, in metres, positive inside.
@@ -220,6 +247,23 @@ private class BustRenderer : GLSurfaceView.Renderer {
                 float arm = 0.118 + 0.08 * (1.0 - smoothstep(0.03, 0.11, y)) - x;
                 float edge = min(min(neck, arm), y + 0.20);
                 float top = smoothstep(-0.0005, 0.0005, edge);
+
+                if (uCartoon > 0.5) {
+                    vec3 normal = gl_FrontFacing ? normalize(vNormal) : -normalize(vNormal);
+                    vec3 sun = vec3(-0.451, 0.551, 0.702);
+                    float lit = dot(normal, sun) - 0.55 * vHollow;
+                    float bright = smoothstep(0.24, 0.26, lit);
+                    float deep = smoothstep(-0.12, -0.10, lit);
+                    vec3 fabric = mix(mix(vec3(0.10, 0.17, 0.36), vec3(0.16, 0.28, 0.54), deep), vec3(0.25, 0.44, 0.76), bright);
+                    vec3 body = mix(mix(vec3(0.76, 0.47, 0.43), vec3(0.91, 0.65, 0.57), deep), vec3(1.0, 0.86, 0.77), bright);
+                    // White trim and ink lines along the edge of the top.
+                    fabric = mix(fabric, mix(vec3(0.74, 0.77, 0.88), vec3(0.97), bright), 1.0 - smoothstep(0.0066, 0.0070, edge));
+                    vec3 paint = mix(body, fabric, top);
+                    float line = min(abs(edge), abs(edge - 0.0070));
+                    paint = mix(vec3(0.13, 0.08, 0.12), paint, smoothstep(0.0004, 0.0009, line));
+                    gl_FragColor = vec4(paint, 1.0);
+                    return;
+                }
 
                 // Ribbed cloth, with a plain hem and its seam.
                 float rib = sin(atan(vRest.x, vRest.z) * 0.11 / 0.0036 * 6.28318);

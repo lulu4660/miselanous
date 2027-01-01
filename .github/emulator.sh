@@ -7,7 +7,7 @@ mkdir -p shots
 adb install NatuPy-Demo.apk
 adb shell settings put global hide_error_dialogs 1
 adb logcat -c
-for display in 0 1 2; do
+for display in 0 1 2 3; do
   adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --ei display $display
   ok=

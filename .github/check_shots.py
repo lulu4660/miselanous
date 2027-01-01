@@ -23,5 +23,5 @@ changed = share(ImageChops.difference(a, b), lambda p: max(p) > 20)
 grid = [a.resize((5, 5)).getpixel((x, y)) for y in range(5) for x in range(5)]
 print(f"CHECK display {display}: blue {blue:.3f}, skin {skin:.3f}, changed {changed:.4f}")
 print("CHECK grid", " ".join("%02x%02x%02x" % p for p in grid))
-minimum = {"0": (0.08, 0.04), "1": (0.10, 0.0), "2": (0.002, 0.0)}[display]
+minimum = {"0": (0.08, 0.04), "1": (0.10, 0.0), "2": (0.002, 0.0), "3": (0.08, 0.04)}[display]
 sys.exit(0 if blue >= minimum[0] and skin >= minimum[1] and changed > 0.0005 else 1)
