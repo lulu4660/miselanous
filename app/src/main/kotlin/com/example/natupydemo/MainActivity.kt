@@ -11,8 +11,10 @@ import android.view.Choreographer
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
@@ -30,6 +32,8 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     private var volume = 400.0
     private var condition = Condition.NONE
+    private var outfit = Outfit()
+    private lateinit var conditions: Spinner
     private var softness = 1.0
     private var damping = 1.0
     private var motion: Motion = Cycle.run()
@@ -52,11 +56,14 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         status = TextView(this)
         hint = TextView(this)
         val pad = (16 * resources.displayMetrics.density).toInt()
+        // Lets the emulator test open an outfit directly.
+        outfit = Outfit(Top.entries[intent.getIntExtra("top", 0).coerceIn(Top.entries.indices)])
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, 0, pad, pad)
             addView(status)
             addView(hint)
+            addClothes(this)
             addChoice(this, R.string.display, resources.getStringArray(R.array.displays).toList(), shown) {
                 shown = it
                 showPicture()
@@ -66,7 +73,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
                 volume = volumes[it]
                 restart()
             }
-            addChoice(this, R.string.condition, resources.getStringArray(R.array.conditions).toList(), condition.ordinal) {
+            conditions = addChoice(this, R.string.condition, resources.getStringArray(R.array.conditions).toList(), condition.ordinal) {
                 condition = Condition.entries[it]
                 restart()
             }
@@ -88,7 +95,8 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
                 addView(points)
             }
             addView(pictures, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(controls)
+            // The controls scroll, so that the picture keeps its room.
+            addView(ScrollView(this@MainActivity).apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.8f))
         })
         showPicture()
         restart()
@@ -102,7 +110,44 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         showHint()
     }
 
-    private fun addChoice(parent: LinearLayout, label: Int, items: List<String>, selected: Int, onChange: (Int) -> Unit) {
+    /** What to wear: a top and trousers, each with its colour, or something at random. */
+    private fun addClothes(parent: LinearLayout) {
+        lateinit var topColors: Swatches
+        lateinit var trousersColors: Swatches
+        val tops = addChoice(parent, R.string.top, Top.entries.map { getString(it.label) }, outfit.top.ordinal) {
+            val top = Top.entries[it]
+            // A random outfit has already set its own colours.
+            if (top != outfit.top) wear(outfit.copy(top = top, topColor = top.color))
+            topColors.select(outfit.topColor)
+            conditions.setSelection(top.support.ordinal)
+        }
+        topColors = Swatches(this, outfit.topColor) { wear(outfit.copy(topColor = it)) }
+        parent.addView(topColors)
+        val trousers = addChoice(parent, R.string.trousers, Trousers.entries.map { getString(it.label) }, outfit.trousers.ordinal) {
+            val lower = Trousers.entries[it]
+            if (lower != outfit.trousers) wear(outfit.copy(trousers = lower, trousersColor = lower.color))
+            trousersColors.select(outfit.trousersColor)
+        }
+        trousersColors = Swatches(this, outfit.trousersColor) { wear(outfit.copy(trousersColor = it)) }
+        parent.addView(trousersColors)
+        parent.addView(Button(this).apply {
+            setText(R.string.random)
+            setOnClickListener {
+                wear(Outfit(Top.entries.random(), Shade.entries.random(), Trousers.entries.random(), Shade.entries.random()))
+                tops.setSelection(outfit.top.ordinal)
+                trousers.setSelection(outfit.trousers.ordinal)
+                topColors.select(outfit.topColor)
+                trousersColors.select(outfit.trousersColor)
+            }
+        })
+    }
+
+    private fun wear(new: Outfit) {
+        outfit = new
+        shapeBody()
+    }
+
+    private fun addChoice(parent: LinearLayout, label: Int, items: List<String>, selected: Int, onChange: (Int) -> Unit): Spinner {
         parent.addView(TextView(this).apply { setText(label) })
         val spinner = Spinner(this)
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
@@ -120,6 +165,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
         parent.addView(spinner)
+        return spinner
     }
 
     private fun addSlider(parent: LinearLayout, label: Int, from: Double, to: Double, onChange: (Double) -> Unit) {
@@ -164,15 +210,21 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     /** The model describes adult bodies only, which is what adult = true states. */
     private fun restart() {
         models = listOf(Side.LEFT, Side.RIGHT).map { SwayModel(volume, condition, adult = true, it, softness, damping) }
-        // Shaping the body takes a moment: the previous one stays on screen meanwhile.
-        val current = models
-        Thread {
-            val shape = Bust(current[0].volumeMl, current.map { it.rest })
-            runOnUiThread { if (models === current) bust.setShape(shape) }
-        }.start()
+        shapeBody()
         step = 0
         pending = 0.0
         lastFrame = 0L
+    }
+
+    /** Shaping and dressing the body takes a moment: the previous one stays on screen meanwhile. */
+    private fun shapeBody() {
+        val current = models
+        val worn = outfit
+        if (current.isEmpty()) return
+        Thread {
+            val shape = Bust(current[0].volumeMl, current.map { it.rest }, worn)
+            runOnUiThread { if (models === current && outfit === worn) bust.setShape(shape, worn) }
+        }.start()
     }
 
     private fun tune() = models.forEach { it.tune(softness, damping) }

@@ -3,8 +3,9 @@
 Usage: python3 tools/body.py <mpfb2 checkout> app/src/main/resources/body.bin      (needs numpy and scipy)
 mpfb2 is https://github.com/makehumancommunity/mpfb2. Metres; x = body's left, y = up, z = forward.
 
-Two surfaces are written: the clothes (made from MakeHuman's "tights" helper) and the skin that the clothes
-leave free. The skin below the clothes is not part of the file.
+Three surfaces are written: a close-fitting top and trousers (made from MakeHuman's "tights" helper), which the
+app cuts and drapes into all its clothes, and the skin that some of these clothes leave free: arms, neck, back and
+waist. The chest and everything below the waist exist as clothes only.
 """
 import gzip
 import json
@@ -33,6 +34,7 @@ CUP = "breast/female-young-averagemuscle-averageweight-"
 SMALL = {CUP + "mincup-averagefirmness": 1.0}
 LARGE = {CUP + "maxcup-averagefirmness": 0.35, CUP + "maxcup-maxfirmness": 0.65}
 
+SKIN, TOP, TROUSERS = 0, 1, 2
 BONES = ["spine_03", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r",
          "thigh_l", "calf_l", "thigh_r", "calf_r"]
 
@@ -213,15 +215,23 @@ def occlusion(v, n, quads, directions=160):
     return 1 - seen / np.maximum(total, 1e-9)
 
 
-def top_edge(p):
-    """Distance to the edge of the sleeveless top, positive on the cloth. p is in the unposed frame."""
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    front = smoothstep(-0.03, 0.03, z + 0.5 * (y - 0.50))
-    low = 0.478 * (1 - front) + 0.452 * front
-    u = np.minimum(x / 0.074, 1.6)
-    neck = (low + 0.11 * u**4 - y) / np.sqrt(1 + 36 * u**6)
-    side = np.interp(y, [0.20, 0.385, 0.42, 0.47, 0.52, 0.60], [0.22, 0.166, 0.139, 0.120, 0.114, 0.116])
-    return np.minimum(neck, 0.85 * (side - x)), y - 0.118
+def armhole(p):
+    """Distance to the armhole of a sleeveless top, positive on the side of the trunk. p is before posing."""
+    side = np.interp(p[:, 1], [0.20, 0.385, 0.42, 0.47, 0.52, 0.60], [0.22, 0.166, 0.139, 0.120, 0.114, 0.116])
+    return 0.85 * (side - np.abs(p[:, 0]))
+
+
+def along_arm(p, bones, weight):
+    """Length along the arm from the shoulder joint; negative on the trunk."""
+    shoulder, elbow, wrist = (bones.head[b] for b in ("upperarm_l", "lowerarm_l", "hand_l"))
+    q = np.abs(p * [1, 0, 0]) + p * [0, 1, 1]
+    upper, lower = np.linalg.norm(elbow - shoulder), np.linalg.norm(wrist - elbow)
+    a = (q - shoulder) @ (elbow - shoulder) / upper
+    b = (q - elbow) @ (wrist - elbow) / lower
+    bend = smoothstep(-0.03, 0.03, a - upper)
+    length = (1 - bend) * np.minimum(a, upper + 0.03) + bend * (upper + b)
+    on = smoothstep(0.02, 0.35, weight)
+    return on * length - (1 - on) * 0.06
 
 
 def neighbours(quads, n):
@@ -234,8 +244,7 @@ def neighbours(quads, n):
 
 
 def fit_clothes(p, quads, skin, skin_normal):
-    """Lays the top on the skin and makes the leggings an ordinary, opaque and smooth garment."""
-    edge, hem = top_edge(p)
+    """Lays the cloth on the skin, except where it spans a hollow."""
     average = neighbours(quads, len(p))
     # Cloth spans the hollows: the navel, and everything between waist and thighs.
     belly = smoothstep(0.30, 0.24, p[:, 1]) * smoothstep(0.02, 0.06, p[:, 2])
@@ -246,13 +255,14 @@ def fit_clothes(p, quads, skin, skin_normal):
         step = amount * (average @ q - q)
         q += step
         q -= 0.96 * amount * (average @ q - q)  # gives back the size that averaging takes away
-    # Neck, shoulders and back touch the skin; the front of the chest keeps its own shape.
+    # Arms, neck, shoulders, back and waist touch the skin; the front of the chest keeps its own shape.
     place, near = cKDTree(skin).query(q)
     gap = ((q - skin[near]) * skin_normal[near]).sum(1)
-    chest = smoothstep(0.50, 0.46, p[:, 1]) * smoothstep(-0.01, 0.05, p[:, 2])
-    touch = (1 - chest) * smoothstep(0.24, 0.30, p[:, 1])
-    touch = np.maximum(touch, smoothstep(0.030, 0.010, np.abs(edge)) * (hem > 0.1)) * (place < 0.03)
-    return q - (touch * (gap - 0.0012))[:, None] * skin_normal[near]
+    chest = smoothstep(0.50, 0.46, p[:, 1]) * smoothstep(0.27, 0.31, p[:, 1]) * smoothstep(-0.01, 0.05, p[:, 2])
+    touch = (1 - chest) * smoothstep(0.10, 0.14, p[:, 1]) * (place < 0.03)
+    shift = touch * (gap - 0.0012)
+    shift = np.where(place < 0.03, np.minimum(shift, gap - 0.0012), shift)  # never below the skin
+    return q - shift[:, None] * skin_normal[near]
 
 
 def main(path):
@@ -275,8 +285,7 @@ def main(path):
     skin = m @ bare[used]
     skin_normal = normals(skin, quads)
 
-    parts = []
-    for name, steps in (("helper-tights", 2), ("body", 1)):
+    def part(name, steps, surface):
         quads = faces[name]
         if name == "body":  # no head: the picture ends at the neck
             head = bones.weights[:, bones.names.index("head")]
@@ -287,66 +296,72 @@ def main(path):
         for _ in range(steps):
             m, quads = subdivide(quads, matrix.shape[0])
             matrix = m @ matrix
-        part = dict(rest=matrix @ bare[used], shapes=[matrix @ s[used] - ORIGIN for s in shapes],
-                    weights=matrix @ weights[used], quads=quads)
-        edge, hem = top_edge(part["rest"])
-        if name != "body":
-            change = fit_clothes(part["rest"], quads, skin, skin_normal) - part["rest"]
-            arm = part["weights"][:, [2, 3, 5, 6]].sum(1) > 0.01
-            edge = np.where(arm, -0.05, edge)
-            part["shapes"] = [s + change for s in part["shapes"]]
-        part["cloth"] = name != "body"
-        nrm = normals(part["shapes"][0], quads)
-        if part["cloth"]:
-            part["edge"] = edge
-            # The top lies over the leggings; both lie on the skin.
-            lift = 0.0006 + 0.0016 * smoothstep(-0.002, 0.002, hem)
-            lift -= 0.004 * smoothstep(0.0, -0.010, edge) * (hem > 0)
-            part["shapes"] = [s + lift[:, None] * nrm for s in part["shapes"]]
-            ankle = part["rest"][:, 1] > -0.72
-            keep = (edge[quads] > -0.012).any(1) & ankle[quads].all(1)
+        rest = matrix @ bare[used]
+        fine = matrix @ weights[used]
+        moved = [matrix @ s[used] - ORIGIN for s in shapes]
+        arm = fine[:, 1:7].sum(1)
+        x, y, z = np.abs(rest[:, 0]), rest[:, 1], rest[:, 2]
+        if name == "helper-tights":
+            change = fit_clothes(rest, quads, skin, skin_normal) - rest
+            moved = [s + change for s in moved]
+            # Cloth of this thickness does not show what is under it on the chest.
+            even = neighbours(quads, len(rest))
+            front = smoothstep(0.24, 0.30, y) * smoothstep(0.47, 0.42, y) * smoothstep(0.03, 0.07, z) * (arm < 0.02)
+            for _ in range(40):
+                for k, s in enumerate(moved):
+                    s = s + 0.60 * front[:, None] * (even @ s - s)
+                    moved[k] = s - 0.61 * front[:, None] * (even @ s - s)
+            keep = {TOP: y > -0.12, TROUSERS: (y > -0.30) & (y < 0.19) & (arm < 0.02)}[surface]
+            keep = keep[quads].all(1)
         else:
-            arm = part["weights"][:, [1, 2, 3, 4, 5, 6]].sum(1) > 0.5
-            free = np.where((hem > -0.05) | arm, edge, 1.0)  # below the waist everything but the arms is covered
-            part["edge"] = -edge
-            keep = (free[quads] < 0.016).any(1)
-        part["quads"] = quads[keep]
-        parts.append(part)
+            keep = (arm > 0.02) | (y > 0.425) | (z < -0.005) | ((x > 0.120) & (y > 0.370)) | (y < 0.290)
+            keep &= (y > 0.115) | (arm > 0.5)
+            keep = keep[quads].all(1)
+        return dict(rest=rest, shapes=moved, weights=fine, quads=quads[keep], edge=armhole(rest),
+                    arm=along_arm(rest, bones, arm), cloth=surface)
+
+    parts = [part("helper-tights", 2, TOP), part("helper-tights", 2, TROUSERS), part("body", 1, SKIN)]
 
     # One list of vertices, unused ones dropped.
-    offset, out = 0, {k: [] for k in ("rest", "edge", "cloth", "weights", "quads", "s0", "s1", "s2")}
+    offset, out = 0, {k: [] for k in ("rest", "edge", "arm", "cloth", "weights", "quads", "s0", "s1", "s2")}
     for p in parts:
         used, quads = np.unique(p["quads"], return_inverse=True)
         out["quads"].append(quads.reshape(-1, 4) + offset)
         offset += len(used)
-        for k in ("rest", "edge", "weights"):
+        for k in ("rest", "edge", "arm", "weights"):
             out[k].append(p[k][used])
         out["cloth"].append(np.full(len(used), p["cloth"]))
         for i in range(3):
             out[f"s{i}"].append(p["shapes"][i][used])
     o = {k: np.concatenate(x) for k, x in out.items()}
     base, quads = o["s0"], o["quads"]
-    shades = [occlusion(x, normals(x, quads), quads) for x in (base, o["s1"], o["s2"])]
+    shades = []
+    for x in (base, o["s1"], o["s2"]):
+        top = (o["cloth"][quads] == TOP).all(1)
+        n = normals(x, quads)
+        shades.append(np.where(o["cloth"] == TOP, occlusion(x, n, quads[top]), occlusion(x, n, quads)))
     # The arms move: what shades them now need not do so later.
     arms = o["weights"][:, 1:7].sum(1)
     shades = [np.minimum(x, 1 - 0.55 * arms) for x in shades]
     small, large = o["s1"] - base, o["s2"] - base
     # Volume that each step adds to one side, as a check against the sizes of NatuPy.
-    cloth = o["cloth"][quads].all(1)
+    cloth = (o["cloth"][quads] == TOP).all(1)
     for name, d, sign in (("small", small, -1), ("large", large, 1)):
         q = quads[cloth]
         area = 0.5 * np.cross(base[q[:, 2]] - base[q[:, 0]], base[q[:, 3]] - base[q[:, 1]])
         both = (area * d[q].mean(1)).sum()
         print(f"{name}: about {5e5 * both:.0f} mL per side")
 
-    # First what changes with the chest, then the vertices next to it, whose normals change too.
+    # First what changes with the chest, then the vertices next to it, whose normals change too, then the rest
+    # of the top on the trunk, which a loose garment moves as well.
     moves = np.abs(small).max(1) + np.abs(large).max(1) > 1e-5
     beside = np.zeros(len(base), bool)
     beside[quads[moves[quads].any(1)]] = True
-    order = np.argsort(np.where(moves, 0, np.where(beside, 1, 2)), kind="stable")
+    trunk = (o["cloth"] == TOP) & (o["weights"][:, 1:7].sum(1) < 0.5)
+    order = np.argsort(np.where(moves, 0, np.where(beside, 1, np.where(trunk, 2, 3))), kind="stable")
     back = np.empty(len(order), int)
     back[order] = np.arange(len(order))
-    chest, changing = int(moves.sum()), int((moves | beside).sum())
+    chest, changing, loose = (int(x.sum()) for x in (moves, moves | beside, moves | beside | trunk))
     quads = back[quads]
     w = o["weights"][order]
     top4 = np.argsort(-w, axis=1)[:, :4]
@@ -359,20 +374,21 @@ def main(path):
     def short(a, unit):
         return np.round(np.clip(a / unit, -32767, 32767)).astype("<i2").tobytes()
     with open(path, "wb") as f:
-        f.write(struct.pack("<5I", len(order), len(tri), chest, changing, len(BONES)))
+        f.write(struct.pack("<6I", len(order), len(tri), chest, changing, loose, len(BONES)))
         f.write(np.array([heads[b] for b in BONES], "<f4").tobytes())
         f.write(short(base[order], 5e-5))
         f.write(short(small[order][:chest], 1e-5))
         f.write(short(large[order][:chest], 1e-5))
         f.write(short(o["rest"][order], 5e-5))
         f.write(short(o["edge"][order], 2e-5))
+        f.write(short(o["arm"][order], 2e-5))
         for shade in shades:
             f.write(np.round(shade[order] * 255).astype("u1").tobytes())
         f.write(o["cloth"][order].astype("u1").tobytes())
         f.write(top4.astype("u1").tobytes())
         f.write(strong.astype("u1").tobytes())
         f.write(tri.astype("<u4").tobytes())
-    print(len(order), "vertices,", len(tri), "triangles,", chest, "in the chest,", changing, "changing")
+    print(len(order), "vertices,", len(tri), "triangles,", chest, "in the chest,", changing, "changing,", loose, "on the trunk")
 
 
 def ancestors(b, parent):

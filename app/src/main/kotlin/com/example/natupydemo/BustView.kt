@@ -48,7 +48,7 @@ class BustView(context: Context) : GLSurfaceView(context) {
             requestRender()
         }
 
-    fun setShape(bust: Bust) = scene.setShape(bust)
+    fun setShape(bust: Bust, outfit: Outfit) = scene.setShape(bust, outfit)
 
     /** Draws the chest with this displacement and the trunk and arms at this [step] of the motion. */
     fun show(displacement: List<PointSet>, motion: Motion, step: Int) {
@@ -100,7 +100,9 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     // Written by the main thread and read by the GL thread, both under the lock.
     private val lock = Any()
     private var bust: Bust? = null
-    private val changing = FloatArray(Body.changing * Bust.STRIDE)
+    private val changing = FloatArray(Body.loose * Bust.STRIDE)
+    private var changingSize = 0
+    private var outfit = Outfit()
     private var ready = false
     private var newShape = false
     private var height = 0f
@@ -111,7 +113,7 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     private val drawnBones = bones.copyOf()
     private var body = 0
     private var shadow = 0
-    private val buffers = IntArray(6)
+    private val buffers = IntArray(7)
     private val shadowMap = IntArray(1)
     private val shadowFrame = IntArray(1)
     private val screen = IntArray(1)
@@ -126,8 +128,10 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     private var pictures = 0
     private var since = 0L
 
-    fun setShape(bust: Bust) = synchronized(lock) {
+    fun setShape(bust: Bust, outfit: Outfit) = synchronized(lock) {
         this.bust = bust
+        this.outfit = outfit
+        changingSize = bust.changing * Bust.STRIDE
         bust.still.copyInto(changing, endIndex = changing.size)
         newShape = true
     }
@@ -145,7 +149,8 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
         shadow = program("shadow")
         GLES30.glGenBuffers(buffers.size, buffers, 0)
         upload(REST, floats(Body.rest.size).put(Body.rest), 4 * Body.rest.size)
-        upload(CLOTH, bytes(Body.cloth), Body.cloth.size)
+        upload(SURFACE, bytes(Body.surface), Body.surface.size)
+        upload(ARM, floats(Body.arm.size).put(Body.arm), 4 * Body.arm.size)
         upload(BONES, bytes(Body.bones), Body.bones.size)
         upload(WEIGHTS, bytes(Body.weights), Body.weights.size)
         val triangles = ByteBuffer.allocateDirect(4 * Body.triangles.size).order(ByteOrder.nativeOrder())
@@ -203,6 +208,8 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
 
     override fun onDrawFrame(gl: GL10?) {
         watchSpeed()
+        var size = 0
+        var worn: Outfit
         // Only copying is done under the lock, so that drawing never holds up the simulation.
         synchronized(lock) {
             val shape = bust
@@ -214,8 +221,10 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
                 upload(SHAPE, floats(shape.still.size).put(shape.still), 4 * shape.still.size)
                 newShape = false
             }
+            size = changingSize
+            worn = outfit
             changingBuffer.position(0)
-            changingBuffer.put(changing).position(0)
+            changingBuffer.put(changing, 0, size).position(0)
             bones.copyInto(drawnBones)
             Matrix.setIdentityM(view, 0)
             Matrix.translateM(view, 0, 0f, 0f, -DISTANCE)
@@ -225,20 +234,20 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
             Matrix.rotateM(view, 0, turn, 0f, 1f, 0f)
         }
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[SHAPE])
-        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, 4 * changing.size, changingBuffer)
+        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, 4 * size, changingBuffer)
 
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFrame[0])
         GLES30.glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE)
         GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
-        use(shadow)
+        use(shadow, worn)
         draw()
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen[0])
         GLES30.glViewport(0, 0, width, heightPx)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap[0])
-        use(body)
+        use(body, worn)
         val cartoon = cartoon
         GLES30.glUniformMatrix4fv(at("uProjection"), 1, false, projection, 0)
         GLES30.glUniform1i(at("uShadow"), 0)
@@ -271,19 +280,28 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
 
     private fun at(uniform: String) = GLES30.glGetUniformLocation(current, uniform)
 
-    private fun use(program: Int) {
+    private fun use(program: Int, outfit: Outfit) {
         current = program
         GLES30.glUseProgram(program)
         GLES30.glUniformMatrix4fv(at("uBones"), Bone.entries.size, false, drawnBones, 0)
         GLES30.glUniformMatrix4fv(at("uView"), 1, false, view, 0)
         GLES30.glUniformMatrix4fv(at("uLight"), 1, false, light, 0)
-        for (i in 0..7) GLES30.glDisableVertexAttribArray(i)
+        for ((name, x) in outfit.floats()) when (x.size) {
+            2 -> GLES30.glUniform2fv(at(name), 1, x, 0)
+            3 -> GLES30.glUniform3fv(at(name), 1, x, 0)
+            else -> GLES30.glUniform4fv(at(name), 1, x, 0)
+        }
+        for ((name, x) in outfit.integers()) {
+            if (x.size == 2) GLES30.glUniform2iv(at(name), 1, x, 0) else GLES30.glUniform4iv(at(name), 1, x, 0)
+        }
+        for (i in 0..8) GLES30.glDisableVertexAttribArray(i)
         attribute("aPosition", SHAPE, 3, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 0)
         attribute("aNormal", SHAPE, 3, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 12)
         attribute("aMoved", SHAPE, 1, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 24)
         attribute("aShade", SHAPE, 1, GLES30.GL_FLOAT, 4 * Bust.STRIDE, 28)
         attribute("aRest", REST, 4, GLES30.GL_FLOAT, 16, 0)
-        attribute("aCloth", CLOTH, 1, GLES30.GL_UNSIGNED_BYTE, 1, 0)
+        attribute("aArm", ARM, 1, GLES30.GL_FLOAT, 4, 0)
+        attribute("aCloth", SURFACE, 1, GLES30.GL_UNSIGNED_BYTE, 1, 0)
         attribute("aBones", BONES, 4, GLES30.GL_UNSIGNED_BYTE, 4, 0)
         attribute("aWeights", WEIGHTS, 4, GLES30.GL_UNSIGNED_BYTE, 4, 0, normalized = true)
     }
@@ -310,9 +328,9 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
     private fun program(name: String): Int {
         val program = GLES30.glCreateProgram()
         for ((type, file) in listOf(GLES30.GL_VERTEX_SHADER to "$name.vert", GLES30.GL_FRAGMENT_SHADER to "$name.frag")) {
-            val source = checkNotNull(Body::class.java.getResourceAsStream("/$file")) { "$file is missing" }
+            val source = text(file).replace("//#include cut.glsl", text("cut.glsl"))
             val shader = GLES30.glCreateShader(type)
-            GLES30.glShaderSource(shader, source.use { String(it.readBytes()) })
+            GLES30.glShaderSource(shader, source)
             GLES30.glCompileShader(shader)
             val ok = IntArray(1)
             GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, ok, 0)
@@ -326,6 +344,9 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
         return program
     }
 
+    private fun text(file: String) =
+        checkNotNull(Body::class.java.getResourceAsStream("/$file")) { "$file is missing" }.use { String(it.readBytes()) }
+
     private companion object {
         const val DISTANCE = 2f // m from the camera to the body
         const val LIGHT_REACH = 0.62f
@@ -334,10 +355,11 @@ private class BustRenderer(private val coarser: (Float) -> Unit) : GLSurfaceView
         // Places in the list of buffers.
         const val SHAPE = 0
         const val REST = 1
-        const val CLOTH = 2
+        const val SURFACE = 2
         const val BONES = 3
         const val WEIGHTS = 4
         const val TRIANGLES = 5
+        const val ARM = 6
 
         fun floats(n: Int): FloatBuffer = ByteBuffer.allocateDirect(4 * n).order(ByteOrder.nativeOrder()).asFloatBuffer()
         fun bytes(a: ByteArray): ByteBuffer = ByteBuffer.allocateDirect(a.size).put(a)

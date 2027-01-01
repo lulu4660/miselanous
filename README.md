@@ -25,7 +25,13 @@ n'est pas dans le fichier.
 
 `Bust.kt` choisit la taille de la poitrine selon le volume, puis la fait suivre les 19 points de NatuPy. Entre les
 points, c'est une moyenne lisse, pas un résultat du modèle. `Pose.kt` balance les bras, `body.frag` dessine la peau,
-le tissu et les ombres. La tenue ne change pas avec le maintien choisi.
+le tissu et les ombres.
+
+## La garde-robe
+
+`Outfit.kt` décrit les vêtements : encolure, manches, longueur, ampleur, tissu, motif, fermeture. `cut.glsl` les découpe
+dans un haut et un pantalon près du corps, `Bust.kt` les fait tomber, `body.frag` dessine la matière. Pour ajouter un
+haut, une ligne dans `Top` et son nom dans `strings.xml` suffisent. Tous les vêtements sont couvrants.
 
 ## Utiliser la bibliothèque
 

@@ -8,9 +8,10 @@ uniform float uInk;
 in vec3 aPosition;
 in vec3 aNormal;
 in float aMoved;  // displacement in metres
-in vec4 aRest;    // place on the body before posing, distance to the edge of the top
+in vec4 aRest;    // place on the body before posing, distance to the armhole
 in float aShade;  // how little light gets there
-in float aCloth;  // 1 on cloth, 0 on skin
+in float aCloth;  // 0 skin, 1 top, 2 trousers
+in float aArm;    // length along the arm, negative on the trunk
 in vec4 aBones;
 in vec4 aWeights;
 out vec3 vNormal;
@@ -18,7 +19,7 @@ out vec3 vPosition;
 out vec3 vShadow;
 out vec4 vRest;
 out float vMoved;
-out vec2 vSurface;
+out vec3 vSurface;
 void main() {
     mat4 bone = uBones[int(aBones.x)] * aWeights.x + uBones[int(aBones.y)] * aWeights.y
         + uBones[int(aBones.z)] * aWeights.z + uBones[int(aBones.w)] * aWeights.w;
@@ -32,5 +33,5 @@ void main() {
     vShadow = light.xyz * 0.5 + 0.5;
     vRest = aRest;
     vMoved = aMoved;
-    vSurface = vec2(aShade, aCloth);
+    vSurface = vec3(aShade, aCloth, aArm);
 }

@@ -1,18 +1,25 @@
 package com.example.natupydemo
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 import natupy.BodyPoint
 import natupy.PointSet
 
 /**
- * The body with a chest of the chosen size, which follows the displacement of the 19 points of each side.
+ * The dressed body with a chest of the chosen size, which follows the displacement of the 19 points of each side.
  *
  * The shape comes from MakeHuman. Its size follows [volumeMl]; the movement between the points is a smooth
- * average of the points around, not a result of the model.
+ * average of the points around, not a result of the model. Loose clothes hang from the widest place above them;
+ * they do not swing by themselves.
  */
-class Bust(volumeMl: Double, rests: List<PointSet>) {
+class Bust(volumeMl: Double, rests: List<PointSet>, outfit: Outfit = Outfit()) {
     companion object {
         /** Position, normal, displacement in metres, and how little light there is. */
         const val STRIDE = 8
@@ -22,10 +29,19 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
         private const val SMALL_ML = 137.0
         private const val POINTS = 19
         private const val REACH = 0.026 // m, how far each point is felt
+
+        // The grid around the trunk on which loose clothes are laid out.
+        private const val ANGLES = 96
+        private const val LEVELS = 96
+        private const val LEVEL = 0.008f // m
+        private const val UPPER = 0.25f // height of the first level
+        private const val AXIS = -0.03f // the middle of the trunk, front to back
     }
 
     /** All vertices, standing still. */
     val still = FloatArray(STRIDE * Body.count)
+    /** How many of the first vertices [fill] writes. */
+    val changing = if (outfit.top.drape > 0f) Body.loose else Body.changing
     private val moving: IntArray
     private val influence: Array<FloatArray>
     private val shaded: IntArray
@@ -46,7 +62,10 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
             val medium = Body.shade[0][v]
             still[STRIDE * v + 7] = medium + abs(size) * (Body.shade[if (larger) 2 else 1][v] - medium)
         }
-        normals(IntArray(Body.count) { it }, Body.triangles, still)
+        val everything = IntArray(Body.count) { it }
+        normals(everything, Body.triangles, still)
+        val hanging = dress(outfit)
+        normals(everything, Body.triangles, still)
         now = still.copyOf()
 
         // Where the chest is soft: where it differs most between small and large.
@@ -61,22 +80,25 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
         val influenceList = ArrayList<FloatArray>()
         // The tip and the lower end of each side, to lay the points of NatuPy over this shape.
         val sides = listOf(1f, -1f).map { side ->
-            val own = (0 until Body.chest).filter { still[STRIDE * it] * side > 0.02f && Body.cloth[it] > 0 }
+            val own = (0 until Body.chest).filter { still[STRIDE * it] * side > 0.02f && Body.surface[it] == Body.TOP }
             val tip = own.maxBy { still[STRIDE * it + 2] }
             val fold = own.filter { soft[it] > 0.15f * most }.minOf { still[STRIDE * it + 1] }
             floatArrayOf(still[STRIDE * tip], still[STRIDE * tip + 1], fold)
         }
         val lowest = BodyPoint.entries.minOf { rests[0][it].y } - 0.02
-        for (v in 0 until Body.chest) {
-            val amount = ((soft[v] / most - 0.03f) / 0.42f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-            if (amount <= 0f) continue
+        for (v in 0 until changing) {
+            val own = if (v < Body.chest) ((soft[v] / most - 0.03f * (1 - outfit.top.drape)) / (0.42f + 0.45f * outfit.top.drape)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } else 0f
+            // A hanging cloth goes along with the chest above it, less and less towards the hem.
+            val below = (sides[0][2] - still[STRIDE * v + 1]).coerceAtLeast(0f)
+            val amount = maxOf(own, 0.75f * (hanging[v] / 0.02f).coerceAtMost(1f) * exp(-below / 0.12f))
+            if (amount <= 0.002f) continue
             val w = DoubleArray(2 * POINTS)
             for (s in 0..1) {
                 val (tipX, tipY, fold) = sides[s]
                 val tip = rests[s][BodyPoint.N3]
                 val dx = (still[STRIDE * v] - tipX).toDouble()
                 var dy = (still[STRIDE * v + 1] - tipY).toDouble()
-                if (dy < 0) dy *= (tip.y - lowest) / (tipY - fold)
+                if (dy < 0) dy = maxOf(dy * (tip.y - lowest) / (tipY - fold), lowest - tip.y)
                 for (p in BodyPoint.entries) {
                     val q = rests[s][p]
                     val d = (q.x - tip.x - dx).let { it * it } + (q.y - tip.y - dy).let { it * it }
@@ -90,18 +112,94 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
         moving = movingList.toIntArray()
         influence = influenceList.toTypedArray()
 
-        shaded = IntArray(Body.changing) { it }
+        shaded = IntArray(changing) { it }
         val near = ArrayList<Int>()
         val t = Body.triangles
         for (k in t.indices step 3) {
-            if (t[k] < Body.changing || t[k + 1] < Body.changing || t[k + 2] < Body.changing) {
+            if (t[k] < changing || t[k + 1] < changing || t[k + 2] < changing) {
                 for (i in 0..2) near += t[k + i]
             }
         }
         faces = near.toIntArray()
     }
 
-    /** Write the first [Body.changing] vertices for the displacement of the left and right side. */
+    /** Moves the cloth of [still] away from the body. Returns how far it hangs free, in metres per vertex. */
+    private fun dress(outfit: Outfit): FloatArray {
+        val top = outfit.top
+        val hanging = FloatArray(Body.count)
+        fun smooth(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        fun angle(v: Int) = atan2(still[STRIDE * v], still[STRIDE * v + 2] - AXIS) / (2 * PI.toFloat()) + 0.5f
+        fun radius(v: Int) = hypot(still[STRIDE * v], still[STRIDE * v + 2] - AXIS)
+        fun level(v: Int) = (UPPER - still[STRIDE * v + 1]) / LEVEL
+
+        // The widest radius above each place, a little less with every step down.
+        val own = Array(LEVELS) { FloatArray(ANGLES) }
+        for (v in 0 until Body.count) {
+            if (Body.surface[v] != Body.TOP || Body.arm[v] > 0f) continue
+            val row = level(v).roundToInt()
+            if (row in 0 until LEVELS) {
+                val k = (angle(v) * ANGLES).toInt().mod(ANGLES)
+                own[row][k] = maxOf(own[row][k], radius(v))
+            }
+        }
+        for (row in own) repeat(3) {
+            val old = row.copyOf()
+            for (k in row.indices) if (old[k] == 0f) row[k] = maxOf(old[(k + 1) % ANGLES], old[(k + ANGLES - 1) % ANGLES])
+        }
+        val hang = own.map { it.copyOf() }
+        for (j in 1 until LEVELS) for (k in 0 until ANGLES) hang[j][k] = maxOf(hang[j][k], hang[j - 1][k] - 0.10f * LEVEL)
+        for (row in hang) repeat(14) { // cloth spans the hollow between two high places
+            val old = row.copyOf()
+            for (k in row.indices) row[k] = maxOf(old[k], 0.5f * (old[(k + 1) % ANGLES] + old[(k + ANGLES - 1) % ANGLES]))
+        }
+        fun hangAt(a: Float, l: Float): Float {
+            val x = a * ANGLES - 0.5f
+            val i = floor(x).toInt()
+            val y = l.coerceIn(0f, LEVELS - 1.001f)
+            val j = y.toInt()
+            fun row(r: Int) = hang[r][i.mod(ANGLES)] + (x - i) * (hang[r][(i + 1).mod(ANGLES)] - hang[r][i.mod(ANGLES)])
+            return row(j) + (y - j) * (row(j + 1) - row(j))
+        }
+
+        val thick = when (top.fabric) { Fabric.KNIT -> 0.0025f; Fabric.FLEECE -> 0.0018f; else -> 0.0006f }
+        for (v in 0 until Body.count) {
+            val o = STRIDE * v
+            val height = Body.rest[4 * v + 1]
+            val arm = Body.arm[v]
+            when (Body.surface[v]) {
+                Body.TROUSERS -> {
+                    val ease = 0.0002f + outfit.trousers.ease * smooth(0.15f, 0.08f, height)
+                    for (i in 0..2) still[o + i] += ease * still[o + 3 + i]
+                }
+                Body.TOP -> {
+                    val onArm = smooth(-0.02f, 0.06f, arm)
+                    // Elastic bands hold the cloth at the sleeve ends and at the hem.
+                    val cuff = if (top.bands.second >= 0.04f) smooth(top.sleeve - top.bands.second - 0.03f, top.sleeve - top.bands.second, arm) else 0f
+                    val waistband = if (top.ribbedBands && top.hem > 0f) smooth(top.hem + top.bands.third + 0.035f, top.hem + top.bands.third, height) else 0f
+                    val collar = smooth(0.545f, 0.450f, height)
+                    val free = (1 - 0.8f * maxOf(cuff, waistband)) * maxOf(collar, onArm)
+                    val ease = thick * (0.4f + 0.6f * maxOf(collar, onArm)) + top.ease * free
+                    for (i in 0..2) still[o + i] += ease * still[o + 3 + i]
+                    if (top.drape > 0f && onArm < 1f && arm < 0.02f) {
+                        val a = angle(v)
+                        val r = radius(v)
+                        val loose = (hangAt(a, level(v)) - r).coerceAtLeast(0f) * top.drape * collar * (1 - onArm)
+                        val gap = loose * (1 - 0.75f * waistband)
+                        // Soft vertical folds where the cloth hangs free.
+                        val turn = a * 2 * PI.toFloat()
+                        val fold = sin(9 * turn + 2 * sin(3 * turn + 1) + 14 * height) + 0.6f * sin(17 * turn - 9 * height + 2)
+                        val out = gap + 0.10f * minOf(loose, 0.030f) * fold
+                        still[o] *= (r + out) / r
+                        still[o + 2] = AXIS + (still[o + 2] - AXIS) * (r + out) / r
+                        hanging[v] = gap
+                    }
+                }
+            }
+        }
+        return hanging
+    }
+
+    /** Write the first [changing] vertices for the displacement of the left and right side. */
     fun fill(displacement: List<PointSet>, to: FloatArray) {
         val d = FloatArray(6 * POINTS) { displacement[it / (3 * POINTS)].values[it % (3 * POINTS)].toFloat() }
         for (m in moving.indices) {
@@ -121,7 +219,7 @@ class Bust(volumeMl: Double, rests: List<PointSet>) {
             now[o + 6] = sqrt(x * x + y * y + z * z)
         }
         normals(shaded, faces, now)
-        now.copyInto(to, endIndex = Body.changing * STRIDE)
+        now.copyInto(to, endIndex = changing * STRIDE)
     }
 
     /** Average of the directions of the surrounding triangles. */
