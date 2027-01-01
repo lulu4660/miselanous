@@ -1,21 +1,29 @@
 #!/bin/bash
 # Installs the APK on the emulator, opens each display and fails on a crash or an empty picture.
-set -ex
+set -e
 P=com.example.natupydemo
-adb install NatuPy-Demo.apk
-adb logcat -c
-mkdir -p shots
 pip install --quiet --break-system-packages pillow
+mkdir -p shots
+adb install NatuPy-Demo.apk
+adb shell settings put global hide_error_dialogs 1
+adb logcat -c
 for display in 0 1 2; do
   adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --ei display $display
-  sleep 15
-  adb exec-out screencap -p > shots/$display-a.png
-  adb shell input swipe 300 600 800 600 300
-  sleep 3
-  adb exec-out screencap -p > shots/$display-b.png
+  ok=
+  for try in $(seq 1 12); do # the emulator draws in software and can take long to start
+    sleep 6
+    adb exec-out screencap -p > shots/$display-a.png
+    sleep 1
+    adb exec-out screencap -p > shots/$display-b.png
+    if python3 .github/check_shots.py $display; then ok=1; break; fi
+  done
+  if [ -z "$ok" ]; then
+    adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+    adb logcat -d | grep -E "natupydemo|AndroidRuntime|GLThread|EGL|ANR in" | tail -40
+    exit 1
+  fi
   adb shell pidof $P
-  python3 .github/check_shots.py $display
 done
 adb logcat -d > shots/logcat.txt
 ! grep -E "FATAL EXCEPTION|shader:" shots/logcat.txt

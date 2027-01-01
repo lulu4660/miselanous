@@ -8,6 +8,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_USER_HOME: /home/runner/.android
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,8 +19,9 @@ jobs:
       # Same debug key from one build to the next, so that a new APK can replace the previous one.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
+          path: /home/runner/.android/debug.keystore
           key: natupy-debug-key
+      - run: mkdir -p /home/runner/.android
       - run: ./gradlew --no-daemon :natupy:test :app:lintDebug :app:assembleDebug
       - run: |
           cp app/build/outputs/apk/debug/app-debug.apk NatuPy-Demo.apk
