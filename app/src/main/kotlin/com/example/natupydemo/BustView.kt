@@ -143,9 +143,9 @@ private class BustRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        // 0.56 m must fit in the height and in the width, seen from 1.6 m.
+        // 0.66 m must fit in the height and 0.60 m in the width, seen from 1.6 m.
         val aspect = width.toFloat() / height
-        val half = maxOf(0.28f, 0.28f / aspect) * 0.5f / 1.6f
+        val half = maxOf(0.33f, 0.30f / aspect) * 0.5f / 1.6f
         Matrix.frustumM(projection, 0, -half * aspect, half * aspect, -half, half, 0.5f, 4f)
     }
 
@@ -166,7 +166,7 @@ private class BustRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(view, 0, pitch, 1f, 0f, 0f)
             Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
             Matrix.setIdentityM(model, 0)
-            Matrix.translateM(model, 0, 0f, height + 0.005f, 0f)
+            Matrix.translateM(model, 0, 0f, height + 0.065f, 0f)
             Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
             Matrix.multiplyMM(modelView, 0, view, 0, model, 0)
             Matrix.multiplyMM(all, 0, projection, 0, modelView, 0)
