@@ -11,6 +11,7 @@ import android.view.Choreographer
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -21,7 +22,8 @@ import natupy.Side
 import natupy.SwayModel
 
 class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallback {
-    private lateinit var view: PointsView
+    private lateinit var points: PointsView
+    private lateinit var bust: BustView
     private lateinit var status: TextView
     private lateinit var hint: TextView
     private lateinit var sensors: SensorManager
@@ -33,6 +35,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     private var motion: Motion = Cycle.run()
     private var models: List<SwayModel> = emptyList()
 
+    private var display = BUST
     private var step = 0
     private var lastFrame = 0L
     private var pending = 0.0
@@ -41,7 +44,8 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        view = PointsView(this)
+        points = PointsView(this).apply { visibility = View.GONE }
+        bust = BustView(this)
         status = TextView(this)
         hint = TextView(this)
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -50,6 +54,13 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             setPadding(pad, 0, pad, pad)
             addView(status)
             addView(hint)
+            addChoice(this, R.string.display, resources.getStringArray(R.array.displays).toList(), 0) {
+                display = it
+                bust.visibility = if (it == POINTS) View.GONE else View.VISIBLE
+                points.visibility = if (it == POINTS) View.VISIBLE else View.GONE
+                bust.heat = it == HEAT
+                showHint()
+            }
             val volumes = SwayModel.VOLUMES_ML
             addChoice(this, R.string.volume, volumes.map { it.toString().removeSuffix(".0") }, volumes.indexOf(volume)) {
                 volume = volumes[it]
@@ -72,9 +83,14 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true // keeps the content clear of the system bars
-            addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            val pictures = FrameLayout(this@MainActivity).apply {
+                addView(bust)
+                addView(points)
+            }
+            addView(pictures, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(controls)
         })
+        showHint()
         restart()
     }
 
@@ -124,18 +140,23 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             3 -> Still
             else -> PhoneMotion()
         }
+        showHint()
+        listen()
+        restart()
+    }
+
+    private fun showHint() {
         hint.text = when {
-            motion !is PhoneMotion -> ""
+            motion !is PhoneMotion -> if (display == HEAT) getString(R.string.heat_hint) else if (display == BUST) getString(R.string.turn_hint) else ""
             sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null -> getString(R.string.sensor_missing)
             else -> getString(R.string.sensor_hint)
         }
-        listen()
-        restart()
     }
 
     /** The model describes adult bodies only, which is what adult = true states. */
     private fun restart() {
         models = listOf(Side.LEFT, Side.RIGHT).map { SwayModel(volume, condition, adult = true, it, softness, damping) }
+        bust.setShape(Bust(models.map { it.rest }))
         step = 0
         pending = 0.0
         lastFrame = 0L
@@ -159,7 +180,11 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
             step++
         }
         if (moved.isEmpty()) return
-        view.show(models.map { it.rest }, models.zip(moved) { model, d -> model.positions(d) })
+        if (display == POINTS) {
+            points.show(models.map { it.rest }, models.zip(moved) { model, d -> model.positions(d) })
+        } else {
+            bust.show(moved, motion.height(step - 1), motion.turn(step - 1))
+        }
         status.text = getString(R.string.status, 1000 * moved[0][BodyPoint.N3].y)
     }
 
@@ -184,6 +209,7 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
     override fun onResume() {
         super.onResume()
         resumed = true
+        bust.onResume()
         lastFrame = 0L
         listen()
         Choreographer.getInstance().postFrameCallback(this)
@@ -191,8 +217,16 @@ class MainActivity : Activity(), SensorEventListener, Choreographer.FrameCallbac
 
     override fun onPause() {
         resumed = false
+        bust.onPause()
         sensors.unregisterListener(this)
         Choreographer.getInstance().removeFrameCallback(this)
         super.onPause()
+    }
+
+    private companion object {
+        /** Positions in the "displays" list. */
+        const val BUST = 0
+        const val HEAT = 1
+        const val POINTS = 2
     }
 }

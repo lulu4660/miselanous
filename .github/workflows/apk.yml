@@ -3,7 +3,7 @@ on:
   push:
     branches: [natupy-android]
 permissions:
-  contents: write
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -14,15 +14,58 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Same debug key from one build to the next, so that a new APK can replace the previous one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: natupy-debug-key
       - run: ./gradlew --no-daemon :natupy:test :app:lintDebug :app:assembleDebug
       - run: |
           cp app/build/outputs/apk/debug/app-debug.apk NatuPy-Demo.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose NatuPy-Demo.apk
-          "$tools/aapt2" dump badging NatuPy-Demo.apk | head -5
-          unzip -l NatuPy-Demo.apk | grep -c 'natupy/.*json'
+          "$tools/apksigner" verify --print-certs NatuPy-Demo.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: NatuPy-Demo.apk
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7_pro
+          disable-animations: true
+          script: bash .github/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+  release:
+    needs: [apk, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release create "natupy-android-${{ github.run_number }}" NatuPy-Demo.apk \
             --target "$GITHUB_SHA" --latest=false --prerelease \

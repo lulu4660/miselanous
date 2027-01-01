@@ -5,7 +5,7 @@ Le modèle calcule, image par image, le déplacement de 19 points de la poitrine
 mouvement du thorax. **Corps adultes uniquement.**
 
 - `natupy/` : la bibliothèque, en Kotlin pur, sans dépendance
-- `app/` : une appli de démo (face et profil, réglages, mouvements prédéfinis ou capteurs du téléphone)
+- `app/` : une appli de démo (buste 3D de mannequin adulte habillé, carte des déplacements, 19 points, réglages, mouvements prédéfinis ou capteurs du téléphone)
 
 ## Lancer la démo
 
@@ -15,6 +15,12 @@ mouvement du thorax. **Corps adultes uniquement.**
 
 Pour obtenir un APK : `gradlew.bat :app:assembleDebug`, puis `app/build/outputs/apk/debug/app-debug.apk`.
 Android 8.0 ou plus récent.
+
+## Le buste 3D
+
+`Bust.kt` fait passer la surface d'un mannequin par les 19 points au repos, puis la déplace avec eux. Entre les points,
+la surface est une interpolation lisse, pas un résultat du modèle. Le débardeur est un habillage : il reste affiché
+quel que soit le maintien choisi.
 
 ## Utiliser la bibliothèque
 

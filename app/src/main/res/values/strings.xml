@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NatuPy Démo</string>
+    <string name="display">Affichage</string>
+    <string name="turn_hint">Glisse le doigt sur le buste pour le tourner.</string>
+    <string name="heat_hint">Déplacement : bleu = 0 mm, jaune = 25 mm, rouge = 40 mm et plus.</string>
     <string name="volume">Volume (mL, un côté)</string>
     <string name="condition">Maintien</string>
     <string name="motion">Mouvement</string>
@@ -11,6 +14,11 @@
     <string name="status">Point N3, vertical : %1$+.1f mm</string>
     <string name="sensor_hint">Tiens le téléphone droit devant toi et bouge-le.</string>
     <string name="sensor_missing">Ce téléphone n\'a pas d\'accéléromètre.</string>
+    <string-array name="displays">
+        <item>Buste 3D</item>
+        <item>Buste 3D, carte des déplacements</item>
+        <item>Les 19 points</item>
+    </string-array>
     <string-array name="conditions">
         <item>Aucun</item>
         <item>Soutien-gorge</item>

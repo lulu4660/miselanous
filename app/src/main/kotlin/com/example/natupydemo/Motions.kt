@@ -16,6 +16,10 @@ const val SIM_HZ = 120
 interface Motion {
     fun drive(step: Int): DoubleArray
     fun arm(step: Int): Double = 0.0
+
+    /** Height (m, around the mean) and turn (rad) of the trunk, for display only. */
+    fun height(step: Int): Double = 0.0
+    fun turn(step: Int): Double = 0.0
 }
 
 object Still : Motion {
@@ -24,11 +28,17 @@ object Still : Motion {
 }
 
 /** In-place cycle: [bounce] metres up and down [bounces] times per cycle, [twist] radians left and right once. */
-class Cycle(private val frames: Int, bounces: Int, bounce: Double, twist: Double, private val armSwing: Double) : Motion {
+class Cycle(
+    private val frames: Int,
+    private val bounces: Int,
+    private val bounce: Double,
+    private val twist: Double,
+    private val armSwing: Double,
+) : Motion {
     private val drives = driveFromPoses(
-        List(frames) { Vec3(0.0, 1.19 + bounce * cos(bounces * angle(it)), 0.0) },
+        List(frames) { Vec3(0.0, 1.19 + height(it), 0.0) },
         List(frames) {
-            val a = twist * sin(angle(it))
+            val a = turn(it)
             arrayOf(
                 doubleArrayOf(cos(a), 0.0, sin(a)),
                 doubleArrayOf(0.0, 1.0, 0.0),
@@ -43,6 +53,8 @@ class Cycle(private val frames: Int, bounces: Int, bounce: Double, twist: Double
 
     override fun drive(step: Int) = drives[step % frames]
     override fun arm(step: Int) = armSwing * sin(angle(step % frames))
+    override fun height(step: Int) = bounce * cos(bounces * angle(step % frames))
+    override fun turn(step: Int) = twist * sin(angle(step % frames))
 
     companion object {
         fun run() = Cycle(frames = 96, bounces = 2, bounce = 0.04, twist = 0.10, armSwing = 0.6)
