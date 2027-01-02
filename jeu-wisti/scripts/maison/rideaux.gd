@@ -82,7 +82,6 @@ func _tissu(c: Color, voit: float) -> ShaderMaterial:
 	var m := Salle.ombreur("rideau")
 	var l := c.srgb_to_linear()
 	m.set_shader_parameter("teinte", Vector3(l.r, l.g, l.b))
-	m.set_shader_parameter("matieres", load("res://maison/reel/meubles.webp"))
 	m.set_shader_parameter("voit", voit)
 	m.render_priority = 0
 	pans.append(m)
@@ -153,7 +152,7 @@ func _tringle(demi: float, y: float, c: Color) -> void:
 	f.fill(Vector4(0.4, 0, 0, 0))
 	m.set_shader_parameter("zones", z)
 	m.set_shader_parameter("finis", f)
-	m.set_shader_parameter("matieres", load("res://maison/reel/meubles.webp"))
+	m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
 	var barre := CylinderMesh.new()
 	barre.top_radius = 0.012
 	barre.bottom_radius = 0.012

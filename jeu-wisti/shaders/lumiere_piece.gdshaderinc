@@ -1,6 +1,6 @@
 // Lumière lancée par rayons dans Blender (atelier/piece), tous rebonds compris, gardée en racine de (valeur / 4).
-// Les rebonds sont un peu forcés, tous du même gris : la couleur de l'ombre vient de la pièce, pas d'ici.
-const vec3 REBONDS = vec3(1.50, 1.52, 1.56);
+// Les rebonds, un peu plus forts et plus bleus que nature : à la gouache, une ombre est une couleur, jamais du noir.
+const vec3 REBONDS = vec3(1.44, 1.51, 1.70);
 mediump vec3 decode(mediump vec3 c) { return c * c * 4.0 * REBONDS; }
 
 // Le soleil (ou la lune) du moment, réglé par lumieres.gd. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
@@ -21,10 +21,10 @@ global uniform vec4 temps; // le temps qu'il fait : ciel couvert, pluie, neige q
 global uniform sampler2D rais_ici : filter_linear, repeat_disable;
 global uniform vec4 rais_a;
 global uniform vec4 rais_b;
-global uniform float plein_air; // 1 dans le jardin : ni murs ni vitres, le soleil est partout où rien ne fait d'ombre
+global uniform float plein_air; // 1 dans le jardin : ni murs ni vitres ; l'image dit alors où le feuillage laisse passer le soleil
 mediump float par_les_vitres(vec3 p) {
 	vec4 q = vec4(p, 1.0);
-	return max(textureLod(rais_ici, vec2(dot(q, rais_a), dot(q, rais_b)), 0.0).r, plein_air);
+	return textureLod(rais_ici, vec2(dot(q, rais_a), dot(q, rais_b)), 0.0).r;
 }
 // Dehors, au pied de la maison : l'ombre des branches sur l'herbe.
 float sous_les_branches(vec3 p, float t) {
@@ -92,11 +92,11 @@ vec2 frole(vec3 p) {
 	return a.xy * a.z + b.xy * b.z;
 }
 
-// Là où un chat ou un meuble cache la lumière, il en reste un peu : celle qui a rebondi ailleurs.
+// L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
 // Sous un ciel gris, dehors, cette ombre s'efface presque.
-mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.25, 0.25, 0.28), vec3(0.66, 0.68, 0.72), temps.x * max(plein_air, dehors)), vec3(1.0), o); }
+mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.28, 0.23, 0.37), vec3(0.66, 0.68, 0.72), temps.x * max(plein_air, dehors)), vec3(1.0), o); }
 // Au contact, c'est presque noir.
-mediump vec3 creux(mediump float c) { return mix(vec3(0.07, 0.07, 0.075), vec3(1.0), c); }
+mediump vec3 creux(mediump float c) { return mix(vec3(0.11, 0.08, 0.115), vec3(1.0), c); }
 // Ce que la neige recouvre : ce qui regarde le ciel, par plaques d'abord. dessus : 1 à plat, 0 contre un mur.
 mediump vec3 sous_la_neige(mediump vec3 c, mediump float dessus, vec2 m) {
 	if (temps.w <= 0.0) return c;

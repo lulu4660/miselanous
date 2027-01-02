@@ -2,25 +2,25 @@ shader_type spatial;
 // L'eau de l'étang et de la fontaine : le ciel s'y reflète, des rides la parcourent ; dans l'étang, trois poissons.
 render_mode unshaded, cull_back, shadows_disabled;
 #include "res://shaders/dehors/dehors.gdshaderinc"
+uniform sampler2D rides : filter_linear_mipmap, repeat_enable;
 uniform sampler2D ciel : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lumiere : filter_linear_mipmap, repeat_disable;
 uniform vec4 poissons[3]; // x, z, cap, vitesse de nage ; hors de l'étang : aucun
 uniform float clair = 1.05; // le ciel, vu dans l'eau
 uniform float remous = 1.0;
-uniform vec3 fond : source_color = vec3(0.16, 0.25, 0.21);
+uniform vec3 fond : source_color = vec3(0.10, 0.27, 0.27);
 varying vec3 v_monde;
 void vertex() { v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 m = v_monde.xz;
-	vec2 onde = textureLod(coup, m * 0.47 + vec2(TIME * 0.021, TIME * 0.013), 4.0).rg - 0.5;
-	onde += (textureLod(coup, m * 1.25 - vec2(TIME * 0.019, -TIME * 0.027), 4.0).gr - 0.5) * 0.7;
-	onde += (textureLod(coup, m * 2.9 + vec2(TIME * 0.05, -TIME * 0.041), 3.0).rg - 0.5) * 0.35;
-	onde *= 0.050 * remous;
+	vec3 a = texture(rides, m * 0.45 + vec2(TIME * 0.013, TIME * 0.008)).rgb;
+	vec3 b = texture(rides, m * 0.31 - vec2(TIME * 0.009, -TIME * 0.012)).rgb;
+	vec2 onde = (vec2(a.r - b.g, a.g - b.r)) * 0.075 * remous;
 	vec3 v = normalize(v_monde - CAMERA_POSITION_WORLD);
 	vec3 r = reflect(v, normalize(vec3(onde.x, 1.0, onde.y)));
 	r.y = max(r.y, 0.03);
 	vec4 l = texture(lumiere, (m - COIN) / ETENDUE);
-	vec3 c = fond * (0.62 + 0.5 * texture(coup, m * 0.9 + onde).b);
+	vec3 c = fond * (0.75 + 0.5 * a.b);
 	for (int i = 0; i < 3; i++) {
 		vec2 q = m + onde * 0.35 - poissons[i].xy;
 		float s = sin(poissons[i].z);
@@ -35,13 +35,14 @@ void fragment() {
 	}
 	c *= jour(l.rgb) * 1.6 + plein_soleil(l.a) * 0.45 + 0.074 * jour_dehors + pres_des_lampes(v_monde);
 	float f = 0.07 + 0.70 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 3.2);
-	c = mix(c, textureLod(ciel, place_ciel(normalize(r)), 3.5).rgb * clair, f);
+	vec3 haut = textureLod(ciel, place_ciel(normalize(r)), 1.0).rgb * clair;
+	c = mix(c, mix(haut, air_dehors.rgb * 1.25, temps.x * 0.85), f); // sous les nuages, elle est grise comme eux
 	if (reverberes > 0.0) { // chaque réverbère se reflète en longue traînée
 		for (int i = 0; i < 5; i++) {
 			vec3 q = REVERBERES[i] - v_monde;
 			c += FLAMME * reverberes * 2.2 * pow(max(dot(r, normalize(q)), 0.0), 260.0);
 		}
 	}
-	c += or_dehors * l.a * l.a * (1.0 - temps.x) * (pow(max(dot(r, vers_soleil), 0.0), 420.0) * 14.0 + pow(max(dot(r, vers_soleil), 0.0), 36.0) * 0.35);
-	ALBEDO = c;
+	float eclat = smoothstep(0.62, 0.95, a.r * 0.6 + b.r * 0.6) * (0.25 + 0.75 * l.a);
+	ALBEDO = c + or_dehors * eclat * 0.60 * remous;
 }

@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 uniform float force = 0.040;
+uniform float bord = 0.08; // de combien il naît en fondu
 uniform vec3 tete[2];
 uniform vec3 chat[2]; // le voile s'ouvre autour de chacun d'eux, sinon il le couperait net
 varying vec3 v_monde;
@@ -24,9 +25,9 @@ void vertex() {
 	v_air = fume * pow(1.0 - UV.x, 1.2);
 }
 void fragment() {
-	float ici = v_air * smoothstep(0.0, 0.08, UV.x) * smoothstep(0.0, 0.08, UV.y) * smoothstep(1.0, 0.92, UV.y) * smoothstep(0.02, 0.12, v_monde.y)
+	float ici = v_air * smoothstep(0.0, bord, UV.x) * smoothstep(0.0, bord, UV.y) * smoothstep(1.0, 1.0 - bord, UV.y) * smoothstep(0.02, 0.12, v_monde.y)
 			* smoothstep(0.20, 0.62, min(distance(v_monde, chat[0]), distance(v_monde, chat[1])));
 	ici *= ici > 0.004 ? devant_lui(v_monde, CAMERA_POSITION_WORLD, 0) * devant_lui(v_monde, CAMERA_POSITION_WORLD, 1) : 0.0;
-	if (ici > 0.004) ici *= mix(0.12, 1.0, par_les_vitres(v_monde)); // les petits bois et les feuilles y découpent des rayons
+	if (ici > 0.004) ici *= mix(0.06, 1.0, par_les_vitres(v_monde)); // les petits bois et les feuilles y découpent des rayons
 	ALBEDO = or_soleil * force * ici;
 }

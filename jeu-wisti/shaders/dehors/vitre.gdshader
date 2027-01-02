@@ -20,6 +20,6 @@ void fragment() {
 	mediump float f = 0.24 + 0.55 * pow(1.0 - abs(dot(v, v_n)), 3.0);
 	mediump vec3 l = jour(v_jour.rgb) + plein_soleil(v_jour.a) * 0.5;
 	// la nuit, deux fenêtres sur trois sont allumées (COLOR.r) : on y voit le rideau et la lumière chaude de la pièce
-	mediump vec3 chez_eux = FLAMME * mix(1.9, 1.15, rideau) * (0.86 + 0.14 * sin(x * 42.0) * rideau) * mix(1.12, 0.72, UV.y) * step(0.5, COLOR.r) * reverberes;
+	mediump vec3 chez_eux = vec3(1.0, 0.54, 0.17) * mix(1.5, 0.80, rideau) * (0.86 + 0.14 * sin(x * 42.0) * rideau) * mix(1.12, 0.72, UV.y) * step(0.5, COLOR.r) * reverberes;
 	ALBEDO = dans_l_air(dedans * l * (0.9 + 0.2 * g) + chez_eux + c * f * clair, distance(v_monde, CAMERA_POSITION_WORLD));
 }

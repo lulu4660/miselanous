@@ -23,18 +23,18 @@ SOLS={
 }
 # ceux du jardin
 SOLS|={
- "gazon":("Gazon",0,["#6B893A","#3A5527","#F3EFE0","#F0C94A"],["#8A8E4A","#5C6530","#F3EFE0","#F0C94A"],["#647F50","#3B5638","#F3EFE0","#E9A3B8"],["#BFAF70","#92834A","#F3EFE0","#E7A04A"]),
- "prairie":("Prairie fleurie",180,["#7B8748","#485A2C","#FBF6EA","#E8553C"],["#8C934E","#5B6633","#8D9CE0","#F2C84A"],["#708650","#425C38","#F2A9C0","#FBF6EA"]),
- "trefle":("Trèfle",140,["#658546","#3A5A31","#F7EFE4","#EFB9C8"],["#7B8D49","#4D6530","#EFB9C8","#F7EFE4"]),
- "mousse":("Mousse",160,["#7E8C40","#495B26"],["#6A8246","#3B5630"],["#ABA757","#7A7A38"]),
+ "gazon":("Gazon",0,["#6FA046","#477F3A","#F3EFE0","#F0C94A"],["#92A848","#688637","#F3EFE0","#F0C94A"],["#5FA065","#3F7F58","#F3EFE0","#E9A3B8"],["#C9B85A","#A08E45","#F3EFE0","#E7A04A"]),
+ "prairie":("Prairie fleurie",180,["#78A248","#4C7E3A","#FBF6EA","#E8553C"],["#9CB552","#6E9444","#8D9CE0","#F2C84A"],["#7FB160","#4F8A50","#F2A9C0","#FBF6EA"]),
+ "trefle":("Trèfle",140,["#6FAF5A","#4C8E4A","#F7EFE4","#EFB9C8"],["#8DB85A","#639544","#EFB9C8","#F7EFE4"]),
+ "mousse":("Mousse",160,["#92AE4C","#64883C"],["#7FA55E","#4F7D4A"],["#B3B057","#87883E"]),
  "gravier":("Gravier",150,["#E9DDC8","#CDBBA0","#A8957C"],["#DADCDA","#B4B9BA","#8C9394"],["#EBCFB4","#D0A88A","#9C7660"]),
  "galets":("Galets",190,["#D9D3C8","#AEB3B4","#8B8B8A","#C9A98A"],["#EDE6DA","#CFC5B4","#A99B88","#DDB9A0"],["#7E8A92","#5F6B74","#49535B","#9AA39F"]),
  "sable":("Sable",130,["#F0DDB4","#E0C48F"],["#F3E6D2","#E0CDB2"],["#E3B68C","#CC9668"]),
  "copeaux":("Copeaux d'écorce",120,["#B07A50","#8F5B3A","#C99A6C"],["#8A5A40","#6B4230","#A87A58"],["#C9A070","#A67C50","#E0C29A"]),
  "terre":("Terre",90,["#8A6246","#6E4B36","#A98A6C"],["#5E463A","#463229","#7F6A5A"],["#A8704C","#8A5538","#C49A78"]),
- "dalles_herbe":("Dalles et herbe",260,["#DCCFB8","#BDAD94","#8B9E55","#566E31"],["#BFC6C4","#9AA4A4","#8B9E55","#5C7434"],["#D3A988","#B0866A","#94A258","#647A38"]),
+ "dalles_herbe":("Dalles et herbe",260,["#DCCFB8","#BDAD94","#6FA648","#4F8A3C"],["#BFC6C4","#9AA4A4","#7FA84C","#5A8A40"],["#D3A988","#B0866A","#86AE4E","#5F9040"]),
  "paves":("Pavés",230,["#C9BBA6","#A3937E","#7D6F5E"],["#A9B0B4","#868F95","#5F676D"],["#C48A6C","#A46A50","#6E4838"]),
- "terrasse":("Terrasse en bois",250,["#AE8459","#8A6444","#5E402A"],["#B9AFA2","#968B7E","#5A524A"],["#8F5E42","#70452F","#3A251A"],["#E0C39A","#C4A274","#80613F"]),
+ "terrasse":("Terrasse en bois",250,["#C99865","#A87546","#5E402A"],["#B9AFA2","#968B7E","#5A524A"],["#8F5E42","#70452F","#3A251A"],["#E0C39A","#C4A274","#80613F"]),
 }
 UNIS=[("Pêche","#EDB48C","#E3A27B"),("Crème","#F3E4C6","#EBD8B4"),("Blanc doux","#F4EFE6","#E9E2D5"),("Terre cuite","#D98A66","#CB7752"),("Moutarde","#E5B650","#D9A43B"),("Sauge","#B4C49A","#A3B587"),("Vert d'eau","#A9CFC4","#95C0B4"),("Sarcelle","#4F9296","#3F8086"),("Bleu ciel","#AFCDE2","#9BBDD6"),("Bleu nuit","#3D4F7A","#324268"),("Lavande","#C6B7DB","#B5A4CE"),("Rose thé","#E9BBB8","#DEA7A5"),("Framboise","#C4607A","#B24F69"),("Olive","#8C9160","#7B8050"),("Gris perle","#C9CBC9","#B9BCBA"),("Chocolat","#7E5A47","#6D4B3A"),("Anthracite","#4C5259","#40464C"),("Prune","#75507C","#65426C")]
 PAPIERS={

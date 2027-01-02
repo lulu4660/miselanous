@@ -22,6 +22,7 @@ var _chemin := PackedVector2Array()
 var _k := 0
 var _pause := 0.0
 var _peur := 0.0  ## en boule, ou debout à grignoter : 0 à 1
+var _la := 0.0  ## depuis quand il est chez nous (s)
 var _boule := 0.0  ## depuis quand il attend, en boule (s)
 var _t := 0.0
 var _fuit := false
@@ -66,6 +67,7 @@ func vient(nom: String) -> bool:
 		_pause = 0.0
 		_fuit = false
 		_peur = 0.0
+		_la = 0.0
 		_boule = 0.0
 		_haut = s.jardin.hauteurs(s)[0]
 		_grimpe = _haut if nom == ECUREUIL else 0.0
@@ -142,6 +144,7 @@ func _le_plus_pres() -> float:
 
 func _trottine(delta: float, inquiet: bool) -> void:
 	# un chat qui fait la sieste juste à côté : au bout d'un moment il ose, et s'en va
+	_la += delta
 	_boule = _boule + delta if inquiet else maxf(_boule - delta, 0.0)
 	if _boule > 32.0:
 		_boule = 0.0
@@ -152,8 +155,10 @@ func _trottine(delta: float, inquiet: bool) -> void:
 	_pause -= delta
 	var marche := _pause <= 0.0 and _peur < 0.05
 	if marche:
-		_avance(delta, PAS[HERISSON])
-		if randf() < delta * 0.16:  # il renifle quelque chose
+		# la visite a duré : il presse le pas et ne renifle plus
+		var presse := smoothstep(35.0, 50.0, _la)
+		_avance(delta, PAS[HERISSON] * (1.0 + 0.8 * presse))
+		if randf() < delta * 0.16 * (1.0 - presse):  # il renifle quelque chose
 			_pause = randf_range(0.8, 2.0)
 	if la:
 		PetitesBetes.marche_herisson(la, _t * (17.0 if marche else 2.5), _peur)

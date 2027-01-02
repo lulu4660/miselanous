@@ -12,7 +12,7 @@ const MOMENTS := {
 	"matin":
 	{
 		vers = Vector3(1.0, -0.62, -0.25),
-		couleur = Vector3(1.30, 0.94, 0.66),
+		couleur = Vector3(1.42, 0.93, 0.58),
 		ciel = Vector3(5.2, 5.1, 5.6),
 		lampes = 0.0,
 		jardin = 1.62,
@@ -23,18 +23,18 @@ const MOMENTS := {
 	"jour":
 	{
 		vers = Vector3(0.30, -0.95, 0.95),
-		couleur = Vector3(1.48, 1.38, 1.20),
+		couleur = Vector3(1.54, 1.38, 1.08),
 		ciel = Vector3(7.2, 7.5, 7.8),
 		lampes = 0.0,
 		jardin = 1.85,
 		ombre = Vector3(0.78, 0.86, 1.02),
 		plein = Vector3(1.85, 1.78, 1.62),
-		air = 0.016,
+		air = 0.022,
 	},
 	"or":
 	{
 		vers = Vector3(0.52, -0.60, 1.0),
-		couleur = Vector3(1.42, 1.02, 0.60),
+		couleur = Vector3(1.56, 1.00, 0.50),
 		ciel = Vector3(5.2, 5.6, 6.2),
 		lampes = 0.0,
 		jardin = 1.5,
@@ -74,7 +74,6 @@ const MOMENTS := {
 		ombre = Vector3(0.24, 0.29, 0.48),
 		plein = Vector3(0.55, 0.70, 1.02),
 		air = 0.20,
-		pose = 1.45,  # l'œil s'habitue au noir
 	},
 }
 const CIEL := Vector3(2.5, 2.85, 3.3)  ## ce qu'envoie le ciel par une vitre, en fin d'après-midi
@@ -92,10 +91,20 @@ const TOUTES := 4  ## les vitres où le soleil peut entrer à la fois
 const AILLEURS := Vector3(0, -99, 0)  ## la place d'un chat qui n'est pas là
 
 const NUITS := ["nuit", "noire"]
-const REBONDS := Vector3(1.50, 1.52, 1.56)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
-const CIEL_OUVERT := 0.55  ## au jardin, le ciel laisse le soleil faire ses ombres
+const REBONDS := Vector3(1.44, 1.51, 1.70)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
+## Au jardin : comme l'œil s'ouvre, et ce que le ciel éclaire (le jour, le soleil en fait plus).
+const AU_JARDIN := {
+	"matin": Vector2(0.74, 0.40),
+	"jour": Vector2(0.64, 0.40),
+	"or": Vector2(0.72, 0.40),
+	"soir": Vector2(1.10, 0.66),
+	"nuit": Vector2(1.26, 0.80),
+	"noire": Vector2(1.90, 0.66),
+}
+const CREPUSCULE := Vector3(0.74, 0.27, 0.17)  ## dehors, le soir, le dernier soleil est encore là
 const OMBRES := [4.5, 11.0]  ## jusqu'où l'on voit les ombres : dans la maison, au jardin (m)
 
+static var _oeil: Environment  ## ce que voit la caméra
 static var dehors := Callable()  ## en promenade, c'est le quartier qui sait
 static var vers := Vector3(0.52, -0.60, 1.0)  ## où va le soleil, en ce moment
 static var force := 1.0  ## et ce qu'il vaut : 1 en fin d'après-midi, presque rien la nuit
@@ -160,17 +169,18 @@ func _ambiance() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(1.0, 0.92, 0.84)
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_oeil = _env
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = _pose
 	_env.tonemap_agx_contrast = 1.5
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.48
+	_env.glow_intensity = 0.62
 	_env.glow_strength = 1.05
 	_env.glow_bloom = 0.008
-	_env.glow_hdr_threshold = 1.15
+	_env.glow_hdr_threshold = 1.02
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.10
+	_env.adjustment_saturation = 1.20
 	_env.adjustment_color_correction = _pellicule()
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -180,6 +190,11 @@ func _ambiance() -> void:
 ## Ce que vaut une chose en ce moment, entre deux moments de la journée.
 static func entre(m: Dictionary, quoi: String) -> Variant:
 	return lerp(MOMENTS[m.de][quoi], MOMENTS[m.vers][quoi], m.k)
+
+
+## Ce qu'il y a de ces moments-là dans l'heure qu'il est, de 0 à 1.
+static func part(m: Dictionary, moments: Array) -> float:
+	return lerpf(float(m.de in moments), float(m.vers in moments), m.k)
 
 
 ## Le ciel est couvert : 0, le grand beau temps ; 1, plus un coin de bleu.
@@ -261,6 +276,8 @@ func eclaire(m: Dictionary) -> Dictionary:
 	maintenant = m
 	var s := soleil_de(m)
 	var couleur: Vector3 = s[1]
+	if _au_jardin:
+		couleur += CREPUSCULE * part(m, ["soir"]) * (1.0 - couvert(m))
 	force = clampf(couleur.dot(Vector3(0.3, 0.59, 0.11)) / 0.783, 0.0, 1.3)
 	var la: Vector3 = s[0] if _au_jardin else _par_ou(s[0])
 	if la != vers or not _vus:
@@ -274,12 +291,20 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.light_color = Color(c.x, c.y, c.z).linear_to_srgb()
 		_soleil.light_energy = 9.0 / PI * fort
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
-	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
+	_air.set_shader_parameter("bord", 0.40 if _au_jardin else 0.08)
+	var air: float = entre(m, "air") * 1.7
+	if _au_jardin:
+		air = lerpf(
+			entre(m, "air") * 2.8 + 0.20 * part(m, ["soir"]), entre(m, "air"), part(m, NUITS)
+		)
+	_air.set_shader_parameter("force", air * (1.0 - couvert(m)))
 	_montre_rayons()
-	_pose = (0.94 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
-	if _au_jardin and m.de not in NUITS:  # sous les nuages, l'œil s'ouvre davantage
-		var eau: Vector4 = m.get("temps", Vector4.ZERO)  # et l'herbe mouillée est plus sombre
-		_pose *= 1.0 + 0.42 * couvert(m) + 0.20 * eau.y * (1.0 - eau.w)
+	_pose = 1.06 * lerpf(1.0, 1.45, part(m, ["noire"]))  # l'œil s'habitue au noir
+	var ouvre: Vector2 = AU_JARDIN[m.de].lerp(AU_JARDIN[m.vers], m.k)
+	ouvre.y = lerpf(ouvre.y, 0.80, couvert(m))  # plus de soleil : le ciel gris éclaire tout
+	if _au_jardin:
+		_pose = ouvre.x * _sous_les_nuages(m)
+	_previent_les_chats(_pose)
 	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))
@@ -296,7 +321,30 @@ func eclaire(m: Dictionary) -> Dictionary:
 	if not _au_jardin:
 		return _pour_les_rayons(CIEL * ciel, couleur, allumees)
 	_tache = _au_plus_chaud()
-	return _pour_les_rayons(_sous_le_ciel(m, allumees) * CIEL_OUVERT / REBONDS, couleur, allumees)
+	return _pour_les_rayons(_sous_le_ciel(m, allumees) * ouvre.y / REBONDS, couleur, allumees)
+
+
+## Dehors, sous les nuages, l'œil s'ouvre davantage ; et l'herbe mouillée est plus sombre.
+static func _sous_les_nuages(m: Dictionary) -> float:
+	var eau: Vector4 = m.get("temps", Vector4.ZERO)
+	return (
+		1.0
+		+ (0.22 * couvert(m) + 0.24 * eau.y * (1.0 - eau.w) + 0.60 * eau.w) * (1.0 - part(m, NUITS))
+	)
+
+
+## En promenade, d'où qu'on parte : le soleil ne brûle pas les dalles, la nuit reste lisible.
+static func regarde_dehors(m: Dictionary) -> void:
+	if _oeil:
+		_oeil.tonemap_exposure = lerpf(
+			0.84 * _sous_les_nuages(m), 1.16 + 0.34 * couvert(m), part(m, NUITS)
+		)
+		_previent_les_chats(_oeil.tonemap_exposure)
+
+
+## L'œil qui s'ouvre dans le noir ne délave pas la robe d'un chat noir.
+static func _previent_les_chats(ouvert: float) -> void:
+	RenderingServer.global_shader_parameter_set("robe_au_noir", minf(1.0, 1.06 / ouvert))
 
 
 ## Dehors, le même ciel qu'en promenade. Rend ce qu'il envoie.
@@ -551,7 +599,19 @@ func _fait_rayons() -> void:
 func _tourne_rayons() -> void:
 	_vus = true
 	for i in VOILES:
-		_voiles[i].visible = not _ouvertes.is_empty()
+		_voiles[i].visible = _au_jardin != null or not _ouvertes.is_empty()
+		if _au_jardin:  # du haut des arbres jusqu'à l'herbe, en rangs à travers le jardin
+			var k := (i + 0.5) / VOILES
+			var b := _bornes
+			_voiles[i].mesh = _voile(
+				Vector3(
+					lerpf(b.position.x - 1.5, b.end.x - 0.8, k),
+					0.6,
+					b.position.y + 0.5 + 0.9 * fposmod(i * 0.618, 1.0)
+				),
+				2.4
+			)
+			continue
 		if _ouvertes.is_empty():
 			continue
 		var n := mini(_ouvertes.size(), 3)
@@ -611,10 +671,10 @@ static func _pellicule() -> GradientTexture1D:
 	g.colors = PackedColorArray(
 		[
 			Color(0.0, 0.0, 0.004),
-			Color(0.174, 0.177, 0.186),
-			Color(0.507, 0.500, 0.494),
-			Color(0.797, 0.783, 0.760),
-			Color(1.0, 0.994, 0.972),
+			Color(0.170, 0.169, 0.198),
+			Color(0.512, 0.498, 0.494),
+			Color(0.806, 0.782, 0.742),
+			Color(1.0, 0.990, 0.950),
 		]
 	)
 	var t := GradientTexture1D.new()

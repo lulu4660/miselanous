@@ -10,27 +10,27 @@ const D := "res://decor/quartier/"
 const MOMENTS := {
 	"matin":
 	{
-		jour = Vector3(1.10, 1.14, 1.34),
-		soleil = Vector3(1.20, 0.86, 0.58),
+		jour = Vector3(1.00, 1.10, 1.46),
+		soleil = Vector3(1.34, 0.88, 0.54),
 		air = Vector4(0.90, 0.80, 0.80, 0.56),
 		reverberes = 0.0,
-		ciel = 1.22,
+		ciel = 0.92,
 	},
 	"jour":
 	{
-		jour = Vector3(1.30, 1.40, 1.58),
-		soleil = Vector3(1.58, 1.47, 1.27),
+		jour = Vector3(1.18, 1.38, 1.72),
+		soleil = Vector3(1.64, 1.47, 1.16),
 		air = Vector4(0.72, 0.84, 0.98, 0.32),
 		reverberes = 0.0,
-		ciel = 1.40,
+		ciel = 0.96,
 	},
 	"or":
 	{
-		jour = Vector3(1.26, 1.30, 1.48),
-		soleil = Vector3(1.50, 1.10, 0.62),
+		jour = Vector3(1.06, 1.20, 1.62),
+		soleil = Vector3(1.66, 1.08, 0.52),
 		air = Vector4(0.92, 0.84, 0.72, 0.46),
 		reverberes = 0.0,
-		ciel = 1.55,
+		ciel = 1.06,
 	},
 	"soir":
 	{
@@ -38,7 +38,7 @@ const MOMENTS := {
 		soleil = Vector3(0.34, 0.150, 0.080),
 		air = Vector4(0.52, 0.36, 0.50, 0.44),
 		reverberes = 0.85,
-		ciel = 1.10,
+		ciel = 0.96,
 	},
 	"nuit":
 	{
@@ -117,8 +117,6 @@ func etat() -> String:
 
 
 func ciel() -> String:
-	if etat() == "nuit":
-		return "heures/ciel_nuit.webp"  # sans perte : rien autour des étoiles
 	return "ciel.jpg" if etat() == "or" else "heures/ciel_%s.jpg" % etat()
 
 

@@ -399,7 +399,7 @@ func _peint_la_plinthe(mi: MeshInstance3D) -> void:
 	f.fill(Vector4(0.25, 0, 0, 0))
 	mi.material_override.set_shader_parameter("zones", z)
 	mi.material_override.set_shader_parameter("finis", f)
-	mi.material_override.set_shader_parameter("matieres", load("res://maison/reel/meubles.webp"))
+	mi.material_override.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
 
 
 func _bois(st: SurfaceTool, k: int, u0: float, u1: float) -> void:

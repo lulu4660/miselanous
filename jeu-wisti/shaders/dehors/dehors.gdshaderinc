@@ -11,7 +11,7 @@ mediump vec3 plein_soleil(mediump float a) { return or_dehors * a * a * 2.9; }
 // La nuit, les réverbères : une image pour le sol et les murs (lancée par rayons), un calcul simple pour les feuilles et les petites choses.
 const vec3 FLAMME = vec3(1.0, 0.61, 0.27);
 const vec3 REVERBERES[5] = vec3[](vec3(-5.0, 2.47, 9.95), vec3(7.0, 2.47, 9.9), vec3(12.8, 2.47, 4.9), vec3(6.6, 2.47, -2.0), vec3(-12.9, 2.47, 10.0));
-mediump vec3 sous_les_lampes(mediump float v) { return FLAMME * reverberes * v * v * 4.2; }
+mediump vec3 sous_les_lampes(mediump float v) { return FLAMME * reverberes * v * v * 2.9; }
 mediump vec3 pres_des_lampes(vec3 p) {
 	if (reverberes <= 0.0) return vec3(0.0);
 	float s = 0.0;
@@ -19,7 +19,7 @@ mediump vec3 pres_des_lampes(vec3 p) {
 		vec3 d = REVERBERES[i] - p;
 		s += 1.0 / (dot(d, d) + 0.35);
 	}
-	return FLAMME * reverberes * s * 1.9;
+	return FLAMME * reverberes * s * 1.35;
 }
 mediump vec3 dans_l_air(mediump vec3 c, float d) { return mix(c, air_dehors.rgb, voile_d_air(d)); }
 vec2 vent(vec3 p, float t) {

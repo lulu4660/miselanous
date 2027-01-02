@@ -92,7 +92,7 @@ func _boule(b: Array, tout: Array) -> void:
 				espece = int(b[0]),
 				z = [int(b[9]), int(b[10]), int(b[11])],
 				hasard = g.randf(),
-				roule = g.randf_range(-1.5, 1.5)
+				roule = g.randf_range(-0.7, 0.7)
 			}
 		)
 

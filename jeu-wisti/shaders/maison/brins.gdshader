@@ -42,7 +42,7 @@ void vertex() {
 	float k = floor(INSTANCE_CUSTOM.x + 0.5);
 	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (1.0 + floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.25);
 	mediump float tache = textureLod(coup, pied.xz * 0.075, 1.0).b;
-	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(vec3(0.74, 0.82, 0.78), vec3(0.96, 0.88, 0.78), INSTANCE_CUSTOM.y);
+	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(vec3(0.88, 0.90, 0.74), vec3(1.14, 1.02, 0.68), INSTANCE_CUSTOM.y);
 	v_fleur = INSTANCE_CUSTOM.y > 0.5 ? couleurs[2] : couleurs[3];
 	vec2 dedans = clamp(pied.xz, salle_ici.xy + 0.05, salle_ici.zw - 0.05);
 	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS * (1.0 + 0.45 * temps.x); // sous les nuages, la lumière vient de partout, jusqu'au pied
@@ -61,7 +61,6 @@ void fragment() {
 	mediump float dents = smoothstep(1.6, 3.0, v_loin) * (1.0 - smoothstep(0.1, 0.4, t.g)); // plus près déjà, le haut des touffes s'effiloche
 	t.a -= dents * v_h * clamp(0.55 * v_h - 3.0 * brin, 0.0, 1.0);
 	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
-	c *= mix(vec3(0.70, 0.78, 0.76), vec3(1.0), smoothstep(0.3, 0.7, t.g));
 	c = givree(c, smoothstep(0.35, 0.0, v_h), 0.7);
 	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * max(smoothstep(0.75, 0.05, v_h) * 0.95, 0.45 * loin)); // seules les pointes dépassent
 	mediump float creuse = mix(0.80, 1.06, smoothstep(0.0, 0.8, v_h)); // au pied, on se confond avec le sol

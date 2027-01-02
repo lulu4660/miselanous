@@ -4,7 +4,6 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://shaders/lumiere_piece.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 global uniform vec3 ciel_vu;
-uniform sampler2DArray matieres : filter_linear_mipmap_anisotropic, repeat_enable; // la trame du lin
 uniform vec3 teinte = vec3(0.90, 0.80, 0.62);
 uniform float voit = 0.4; // ce qui passe au travers
 uniform vec4 tire = vec4(0.0); // où un chat a planté ses griffes, et de combien il tire
@@ -49,8 +48,8 @@ void vertex() {
 	v_lum = piece * REBONDS + passe * mix(vec3(1.0), teinte * 1.25, 0.6);
 }
 void fragment() {
-	mediump vec4 c = texture(matieres, vec3(vec2(v_monde.x + v_monde.z, -v_monde.y) * 3.333, 2.0));
-	mediump vec3 t = teinte * (c.b * 2.0 + (c.r + c.g - 1.0) * 0.35) * mix(0.58, 1.06, v_pli);
+	mediump vec3 c = texture(coup, vec2(v_monde.x + v_monde.z, v_monde.y) * vec2(1.4, 0.8)).rgb;
+	mediump vec3 t = teinte * (0.90 + 0.20 * c.b) * mix(vec3(1.0), vec3(1.02, 0.985, 0.95), c.r) * mix(0.62, 1.06, v_pli);
 	mediump vec3 lum = v_lum;
 	float f = max(lum.r, max(lum.g, lum.b)); // il garde ses plis, même en plein soleil
 	lum *= min(1.0, (0.55 + 0.75 * (1.0 - exp(-max(f - 0.55, 0.0) * 0.8))) / max(f, 0.001));

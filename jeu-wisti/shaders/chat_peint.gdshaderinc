@@ -36,11 +36,12 @@ uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.
 
 // La courbe de l'écran (AgX, réglages de lumieres.gd) avale les gris sombres et force les couleurs : on la prend à l'envers,
 // pour que chaque nuance de la photo ressorte telle quelle. Mesuré par essais/rampe.gd, à 5 % près.
+global uniform float robe_au_noir; // moins de 1 : l'œil s'est ouvert dans la nuit, et la robe doit rester ce qu'elle est
 mediump vec3 avant_ecran(mediump vec3 c) {
 	mediump float l = dot(c, vec3(0.3, 0.5, 0.2));
-	c = max(mix(vec3(l), c, 0.90), vec3(0.0));
+	c = max(mix(vec3(l), c, 0.83), vec3(0.0));
 	mediump vec3 t = log(max(c, vec3(0.0003)));
-	return exp(((0.02346 * t + 0.28660) * t + 1.73913) * t + 0.49241);
+	return robe_au_noir * exp(((0.02346 * t + 0.28660) * t + 1.73913) * t + 0.49241);
 }
 
 // ---- La vraie lumière sur un poil ----

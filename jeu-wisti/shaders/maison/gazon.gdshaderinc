@@ -66,11 +66,11 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	// son vert : sombre au pied, doré au bout, et un peu de foin par endroits
-	mediump vec3 vert = mix(couleurs[1], couleurs[0], 0.15 + 0.85 * tache.b) * mix(vec3(0.72, 0.84, 0.80), vec3(1.22, 1.10, 0.95), fract(h.w * 5.3 + UV2.x * 7.0));
+	mediump vec3 vert = mix(couleurs[1], couleurs[0], 0.25 + 0.75 * tache.b) * mix(vec3(0.84, 0.90, 0.72), vec3(1.20, 1.04, 0.66), fract(h.w * 5.3 + UV2.x * 7.0));
 	mediump float ton = 0.10 + 0.62 * t + 0.34 * (fract(UV2.y * 5.1 + h.y * 9.0) - 0.35);
 	mediump vec3 c = vert_peint(vert, clamp(ton, 0.0, 1.0));
 	c = mix(c, c * vec3(1.55, 1.12, 0.62), smoothstep(0.80, 0.95, fract(h.w * 31.0 + UV2.x * 3.0)) * 0.65 * t);
-	c = mouille(c * vec3(0.70, 0.78, 0.76)) * mix(0.62, 1.05, smoothstep(0.0, 0.7, t));
+	c = mouille(c) * mix(0.62, 1.05, smoothstep(0.0, 0.7, t));
 	c = givree(c, smoothstep(0.2, 0.9, t), 0.7);
 	v_c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.55, 0.0, t) * 0.9);
 	mediump vec3 chat = ombre_des_chats(vec3(pied.x, 0.0, pied.y));

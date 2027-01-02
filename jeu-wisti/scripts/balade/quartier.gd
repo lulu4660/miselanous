@@ -8,7 +8,8 @@ const ETANG := Vector4(-10.4, -9.4, 2.9, 2.0)
 const VERS := Vector3(0.52, -0.60, 1.0)  ## où va le soleil
 const FONTAINE := Vector2(9.6, 1.5)
 const MAISON := Vector3(-3.0, 0.0, 13.2)
-const VERTS := [Color("#6B893A"), Color("#3A5527"), Color("#F3EFE0"), Color("#F0C94A")]  ## clair, sombre, fleurs
+## L'herbe : clair, sombre, puis les deux couleurs de ses fleurs.
+const VERTS := [Color("#6B893A"), Color("#3A5527"), Color("#F3EFE0"), Color("#F0C94A")]
 ## image, ombreur, mousse au pied
 const MATIERES := {
 	"crepi": 1.0,
@@ -49,7 +50,7 @@ var _t := 0.0
 static func prepare() -> void:
 	if not _demandes.is_empty():
 		return
-	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes"]:
+	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes", "eau"]:
 		_demandes.append(D + f + ".png")
 	_demandes.append_array(HeureDehors.new().images())
 	for f in ["paves", "dalles", "terre", "terreau", "herbe", "crepi", "pierre", "tuiles", "bois"]:
@@ -121,6 +122,7 @@ func _globales() -> void:
 	RenderingServer.global_shader_parameter_set("plein_air", 0.0)
 	Lieux.dehors = air
 	Lumieres.dehors = au_soleil
+	Lumieres.regarde_dehors(heure.moment)
 
 
 func _exit_tree() -> void:
@@ -235,7 +237,7 @@ func _touffe() -> ArrayMesh:
 
 
 func _eaux() -> void:
-	var images := {"ciel": heure.ciel(), "lumiere": "sol_lumiere.png"}
+	var images := {"rides": "eau.png", "ciel": heure.ciel(), "lumiere": "sol_lumiere.png"}
 	_eau = _matiere("eau", images)
 	_eau.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	for i in 3:
@@ -246,7 +248,7 @@ func _eaux() -> void:
 	bassin.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	bassin.set_shader_parameter("poissons", loin)
 	bassin.set_shader_parameter("remous", 1.7)
-	bassin.set_shader_parameter("fond", Color(0.25, 0.42, 0.42))
+	bassin.set_shader_parameter("fond", Color(0.36, 0.56, 0.56))
 	_pose(_disque(1.36, 1.36), bassin, Vector3(FONTAINE.x, 0.40, FONTAINE.y))
 	_pose(_disque(0.52, 0.52), bassin, Vector3(FONTAINE.x, 1.08, FONTAINE.y))
 	var coupelle := bassin.duplicate()
@@ -305,7 +307,7 @@ func _jets() -> void:
 	t[Mesh.ARRAY_INDEX] = i
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-	_pose(m, _matiere("jet", {}), Vector3(FONTAINE.x, 0, FONTAINE.y))
+	_pose(m, _matiere("jet", {"rides": "eau.png"}), Vector3(FONTAINE.x, 0, FONTAINE.y))
 
 
 ## Le soir, les réverbères s'allument ; la nuit, plus de pollen : des lucioles.
