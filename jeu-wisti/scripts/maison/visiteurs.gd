@@ -22,6 +22,7 @@ var _chemin := PackedVector2Array()
 var _k := 0
 var _pause := 0.0
 var _peur := 0.0  ## en boule, ou debout à grignoter : 0 à 1
+var _boule := 0.0  ## depuis quand il attend, en boule (s)
 var _t := 0.0
 var _fuit := false
 var _grimpe := 0.0
@@ -65,6 +66,7 @@ func vient(nom: String) -> bool:
 		_pause = 0.0
 		_fuit = false
 		_peur = 0.0
+		_boule = 0.0
 		_haut = s.jardin.hauteurs(s)[0]
 		_grimpe = _haut if nom == ECUREUIL else 0.0
 		la = _corps[nom]
@@ -139,6 +141,11 @@ func _le_plus_pres() -> float:
 
 
 func _trottine(delta: float, inquiet: bool) -> void:
+	# un chat qui fait la sieste juste à côté : au bout d'un moment il ose, et s'en va
+	_boule = _boule + delta if inquiet else maxf(_boule - delta, 0.0)
+	if _boule > 32.0:
+		_boule = 0.0
+	inquiet = inquiet and _boule < 14.0
 	if inquiet:
 		_pause = 4.5
 	_peur = move_toward(_peur, 1.0 if inquiet or _pause > 2.0 and _peur > 0.5 else 0.0, delta * 3.2)

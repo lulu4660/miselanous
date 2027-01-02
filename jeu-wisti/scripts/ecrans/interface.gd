@@ -164,7 +164,7 @@ func ouvre_le_titre(ensuite: Callable) -> void:
 		func() -> void:
 			ouverture.queue_free()
 			ouverture = null
-			salon.camera.set_perspective(30.0, 0.05, 14.0)
+			salon.camera.set_perspective(30.0, 0.05, salon.camera.far)
 			_taille_la_piece()
 			_taille_les_outils()  # le titre prenait tout l'écran : ils seraient hors de l'image
 			_range()

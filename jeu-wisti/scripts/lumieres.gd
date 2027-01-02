@@ -278,7 +278,8 @@ func eclaire(m: Dictionary) -> Dictionary:
 	_montre_rayons()
 	_pose = (0.94 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
 	if _au_jardin and m.de not in NUITS:  # sous les nuages, l'œil s'ouvre davantage
-		_pose *= 1.0 + 0.42 * couvert(m)
+		var eau: Vector4 = m.get("temps", Vector4.ZERO)  # et l'herbe mouillée est plus sombre
+		_pose *= 1.0 + 0.42 * couvert(m) + 0.20 * eau.y * (1.0 - eau.w)
 	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))

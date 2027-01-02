@@ -47,7 +47,7 @@ farces() { for q in ${PARTIES:-rouleau lumiere rideau papillon ecran heures regl
 deux() { for q in ${PARTIES:-doigt soins partie sortie vie jouets}; do echo "deux_$q test_deux $q"; done | lance; }
 # la maison : aménager au doigt et au hasard, puis y vivre, dans des pièces plus ou moins pleines
 # leur vie : la chatière, les absences, les nouvelles
-eux() { for q in ${PARTIES:-chatiere appel lieux absence nouvelles anciennes longtemps}; do echo "eux_$q test_vie $q"; done | lance; }
+eux() { for q in ${PARTIES:-chatiere appel lieux absence nouvelles anciennes longtemps meteo visiteurs envies}; do echo "eux_$q test_vie $q"; done | lance; }
 maison() { for q in ${PARTIES:-regles doigt pieces neuf vie0 vie1 vie2 vie3}; do echo "maison_$q test_maison $q"; done | lance; }
 # leur coin à eux : le bac, ses visites, et le petit jeu de la pelle
 ciel() { echo "ciel_temps test_ciel" | lance; }

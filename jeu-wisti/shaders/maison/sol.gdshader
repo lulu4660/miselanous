@@ -89,7 +89,7 @@ void fragment() {
 	rugueux = mix(rugueux, 0.20, temps.y * plein_air * (1.0 - temps.w) * mix(0.9, 0.35, herbeux));
 	v_eclat = v_soleil * eclat(n, vers, vers_soleil, rugueux) * (1.0 - herbeux); // entre les brins, aucun reflet
 	v_soleil *= max(dot(n, vers_soleil), 0.0);
-	EMISSION = c * jour * ombre_peinte(o * pose) * creux(touche);
+	EMISSION = c * jour * (1.0 + 0.45 * temps.x * herbeux) * ombre_peinte(o * pose) * creux(touche);
 	if (lampe_prise.w > 0.0) EMISSION += c * sous_la_lampe(v_monde, n, (m - salle_ici.xy) / (salle_ici.zw - salle_ici.xy) * vec2(1.0, 0.5)) * REBONDS * ombre_peinte(chat.x * mix(0.55, 1.0, pose)) * creux(touche);
 	if (ciree > 0.02) { // ce qui brille renvoie la pièce : net sur du ciré, étalé sur du mat
 		mediump float lisse = clamp(1.0 - rugueux * 1.25, 0.0, 1.0);

@@ -45,7 +45,7 @@ void vertex() {
 	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(vec3(0.74, 0.82, 0.78), vec3(0.96, 0.88, 0.78), INSTANCE_CUSTOM.y);
 	v_fleur = INSTANCE_CUSTOM.y > 0.5 ? couleurs[2] : couleurs[3];
 	vec2 dedans = clamp(pied.xz, salle_ici.xy + 0.05, salle_ici.zw - 0.05);
-	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS;
+	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS * (1.0 + 0.45 * temps.x); // sous les nuages, la lumière vient de partout, jusqu'au pied
 	vec3 vue = normalize(p - CAMERA_POSITION_WORLD);
 	v_soleil = vers_soleil.y * 0.95 + 0.55 * pow(clamp(dot(vue, vers_soleil), 0.0, 1.0), 2.0) * v_h;
 	v_loin = d;

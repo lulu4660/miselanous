@@ -2,7 +2,7 @@ extends "res://essais/test_deux.gd"
 ## Leur vie à eux : la chatière dans les deux sens, l'appel, la prise au passage, la sauvegarde, ce
 ## qu'ils ont fait pendant une absence, et les nouvelles envoyées au téléphone.
 ## godot --headless --fixed-fps 30 --path . res://essais/test_vie.tscn -- chatiere
-## parties : chatiere appel lieux absence nouvelles anciennes longtemps
+## parties : meteo visiteurs envies chatiere appel lieux absence nouvelles anciennes longtemps
 
 const CELLES_CI := [
 	"meteo",
@@ -296,7 +296,13 @@ func _visiteurs() -> void:
 	if ou:
 		f.pieces[la] = JSON.parse_string(FileAccess.get_file_as_string(ou))
 	salon.maison._y_va(la)
+	salon.ui.ouvre_le_titre(func() -> void: pass)  # le jeu s'ouvre au jardin : le titre, puis le ciel reste
 	await _images(20)
+	salon.ui.ouverture.fini.emit()
+	await _images(4)
+	_verifie(
+		"au jardin, après le titre, on voit jusqu'à l'horizon", salon.camera.far > Jardin.RAYON
+	)
 	var v: Visiteurs = salon.piece.salle.jardin.passants.visiteurs
 	v._attend = 9999.0
 	for qui: String in [Visiteurs.HERISSON, Visiteurs.ECUREUIL]:

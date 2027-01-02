@@ -81,7 +81,7 @@ void vertex() {
 	v_or = plein_soleil(l.a);
 #else
 	vec2 dedans = clamp(pied, salle_ici.xy + 0.05, salle_ici.zw - 0.05);
-	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS * dessous;
+	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS * (1.0 + 0.45 * temps.x) * dessous; // sous les nuages, elle vient de partout
 #endif
 	vec3 vue = normalize(p - cam);
 	// à contre-jour, la lumière traverse le brin
