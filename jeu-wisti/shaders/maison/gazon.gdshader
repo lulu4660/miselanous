@@ -9,7 +9,7 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled, world_vert
 uniform vec3 couleurs[4] : source_color; // celles du sol : l'herbe claire, la foncée, puis deux fleurs
 uniform float hauteur = 0.065; // (m)
 uniform float cote = 2.4; // le carré qui nous suit (m)
-uniform float large = 0.0026; // la moitié d'un brin, au pied (m)
+uniform float large = 0.0016; // la moitié d'un brin, au pied (m)
 varying mediump vec3 v_c;
 varying mediump vec3 v_clarte;
 varying mediump float v_soleil;
@@ -53,7 +53,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	// son vert : sombre au pied, doré au bout, et un peu de foin par endroits
-	mediump vec3 vert = mix(couleurs[1], couleurs[0], 0.30 + 0.70 * tache.b) * mix(0.88, 1.12, h.w);
+	mediump vec3 vert = mix(couleurs[1], couleurs[0], 0.15 + 0.85 * tache.b) * mix(vec3(0.72, 0.84, 0.80), vec3(1.22, 1.10, 0.95), fract(h.w * 5.3 + UV2.x * 7.0));
 	mediump float ton = 0.10 + 0.62 * t + 0.34 * (fract(UV2.y * 5.1 + h.y * 9.0) - 0.35);
 	mediump vec3 c = vert_peint(vert, clamp(ton, 0.0, 1.0));
 	c = mix(c, c * vec3(1.55, 1.12, 0.62), smoothstep(0.80, 0.95, fract(h.w * 31.0 + UV2.x * 3.0)) * 0.65 * t);

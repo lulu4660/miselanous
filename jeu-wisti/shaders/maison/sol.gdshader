@@ -51,6 +51,7 @@ void fragment() {
 	mediump vec2 pente = creuse.rg * 2.0 - 1.0;
 	mediump float rugueux = mix(0.92, creuse.b, propre);
 	c *= mix(creuse.b * 2.0, 1.0, propre) * mix(0.93, 1.06, texture(coup, m * 0.23).r); // rien ne se répète jamais pareil
+	c *= mix(vec3(1.0), vec3(0.62, 0.58, 0.44), herbeux); // entre les brins, on voit surtout leur ombre et la terre
 	vec3 n = tapis ? releve(vec3(0.0, 1.0, 0.0), v_monde, UV, pente) : normalize(vec3(-pente.x, 1.0, -pente.y));
 	mediump float ciree = cire;
 	mediump float eau = 0.0;

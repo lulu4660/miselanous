@@ -114,12 +114,12 @@ void fragment() {
 		if (fini.z > 4.5) c = poissons(c, m + (r1 - 0.5) * 0.02);
 		rugueux = 0.07;
 	} else if (matiere == 10) { // l'écorce, et la mousse qui grimpe du pied
-		c = mix(c, vec3(dot(c, vec3(0.34, 0.46, 0.20))) * vec3(1.03, 1.0, 0.95), 0.50) * photo.b * 1.7;
+		c = mix(c, vec3(dot(c, vec3(0.34, 0.46, 0.20))) * vec3(1.03, 1.0, 0.95), 0.72) * photo.b * 1.7;
 		mediump float mousse = smoothstep(0.55, 0.85, 0.62 * g.r + 0.46 * smoothstep(0.9, 0.0, v_monde.y) + 0.20 * (photo.b - 0.5) - 0.12 * n.x);
 		c = mix(c, vec3(0.085, 0.110, 0.030) * (0.4 + 1.1 * photo.b), mousse * 0.75);
 		n = releve(n, v_monde, ou, pente * (1.0 - 0.5 * mousse));
 	} else if (matiere == 11) { // du bois peint il y a longtemps : la peinture s'écaille, le pied verdit
-		mediump float ecaille = photo.b * smoothstep(0.42, 0.80, g.r * 0.72 + 0.45 * smoothstep(0.45, 0.0, v_monde.y) + 0.10 * v_peint.b);
+		mediump float ecaille = photo.b * smoothstep(0.46, 0.84, g.r * 0.72 + 0.26 * smoothstep(0.40, 0.0, v_monde.y) + 0.10 * v_peint.b);
 		c = mix(c * (0.93 + 0.12 * g.b), vec3(0.235, 0.180, 0.130) * (0.7 + 0.6 * g.g), ecaille);
 		mediump float vert = smoothstep(0.30, 0.0, v_monde.y - 0.22 * (g.g - 0.5));
 		c *= mix(vec3(1.0), vec3(0.60, 0.66, 0.44), vert * 0.75);

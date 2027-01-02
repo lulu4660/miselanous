@@ -12,8 +12,8 @@ const MOMENTS := {
 	"matin":
 	{
 		vers = Vector3(1.0, -0.62, -0.25),
-		couleur = Vector3(1.02, 0.70, 0.50),
-		ciel = Vector3(6.5, 6.1, 6.5),
+		couleur = Vector3(1.30, 0.94, 0.66),
+		ciel = Vector3(5.2, 5.1, 5.6),
 		lampes = 0.0,
 		jardin = 1.62,
 		ombre = Vector3(0.95, 0.92, 1.02),
@@ -23,8 +23,8 @@ const MOMENTS := {
 	"jour":
 	{
 		vers = Vector3(0.30, -0.95, 0.95),
-		couleur = Vector3(1.06, 0.95, 0.78),
-		ciel = Vector3(9.3, 9.3, 9.0),
+		couleur = Vector3(1.42, 1.28, 1.06),
+		ciel = Vector3(7.2, 7.5, 7.8),
 		lampes = 0.0,
 		jardin = 1.85,
 		ombre = Vector3(0.78, 0.86, 1.02),
@@ -34,8 +34,8 @@ const MOMENTS := {
 	"or":
 	{
 		vers = Vector3(0.52, -0.60, 1.0),
-		couleur = Vector3(1.0, 0.74, 0.42),
-		ciel = Vector3(6.6, 7.0, 7.4),
+		couleur = Vector3(1.42, 1.02, 0.60),
+		ciel = Vector3(5.2, 5.6, 6.2),
 		lampes = 0.0,
 		jardin = 1.5,
 		ombre = Vector3(0.62, 0.66, 0.92),
@@ -114,7 +114,7 @@ var _rayons: Node3D
 var _avec_rayons := true  ## ce téléphone peut les dessiner
 var _voiles: Array[MeshInstance3D] = []
 var _air: ShaderMaterial
-var _pose := 1.25
+var _pose := 1.06
 var _eblouit := 1.0  ## les yeux s'habituent : trop clair en sortant, trop sombre en rentrant
 var _env: Environment
 var _vus := false
@@ -161,16 +161,16 @@ func _ambiance() -> void:
 	_env.ambient_light_color = Color(1.0, 0.92, 0.84)
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_exposure = 1.25
-	_env.tonemap_agx_contrast = 1.35
+	_env.tonemap_exposure = 1.04
+	_env.tonemap_agx_contrast = 1.5
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.55
+	_env.glow_intensity = 0.48
 	_env.glow_strength = 1.05
 	_env.glow_bloom = 0.008
-	_env.glow_hdr_threshold = 1.05
+	_env.glow_hdr_threshold = 1.15
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.06
+	_env.adjustment_saturation = 1.10
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -273,7 +273,7 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
 	_montre_rayons()
-	_pose = (0.98 if _au_jardin else 1.25) * MOMENTS[m.de].get("pose", 1.0)
+	_pose = (0.80 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
 	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))

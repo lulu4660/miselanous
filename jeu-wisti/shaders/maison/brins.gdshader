@@ -41,7 +41,7 @@ void vertex() {
 	float k = floor(INSTANCE_CUSTOM.x + 0.5);
 	UV = vec2((mod(k, 8.0) + 0.03 + 0.94 * UV.x) / 8.0, (1.0 + floor(k / 8.0) + 0.012 + 0.98 * UV.y) * 0.25);
 	mediump float tache = textureLod(coup, pied.xz * 0.075, 1.0).b;
-	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(0.9, 1.1, INSTANCE_CUSTOM.y);
+	v_vert = mix(couleurs[1], couleurs[0], 0.35 + 0.65 * tache) * mix(vec3(0.62, 0.70, 0.66), vec3(0.98, 0.88, 0.76), INSTANCE_CUSTOM.y);
 	v_fleur = INSTANCE_CUSTOM.y > 0.5 ? couleurs[2] : couleurs[3];
 	vec2 dedans = clamp(pied.xz, salle_ici.xy + 0.05, salle_ici.zw - 0.05);
 	v_clarte = lit_doux(ou_sol(vec3(dedans.x, 0.0, dedans.y), salle_ici)) * REBONDS;

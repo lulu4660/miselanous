@@ -6,7 +6,7 @@ extends Node3D
 
 const PAS := 0.05  ## un point de la carte (m)
 ## Les deux carrés de brins : combien de touffes, de brins chacune, le côté (m), pliés ou non.
-const CARRES := [[1150, 8, 2.3, true], [1500, 10, 4.8, false]]
+const CARRES := [[1300, 9, 2.1, true], [1900, 11, 4.8, false]]
 const FLAQUES := 7
 const TOUFFE := 0.045  ## (m)
 
@@ -22,7 +22,7 @@ func _init() -> void:
 	for c: Array in CARRES:
 		var m := Salle.ombreur("gazon")
 		m.set_shader_parameter("cote", c[2])
-		m.set_shader_parameter("large", 0.0024 if c[3] else 0.0032)
+		m.set_shader_parameter("large", 0.0015 if c[3] else 0.0022)
 		m.render_priority = Robe.DERNIER
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
