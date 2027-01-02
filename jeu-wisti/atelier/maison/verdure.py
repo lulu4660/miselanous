@@ -141,7 +141,7 @@ for k in range(4): s=q[(k//2)*512:(k//2+1)*512,(k%2)*512:(k%2+1)*512]; out[:hh,k
 for k in range(24): y,x=1+k//8,k%8; out[y*hh:(y+1)*hh,x*w:(x+1)*w]=cases(k)
 # la pelouse vue de loin : des brins assez fins pour prolonger ceux de gazon.gdshader, assez nombreux pour ne pas disparaître
 garde,rng=rng,np.random.default_rng(5); im=np.zeros((hh,w,4),np.float32)
-for i in range(34): z=i/34; u=((i*13)%34)/33*2-1; brin(im,w*(.5+.34*u),hh*rng.uniform(.50,.97)*(1-.34*z)*(1-.12*abs(u)),u*.26+rng.normal(0,.20),w*rng.uniform(.052,.080),.08+.26*z,rng.uniform(.45,1.))
+for i in range(64): z=i/64; u=((i*23)%64)/63*2-1; brin(im,w*(.5+.42*u),hh*rng.uniform(.34,.97)*(1-.30*z)*(1-.10*abs(u)),u*.16+rng.normal(0,.26),w*rng.uniform(.026,.046),.04+.26*z,rng.uniform(.30,1.))
 out[hh:2*hh,:w]=im; rng=garde
 al=np.clip(out[...,3],0,1); i=dist(~(al>.5),return_distances=False,return_indices=True); c=out[i[0],i[1],:3]
 im=cv2.resize(np.dstack([c,al]),(2048,2048),interpolation=cv2.INTER_AREA); cv2.imwrite(W+"../../maison/verdure.png",(np.clip(im,0,1)[...,[2,1,0,3]]*255+.5).astype(np.uint8),[cv2.IMWRITE_PNG_COMPRESSION,8])

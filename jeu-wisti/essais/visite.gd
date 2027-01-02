@@ -20,7 +20,7 @@ func _ready() -> void:
 	if a[1] == "jardin":
 		salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
 	salon.finesse.fige()
-	salon.regle_qualite(0)
+	salon.regle_qualite(int(OS.get_environment("FIN")) if OS.has_environment("FIN") else 0)
 	for i in 40:
 		await get_tree().process_frame
 	var b: Balou = salon.maison.balou

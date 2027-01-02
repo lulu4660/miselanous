@@ -23,7 +23,7 @@ const MOMENTS := {
 	"jour":
 	{
 		vers = Vector3(0.30, -0.95, 0.95),
-		couleur = Vector3(1.42, 1.28, 1.06),
+		couleur = Vector3(1.48, 1.38, 1.20),
 		ciel = Vector3(7.2, 7.5, 7.8),
 		lampes = 0.0,
 		jardin = 1.85,
@@ -171,6 +171,7 @@ func _ambiance() -> void:
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.10
+	_env.adjustment_color_correction = _pellicule()
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -273,7 +274,7 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
 	_montre_rayons()
-	_pose = (0.80 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
+	_pose = (0.94 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
 	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))
@@ -596,3 +597,21 @@ func _montre_rayons() -> void:
 ## Le soleil ou la lune entre-t-il dans la pièce ?
 func brille() -> bool:
 	return _soleil.visible
+
+
+## Les tons d'un film : des ombres à peine bleutées, des clairs à peine dorés.
+static func _pellicule() -> GradientTexture1D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.18, 0.5, 0.78, 1.0])
+	g.colors = PackedColorArray(
+		[
+			Color(0.0, 0.0, 0.004),
+			Color(0.174, 0.177, 0.186),
+			Color(0.507, 0.500, 0.494),
+			Color(0.797, 0.783, 0.760),
+			Color(1.0, 0.994, 0.972),
+		]
+	)
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t

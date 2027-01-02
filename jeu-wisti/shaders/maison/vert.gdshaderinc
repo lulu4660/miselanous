@@ -11,5 +11,5 @@ mediump vec3 vert_peint(mediump vec3 c, mediump float ton) {
 }
 // Chaque feuille a sa nuance (n : bleutée à jaunie) ; celles du dessus, lustrées, prennent un peu la clarté du ciel.
 mediump vec3 vert_feuille(mediump vec3 c, mediump float ton, mediump float n) {
-	return vert_peint(c * mix(vec3(0.66, 0.86, 1.12), vec3(1.42, 1.14, 0.78), n), ton) + vec3(0.050, 0.056, 0.060) * smoothstep(0.62, 1.0, ton);
+	return vert_peint(c * mix(vec3(0.66, 0.86, 1.12), vec3(1.42, 1.14, 0.78), n), ton) + vec3(0.030, 0.034, 0.037) * smoothstep(0.66, 1.0, ton);
 }

@@ -47,7 +47,7 @@ var _t := 0.0
 static func prepare() -> void:
 	if not _demandes.is_empty():
 		return
-	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes", "eau"]:
+	for f in ["zones", "pas", "sol_lumiere", "murs_lumiere", "libre", "feuilles", "plantes"]:
 		_demandes.append(D + f + ".png")
 	_demandes.append_array(HeureDehors.new().images())
 	for f in ["paves", "dalles", "terre", "terreau", "herbe", "crepi", "pierre", "tuiles", "bois"]:
@@ -229,7 +229,7 @@ func _touffe() -> ArrayMesh:
 
 
 func _eaux() -> void:
-	var images := {"rides": "eau.png", "ciel": heure.ciel(), "lumiere": "sol_lumiere.png"}
+	var images := {"ciel": heure.ciel(), "lumiere": "sol_lumiere.png"}
 	_eau = _matiere("eau", images)
 	_eau.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	for i in 3:
@@ -299,7 +299,7 @@ func _jets() -> void:
 	t[Mesh.ARRAY_INDEX] = i
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-	_pose(m, _matiere("jet", {"rides": "eau.png"}), Vector3(FONTAINE.x, 0, FONTAINE.y))
+	_pose(m, _matiere("jet", {}), Vector3(FONTAINE.x, 0, FONTAINE.y))
 
 
 ## Le soir, les réverbères s'allument ; la nuit, plus de pollen : des lucioles.

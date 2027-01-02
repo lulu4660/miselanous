@@ -492,7 +492,9 @@ def peluche(N=1024): im=toile(N); im[...,0]=.5*(1+.10*bruit(N,60,.8,3)+.05*bruit
 # les allées et les parterres : des tapis pour le jardin
 def bande(nom,sol,m,rond_=False,N=1024,**k):
     """Un morceau de sol du jardin, à poser où l'on veut."""
-    im=cv2.imread(f"{JEU}sols/{sol}.webp")[...,::-1].astype(np.float32)/255; g=FAITS.get(f"sols/{sol}") or json.load(open(W+"../out/revetements.json"))[f"sols/{sol}"]; p=N/max(m); im=cv2.resize(im,None,fx=g["metres"]*p/im.shape[1],fy=g["metres"]*p/im.shape[0],interpolation=cv2.INTER_AREA); H,L=round(m[1]*p),round(m[0]*p); im=np.tile(im,(H//im.shape[0]+2,L//im.shape[1]+2,1))[:H,:L]; range_("tapis",nom,im,m,rond=rond_,dehors=True,**k)
+    lis=lambda s: cv2.imread(f"{JEU}sols/{sol}{s}.webp")[...,::-1].astype(np.float32)/255
+    im,re=lis(""),lis("_relief"); g=FAITS.get(f"sols/{sol}") or json.load(open(W+"../out/revetements.json"))[f"sols/{sol}"]; p=N/max(m); l,h=round(g["metres"]*p),round(g["metres"]*p*im.shape[0]/im.shape[1]); H,L=round(m[1]*p),round(m[0]*p)
+    im,re=(np.tile(cv2.resize(x,(l,h),interpolation=cv2.INTER_AREA),(H//h+2,L//l+2,1))[:H,:L] for x in(im,re)); ETAT.update(s=re[...,:2]*2-1,r=re[...,2]); range_("tapis",nom,im,m,rond=rond_,dehors=True,**k)
 @tapis
 def allee_gravier(): bande("allee_gravier","gravier",(2.0,.9))
 @tapis

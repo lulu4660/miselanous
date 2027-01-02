@@ -139,7 +139,7 @@ static func plan() -> Dictionary:
 	)
 	var papiers := []
 	for k in 4:
-		papiers.append({i = "lambris", c = 0})
+		papiers.append({i = "lambris", c = 2})
 	return {
 		genre = "refuge",
 		nom = "Le refuge",

@@ -19,7 +19,7 @@ const MOMENTS := {
 	"jour":
 	{
 		jour = Vector3(1.30, 1.40, 1.58),
-		soleil = Vector3(1.50, 1.36, 1.12),
+		soleil = Vector3(1.58, 1.47, 1.27),
 		air = Vector4(0.72, 0.84, 0.98, 0.32),
 		reverberes = 0.0,
 		ciel = 1.40,
