@@ -51,7 +51,7 @@ void fragment() {
 	mediump vec2 pente = creuse.rg * 2.0 - 1.0;
 	mediump float rugueux = mix(0.92, creuse.b, propre);
 	c *= mix(creuse.b * 2.0, 1.0, propre) * mix(0.93, 1.06, texture(coup, m * 0.23).r); // rien ne se répète jamais pareil
-	c *= mix(vec3(1.0), vec3(0.62, 0.58, 0.44), herbeux); // entre les brins, on voit surtout leur ombre et la terre
+	c *= mix(vec3(1.0), mix(vec3(0.34, 0.40, 0.24), vec3(0.56, 0.60, 0.42), smoothstep(1.2, 5.0, distance(CAMERA_POSITION_WORLD, v_monde))), herbeux); // entre les brins, on voit surtout leur ombre et la terre
 	vec3 n = tapis ? releve(vec3(0.0, 1.0, 0.0), v_monde, UV, pente) : normalize(vec3(-pente.x, 1.0, -pente.y));
 	mediump float ciree = cire;
 	mediump float eau = 0.0;
@@ -87,7 +87,7 @@ void fragment() {
 	vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
 	v_soleil = or_soleil * 2.9 * par_les_vitres(v_monde) * mix(0.6, 1.0, pose) * mix(0.3, 1.0, touche) * (tapis ? mix(0.75, 1.0, o) : 1.0);
 	rugueux = mix(rugueux, 0.20, temps.y * plein_air * (1.0 - temps.w) * mix(0.9, 0.35, herbeux));
-	v_eclat = v_soleil * eclat(n, vers, vers_soleil, rugueux);
+	v_eclat = v_soleil * eclat(n, vers, vers_soleil, rugueux) * (1.0 - herbeux); // entre les brins, aucun reflet
 	v_soleil *= max(dot(n, vers_soleil), 0.0);
 	EMISSION = c * jour * ombre_peinte(o * pose) * creux(touche);
 	if (lampe_prise.w > 0.0) EMISSION += c * sous_la_lampe(v_monde, n, (m - salle_ici.xy) / (salle_ici.zw - salle_ici.xy) * vec2(1.0, 0.5)) * REBONDS * ombre_peinte(chat.x * mix(0.55, 1.0, pose)) * creux(touche);

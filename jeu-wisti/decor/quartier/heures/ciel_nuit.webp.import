@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cl0t2yi52fmux"
-path.s3tc="res://.godot/imported/ciel_nuit.jpg-c16adae92341c2b759505e363d6d3d8d.s3tc.ctex"
-path.etc2="res://.godot/imported/ciel_nuit.jpg-c16adae92341c2b759505e363d6d3d8d.etc2.ctex"
+uid="uid://xm4y0fk68e4f"
+path.s3tc="res://.godot/imported/ciel_nuit.webp-82c462370f526416d90044e95fc4b010.s3tc.ctex"
+path.etc2="res://.godot/imported/ciel_nuit.webp-82c462370f526416d90044e95fc4b010.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://decor/quartier/heures/ciel_nuit.jpg"
-dest_files=["res://.godot/imported/ciel_nuit.jpg-c16adae92341c2b759505e363d6d3d8d.s3tc.ctex", "res://.godot/imported/ciel_nuit.jpg-c16adae92341c2b759505e363d6d3d8d.etc2.ctex"]
+source_file="res://decor/quartier/heures/ciel_nuit.webp"
+dest_files=["res://.godot/imported/ciel_nuit.webp-82c462370f526416d90044e95fc4b010.s3tc.ctex", "res://.godot/imported/ciel_nuit.webp-82c462370f526416d90044e95fc4b010.etc2.ctex"]
 
 [params]
 

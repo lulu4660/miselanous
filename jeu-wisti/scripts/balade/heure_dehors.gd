@@ -117,6 +117,8 @@ func etat() -> String:
 
 
 func ciel() -> String:
+	if etat() == "nuit":
+		return "heures/ciel_nuit.webp"  # sans perte : rien autour des étoiles
 	return "ciel.jpg" if etat() == "or" else "heures/ciel_%s.jpg" % etat()
 
 

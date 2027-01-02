@@ -53,6 +53,8 @@ def fait(nom,P,ecrit=True):
     lum,air=np.array(lum),np.array(air); M=m*lum*.95; gris=M.mean(-1,keepdims=True); vert=np.array([.60,1.08,.66]); M=np.minimum((M*.7+gris*.3)*vert,.22*lum.max())*(1-part)+air*part*.50; c=c*(1-am[...,None])+M*am[...,None]
     loin=.10*part; A=(p*lum)*(1-loin)+air*loin*.5; c=c*(1-a[...,None])+A*a[...,None]
     if not ecrit: return c
+    if nom=="nuit":     # un bleu presque uni : un grain d'un demi-ton évite les bandes, et sans perte, aucun petit carré autour des étoiles
+        g=np.random.default_rng(5); v=np.clip(srgb(c),0,1)*255+g.normal(0,1.1,c.shape[:2])[...,None]+g.uniform(-.5,.5,c.shape); o=JEU+"decor/quartier/heures/ciel_nuit.webp"; cv2.imwrite(o,np.clip(v+.5,0,255).astype(np.uint8)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,101]); print(nom,os.path.getsize(o)//1000,"Ko"); return
     o=JEU+"decor/quartier/"+("ciel.jpg" if nom=="or" else f"heures/ciel_{nom}.jpg"); cv2.imwrite(o,(np.clip(srgb(c),0,1)*255+.5).astype(np.uint8)[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,93]); print(nom,os.path.getsize(o)//1000,"Ko")
 def nues():
     """Le plafond de nuages des jours gris (leur clarté seulement : la couleur vient de l'heure) -> decor/nues.webp, 360°, de 0 à 75° de haut."""

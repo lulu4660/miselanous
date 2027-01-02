@@ -25,7 +25,7 @@ void vertex() {
 	float reste = 1.0 - smoothstep(portee * 0.62, portee, d + INSTANCE_CUSTOM.y * 1.5) * (1.0 - INSTANCE_CUSTOM.w);
 	vec4 ici = terrain(pied.xz);
 	// de près, l'herbe rase est faite de vrais brins (gazon.gdshader) : ces touffes-là leur laissent la place
-	reste *= INSTANCE_CUSTOM.x < 0.5 && ici.r > 0.5 ? smoothstep(2.9, 4.2, d + INSTANCE_CUSTOM.y * 0.9) : 1.0;
+	reste *= INSTANCE_CUSTOM.x < 0.5 && ici.r > 0.5 ? smoothstep(0.0, 0.25, d - 2.5 - 1.2 * fract(INSTANCE_CUSTOM.y * 5.7)) : 1.0;
 	reste *= 1.0 - eau_ici(ici.g, vec2(0.5));
 	float ampleur = 1.0 + 0.16 * clamp(d - 3.5, 0.0, 8.0) * (1.0 - INSTANCE_CUSTOM.w); // au loin, moins de touffes mais plus larges
 	vec3 p = pied + (VERTEX - pied) * vec3(ampleur, 1.0, ampleur) * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.86, fract(INSTANCE_CUSTOM.y * 13.7)) * reste * smoothstep(0.10, 0.28, d);
@@ -58,7 +58,8 @@ void fragment() {
 	mediump float loin = smoothstep(3.0, 6.0, v_loin) * (1.0 - smoothstep(0.1, 0.4, t.g));
 	mediump float brin = texture(coup, vec2(UV.x * 5.0 + v_pied.x * 3.7, UV.y * 0.35 + v_pied.y)).g - 0.5;
 	t.r = clamp(t.r + 2.2 * brin * loin, 0.0, 1.0);
-	t.a -= loin * v_h * v_h * clamp(0.45 - 2.5 * brin, 0.0, 1.0);
+	mediump float dents = smoothstep(1.6, 3.0, v_loin) * (1.0 - smoothstep(0.1, 0.4, t.g)); // plus près déjà, le haut des touffes s'effiloche
+	t.a -= dents * v_h * clamp(0.55 * v_h - 3.0 * brin, 0.0, 1.0);
 	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
 	c *= mix(vec3(0.70, 0.78, 0.76), vec3(1.0), smoothstep(0.3, 0.7, t.g));
 	c = givree(c, smoothstep(0.35, 0.0, v_h), 0.7);
