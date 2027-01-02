@@ -10,39 +10,39 @@ const D := "res://decor/quartier/"
 const MOMENTS := {
 	"matin":
 	{
-		jour = Vector3(1.36, 1.38, 1.62),
-		soleil = Vector3(0.80, 0.57, 0.42),
+		jour = Vector3(1.10, 1.14, 1.34),
+		soleil = Vector3(1.20, 0.86, 0.58),
 		air = Vector4(0.90, 0.80, 0.80, 0.56),
 		reverberes = 0.0,
 		ciel = 1.22,
 	},
 	"jour":
 	{
-		jour = Vector3(1.66, 1.78, 2.02),
-		soleil = Vector3(1.02, 0.92, 0.75),
+		jour = Vector3(1.30, 1.40, 1.58),
+		soleil = Vector3(1.50, 1.36, 1.12),
 		air = Vector4(0.72, 0.84, 0.98, 0.32),
 		reverberes = 0.0,
 		ciel = 1.40,
 	},
 	"or":
 	{
-		jour = Vector3(1.62, 1.66, 1.86),
-		soleil = Vector3(0.92, 0.736, 0.46),
+		jour = Vector3(1.26, 1.30, 1.48),
+		soleil = Vector3(1.50, 1.10, 0.62),
 		air = Vector4(0.92, 0.84, 0.72, 0.46),
 		reverberes = 0.0,
 		ciel = 1.55,
 	},
 	"soir":
 	{
-		jour = Vector3(0.80, 0.62, 1.02),
-		soleil = Vector3(0.20, 0.085, 0.060),
+		jour = Vector3(0.56, 0.49, 0.64),
+		soleil = Vector3(0.34, 0.150, 0.080),
 		air = Vector4(0.52, 0.36, 0.50, 0.44),
 		reverberes = 0.85,
 		ciel = 1.10,
 	},
 	"nuit":
 	{
-		jour = Vector3(0.20, 0.29, 0.56),
+		jour = Vector3(0.120, 0.170, 0.310),
 		soleil = Vector3(0.080, 0.115, 0.190),
 		air = Vector4(0.055, 0.095, 0.21, 0.42),
 		reverberes = 1.0,

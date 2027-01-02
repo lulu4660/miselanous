@@ -95,7 +95,7 @@ void fragment() {
 		r.y = max(r.y, 0.01);
 		vec2 la = place_ciel(r);
 		mediump vec3 haut_vu = min(sous_les_nues(textureLod(ciel, la, 1.0).rgb * clair, r, la), vec3(2.0));
-		haut_vu = mix(vec3(0.085, 0.120, 0.050) * (0.7 + 0.6 * large.g) * jour_dehors * 0.62, haut_vu, cimes(r, m));
+		haut_vu = mix(mix(vec3(0.045, 0.060, 0.038) * (0.6 + 0.8 * large.g) * jour_dehors * 0.62, air_dehors.rgb, air_dehors.a * 0.35), haut_vu, cimes(r, m));
 		if (reverberes > 0.0) for (int i = 0; i < 5; i++) haut_vu += FLAMME * reverberes * 1.9 * pow(max(dot(r, normalize(REVERBERES[i] - v_monde)), 0.0), 220.0);
 		mediump float reflete = 0.26 + 0.74 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 2.2);
 		haut_vu *= mix(0.35, 1.0, pose) * (1.0 - 0.94 * chat_dans_l_eau(m + pente * 0.5));

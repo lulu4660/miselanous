@@ -54,6 +54,10 @@ def fait(nom,P,ecrit=True):
     loin=.10*part; A=(p*lum)*(1-loin)+air*loin*.5; c=c*(1-a[...,None])+A*a[...,None]
     if not ecrit: return c
     o=JEU+"decor/quartier/"+("ciel.jpg" if nom=="or" else f"heures/ciel_{nom}.jpg"); cv2.imwrite(o,(np.clip(srgb(c),0,1)*255+.5).astype(np.uint8)[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,93]); print(nom,os.path.getsize(o)//1000,"Ko")
+def nues():
+    """Le plafond de nuages des jours gris (leur clarté seulement : la couleur vient de l'heure) -> decor/nues.webp, 360°, de 0 à 75° de haut."""
+    a=tour(jpg("mud_road_puresky").mean(-1),0.,(75.,1.5),2048,512); a=a/cv2.GaussianBlur(np.tile(a,(1,3)),(0,0),170)[:,2048:4096]; b,c=np.percentile(a,(1,99)); a=np.clip((a-b)/(c-b),0,1); o=JEU+"decor/nues.webp"; cv2.imwrite(o,(a*255+.5).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,90]); print("nues",a.mean(),os.path.getsize(o)//1000,"Ko")
 if __name__=="__main__":
+    if sys.argv[1:]==["nues"]: nues(); sys.exit()
     P=paysage()
     for n in sys.argv[1:] or HEURES: fait(n,P)

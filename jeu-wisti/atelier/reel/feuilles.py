@@ -1,6 +1,6 @@
 """De vraies feuilles, de vrais brins et de vraies fleurs (photos CC0 d'ambientCG) à poser dans les planches de feuillages.
 
-Chaque dessin est une recette : rouge = le ton (0 ombre, 1 lumière), vert = une fleur ou un fruit, bleu = son cœur, puis ce qui est plein.
+Chaque dessin est une recette : rouge = le ton (0 ombre, 1 lumière), vert = une fleur ou un fruit, bleu = son cœur (sur une feuille d'arbre : sa nuance, de bleutée à jaunie), puis ce qui est plein.
 Les photos donnent la découpe et les nervures ; le jeu garde ses couleurs. Importé par atelier/maison/verdure.py et planches.py.
 """
 import glob,math,os; import numpy as np,cv2
@@ -40,9 +40,9 @@ def axe(x,y,a,l,g,forme):
     """La matrice qui couche une photo (pied au milieu du bord gauche) le long de l'angle a."""
     h,w=forme; c,s=math.cos(a),math.sin(a); sx,sy=l/w,g/h; return np.array([[c*sx,-s*sy,x+s*sy*h/2],[s*sx,c*sy,y-c*sy*h/2]])
 ESPECE=["LeafSet024"]
-def feuille(im,x,y,a,l,g,t,force=1.1,ombre=.30):
+def feuille(im,x,y,a,l,g,t,force=1.1,ombre=.30,nuance=0.):
     """Une vraie feuille : le pied en (x, y), la pointe à l'angle a."""
-    nom=ESPECE[0]; S=tons(nom,force); ton,m=S[int(rng.integers(len(S)))]; f=rng.choice((-1,1)); ton,m=ton[::f],m[::f]; pose(im,ton,m,axe(x,y,a,l,g,ton.shape),t*rng.uniform(.92,1.08),ombre=ombre,flou=max(2,int(l*.06)))
+    nom=ESPECE[0]; S=tons(nom,force); ton,m=S[int(rng.integers(len(S)))]; f=rng.choice((-1,1)); ton,m=ton[::f],m[::f]; pose(im,ton,m,axe(x,y,a,l,g,ton.shape),t*rng.uniform(.92,1.08),0.,nuance*m if nuance else 0.,ombre,max(2,int(l*.06)))
 def courbe(im,X,Y,E,T,ombre=.25):
     """Un brin : la photo d'un vrai brin d'herbe, cousue le long d'une courbe de demi-largeur E et de ton T."""
     S=tons("Foliage008",1.5)+tons("Foliage006",1.2)[:4]; ton,_=S[int(rng.integers(len(S)))]; rang=ton[ton.shape[0]//2-3:ton.shape[0]//2+4].mean(0); m=len(rang); rang=cv2.GaussianBlur(rang[None,int(m*.16):int(m*.94)],(0,0),m*.05)[0]; rang=rang/rang.mean(); k=np.linspace(0,1,36); u=np.linspace(0,1,len(X)); X,Y,E,T=(np.interp(k,u,cv2.GaussianBlur(np.asarray(q,np.float32)[None],(0,0),.01)[0]) for q in(X,Y,E,T)); n=36; pl=1 if rng.random()<.5 else -1

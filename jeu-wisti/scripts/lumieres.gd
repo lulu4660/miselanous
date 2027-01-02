@@ -161,7 +161,7 @@ func _ambiance() -> void:
 	_env.ambient_light_color = Color(1.0, 0.92, 0.84)
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_exposure = 1.04
+	_env.tonemap_exposure = _pose
 	_env.tonemap_agx_contrast = 1.5
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.48

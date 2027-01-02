@@ -119,6 +119,10 @@ coup={
 "type": "sampler2D",
 "value": "res://decor/coup.png"
 }
+nues={
+"type": "sampler2D",
+"value": "res://decor/nues.webp"
+}
 feuillage={
 "type": "sampler2D",
 "value": "res://decor/feuillage.png"

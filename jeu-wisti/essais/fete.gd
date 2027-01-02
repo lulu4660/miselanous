@@ -28,7 +28,7 @@ func _ready() -> void:
 	if a[2] == "jardin":
 		salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
 	salon.finesse.fige()
-	salon.regle_qualite(0)
+	salon.regle_qualite(int(OS.get_environment("FIN")) if OS.has_environment("FIN") else 0)
 	salon.ui.vue.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	for i in 40:
 		await get_tree().process_frame

@@ -61,7 +61,7 @@ void vertex() {
 void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 fleur = mix(v_fleur, v_coeur, t.b) * (0.42 + 0.78 * t.r);
-	mediump vec3 c = mix(vert_peint(v_vert, t.r), fleur, smoothstep(0.3, 0.7, t.g));
+	mediump vec3 c = mix(vert_feuille(v_vert, t.r, t.b), fleur, smoothstep(0.3, 0.7, t.g));
 	c = givree(c, smoothstep(0.4, 1.0, v_haut), t.r);
 	if (temps.w > 0.0) c = feuille_enneigee(c, v_haut, t.r);
 	mediump float voile = voile_d_air(v_loin);

@@ -15,7 +15,9 @@ void vertex() {
 	float d = distance(pied, CAMERA_POSITION_WORLD);
 	float petit = step(INSTANCE_CUSTOM.z, 0.58);
 	float reste = mix(1.0, 1.0 - smoothstep(portee * 0.6, portee, d + INSTANCE_CUSTOM.y * 1.5), petit) * smoothstep(0.12, 0.30, d);
-	VERTEX *= reste * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.72 * petit, fract(INSTANCE_CUSTOM.y * 13.7));
+	float brins = step(k, 2.5) + step(6.5, k) * step(k, 7.5);
+	VERTEX.xz *= mix(1.0, 1.25, brins);
+	VERTEX *= reste * vec3(1.0, mix(1.0, 0.72 + 0.56 * fract(INSTANCE_CUSTOM.y * 5.3), brins) * (1.0 - 0.35 * temps.w), 1.0) * step(temps.w * 0.72 * petit, fract(INSTANCE_CUSTOM.y * 13.7));
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	float souple = h * h * INSTANCE_CUSTOM.z;
@@ -31,12 +33,12 @@ void vertex() {
 	float contre = pow(clamp(dot(v, vers_soleil), 0.0, 1.0), 2.0);
 	v_jour = jour(COLOR.rgb) * 1.05 + pres_des_lampes(pied) * 0.8;
 	v_soleil = or_dehors * 2.9 * COLOR.a * COLOR.a * (0.40 + 0.38 * contre);
-	v_c = vec4(h, step(k, 2.5) + step(6.5, k) * step(k, 7.5), d, textureLod(coup, pied.xz * 0.075, 1.0).b);
+	v_c = vec4(h, brins, d, textureLod(coup, pied.xz * 0.075, 1.0).b);
 }
 void fragment() {
 	mediump vec4 t = texture(image, UV);
-	mediump vec3 c = t.rgb * mix(1.0, mix(0.85, 1.12, v_c.w), v_c.y);
-	c *= mix(0.52, 1.0, smoothstep(0.0, 0.30, v_c.x));
+	mediump vec3 c = t.rgb * mix(vec3(1.0), mix(vec3(0.70, 0.84, 0.86), vec3(1.16, 1.02, 0.80), v_c.w), v_c.y);
+	c *= mix(0.34, 1.0, smoothstep(0.0, 0.42, v_c.x));
 	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.16, 0.0, v_c.x) * 0.9);
 	ALBEDO = dans_l_air(c * (v_jour + v_soleil), v_c.z);
 	ALPHA = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);

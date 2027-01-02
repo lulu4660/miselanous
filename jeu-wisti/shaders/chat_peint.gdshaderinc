@@ -35,12 +35,12 @@ mediump vec3 clarte(mediump vec3 n) {
 uniform float soleil_tete = 0.0; // sa tête est-elle dans le rayon ? (lumieres.gd)
 
 // La courbe de l'écran (AgX, réglages de lumieres.gd) avale les gris sombres et force les couleurs : on la prend à l'envers,
-// pour que chaque nuance de la photo ressorte telle quelle. Mesuré sur une rampe de gris, à 5 % près.
+// pour que chaque nuance de la photo ressorte telle quelle. Mesuré par essais/rampe.gd, à 5 % près.
 mediump vec3 avant_ecran(mediump vec3 c) {
 	mediump float l = dot(c, vec3(0.3, 0.5, 0.2));
-	c = max(mix(vec3(l), c, 0.78), vec3(0.0));
+	c = max(mix(vec3(l), c, 0.90), vec3(0.0));
 	mediump vec3 t = log(max(c, vec3(0.0003)));
-	return exp(((0.00522 * t + 0.09789) * t + 1.24701) * t + 0.03228);
+	return exp(((0.02346 * t + 0.28660) * t + 1.73913) * t + 0.49241);
 }
 
 // ---- La vraie lumière sur un poil ----
