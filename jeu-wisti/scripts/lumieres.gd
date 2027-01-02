@@ -92,7 +92,7 @@ const TOUTES := 4  ## les vitres où le soleil peut entrer à la fois
 const AILLEURS := Vector3(0, -99, 0)  ## la place d'un chat qui n'est pas là
 
 const NUITS := ["nuit", "noire"]
-const REBONDS := Vector3(1.42, 1.56, 1.86)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
+const REBONDS := Vector3(1.50, 1.52, 1.56)  ## celui des ombreurs (rayons/lecture.gdshaderinc)
 const CIEL_OUVERT := 0.55  ## au jardin, le ciel laisse le soleil faire ses ombres
 const OMBRES := [4.5, 11.0]  ## jusqu'où l'on voit les ombres : dans la maison, au jardin (m)
 
@@ -170,7 +170,7 @@ func _ambiance() -> void:
 	_env.glow_hdr_threshold = 1.05
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.28
+	_env.adjustment_saturation = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)

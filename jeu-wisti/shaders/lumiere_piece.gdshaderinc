@@ -1,6 +1,6 @@
 // Lumière lancée par rayons dans Blender (atelier/piece), tous rebonds compris, gardée en racine de (valeur / 4).
-// Les rebonds, un peu plus forts et plus bleus que nature : à la gouache, une ombre est une couleur, jamais du noir.
-const vec3 REBONDS = vec3(1.42, 1.56, 1.86);
+// Les rebonds sont un peu forcés, tous du même gris : la couleur de l'ombre vient de la pièce, pas d'ici.
+const vec3 REBONDS = vec3(1.50, 1.52, 1.56);
 mediump vec3 decode(mediump vec3 c) { return c * c * 4.0 * REBONDS; }
 
 // Le soleil (ou la lune) du moment, réglé par lumieres.gd. La transparence des images dit où il touche ; ici, il bouge avec les feuilles.
@@ -92,11 +92,11 @@ vec2 frole(vec3 p) {
 	return a.xy * a.z + b.xy * b.z;
 }
 
-// L'ombre d'un peintre a une couleur : là où la lumière manque, un peu de violet reste.
-// Sous un ciel gris, dehors, elle s'efface presque.
-mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.30, 0.24, 0.40), vec3(0.66, 0.68, 0.74), temps.x * max(plein_air, dehors)), vec3(1.0), o); }
+// Là où un chat ou un meuble cache la lumière, il en reste un peu : celle qui a rebondi ailleurs.
+// Sous un ciel gris, dehors, cette ombre s'efface presque.
+mediump vec3 ombre_peinte(mediump float o) { return mix(mix(vec3(0.25, 0.25, 0.28), vec3(0.66, 0.68, 0.72), temps.x * max(plein_air, dehors)), vec3(1.0), o); }
 // Au contact, c'est presque noir.
-mediump vec3 creux(mediump float c) { return mix(vec3(0.13, 0.09, 0.13), vec3(1.0), c); }
+mediump vec3 creux(mediump float c) { return mix(vec3(0.07, 0.07, 0.075), vec3(1.0), c); }
 // Ce que la neige recouvre : ce qui regarde le ciel, par plaques d'abord. dessus : 1 à plat, 0 contre un mur.
 mediump vec3 sous_la_neige(mediump vec3 c, mediump float dessus, vec2 m) {
 	if (temps.w <= 0.0) return c;

@@ -111,8 +111,7 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	var ombreur := "res://shaders/maison/meuble%s.gdshader" % ("" if image == "" else "_image")
 	if m.shader == null or m.shader.resource_path != ombreur:
 		m.shader = load(ombreur)
-		m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
-		m.set_shader_parameter("ecorce", load("res://maison/ecorce.webp"))
+		m.set_shader_parameter("matieres", load("res://maison/reel/meubles.webp"))
 		m.set_shader_parameter("souple", souple(ce))
 	var l := couleurs(ce, c)
 	if image != "":
@@ -166,3 +165,20 @@ static func revet(m: ShaderMaterial, genre: String, quoi: String, c: Variant) ->
 	m.set_shader_parameter("recette", recette(genre, quoi))
 	m.set_shader_parameter("couleurs", q)
 	m.set_shader_parameter("metres", ce.metres if ce.metres is float else 1.0)
+	# son relief : le sien, ou le grain commun du papier (1 m) et de la laine (50 cm)
+	var propre := ce.has("relief")
+	var l_h := Vector2.ONE
+	if ce.metres is Array:
+		l_h = Vector2(ce.metres[0], ce.metres[1])
+	else:
+		l_h *= ce.metres as float
+	l_h.y = ce.get("hauteur", l_h.y)
+	var commun := "papier" if genre == "papiers" else "laine"
+	m.set_shader_parameter(
+		"relief",
+		recette(genre, quoi + "_relief") if propre else load("res://maison/reel/%s.webp" % commun)
+	)
+	m.set_shader_parameter("propre", float(propre))
+	m.set_shader_parameter(
+		"pas_relief", Vector2.ONE if propre else l_h / (1.0 if genre == "papiers" else 0.5)
+	)

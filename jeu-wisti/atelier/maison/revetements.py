@@ -1,12 +1,12 @@
-"""Papiers peints, sols et tapis de la maison, dessinés ici puis peints coup par coup (../piece/pinceau.py).
+"""Papiers peints, sols et tapis de la maison : leurs motifs sont dessinés ici, leur matière est photographiée (../reel/vraies.py).
 
 Chaque image garde une recette, pas des couleurs : R = clair ou foncé (0,5 : tel quel), G et B = laquelle des quatre
 couleurs (0,0 la première ; 1,0 la deuxième ; 0,1 la troisième ; 1,1 la quatrième). Le jeu les mélange : un même motif
 se décline ainsi dans toutes les teintes. Les images se répètent sans couture, sauf les tapis.
-python3 revetements.py [nom ...]   ->   maison/{sols,papiers,tapis}/*.webp et out/revetements.json (taille en mètres)
+python3 revetements.py [nom ...]   ->   maison/{sols,papiers,tapis}/*.webp, leur relief (*_relief.webp : pentes, rugosité) et out/revetements.json (taille en mètres)
 """
 import json,math,os,sys,time; import numpy as np,cv2
-W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W+"../piece"); from pinceau import peint
+W=os.path.dirname(os.path.abspath(__file__))+"/"; sys.path.insert(0,W+"../reel"); import vraies
 JEU=W+"../../maison/"; CODE=np.array(((0,0),(1,0),(0,1),(1,1)),np.float32); FAITS={}
 rng=np.random.default_rng(1)
 def toile(N,M=None): im=np.zeros((M or N,N,3),np.float32); im[...,0]=.5; return im
@@ -42,15 +42,31 @@ CHAT_ASSIS=lisse([(-.02,-.50),(-.13,-.40),(-.17,-.50),(-.22,-.36),(-.21,-.24),(-
 PATTE=[rond(0,.12,.24,30,.80)]+[rond(x,y,.105,20,1.25,a) for x,y,a in((-.27,-.10,-.35),(-.10,-.27,-.1),(.10,-.27,.1),(.27,-.10,.35))]
 POISSON=[lisse([(.50,0),(.30,-.17),(0,-.20),(-.26,-.05),(-.50,-.20),(-.44,0),(-.50,.20),(-.26,.05),(0,.20),(.30,.17)],6)]
 TETE=lisse([(0,-.20),(-.16,-.23),(-.33,-.46),(-.38,-.14),(-.41,.10),(-.30,.30),(-.12,.39),(0,.40),(.12,.39),(.30,.30),(.41,.10),(.38,-.14),(.33,-.46),(.16,-.23)],6)
-def peins(im,num=None,ang=None,fin=2.6,vague=.35,boucle=True,dv=.07,graine=3):
-    """Du plus large au plus fin ; rien ne déborde d'un morceau (num) sur l'autre."""
-    H,L=im.shape[:2]; num=np.zeros((H,L),np.int32) if num is None else num.astype(np.int32); ang=np.zeros((H,L),np.float32) if ang is None else ang.astype(np.float32); D=L//8 if boucle else 0; p=lambda a:np.pad(a,((D,D),(D,D))+((0,0),)*(a.ndim-2),mode="wrap") if D else a
-    k=L/1024; c=[(17*k,4,1,0,dv,0,.05),(8*k,4.5,.92,.03,dv,0,.06),(4.4*k,4.5,.92,.06,dv,0,.06),(fin*k,4.5,.95,.13,dv*.7,0,.05)]; q=peint(p(im),p(num),c,p(ang),graine=graine,vague=vague); return q[D:H+D,D:L+D] if D else q
+NOM=""; ETAT={}; ANCIENS=json.load(open(W+"../out/revetements.json")) if os.path.exists(W+"../out/revetements.json") else {}
+# la matière de chacun : la photo, sa part de clarté, de relief, la rugosité (milieu, part de la photo), le relief des joints, et ce que le bois mélange
+BOIS=dict(n="oak_veneer_01",clair=.9,relief=.55,mat=(.40,.5),teinte=.55); EMAIL=dict(n="white_plaster_02",clair=.22,relief=.10,mat=(.16,.25)); PIERRE=dict(n="worn_rock_natural_01",clair=.8,relief=.9,mat=(.66,.5)); PAPIER=dict(n="painted_plaster_wall",clair=.45,relief=.7,mat=(.8,.3)); LAINE=dict(n="Carpet016",clair=.55,relief=.8,mat=(.95,.1))
+MATIERES=dict(lames=BOIS,chevrons=BOIS,batons=BOIS|dict(n="oak_veneer_03"),mosaique=BOIS|dict(n="american_walnut_veneer"),lambris=BOIS|dict(clair=.35,relief=.35,mat=(.5,.3),teinte=.2),terrasse=dict(n="oak_veneer_01",clair=1.5,relief=1.6,mat=(.72,.5),teinte=.6),carreaux=EMAIL,damier=EMAIL|dict(n="Marble012",clair=.9,relief=.05),petits_carreaux=EMAIL,hexagones=EMAIL,metro=EMAIL,zelliges=EMAIL|dict(relief=.35,clair=.4),tomettes=dict(n="worn_rock_natural_01",clair=.7,relief=.5,mat=(.5,.5)),terrazzo=dict(n="smooth_concrete_floor",clair=.25,relief=.1,mat=(.24,.4)),beton=dict(n="smooth_concrete_floor",clair=.55,relief=.5,mat=(.38,.9)),pierre=PIERRE|dict(fond=.003,bord=8),paves=PIERRE|dict(fond=.007,bord=15,relief=1.1),briques=dict(n="worn_rock_natural_01",clair=.9,relief=1.3,mat=(.86,.3),fond=.004,bord=6),tatami=dict(n="Wicker013",clair=.9,relief=.9,mat=(.7,.3)),peluche=dict(n="curly_teddy_natural",clair=1.2,relief=1.2,mat=(.97,.05),taille=.45))
+def la_matiere(nom,genre=""): return MATIERES.get(nom) or (dict(n="smooth_concrete_floor",clair=.35,relief=.25,mat=(.40,.6)) if nom.startswith("ciment_") else LAINE if nom.startswith("moquette") or nom in TAPIS else PAPIER if nom in PAPIERS else PIERRE)
+def combien(im): m=ANCIENS.get(f"{'sols' if NOM in SOLS else 'papiers' if NOM in PAPIERS else 'tapis'}/{NOM}",{}).get("metres",1.2); return m[0] if isinstance(m,(list,tuple)) else m
+def peins(im,num=None,ang=None,fin=2.6,vague=.35,boucle=True,dv=.07,graine=3,**k):
+    """La vraie matière, morceau par morceau (num), dans le sens du morceau (ang)."""
+    m=la_matiere(NOM)|k; q,s,r,c=vraies.pose(m["n"],im.shape,combien(im),num,ang if "teinte" in m else None,m.get("taille"),graine); mo,pa=m["mat"]; im=im.copy(); im[...,0]*=np.clip(1+(q-1)*m["clair"],.25,2.)
+    if "teinte" in m: im[...,1]=np.clip(im[...,1]-(q-1)*m["teinte"],0,1)
+    ETAT.update(s=s*m["relief"],r=np.clip(mo+(r-r.mean())*pa,.03,1),m=m); return im
+def creuse(h,metres=None):
+    """Un relief de plus : h en mètres."""
+    p=(metres or combien(h))/h.shape[1]; gx=(np.roll(h,-1,1)-np.roll(h,1,1))/2/p; gy=(np.roll(h,-1,0)-np.roll(h,1,0))/2/p; ETAT["s"]=ETAT["s"]+np.stack([gx,gy],-1)
+def relief_(genre,nom,forme,propre):
+    if not propre or "s" not in ETAT: return
+    a=np.concatenate([np.clip(.5+.5*ETAT["s"],0,1),ETAT["r"][...,None]],-1).astype(np.float32); H,L=a.shape[:2]; k=1024/L; a=cv2.resize(a,None,fx=k,fy=k,interpolation=cv2.INTER_AREA) if k<1 else a; cv2.imwrite(f"{JEU}{genre}/{nom}_relief.webp",(a*255+.5).astype(np.uint8)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,93])
+BANDES=("allee_gravier","allee_paves","allee_dalles","allee_copeaux","terrasse_bois","terrasse_carreaux","parterre","parterre_rond","cour_paves","cour_gravier","bac_a_sable")
+PROPRES={"lambris","briques","metro","zelliges","panneaux","peluche"}      # les autres papiers et tapis partagent le grain du papier ou de la laine
 def range_(genre,nom,im,metres,**k):
+    propre=genre=="sols" or nom in PROPRES or k.get("dehors") or nom in BANDES; relief_(genre,nom,im.shape,propre); k.update(relief=1) if propre else None
     os.makedirs(JEU+genre,exist_ok=True); cv2.imwrite(f"{JEU}{genre}/{nom}.webp",(np.clip(im,0,1)*255+.5).astype(np.uint8)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,91]); FAITS[f"{genre}/{nom}"]=dict(metres=metres,**k); print(genre,nom,im.shape,round(time.time()-T0),"s",flush=True)
 def joint(im,d,ep,c,v=1.,graine=9):
     """Un joint : d = distance au bord du carreau, en points."""
-    g=np.clip(.86+.16*bruit(im.shape[1],48,1.,graine,im.shape[0]),.5,1); met(im,np.clip((ep-d)/1.6+.5,0,1)*g,c,v)
+    k=im.shape[1]/1024; g=np.clip(.86+.16*bruit(im.shape[1],48,1.,graine,im.shape[0]),.5,1); m=np.clip((ep-d)/1.6+.5,0,1); met(im,m*g,c,v); bo=ETAT.get("m",{}).get("bord",3.5)*k; im[...,0]*=1-.38*np.exp(-np.abs(d-ep)/(1.6*k))*(1-.4*m); b=np.clip((d-ep)/bo,0,1); creuse(ETAT.get("m",{}).get("fond",.0011)*(b*(2-b)).astype(np.float32)); ETAT["r"]=ETAT["r"]*(1-m)+.9*m
 def veines(N,num,le_long,travers,k,graine=5):
     """Le fil du bois, planche par planche."""
     r=np.random.default_rng(graine); n=int(num.max())+1; v=cv2.resize(cv2.GaussianBlur(r.normal(size=(512,512)).astype(np.float32),(0,0),1.5),(2048,2048),interpolation=cv2.INTER_CUBIC); v/=v.std(); return v[((travers+r.uniform(0,2048,n)[num])*k%2048).astype(int),((le_long+r.uniform(0,2048,n)[num])*k*.16%2048).astype(int)]
@@ -58,7 +74,7 @@ def veines(N,num,le_long,travers,k,graine=5):
 SOLS={}
 def sol(f): SOLS[f.__name__]=f; return f
 def bois(N,num,le_long,travers,d,ang,metres,nom,ep=2.4):
-    r=np.random.default_rng(6); n=int(num.max())+1; im=toile(N); ton=r.uniform(0,1,n)**1.1; im[...,1]=ton[num]; ve=veines(N,num,le_long,travers,1.25); im[...,0]=.5*(1+.075*ve+r.uniform(-.07,.07,n)[num]+.09*np.exp(-((d-ep-6)/5)**2)); im[...,1]=np.clip(im[...,1]+.10*ve,0,1); im=peins(im,num,ang,2.2,.05,dv=.05); joint(im,d,ep,2,1.); range_("sols",nom,im,metres,cire=1.)
+    r=np.random.default_rng(6); n=int(num.max())+1; im=toile(N); ton=r.uniform(0,1,n)**1.1; im[...,1]=ton[num]; ve=veines(N,num,le_long,travers,1.25); im[...,0]=.5*(1+r.uniform(-.13,.13,n)[num]+0*np.exp(-((d-ep-6)/5)**2)); im=peins(im,num,ang); joint(im,d,ep,2,1.); range_("sols",nom,im,metres,cire=1.)
 @sol
 def lames(N=2048,rangs=8):
     x,y=grille(N); h=N/rangs; r=np.floor(y/h).astype(int); q=np.random.default_rng(3); num=np.zeros((N,N),int); lg=np.zeros((N,N),np.float32); bout=np.zeros((N,N),np.float32); k=0
@@ -76,7 +92,7 @@ def batons(N=2048,k=8):
 def mosaique(N=2048,k=6,lm=4):
     x,y=grille(N); a=N/k; i,j=np.floor(x/a).astype(int),np.floor(y/a).astype(int); h=(i+j)%2==0; u,v=x%a,y%a; lg=np.where(h,u,v); tr=np.where(h,v,u); b=a/lm; q=np.floor(tr/b).astype(int); num=(j*k+i)*lm+q; t=tr%b; bois(N,num,lg,t,np.minimum(np.minimum(t,b-t),np.minimum(lg,a-lg)),np.where(h,0,math.pi/2),1.2,"mosaique",2.)
 def carrele(nom,k,choix,metres,cire=.8,ep=3.2,N=1024,ang=.6):
-    x,y=grille(N); a=N/k; i,j=np.floor(x/a).astype(int),np.floor(y/a).astype(int); num=j*k+i; r=np.random.default_rng(4); im=toile(N); im[...,1:]=CODE[choix(i,j)]; u,v=x%a,y%a; d=np.minimum(np.minimum(u,a-u),np.minimum(v,a-v)); im[...,0]=.5*(1+r.uniform(-.08,.08,k*k)[num]+.05*bruit(N,24,1.2,2)+.10*np.exp(-((d-ep-5)/4)**2)); im=peins(im,num,np.full((N,N),ang)+r.uniform(-.5,.5,k*k)[num],vague=.3); joint(im,d,ep,2); range_("sols",nom,im,metres,cire=cire)
+    x,y=grille(N); a=N/k; i,j=np.floor(x/a).astype(int),np.floor(y/a).astype(int); num=j*k+i; r=np.random.default_rng(4); im=toile(N); im[...,1:]=CODE[choix(i,j)]; u,v=x%a,y%a; d=np.minimum(np.minimum(u,a-u),np.minimum(v,a-v)); im[...,0]=.5*(1+r.uniform(-.08,.08,k*k)[num]+.05*bruit(N,24,1.2,2)+0*np.exp(-((d-ep-5)/4)**2)); im=peins(im,num,np.full((N,N),ang)+r.uniform(-.5,.5,k*k)[num],vague=.3); joint(im,d,ep,2); range_("sols",nom,im,metres,cire=cire)
 @sol
 def carreaux(): carrele("carreaux",4,lambda i,j:np.zeros_like(i),1.2)
 @sol
@@ -135,7 +151,7 @@ def pierre(N=1024,n=26):
     for k,(cx,cy) in enumerate(P):
         for dx in(-N,0,N):
             for dy in(-N,0,N): q=np.hypot(wx-cx-dx,wy-cy-dy); m=q<best; sec=np.where(m,best,np.minimum(sec,q)); best=np.where(m,q,best); num[m]=k
-    d=(sec-best)/2; im=toile(N); im[...,1]=np.clip(r.uniform(0,1,n)[num]+.12*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.1,.1,n)[num]+.07*bruit(N,26,1.,7)+.10*np.exp(-((d-10)/6)**2)); im=peins(im,num,r.uniform(-1.5,1.5,n)[num],vague=.5); joint(im,d,5.5,2); range_("sols","pierre",im,1.5,cire=.3)
+    d=(sec-best)/2; im=toile(N); im[...,1]=np.clip(r.uniform(0,1,n)[num]+.12*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.1,.1,n)[num]+.07*bruit(N,26,1.,7)+0*np.exp(-((d-10)/6)**2)); im=peins(im,num,r.uniform(-1.5,1.5,n)[num],vague=.5); joint(im,d,5.5,2); range_("sols","pierre",im,1.5,cire=.3)
 def tissee(nom,f,metres=.8,N=1024,genre="sols",**k):
     im=toile(N); f(im,N); im[...,0]*=1+.05*bruit(N,60,.8,3); im=peins(im,None,np.full((N,N),1.2),2.2,.8,dv=.10); r=bruit(N,256,.6,8); im[...,0]*=1+.05*r; range_(genre,nom,im,metres,**k)
 @sol
@@ -305,13 +321,13 @@ def collines(N=1024):
     forme(im,rond(N*.7,N*.30,70),1,1.1); imprime("collines",im,2.6,hauteur=2.6)
 @papier
 def lambris(N=1024):
-    x,y=grille(N); a=N/8; u=x%a; d=np.minimum(u,a-u); num=np.floor(x/a).astype(int); r=np.random.default_rng(7); im=toile(N); ve=veines(N,num,y,u,.9); im[...,1]=np.clip(r.uniform(0,.7,8)[num]+.08*ve,0,1); im[...,0]=.5*(1+.04*ve+r.uniform(-.04,.04,8)[num]+.12*np.exp(-((d-8)/4)**2)); im=peins(im,num,np.full((N,N),math.pi/2),2.4,.06,dv=.05); joint(im,d,3.4,2); range_("papiers","lambris",im,.8)
+    x,y=grille(N); a=N/8; u=x%a; d=np.minimum(u,a-u); num=np.floor(x/a).astype(int); r=np.random.default_rng(7); im=toile(N); ve=veines(N,num,y,u,.9); im[...,1]=np.clip(r.uniform(0,.7,8)[num]+.08*ve,0,1); im[...,0]=.5*(1+.04*ve+r.uniform(-.04,.04,8)[num]+0*np.exp(-((d-8)/4)**2)); im=peins(im,num,np.full((N,N),math.pi/2),2.4,.06,dv=.05); joint(im,d,3.4,2); range_("papiers","lambris",im,.8)
 @papier
 def briques(N=1024,rg=14,k=5):
     x,y=grille(N); h=N/rg; j=np.floor(y/h).astype(int); w=N/k; X=x+(j%2)*w/2; i=np.floor(X/w).astype(int)%k; u,v=X%w,y%h; d=np.minimum(np.minimum(u,w-u),np.minimum(v,h-v))+1.6*bruit(N,80,.8,2); num=j*k+i; r=np.random.default_rng(9); im=toile(N); im[...,1]=np.clip(r.uniform(0,1,rg*k)[num]+.10*bruit(N,40,.9,3),0,1); im[...,0]=.5*(1+r.uniform(-.10,.10,rg*k)[num]+.07*bruit(N,50,.8,4)); im=peins(im,num,np.zeros((N,N)),2.4,.4); joint(im,d,5.,2); range_("papiers","briques",im,1.1)
 @papier
 def metro(N=1024,rg=10,k=5):
-    x,y=grille(N); h=N/rg; j=np.floor(y/h).astype(int); w=N/k; X=x+(j%2)*w/2; i=np.floor(X/w).astype(int)%k; u,v=X%w,y%h; d=np.minimum(np.minimum(u,w-u),np.minimum(v,h-v)); num=j*k+i; r=np.random.default_rng(9); im=toile(N); im[...,0]=.5*(1+r.uniform(-.05,.05,rg*k)[num]+.13*np.exp(-((d-12)/6)**2)*(np.where(v<h/2,1,-.8))); im[...,1]=np.clip(r.uniform(-.3,.5,rg*k)[num],0,1); im=peins(im,num,np.zeros((N,N)),2.4,.2,dv=.04); joint(im,d,3.6,2); range_("papiers","metro",im,.8,cire=.5)
+    x,y=grille(N); h=N/rg; j=np.floor(y/h).astype(int); w=N/k; X=x+(j%2)*w/2; i=np.floor(X/w).astype(int)%k; u,v=X%w,y%h; d=np.minimum(np.minimum(u,w-u),np.minimum(v,h-v)); num=j*k+i; r=np.random.default_rng(9); im=toile(N); im[...,0]=.5*(1+r.uniform(-.05,.05,rg*k)[num]+0*np.exp(-((d-12)/6)**2)*(np.where(v<h/2,1,-.8))); im[...,1]=np.clip(r.uniform(-.3,.5,rg*k)[num],0,1); im=peins(im,num,np.zeros((N,N)),2.4,.2,dv=.04); joint(im,d,3.6,2); range_("papiers","metro",im,.8,cire=.5)
 @papier
 def zelliges(N=1024,k=8): 
     x,y=grille(N); a=N/k; i,j=np.floor(x/a).astype(int),np.floor(y/a).astype(int); u,v=x%a,y%a; d=np.minimum(np.minimum(u,a-u),np.minimum(v,a-v)); num=j*k+i; r=np.random.default_rng(10); im=toile(N); im[...,1]=np.clip(r.normal(.4,.35,k*k)[num],0,1); im[...,0]=.5*(1+r.uniform(-.13,.13,k*k)[num]+.05*bruit(N,30,1.,4)+(u/a-.5)*r.uniform(-.2,.2,k*k)[num]); im=peins(im,num,r.uniform(-1,1,k*k)[num],vague=.4); joint(im,d,3.,2); range_("papiers","zelliges",im,.8,cire=.7)
@@ -319,11 +335,12 @@ def zelliges(N=1024,k=8):
 def panneaux(N=1024):
     """Boiserie à moulures : deux grands panneaux l'un au-dessus de l'autre."""
     x,y=grille(N); im=toile(N); im[...,0]=.5*(1+.03*bruit(N,14,1.,3))
+    MOULE=[]
     def cadre(x0,y0,x1,y1): 
         dx=np.minimum(x-x0,x1-x); dy=np.minimum(y-y0,y1-y); d=np.minimum(dx,dy); hg=((x-x0)<(x1-x))*(dx<dy)+((y-y0)<(y1-y))*(dy<=dx)
-        for e,s in((0,1),(16,-1)): m=np.exp(-((d-e)/3.2)**2); im[...,0]*=1+m*np.where(hg>0,-.20*s,.16*s)
+        MOULE.append(np.where((d>-6)&(d<24),.011*np.sin(np.clip((d+6)/30,0,1)*math.pi)**.8+.0035*np.cos(np.clip((d+6)/30,0,1)*4*math.pi)*(d>-6)*(d<24)-.0035,0)); im[...,0]*=1-.30*np.exp(-((d-22)/5)**2)-.22*np.exp(-((d+5)/4)**2)
         im[...,1]=np.where((d>20),.25,im[...,1])
-    cadre(90,60,N-90,N*.64); cadre(90,N*.72,N-90,N-70); range_("papiers","panneaux",peins(im,None,np.zeros((N,N)),2.,.10,dv=.04),2.6/2.5,hauteur=2.6)
+    cadre(90,60,N-90,N*.64); cadre(90,N*.72,N-90,N-70); im=peins(im,clair=.25,relief=.4,mat=(.42,.3)); creuse(cv2.GaussianBlur(sum(MOULE).astype(np.float32),(0,0),1.)); range_("papiers","panneaux",im,2.6/2.5,hauteur=2.6)
 # ---------------------------------------------------------------- les tapis (W points de large)
 # ---------------------------------------------------------------- les sols du jardin
 def brins(im,n,l,e,c,graine,v0=.75,v1=1.25,champ=None):
@@ -340,36 +357,33 @@ def pre(nom,metres,herbe=(9000,34,7),fleurs=(),v=.16,N=1024,**k):
             if p: [forme(im,rond(x+math.cos(a+q*6.283/p)*ra*.62,y+math.sin(a+q*6.283/p)*ra*.62,ra*.46,10,1.),c,r.uniform(.92,1.12)) for q in range(p)]
             else: forme(im,rond(x,y,ra,12),c,r.uniform(.85,1.15))
     range_("sols",nom,peins(im,ang=ch,vague=.9,dv=.09,fin=2.2),metres,cire=0.,dehors=True,**k)
+def nature(nom,photo,metres,clair=1.,relief=1.,mat=(.85,.3),chute=1.,N=1024,ecrit=True,cire=0.,**k):
+    """Un sol pris tel quel en photo : la clarté, et laquelle des deux premières couleurs, d'après sa teinte."""
+    q,s,r,c=vraies.pose(photo,(N,N),metres,taille=metres/max(1,round(metres/vraies.TAILLE[photo]))); im=toile(N); im[...,0]=.5*np.clip(1+(q-1)*clair,.12,2.); z=cv2.GaussianBlur(c,(0,0),1.5); h=(z[...,0]-z[...,1]*.5-z[...,2]*.5)/(z.mean(-1)+.01); lo,hi=np.percentile(h,(8,92)); im[...,1]=np.clip((h-lo)/(hi-lo+1e-6),0,1)*chute; ETAT.update(s=s*relief,r=np.clip(mat[0]+(r-r.mean())*mat[1],.05,1),m={})
+    if ecrit: range_("sols",nom,im,metres,cire=cire,dehors=True,**k)
+    return im
 @sol
-def gazon(): pre("gazon",1.6,brins=dict(h=.075,serre=62,cases=[0]))
+def gazon(): nature("gazon","Grass004",1.3,1.1,brins=dict(h=.075,serre=62,cases=[0]))
 @sol
-def prairie(): pre("prairie",1.8,(8000,46,8),((26,9,2,5),(20,8,3,6)),brins=dict(h=.17,serre=46,cases=[0,1,1,3,5]))
+def prairie(): nature("prairie","Ground037",2.,1.,brins=dict(h=.17,serre=46,cases=[0,1,1,3,5]))
 @sol
-def trefle():
-    N=1024; im=toile(N); im[...,1]=1; im[...,0]=.36; r=np.random.default_rng(8)
-    for i in range(2600):
-        x,y=r.uniform(0,N,2); s=r.uniform(9,17)*(1-.25*i/2600); a=r.uniform(0,6.28); v=.62+.62*i/2600*r.uniform(.8,1.1); [forme(im,rond(x+math.cos(a+q*2.094)*s*.8,y+math.sin(a+q*2.094)*s*.8,s*.78,10),int(i%3==0),v) for q in range(3)]
-    for i in range(46): x,y=r.uniform(0,N,2); [forme(im,rond(x+r.normal(0,6),y+r.normal(0,6),4.5,8),2+(i%4==0),r.uniform(.85,1.15)) for _ in range(12)]
-    range_("sols","trefle",peins(im,vague=.8,dv=.08,fin=2.2),1.3,cire=0.,dehors=True,brins=dict(h=.06,serre=30,cases=[0,3]))
+def trefle(): nature("trefle","Moss001",1.,1.,brins=dict(h=.06,serre=30,cases=[0,3]))
 @sol
-def mousse(N=1024): im=toile(N); im[...,1]=np.clip(.5+.35*bruit(N,14,1.2,3)+.2*bruit(N,60,.8,4),0,1); im[...,0]=.5*(1+.13*bruit(N,22,1.,5)+.09*bruit(N,90,.8,6)); brins(im,5000,11,7,(0,1),7,.75,1.25); range_("sols","mousse",peins(im,vague=1.3,dv=.12,fin=2.2),1.4,cire=0.,dehors=True)
+def mousse(): nature("mousse","Moss002",1.4,1.3)
 def cailloux(im,n,r0,r1,cs,graine,v0=.80,v1=1.2,ombre=.5):
     N=im.shape[1]; r=np.random.default_rng(graine)
     for i in range(n):
         x,y=r.uniform(0,N,2); s=r.uniform(r0,r1); a=r.uniform(0,3.14); e=r.uniform(.62,.95); c=cs[int(r.integers(len(cs)))]; v=r.uniform(v0,v1); forme(im,rond(x+s*.16,y+s*.22,s*1.08,12,e,a),c,v*ombre); forme(im,rond(x,y,s,12,e,a),c,v*.92); forme(im,rond(x-s*.18,y-s*.22,s*.62,10,e,a),c,v*1.12)
 @sol
-def gravier(N=1024): im=toile(N); im[...,0]=.30; im[...,1]=1; cailloux(im,5200,8,17,(0,0,1,2),9); range_("sols","gravier",peins(im,vague=.5,dv=.05,fin=2.2),1.1,cire=0.,dehors=True)
+def gravier(): nature("gravier","Gravel022",1.1,1.25,1.3)
 @sol
-def galets(N=1024): im=toile(N); im[...,0]=.26; im[...,1]=1; cailloux(im,2600,16,24,(0,1,2,3),10); cailloux(im,900,24,40,(0,1,2,3),14); range_("sols","galets",peins(im,vague=.5,dv=.05,fin=2.4),1.4,cire=.04,dehors=True)
+def galets(): nature("galets","ganges_river_pebbles",1.6,1.1,1.2,(.55,.5),cire=.04)
 @sol
-def sable(N=1024): im=toile(N); x,y=grille(N); im[...,0]=.5*(1+.05*bruit(N,10,1.2,3)+.05*np.sin((y+26*bruit(N,5,1.2,4)+10*bruit(N,14,1.,6))*2*math.pi/N*22)+.03*bruit(N,120,.7,5)); im[...,1]=np.clip(.3+.3*bruit(N,8,1.2,7),0,1); r=np.random.default_rng(3); [forme(im,rond(*r.uniform(0,N,2),r.uniform(2,4),8),1,r.uniform(.6,1.2)) for _ in range(500)]; range_("sols","sable",peins(im,vague=.4,dv=.05),1.5,cire=0.,dehors=True)
+def sable(): nature("sable","Ground054",1.5,1.3,1.5)
 @sol
-def copeaux(N=1024):
-    im=toile(N); im[...,0]=.22; im[...,1]=1; r=np.random.default_rng(5)
-    for i in range(3600): x,y=r.uniform(0,N,2); l,g,a=r.uniform(24,64),r.uniform(8,18),r.uniform(0,6.28); c=int(r.integers(3)); v=(.55+.75*i/3600)*r.uniform(.85,1.1); q=[(-l/2,-g/2),(l/2*r.uniform(.8,1),-g/2*r.uniform(.5,1)),(l/2,g/2*r.uniform(.4,1)),(-l/2*r.uniform(.8,1),g/2)]; forme(im,tourne([(X+3,Y+4) for X,Y in q],x,y,1,a),1,.30); forme(im,tourne(q,x,y,1,a),c,v)
-    range_("sols","copeaux",peins(im,vague=.4,dv=.06,fin=2.2),1.5,cire=0.,dehors=True)
+def copeaux(): nature("copeaux","Ground048",1.5,1.15,1.2)
 @sol
-def terre(N=1024): im=toile(N); im[...,1]=np.clip(.45+.3*bruit(N,16,1.,3),0,1); im[...,0]=.5*(1+.16*bruit(N,26,1.,4)+.10*bruit(N,80,.8,5)); cailloux(im,700,4,11,(0,1,2),6,.7,1.15); range_("sols","terre",peins(im,vague=1.,dv=.10,fin=2.2),1.4,cire=0.,dehors=True)
+def terre(): nature("terre","brown_mud_03",1.4,1.1,1.1)
 def en_morceaux(N,n,graine,wob=11,serre=.72):
     """Des pierres plates ajustées : qui est où, et à quelle distance du bord."""
     x,y=grille(N); r=np.random.default_rng(graine); P=[]; best=np.full((N,N),1e9,np.float32); sec=best.copy(); num=np.zeros((N,N),int); wx,wy=x+wob*bruit(N,14,1.2,4),y+wob*bruit(N,14,1.2,5)
@@ -382,16 +396,12 @@ def en_morceaux(N,n,graine,wob=11,serre=.72):
     return (sec-best)/2,num,r
 @sol
 def dalles_herbe(N=1024):
-    d,num,r=en_morceaux(N,15,22,14); d=d+6*bruit(N,30,1.,8); im=toile(N); im[...,1]=np.clip(r.uniform(0,.9,15)[num]+.14*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.09,.10,15)[num]+.08*bruit(N,26,1.,7)+.12*np.exp(-((d-24)/8)**2)); im=peins(im,num,r.uniform(-1.5,1.5,15)[num],vague=.5); h=toile(N); h[...,2]=1; h[...,1]=np.clip(.5+.35*bruit(N,40,.9,3),0,1); h[...,0]=.42
-    q=np.random.default_rng(4)
-    for i in range(9000):
-        x,y=q.uniform(0,N,2)
-        if d[int(y),int(x)]<20: forme(h,feuille(x,y,26*q.uniform(.6,1.3),7,q.uniform(0,6.28),6),2+(i%2),q.uniform(.7,1.3))
-    m=np.clip((17-d)/4+.5,0,1)[...,None]; range_("sols","dalles_herbe",im*(1-m)+peins(h,vague=.8,fin=2.2)*m,1.9,cire=.05,dehors=True)
+    d,num,r=en_morceaux(N,15,22,14); d=d+6*bruit(N,30,1.,8); im=toile(N); im[...,1]=np.clip(r.uniform(0,.9,15)[num]+.14*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.09,.10,15)[num]+.08*bruit(N,26,1.,7)+0*np.exp(-((d-24)/8)**2)); im=peins(im,num,r.uniform(-1.5,1.5,15)[num],vague=.5); h=toile(N); h[...,2]=1; h[...,1]=np.clip(.5+.35*bruit(N,40,.9,3),0,1); h[...,0]=.42
+    s,r_=ETAT["s"],ETAT["r"]; g=nature("","Grass004",1.9,1.1,ecrit=False); h[...,0]=g[...,0]; h[...,1]=g[...,1]; m=np.clip((17-d)/4+.5+.35*bruit(N,160,.8,9),0,1)[...,None]; b=np.clip((d-15)/16,0,1); ETAT["s"]=s*(1-m)+ETAT["s"]*m; ETAT["r"]=r_*(1-m[...,0])+.95*m[...,0]; creuse(.012*(b*(2-b)).astype(np.float32),1.9); im[...,0]*=.62+.38*np.clip((d-15)/9,0,1); range_("sols","dalles_herbe",im*(1-m)+h*m,1.9,cire=.05,dehors=True)
 @sol
 def paves(N=1024):
     x,y=grille(N); r=np.random.default_rng(13); n=9; h=N/n; X=x+5*bruit(N,16,1.1,4); Y=y+5*bruit(N,16,1.1,5); l=np.floor(Y/h).astype(int)%n; X=X+(l%2)*h*.62; c=np.floor((X%N)/(N/7)).astype(int)%7; num=l*7+c; u=(X%N)%(N/7); v=Y%h; q=16; dx=np.maximum(np.abs(u-N/14)-N/14+q+6,0); dy=np.maximum(np.abs(v-h/2)-h/2+q+6,0); d=q-np.hypot(dx,dy)
-    im=toile(N); im[...,1]=np.clip(r.uniform(0,1,63)[num]+.12*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.12,.12,63)[num]+.07*bruit(N,26,1.,7)+.14*np.exp(-((d-9)/6)**2)-.10*((v/h)-.5)); im=peins(im,num,r.uniform(-1.5,1.5,63)[num],vague=.5); joint(im,d,3.,2,.9); range_("sols","paves",im,1.35,cire=.10,dehors=True)
+    im=toile(N); im[...,1]=np.clip(r.uniform(0,1,63)[num]+.12*bruit(N,30,1.,6),0,1); im[...,0]=.5*(1+r.uniform(-.12,.12,63)[num]+.07*bruit(N,26,1.,7)+0*np.exp(-((d-9)/6)**2)-.10*((v/h)-.5)); im=peins(im,num,r.uniform(-1.5,1.5,63)[num],vague=.5); joint(im,d,3.,2,.9); range_("sols","paves",im,1.35,cire=.10,dehors=True)
 @sol
 def terrasse(N=1024):
     x,y=grille(N); r=np.random.default_rng(17); n=8; h=N/n; l=np.floor(y/h).astype(int); v=y%h; num=l; ve=veines(N,num,x,y,1.0,5); im=toile(N); im[...,1]=np.clip(r.uniform(0,.8,n)[num]+.20*ve,0,1); im[...,0]=.5*(1+r.uniform(-.10,.10,n)[num]+.10*ve-.10*(np.cos(v/h*2*math.pi*5)>.72)); d=np.minimum(v,h-v)
@@ -510,5 +520,5 @@ if __name__=="__main__":
     veut=sys.argv[1:]; os.makedirs(W+"../out",exist_ok=True); j=W+"../out/revetements.json"; tout=json.load(open(j)) if os.path.exists(j) else {}
     for d in(SOLS,PAPIERS,TAPIS):
         for n,f in d.items():
-            if not veut or n in veut: f()
+            if not veut or n in veut or n.rstrip('_') in veut: NOM=n.rstrip('_'); ETAT.clear(); f()
     tout=json.load(open(j)) if os.path.exists(j) else {}; tout.update(FAITS); json.dump(tout,open(j,"w"),indent=1)
