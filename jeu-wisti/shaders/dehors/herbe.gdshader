@@ -38,7 +38,7 @@ void vertex() {
 void fragment() {
 	mediump vec4 t = texture(image, UV);
 	mediump vec3 c = t.rgb * mix(vec3(1.0), mix(vec3(0.70, 0.84, 0.86), vec3(1.16, 1.02, 0.80), v_c.w), v_c.y);
-	c *= mix(0.34, 1.0, smoothstep(0.0, 0.42, v_c.x));
+	c *= mix(0.34, 1.0, smoothstep(0.0, 0.42, v_c.x)) * mix(vec3(1.0), vec3(0.76, 0.80, 0.74), v_c.y);
 	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.16, 0.0, v_c.x) * 0.9);
 	ALBEDO = dans_l_air(c * (v_jour + v_soleil), v_c.z);
 	ALPHA = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0);

@@ -58,6 +58,6 @@ void fragment() {
 		mediump float r = length(v_c);
 		a = quoi == 1 ? smoothstep(1.0, 0.45, r) * 0.95 : smoothstep(0.62, 0.80, r) * smoothstep(1.0, 0.86, r) * 0.55;
 	}
-	ALBEDO = (quoi == 1 ? vec3(0.62, 0.62, 0.60) : vec3(0.52, 0.56, 0.58)) * jour_dehors;
+	ALBEDO = (quoi == 1 ? vec3(0.62, 0.62, 0.60) : vec3(0.52, 0.56, 0.58)) * (quoi == 1 ? max(jour_dehors, vec3(0.40, 0.38, 0.40)) : jour_dehors); // la nuit, les flocons prennent la lumière de la maison
 	ALPHA = a * v_a;
 }

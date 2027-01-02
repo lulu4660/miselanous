@@ -241,16 +241,18 @@ func _place_les_lucioles() -> void:
 
 
 ## Le soleil tourne avec la maison : il cherche d'abord sa vitre habituelle (la gauche le matin, le
-## fond ensuite), et sinon la première où il peut entrer.
+## fond ensuite), et sinon la première où il peut entrer. Par une fenêtre à appui, il tombe plus
+## droit : sa tache reste au milieu de la pièce, là où l'on regarde.
 func _par_ou(d: Vector3) -> Vector3:
 	var murs := {}
 	for v in _salle.vitres():
-		murs[v.m] = true
+		murs[v.m] = minf(murs.get(v.m, INF), v.bas)
 	for quart: int in [0, 1, 3, 2]:
 		var q := d.rotated(Vector3.UP, quart * PI / 2.0)
 		for k: int in murs:
 			if q.dot(Salle.VERS[k]) > 0.45:
-				return q
+				var droit := 0.62 if murs[k] > 0.4 else 1.0
+				return Vector3(q.x * droit, q.y, q.z * droit)
 	return d
 
 
@@ -275,6 +277,8 @@ func eclaire(m: Dictionary) -> Dictionary:
 	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
 	_montre_rayons()
 	_pose = (0.94 if _au_jardin else 1.06) * MOMENTS[m.de].get("pose", 1.0)
+	if _au_jardin and m.de not in NUITS:  # sous les nuages, l'œil s'ouvre davantage
+		_pose *= 1.0 + 0.42 * couvert(m)
 	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))

@@ -110,6 +110,7 @@ static func plan() -> Dictionary:
 	for k in 3:
 		var x := (k - 1) * PAS
 		trous.append({i = "fenetre_simple", c = 0, m = 0, u = x})
+		trous.append({i = "fenetre_simple", c = 0, m = 3, u = x})  # derrière nous : le grand jour de face
 		objets.append({i = "refuge_barriere", c = 0, x = x, y = 0.0, z = 0.90, a = 0.0})
 	for x: float in [-1.5 * PAS, -0.5 * PAS, 0.5 * PAS, 1.5 * PAS + CACHETTE]:
 		objets.append({i = "refuge_cloison", c = 0, x = x, y = 0.0, z = -0.03, a = 0.0})

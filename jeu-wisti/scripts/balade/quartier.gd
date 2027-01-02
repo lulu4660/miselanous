@@ -8,6 +8,7 @@ const ETANG := Vector4(-10.4, -9.4, 2.9, 2.0)
 const VERS := Vector3(0.52, -0.60, 1.0)  ## où va le soleil
 const FONTAINE := Vector2(9.6, 1.5)
 const MAISON := Vector3(-3.0, 0.0, 13.2)
+const VERTS := [Color("#6B893A"), Color("#3A5527"), Color("#F3EFE0"), Color("#F0C94A")]  ## clair, sombre, fleurs
 ## image, ombreur, mousse au pied
 const MATIERES := {
 	"crepi": 1.0,
@@ -34,6 +35,7 @@ var _pollen: CPUParticles3D
 var _libre: Image
 var _pas: Image
 var _herbes: Array[MultiMeshInstance3D] = []
+var _pre: Terrain  ## les brins, un par un, juste devant nous
 var _herbier: Herbier
 var _portee := 9.5  ## au-delà, seules les grandes plantes se voient (m)
 var _touffes := 1.0  ## la part qu'on en montre
@@ -190,6 +192,10 @@ func _verdure() -> void:
 	for i in 8:
 		_pose(load(D + "feuillage_%d.res" % i), feuilles)
 	_herbe = _matiere("herbe", {"image": "plantes.png"})
+	var pre := _matiere("gazon_rue", {"zones": "zones.png", "lumiere": "sol_lumiere.png"})
+	pre.set_shader_parameter("couleurs", PackedColorArray(VERTS))
+	_pre = Terrain.new(pre)
+	add_child(_pre)
 	var touffe := _touffe()
 	_herbier = load(D + "herbes.res")
 	for mm: MultiMesh in _herbier.carres:
@@ -240,7 +246,7 @@ func _eaux() -> void:
 	bassin.set_shader_parameter("clair", 0.68 * heure.vaut("ciel"))
 	bassin.set_shader_parameter("poissons", loin)
 	bassin.set_shader_parameter("remous", 1.7)
-	bassin.set_shader_parameter("fond", Color(0.36, 0.56, 0.56))
+	bassin.set_shader_parameter("fond", Color(0.25, 0.42, 0.42))
 	_pose(_disque(1.36, 1.36), bassin, Vector3(FONTAINE.x, 0.40, FONTAINE.y))
 	_pose(_disque(0.52, 0.52), bassin, Vector3(FONTAINE.x, 1.08, FONTAINE.y))
 	var coupelle := bassin.duplicate()
@@ -408,6 +414,7 @@ func qualite(niveau: int) -> void:
 		_pollen.amount = n
 	_portee = 5.0 if niveau < 2 else (7.0 if niveau < 4 else 9.5)
 	_herbe.set_shader_parameter("portee", _portee)
+	_pre.visible = niveau >= 2
 	_touffes = 1.0 if niveau >= 3 else (2 + niveau) / 5.0
 
 

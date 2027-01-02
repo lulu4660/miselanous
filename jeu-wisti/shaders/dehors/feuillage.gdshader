@@ -16,6 +16,7 @@ const vec3 FLEUR[8] = vec3[](vec3(1.0), vec3(1.0), vec3(1.0), vec3(0.78, 0.085, 
 void vertex() {
 	int e = int(COLOR.b * 8.0);
 	v_moyen = vert_vrai(MOYEN[e], COLOR.g) * 1.12;
+	v_moyen.b = min(v_moyen.b, 0.55 * v_moyen.g); // aucune haie n'est bleue
 	v_fleur = FLEUR[e];
 	vec3 n = normalize(NORMAL);
 	vec3 c = VERTEX;

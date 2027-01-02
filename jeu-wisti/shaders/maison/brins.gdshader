@@ -28,7 +28,7 @@ void vertex() {
 	reste *= INSTANCE_CUSTOM.x < 0.5 && ici.r > 0.5 ? smoothstep(2.9, 4.2, d + INSTANCE_CUSTOM.y * 0.9) : 1.0;
 	reste *= 1.0 - eau_ici(ici.g, vec2(0.5));
 	float ampleur = 1.0 + 0.16 * clamp(d - 3.5, 0.0, 8.0) * (1.0 - INSTANCE_CUSTOM.w); // au loin, moins de touffes mais plus larges
-	vec3 p = pied + (VERTEX - pied) * vec3(ampleur, 1.0, ampleur) * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.72, fract(INSTANCE_CUSTOM.y * 13.7)) * reste * smoothstep(0.10, 0.28, d);
+	vec3 p = pied + (VERTEX - pied) * vec3(ampleur, 1.0, ampleur) * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.86, fract(INSTANCE_CUSTOM.y * 13.7)) * reste * smoothstep(0.10, 0.28, d);
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	v_h = h / max(tout, 0.01);
 	p.xz += (w * 0.055 + (vec2(INSTANCE_CUSTOM.y, fract(INSTANCE_CUSTOM.y * 7.0)) - 0.5) * 0.30) * v_h * v_h * tout;
@@ -62,7 +62,7 @@ void fragment() {
 	mediump vec3 c = mix(vert_peint(v_vert, 0.22 + 0.62 * t.r), mix(v_fleur, vec3(0.90, 0.55, 0.08), t.b) * (0.5 + 0.7 * t.r), smoothstep(0.3, 0.7, t.g));
 	c *= mix(vec3(0.70, 0.78, 0.76), vec3(1.0), smoothstep(0.3, 0.7, t.g));
 	c = givree(c, smoothstep(0.35, 0.0, v_h), 0.7);
-	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * smoothstep(0.55, 0.0, v_h) * 0.9); // seules les pointes dépassent
+	if (temps.w > 0.0) c = mix(c, vec3(0.66, 0.72, 0.84), temps.w * max(smoothstep(0.75, 0.05, v_h) * 0.95, 0.45 * loin)); // seules les pointes dépassent
 	mediump float creuse = mix(0.80, 1.06, smoothstep(0.0, 0.8, v_h)); // au pied, on se confond avec le sol
 	mediump float voile = voile_d_air(v_loin);
 	ALBEDO = c * creuse * (1.0 - voile);

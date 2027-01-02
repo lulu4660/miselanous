@@ -254,6 +254,8 @@ func lettre(salon: Node3D) -> void:
 
 ## Rien : la vue, telle quelle.
 func rien(salon: Node3D) -> void:
+	if OS.has_environment("AUTRE"):
+		salon.occupe_toi_de(salon.duo.autre())
 	if OS.has_environment("CAM"):  # lacet, tangage, recul : tourner la vue
 		var c := OS.get_environment("CAM").split_floats(",")
 		salon._lacet_voulu = c[0]

@@ -17,10 +17,11 @@ var _m: Array[ShaderMaterial] = []
 var _carte: ImageTexture
 
 
-func _init() -> void:
+## matiere : la sienne, en balade (le même pré, sous la lumière du quartier).
+func _init(matiere: ShaderMaterial = null) -> void:
 	name = "Terrain"
 	for c: Array in CARRES:
-		var m := Salle.ombreur("gazon")
+		var m: ShaderMaterial = matiere.duplicate() if matiere else Salle.ombreur("gazon")
 		m.set_shader_parameter("cote", c[2])
 		m.set_shader_parameter("large", 0.0015 if c[3] else 0.0022)
 		m.render_priority = Robe.DERNIER
