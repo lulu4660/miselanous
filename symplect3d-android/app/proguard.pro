@@ -1,0 +1,1 @@
+-keepclasseswithmembers class fr.portage.symplect3d.Moteur { native <methods>; }

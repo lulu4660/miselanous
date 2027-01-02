@@ -1,0 +1,10 @@
+/moteur/
+/natif/target/
+/app/src/main/jniLibs/
+/build/
+/app/build/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.apk

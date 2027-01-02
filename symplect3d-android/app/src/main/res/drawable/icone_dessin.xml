@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une même boule : peinte à gauche, en argile à droite. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54,30 A24,24 0 0 0 54,78 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="46" android:centerY="43" android:gradientRadius="36">
+                <item android:offset="0" android:color="#FFD9A0" />
+                <item android:offset="0.45" android:color="#EC8A4B" />
+                <item android:offset="1" android:color="#6E2F4E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,30 A24,24 0 0 1 54,78 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="46" android:centerY="43" android:gradientRadius="40">
+                <item android:offset="0" android:color="#F2F2F2" />
+                <item android:offset="0.5" android:color="#B9B9B9" />
+                <item android:offset="1" android:color="#4C4C4C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M53.4,26 h1.2 v56 h-1.2 Z" android:fillColor="#FFFFFF" />
+</vector>

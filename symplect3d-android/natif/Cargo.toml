@@ -1,0 +1,21 @@
+[package]
+name = "pont"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+symplect3d = { path = "../moteur", features = ["wgpu"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+strip = "symbols"
+
+[workspace]
