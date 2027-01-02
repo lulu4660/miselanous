@@ -8,7 +8,7 @@ Android 10 ou plus récent, en arm64. Aucune permission demandée, pas d'accès 
 
 | Onglet | Contenu |
 | --- | --- |
-| Scènes | Un personnage habillé qui marche, ajouté par ce portage et calculé par le processeur. Les deux scènes du moteur, par le processeur ou le GPU (Vulkan ou OpenGL ES). Aperçu animé, comparaison Beauty/Clay au doigt, rendu jusqu'en 3840 × 2160, annulation, enregistrement PNG |
+| Scènes | Un personnage habillé qui marche, ajouté par ce portage et calculé par le processeur, avec deux tenues et huit réglages de silhouette. Les deux scènes du moteur, par le processeur ou le GPU (Vulkan ou OpenGL ES). Aperçu animé, comparaison Beauty/Clay au doigt, rendu jusqu'en 3840 × 2160, annulation, enregistrement PNG |
 | Exemples | Les 35 exemples d'origine : eau, rochers, tissus, matières, mesures |
 | Sons | Les 11 bruitages et 4 ambiances, avec leurs réglages |
 | Console | Le programme `symplect3d` d'origine, avec toutes ses commandes |
@@ -35,6 +35,7 @@ L'APK est signé avec la clé de débogage de la machine. Une version compilée 
 
 - `natif/` est le pont JNI des scènes. Il rend l'image par bandes pour montrer la progression et pouvoir annuler. Un essai vérifie que le résultat du processeur a les mêmes bits que l'image d'un seul tenant.
 - `personnage/` fabrique le personnage : formes, squelette, pas et vêtements. Le bassin et le buste suivent le module `gait` du moteur, les jambes sont calculées pour que les pieds ne glissent pas. La jupe, la veste et le pan de l'écharpe sont simulés par `SkinnedClothWorld`, trop lent pour le direct. Une foulée de 32 images est donc gardée dans `natif/src/marcheur.bin`, et `natif/src/promenade.rs` la relit et dessine la scène.
+- `personnage/src/formes.rs` règle la silhouette. Chaque curseur déplace l'espace autour d'un os, et pousse donc le corps et les vêtements ensemble sans rien resimuler. Ces déplacements ne replient jamais l'espace, ce qu'un essai vérifie. Deux surfaces séparées le restent donc, sauf des plis presque collés, que des triangles trop grands peuvent croiser : `controler` les cherche. Le pull et le pantalon suivent le squelette sans simulation.
 - `outils/natif.sh` compile aussi les exemples et la ligne de commande. Ils portent des noms `lib*.so`, car Android ne laisse une application lancer que les programmes installés avec ses bibliothèques.
 - `app/src/main/assets/exemples.json` décrit les exemples et leurs arguments. L'application et `outils/essai_exemples.py` lisent le même fichier.
 
@@ -45,6 +46,8 @@ Pour refaire la foulée après un changement dans `personnage/`, compter un quar
   && cargo run --release -- boucler /tmp/suite.bin ../natif/src/marcheur.bin)
 (cd natif && cargo run --release --example promenade -- 960 540 4 /tmp/promenade 0 8 16 24)   # pour regarder
 ```
+
+Si seul le corps, la tête, les mains, le pull ou le pantalon change, `redessiner ../natif/src/marcheur.bin` suffit et prend quelques secondes. Dans tous les cas, `controler ../natif/src/marcheur.bin` cherche ensuite des traversées pour les silhouettes extrêmes.
 
 ## Essais
 

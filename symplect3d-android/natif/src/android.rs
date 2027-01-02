@@ -6,11 +6,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::null_mut;
 use std::sync::atomic::Ordering;
 
-use jni::objects::{JClass, JObject};
+use jni::objects::{JClass, JFloatArray, JObject};
 use jni::sys::{jboolean, jint, jobject, jstring, JNIEnv as BrutEnv};
 use jni::JNIEnv;
 use symplect3d::render::{ImageBuffer, RenderConfig};
 
+use crate::promenade::Allure;
 use crate::rendu::{decrire_gpu, rendre, Decor, Demande, ANNULE, PROGRES};
 
 #[repr(C)]
@@ -108,12 +109,18 @@ extern "system" fn Java_fr_portage_symplect3d_Moteur_rendre(
     image: jint,
     echantillons: jint,
     obturateur: jint,
+    allure: JFloatArray,
     beauty: JObject,
     clay: JObject,
 ) -> jstring {
     repondre(&mut env, |env| {
-        let scene =
-            Decor::numero(scene as usize).ok_or_else(|| io::Error::other("scène inconnue"))?;
+        let refus = |e: jni::errors::Error| io::Error::other(e.to_string());
+        let n = env.get_array_length(&allure).map_err(refus)?;
+        let mut reglages = vec![0.0; n.max(0) as usize];
+        env.get_float_array_region(&allure, 0, &mut reglages)
+            .map_err(refus)?;
+        let scene = Decor::numero(scene as usize, Allure::depuis(&reglages))
+            .ok_or_else(|| io::Error::other("scène inconnue"))?;
         let mut info = InfoBitmap::default();
         // SAFETY: `env` et `beauty` viennent de cet appel JNI.
         if unsafe { AndroidBitmap_getInfo(env.get_raw(), beauty.as_raw(), &mut info) } != 0 {

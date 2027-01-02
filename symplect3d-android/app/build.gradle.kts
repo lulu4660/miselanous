@@ -14,8 +14,8 @@ android {
         applicationId = "fr.portage.symplect3d"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.6.1-android.2"
+        versionCode = 3
+        versionName = "0.6.1-android.3"
         ndk { abiFilters += abi }
     }
     buildTypes {

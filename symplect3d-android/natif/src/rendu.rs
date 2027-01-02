@@ -15,7 +15,7 @@ use symplect3d::render::{
 };
 use symplect3d::scenes::BuiltinScene;
 
-use crate::promenade::Promenade;
+use crate::promenade::{Allure, Promenade};
 
 /// Avancement du rendu en cours, en millièmes.
 pub static PROGRES: AtomicU32 = AtomicU32::new(0);
@@ -29,28 +29,28 @@ const PIXELS_PAR_ENVOI: u32 = 1 << 18;
 /// Une annulation attend la fin de la bande : elle doit rester courte.
 const RAYONS_PAR_BANDE: u32 = 1 << 21;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Decor {
     /// Une scène fournie avec le moteur.
     Moteur(BuiltinScene),
     /// Le personnage qui marche, propre à cette application. Processeur seulement.
-    Promenade,
+    Promenade(Allure),
 }
 
 impl Decor {
-    /// Dans l'ordre des numéros que connaît l'application.
-    pub fn numero(i: usize) -> Option<Self> {
+    /// Dans l'ordre des numéros que connaît l'application. L'allure ne sert qu'au personnage.
+    pub fn numero(i: usize, allure: Allure) -> Option<Self> {
         let moteur = BuiltinScene::all();
         match moteur.get(i) {
             Some(&scene) => Some(Self::Moteur(scene)),
-            None => (i == moteur.len()).then_some(Self::Promenade),
+            None => (i == moteur.len()).then_some(Self::Promenade(allure)),
         }
     }
 
     pub fn construire(self) -> Box<dyn Scene> {
         match self {
             Self::Moteur(scene) => scene.build(),
-            Self::Promenade => Box::new(Promenade::new()),
+            Self::Promenade(allure) => Box::new(Promenade::new(allure)),
         }
     }
 }
@@ -109,7 +109,7 @@ pub fn rendre(
     let scene_gpu = match demande.scene {
         _ if !demande.gpu => None,
         Decor::Moteur(scene) => Some(scene.build_gpu()),
-        Decor::Promenade => {
+        Decor::Promenade(_) => {
             return Err(io::Error::other("cette scène se calcule sur le processeur"));
         }
     };
@@ -182,7 +182,9 @@ mod essais {
     }
 
     fn decors() -> Vec<Decor> {
-        (0..).map_while(Decor::numero).collect()
+        (0..)
+            .map_while(|i| Decor::numero(i, Allure::default()))
+            .collect()
     }
 
     #[test]
@@ -221,7 +223,7 @@ mod essais {
         let mut vide = demande(scene, 7, 0);
         vide.cfg.width = 0;
         assert!(rendre(&vide, |_, _, _| Ok(())).is_err());
-        let mut sans_gpu = demande(Decor::Promenade, 8, 0);
+        let mut sans_gpu = demande(Decor::Promenade(Allure::default()), 8, 0);
         sans_gpu.gpu = true;
         assert!(rendre(&sans_gpu, |_, _, _| Ok(())).is_err());
     }

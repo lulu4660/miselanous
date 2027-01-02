@@ -23,41 +23,78 @@ pub fn membre(p: Vec3, a: Vec3, b: Vec3, rayons: [f32; 2]) -> f32 {
     (p - a - v * t).length() - (rayons[0] + (rayons[1] - rayons[0]) * t)
 }
 
-fn buste(p: Vec3) -> f32 {
-    let torse = ellipsoide(p, Vec3::new(0.0, 1.27, 0.0), Vec3::new(0.155, 0.19, 0.105));
-    let taille = ellipsoide(p, Vec3::new(0.0, 1.08, 0.0), Vec3::new(0.118, 0.16, 0.088));
-    let hanches = ellipsoide(p, Vec3::new(0.0, 0.92, 0.0), Vec3::new(0.16, 0.125, 0.108));
-    let barre = Vec3::new(0.115, 1.385, 0.0);
-    let epaules = membre(p, barre, miroir(barre, -1.0), [0.05; 2]);
-    let cou = membre(
-        p,
-        Vec3::Y * 1.38,
-        Vec3::new(0.0, 1.56, 0.004),
-        [0.055, 0.045],
-    );
-    let bas = op_smooth_union(op_smooth_union(torse, taille, 0.09), hanches, 0.09);
-    op_smooth_union(bas, op_smooth_union(epaules, cou, 0.05), 0.07)
+/// Le symétrique à gauche : les deux côtés du corps sont pareils.
+fn a_gauche(p: Vec3) -> Vec3 {
+    Vec3::new(p.x.abs(), p.y, p.z)
 }
 
-fn tronc(p: Vec3) -> f32 {
+/// Un tronc de femme adulte : cage, taille, bassin, poitrine, fesses, épaules et cou.
+/// `tendu` est la distance sur laquelle un tissu passe d'un sein à l'autre, ou d'une fesse à
+/// l'autre, sans suivre le creux.
+fn buste(p: Vec3, tendu: f32) -> f32 {
+    let g = a_gauche(p);
+    let boule = |c: Vec3, r: Vec3| ellipsoide(g, c, r);
+    // Les deux côtés se rejoignent sans pli au milieu.
+    let paire = |c: Vec3, r: Vec3| {
+        let autre = ellipsoide(g, miroir(c, -1.0), r);
+        op_smooth_union(boule(c, r), autre, tendu)
+    };
+    let cage = boule(
+        Vec3::new(0.0, 1.265, -0.006),
+        Vec3::new(0.141, 0.190, 0.098),
+    );
+    let taille = boule(Vec3::new(0.0, 1.09, 0.0), Vec3::new(0.119, 0.15, 0.085));
+    let bassin = boule(
+        Vec3::new(0.0, 0.935, -0.004),
+        Vec3::new(0.168, 0.125, 0.102),
+    );
+    let ventre = boule(Vec3::new(0.0, 1.0, 0.045), Vec3::new(0.095, 0.095, 0.058));
+    let fesses = paire(
+        Vec3::new(0.070, 0.897, -0.062),
+        Vec3::new(0.082, 0.086, 0.076),
+    );
+    let seins = paire(
+        Vec3::new(0.071, 1.258, 0.072),
+        Vec3::new(0.062, 0.066, 0.061),
+    );
+    let barre = Vec3::new(0.118, 1.388, -0.006);
+    let epaules = membre(p, barre, miroir(barre, -1.0), [0.046; 2]);
+    let cou = membre(
+        p,
+        Vec3::new(0.0, 1.38, -0.008),
+        Vec3::new(0.0, 1.56, 0.004),
+        [0.056, 0.045],
+    );
+    let milieu = op_smooth_union(op_smooth_union(cage, taille, 0.08), bassin, 0.10);
+    let bas = op_smooth_union(op_smooth_union(milieu, ventre, 0.05), fesses, 0.035);
+    let haut = op_smooth_union(bas, op_smooth_union(epaules, cou, 0.055), 0.07);
+    op_smooth_union(haut, seins, 0.015 + 0.5 * tendu)
+}
+
+fn tronc(p: Vec3, tendu: f32) -> f32 {
     let tete = ellipsoide(
         p,
         Vec3::new(0.0, 1.64, 0.012),
         Vec3::new(0.076, 0.112, 0.092),
     );
-    op_smooth_union(buste(p), tete, 0.03)
+    op_smooth_union(buste(p, tendu), tete, 0.03)
 }
 
 /// Bras, avant-bras avec la main, cuisse, tibia et pied du côté gauche.
 fn membres_gauches(p: Vec3) -> [f32; 5] {
     let doigts = POIGNET + (POIGNET - COUDE).normalize() * 0.13 + Vec3::Z * 0.01;
-    let avant_bras = membre(p, COUDE, POIGNET, [0.04, 0.028]);
+    let avant_bras = membre(p, COUDE, POIGNET, [0.038, 0.027]);
+    let mollet = ellipsoide(
+        p,
+        Vec3::new(0.099, 0.37, -0.016),
+        Vec3::new(0.050, 0.115, 0.052),
+    );
     let main = membre(p, POIGNET, doigts, [0.03, 0.022]);
     [
-        membre(p, EPAULE, COUDE, [0.05, 0.041]),
+        membre(p, EPAULE, COUDE, [0.048, 0.038]),
         op_smooth_union(avant_bras, main, 0.02),
-        membre(p, HANCHE, GENOU, [0.083, 0.057]),
-        membre(p, GENOU, CHEVILLE, [0.056, 0.042]),
+        membre(p, HANCHE, GENOU, [0.087, 0.056]),
+        op_smooth_union(membre(p, GENOU, CHEVILLE, [0.053, 0.038]), mollet, 0.03),
         botte(p),
     ]
 }
@@ -80,7 +117,7 @@ fn botte(p: Vec3) -> f32 {
 fn morceaux(p: Vec3) -> (f32, [f32; 10]) {
     let [g, d] = [1.0, -1.0].map(|cote| membres_gauches(miroir(p, cote)));
     (
-        tronc(p),
+        tronc(p, 0.03),
         std::array::from_fn(|i| if i < 5 { g[i] } else { d[i - 5] }),
     )
 }
@@ -101,49 +138,108 @@ pub fn corps(p: Vec3) -> f32 {
     assembler(tronc, &membres)
 }
 
-/// Le corps dessiné : rentré sous les vêtements, avec des mains et des tiges de bottes.
+/// Le corps dessiné sous la jupe et la veste, un peu rentré, avec les bottes.
 pub fn corps_visible(p: Vec3) -> f32 {
-    let g = miroir(p, if p.x < 0.0 { -1.0 } else { 1.0 });
-    let (_, membres) = morceaux(p);
-    let axe = (POIGNET - COUDE).normalize();
-    let paume = ellipsoide(
-        g,
-        POIGNET + axe * 0.055 + Vec3::Z * 0.004,
-        Vec3::new(0.021, 0.05, 0.036),
-    );
-    let doigts = ellipsoide(
-        g,
-        POIGNET + axe * 0.115 + Vec3::Z * 0.012,
-        Vec3::new(0.017, 0.052, 0.031),
-    );
-    let pouce = membre(
-        g,
-        POIGNET + axe * 0.03 + Vec3::Z * 0.02,
-        POIGNET + axe * 0.085 + Vec3::Z * 0.048,
-        [0.013, 0.0095],
-    );
-    let bras = op_smooth_union(
-        membre(g, COUDE, POIGNET, [0.037, 0.025]),
-        op_smooth_union(op_smooth_union(paume, doigts, 0.02), pouce, 0.012),
-        0.018,
-    );
+    let g = a_gauche(p);
+    let membres = membres_gauches(g);
     let tige = membre(g, Vec3::new(0.0975, 0.25, -0.004), CHEVILLE, [0.056, 0.049]).max(g.y - 0.25);
-    // Sous la jupe, les jambes rentrent un peu : le corps de la simulation est plus grossier.
+    // Le corps de la simulation est plus grossier : rester en dessous évite tout affleurement.
     let rentre = 0.002 + 0.005 * smoothstep(0.35, 0.5, p.y);
-    let jambes =
-        op_smooth_union(membres[2].min(membres[7]), membres[3].min(membres[8]), 0.02) + rentre;
+    let jambes = op_smooth_union(membres[2], membres[3], 0.02) + rentre;
     let bottes = op_smooth_union(botte(g), tige, 0.03);
-    (buste(p) + 0.003).min(bras).min(jambes).min(bottes)
+    (buste(p, 0.03) + 0.004).min(jambes).min(bottes)
 }
 
-/// Positif là où le corps dessiné est caché pour de bon : bras dans les manches, hanches,
-/// et cou sous l'écharpe.
+/// Positif là où ce corps est caché pour de bon : les hanches, et le cou sous l'écharpe.
 pub fn corps_cache(p: Vec3) -> f32 {
-    let g = miroir(p, if p.x < 0.0 { -1.0 } else { 1.0 });
+    (1.0 - p.y).min(p.y - 0.84).max(p.y - 1.47)
+}
+
+/// Une main détendue et son avant-bras, qui finit dans la manche.
+pub fn main_gauche(p: Vec3) -> f32 {
+    let axe = (POIGNET - COUDE).normalize();
+    // Le pouce est devant ; les doigts se plient vers la cuisse.
+    let (large, pli) = (Vec3::Z, Vec3::new(-axe.y, axe.x, 0.0).normalize() * -1.0);
+    let lieu = |long: f32, l: f32, e: f32| POIGNET + axe * long + large * l + pli * e;
+    let q = p - lieu(0.048, 0.0, 0.0);
+    let paume = ellipsoide(
+        Vec3::new(q.dot(pli), q.dot(axe), q.dot(large)),
+        Vec3::ZERO,
+        Vec3::new(0.0155, 0.052, 0.037),
+    );
+    let mut main = op_smooth_union(membre(p, COUDE, POIGNET, [0.036, 0.0235]), paume, 0.022);
+    for (l, long) in [
+        (0.0265, 0.064),
+        (0.0088, 0.072),
+        (-0.0088, 0.066),
+        (-0.0255, 0.051),
+    ] {
+        let base = lieu(0.078 - 9.0 * l * l, l, 0.002);
+        let milieu = base + axe * (0.55 * long) + pli * 0.006 + large * (0.10 * l);
+        let bout = milieu + axe * (0.45 * long) + pli * 0.016;
+        let doigt = op_smooth_union(
+            membre(p, base, milieu, [0.0086, 0.0078]),
+            membre(p, milieu, bout, [0.0078, 0.0066]),
+            0.003,
+        );
+        main = op_smooth_union(main, doigt, 0.006);
+    }
+    let coude = lieu(0.052, 0.045, 0.010);
+    let pouce = op_smooth_union(
+        membre(p, lieu(0.016, 0.018, 0.004), coude, [0.0125, 0.0095]),
+        membre(p, coude, lieu(0.084, 0.052, 0.018), [0.0095, 0.0075]),
+        0.003,
+    );
+    op_smooth_union(main, pouce, 0.010)
+}
+
+/// Positif dans la manche, où l'avant-bras ne se voit plus.
+pub fn main_cachee(p: Vec3) -> f32 {
+    0.11 - (p - COUDE).dot((POIGNET - COUDE).normalize())
+}
+
+/// Un pull fin et ajusté.
+pub fn pull(p: Vec3) -> f32 {
+    let g = a_gauche(p);
+    let manche = op_smooth_union(
+        membre(g, EPAULE, COUDE, [0.055, 0.046]),
+        membre(g, COUDE, POIGNET, [0.046, 0.034]),
+        0.02,
+    );
     let long = (g - COUDE).dot((POIGNET - COUDE).normalize());
-    let manche = (0.11 - long).min(membre(g, COUDE, POIGNET, [0.05, 0.09]) * -1.0);
-    let hanches = (1.0 - p.y).min(p.y - 0.84).min(0.2 - g.x);
-    manche.max(hanches).max(p.y - 1.47)
+    let manche = manche.max(long - 0.262);
+    // Il flotte un peu plus en bas, pour passer par-dessus le pantalon.
+    let ample = 0.009 + 0.011 * smoothstep(1.07, 0.96, p.y);
+    let corps = op_smooth_union(buste(p, 0.075) - ample, manche, 0.035);
+    // L'ourlet et les poignets sont resserrés par des côtes.
+    let cotes = smoothstep(0.985, 0.972, p.y).max(smoothstep(0.222, 0.232, long));
+    (corps + 0.0025 * cotes).max(OURLET - p.y).max(p.y - 1.47)
+}
+pub const OURLET: f32 = 0.945;
+
+/// Un pantalon droit, du haut des hanches aux bottines.
+pub fn pantalon(p: Vec3) -> f32 {
+    let g = a_gauche(p);
+    let cuisse = membre(g, HANCHE, GENOU, [0.0905, 0.064]);
+    let bas = membre(g, GENOU, Vec3::new(0.1, 0.10, -0.012), [0.064, 0.063]);
+    let jambe = op_smooth_union(cuisse, bas, 0.03);
+    let autre = miroir(g, -1.0);
+    let autre = membre(autre, HANCHE, GENOU, [0.0905, 0.064]);
+    let bassin = buste(p, 0.045) - 0.004;
+    let tout = op_smooth_union(bassin, op_smooth_union(jambe, autre, 0.012), 0.035);
+    tout.max(p.y - 1.03).max(0.085 - p.y)
+}
+
+/// Les bottines qui dépassent du pantalon.
+pub fn bottines(p: Vec3) -> f32 {
+    let g = a_gauche(p);
+    let tige = membre(g, Vec3::new(0.099, 0.17, -0.006), CHEVILLE, [0.046, 0.047]);
+    op_smooth_union(botte(g), tige, 0.03)
+}
+
+/// Pull, pantalon et bottines d'un seul tenant : ils suivent le corps sans simulation.
+pub fn ajuste(p: Vec3) -> f32 {
+    pull(p).min(pantalon(p)).min(bottines(p))
 }
 
 pub fn crane(p: Vec3) -> f32 {
@@ -223,12 +319,13 @@ pub fn col(p: Vec3) -> f32 {
     op_smooth_union(bas, haut, 0.008)
 }
 
-/// Plus une partie est proche, plus son os compte.
-pub fn poids(os: &Skeleton, points: &[Vec3]) -> Res<SkinWeights> {
+/// Plus une partie est proche, plus son os compte. Un `flou` plus grand, en m, étale les plis
+/// des genoux et des coudes.
+pub fn poids(os: &Skeleton, points: &[Vec3], flou: f32) -> Res<SkinWeights> {
     let lignes = points.iter().map(|&p| {
         let (tronc, membres) = morceaux(p);
         let proche = membres.iter().fold(tronc, |a, &b| a.min(b));
-        let pres = |d: f32| (1.0 - (d - proche) / 0.04).max(0.0);
+        let pres = |d: f32| (1.0 - (d - proche) / flou).max(0.0);
         let haut = smoothstep(1.0, 1.15, p.y);
         let tete = smoothstep(1.46, 1.55, p.y);
         let mut ligne = vec![
@@ -250,7 +347,10 @@ fn veste_parties(p: Vec3) -> [f32; 2] {
         let haut = membre(p, EPAULE, coude, [0.062, 0.066]);
         op_smooth_union(haut, membre(p, coude, bout, [0.066, 0.062]), 0.02)
     };
-    [tronc(p) - 0.014, manche(p).min(manche(miroir(p, -1.0)))]
+    [
+        tronc(p, 0.08) - 0.014,
+        manche(p).min(manche(miroir(p, -1.0))),
+    ]
 }
 
 pub fn veste(p: Vec3) -> f32 {
@@ -262,7 +362,10 @@ pub fn veste(p: Vec3) -> f32 {
 pub fn veste_ouverte(p: Vec3) -> f32 {
     let [tronc, manches] = veste_parties(p);
     let ourlet = (1.07 - p.y).min(manches - tronc);
-    let cou = (0.085 - (p - Vec3::new(0.0, 1.475, 0.012)).length()).max(p.y - 1.45);
+    // L'encolure reste sous l'écharpe et ne touche pas au dessus des épaules.
+    let q = p - Vec3::new(0.0, 1.475, 0.012);
+    let autour = 0.090 - q.x.hypot(q.z);
+    let cou = (0.085 - q.length()).max((p.y - 1.45).min(autour));
     let g = miroir(p, p.x.signum());
     let poignet = (g - COUDE).dot((POIGNET - COUDE).normalize()) - 0.19;
     let devant = (0.007 - p.x.abs()).min(p.z);
@@ -273,7 +376,9 @@ pub fn veste_ouverte(p: Vec3) -> f32 {
 pub fn jupe(p: Vec3) -> f32 {
     let hanches = 0.183 - 0.05 * smoothstep(0.92, 1.05, p.y);
     let rayon = hanches + 0.30 * (0.92 - p.y).max(0.0);
-    (p.x * p.x + 1.44 * p.z * p.z).sqrt() - rayon
+    let cone = (p.x * p.x + 1.44 * p.z * p.z).sqrt() - rayon;
+    // La ceinture suit la taille, et le tissu passe à l'écart des hanches et des fesses.
+    op_smooth_union(cone, buste(p, 0.08) - 0.010, 0.03)
 }
 
 pub fn jupe_ouverte(p: Vec3) -> f32 {

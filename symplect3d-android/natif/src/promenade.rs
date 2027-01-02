@@ -6,8 +6,11 @@
 use std::io;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use personnage::formes::Mensurations;
 use personnage::marche::{FOULEE_M, FOULEE_S};
-use personnage::{corps, Personnage, COL, CORPS, JUPE, PAN, TETE_VUE};
+use personnage::{
+    corps, Instant, Personnage, Tenue, AJUSTE, COL, CORPS, JUPE, MAINS, PAN, TETE_VUE, VESTE,
+};
 use symplect3d::bvh::TriangleBvh;
 use symplect3d::camera::Camera;
 use symplect3d::glam::{Quat, Vec2, Vec3};
@@ -55,10 +58,10 @@ fn modele() -> io::Result<&'static Modele> {
     static LU: OnceLock<Result<Modele, String>> = OnceLock::new();
     let lire = || -> Result<Modele, Box<dyn std::error::Error>> {
         let qui = Personnage::lire(include_bytes!("marcheur.bin"))?;
-        let formes = qui.points(0.0)?;
-        let arbres = qui.pieces.iter().zip(&formes);
+        let instant = qui.instant(0.0, &Mensurations::default())?;
+        let arbres = qui.pieces.iter().enumerate();
         let arbres = arbres
-            .map(|(piece, p)| TriangleBvh::new(p, &piece.triangles))
+            .map(|(i, piece)| TriangleBvh::new(&qui.points(i, &instant), &piece.triangles))
             .collect::<io::Result<_>>()?;
         Ok(Modele { qui, arbres })
     };
@@ -67,9 +70,34 @@ fn modele() -> io::Result<&'static Modele> {
         .map_err(|e| io::Error::other(e.as_str()))
 }
 
+/// Ce que l'on choisit dans l'application.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Allure {
+    pub mensurations: Mensurations,
+    pub tenue: Tenue,
+    /// Tour de caméra ajouté à celui de la scène, en radians.
+    pub angle: f32,
+}
+
+impl Allure {
+    /// Tenue (0 ou 1), angle en degrés, puis les mensurations de -1 à 1.
+    pub fn depuis(v: &[f32]) -> Self {
+        let angle = v.get(1).copied().filter(|a| a.is_finite());
+        Self {
+            mensurations: Mensurations::depuis(v.get(2..).unwrap_or_default()),
+            tenue: match v.first() {
+                Some(1.0) => Tenue::PullEtPantalon,
+                _ => Tenue::JupeEtVeste,
+            },
+            angle: angle.unwrap_or(0.0).to_radians(),
+        }
+    }
+}
+
 /// Une pièce à un instant. Réajuster son arbre va bien plus vite que le reconstruire, ce que
 /// ferait un `TriangleMesh` du moteur.
 struct Maille {
+    piece: usize,
     points: Vec<Vec3>,
     normales: Vec<Vec3>,
     triangles: &'static [[u32; 3]],
@@ -78,14 +106,14 @@ struct Maille {
 
 /// Où un rayon touche le personnage.
 struct Touche {
-    piece: usize,
     t: f32,
     coins: [u32; 3],
     poids: [f32; 3],
 }
 
 impl Maille {
-    fn nouvelle(modele: &'static Modele, i: usize, points: Vec<Vec3>) -> io::Result<Self> {
+    fn nouvelle(modele: &'static Modele, i: usize, instant: &Instant) -> io::Result<Self> {
+        let points = modele.qui.points(i, instant);
         let triangles = &modele.qui.pieces[i].triangles[..];
         let mut arbre = modele.arbres[i].clone();
         arbre.refit(&points, triangles)?;
@@ -100,6 +128,7 @@ impl Maille {
             *n = n.normalize_or_zero();
         }
         Ok(Self {
+            piece: i,
             points,
             normales,
             triangles,
@@ -107,10 +136,9 @@ impl Maille {
         })
     }
 
-    fn croiser(&self, piece: usize, r: &Ray, max: f32) -> Option<Touche> {
+    fn croiser(&self, r: &Ray, max: f32) -> Option<Touche> {
         let (t, i, (u, v)) = self.arbre.closest(r, max)?;
         Some(Touche {
-            piece,
             t,
             coins: self.triangles[i as usize],
             poids: [1.0 - u - v, u, v],
@@ -141,34 +169,17 @@ struct Silhouette {
 }
 
 impl Silhouette {
-    fn nouvelle(temps: f32) -> io::Result<Self> {
+    fn nouvelle(temps: f32, allure: &Allure) -> io::Result<Self> {
         let modele = modele()?;
-        let p = &modele.qui;
-        let points = p
-            .points(temps)
-            .map_err(|e| io::Error::other(e.to_string()))?;
-        let boite = points
-            .iter()
-            .flatten()
-            .fold([Vec3::INFINITY, Vec3::NEG_INFINITY], |[a, b], p| {
-                [a.min(*p), b.max(*p)]
-            });
-        // Le centre de chaque semelle, pour l'ombre douce au sol.
-        let pieds = [1.0, -1.0].map(|cote| {
-            let (mut somme, mut n) = (Vec3::ZERO, 0.0);
-            for (repos, p) in p.pieces[CORPS].repos.iter().zip(&points[CORPS]) {
-                if repos.x * cote > 0.0 && repos.y < 0.03 {
-                    (somme, n) = (somme + *p, n + 1.0);
-                }
-            }
-            Vec2::new(somme.x, somme.z) / f32::max(n, 1.0)
-        });
+        let instant = modele.qui.instant(temps, &allure.mensurations);
+        let instant = &instant.map_err(|e| io::Error::other(e.to_string()))?;
         // Les pièces ne dépendent pas les unes des autres.
         let pieces = std::thread::scope(|s| {
-            let fils: Vec<_> = points
-                .into_iter()
-                .enumerate()
-                .map(|(i, points)| s.spawn(move || Maille::nouvelle(modele, i, points)))
+            let fils: Vec<_> = allure
+                .tenue
+                .pieces()
+                .iter()
+                .map(|&i| s.spawn(move || Maille::nouvelle(modele, i, instant)))
                 .collect();
             let fini = |f: std::thread::ScopedJoinHandle<_>| {
                 f.join()
@@ -176,6 +187,22 @@ impl Silhouette {
             };
             fils.into_iter().map(fini).collect::<io::Result<Vec<_>>>()
         })?;
+        let tous = pieces.iter().flat_map(|m| &m.points);
+        let boite = tous.fold([Vec3::INFINITY, Vec3::NEG_INFINITY], |[a, b], p| {
+            [a.min(*p), b.max(*p)]
+        });
+        // Le centre de chaque semelle, pour l'ombre douce au sol. Le corps vient en premier.
+        let corps = &pieces[0];
+        let pieds = [1.0, -1.0].map(|cote| {
+            let (mut somme, mut n) = (Vec3::ZERO, 0.0);
+            let repos = &modele.qui.pieces[corps.piece].repos;
+            for (repos, p) in repos.iter().zip(&corps.points) {
+                if repos.x * cote > 0.0 && repos.y < 0.03 {
+                    (somme, n) = (somme + *p, n + 1.0);
+                }
+            }
+            Vec2::new(somme.x, somme.z) / f32::max(n, 1.0)
+        });
         Ok(Self {
             pieces,
             boite,
@@ -192,14 +219,13 @@ impl Silhouette {
         de <= a_ && a_ > 0.0 && de < max
     }
 
-    fn croiser(&self, r: &Ray, max: f32) -> Option<Touche> {
+    fn croiser(&self, r: &Ray, max: f32) -> Option<(&Maille, Touche)> {
         if !self.touche(r, max) {
             return None;
         }
-        let pieces = self.pieces.iter().enumerate();
-        pieces.fold(None, |pres, (i, piece)| {
-            let max = pres.as_ref().map_or(max, |p: &Touche| p.t);
-            piece.croiser(i, r, max).or(pres)
+        self.pieces.iter().fold(None, |pres, piece| {
+            let max = pres.as_ref().map_or(max, |p: &(_, Touche)| p.1.t);
+            piece.croiser(r, max).map(|t| (piece, t)).or(pres)
         })
     }
 
@@ -291,13 +317,15 @@ fn architecture(r: &Ray, defile: f32, max: f32) -> Option<(f32, Vec3)> {
 }
 
 pub struct Promenade {
+    allure: Allure,
     /// Le flou de mouvement demande plusieurs instants, et chaque bande les redemande.
     faits: Mutex<Vec<(u32, Arc<Silhouette>)>>,
 }
 
 impl Promenade {
-    pub fn new() -> Self {
+    pub fn new(allure: Allure) -> Self {
         Self {
+            allure,
             faits: Mutex::new(Vec::new()),
         }
     }
@@ -308,18 +336,12 @@ impl Promenade {
         if let Some((_, s)) = faits.iter().find(|f| f.0 == temps.to_bits()) {
             return Ok(s.clone());
         }
-        let s = Arc::new(Silhouette::nouvelle(temps)?);
+        let s = Arc::new(Silhouette::nouvelle(temps, &self.allure)?);
         if faits.len() >= 16 {
             faits.remove(0);
         }
         faits.push((temps.to_bits(), s.clone()));
         Ok(s)
-    }
-}
-
-impl Default for Promenade {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -338,17 +360,11 @@ fn matiere(piece: usize, p: Vec3) -> Material {
     let peau = Vec3::new(0.56, 0.34, 0.235);
     let grain = |q: Vec2| value_noise2(q) - 0.5;
     match piece {
-        CORPS if p.x.abs() > 0.2 => Material::matte(peau, 0.55),
-        // Le haut des épaules se devine dans l'encolure : il prend le ton de la veste.
-        CORPS if p.y > 1.37 => Material::matte(Vec3::new(0.05, 0.09, 0.18), 0.9),
+        MAINS => Material::matte(peau, 0.55),
+        AJUSTE => ajuste(p),
         CORPS if p.y > 0.95 => Material::matte(Vec3::new(0.66, 0.60, 0.50), 0.85),
         CORPS if p.y > 0.252 => Material::matte(Vec3::new(0.035, 0.040, 0.055), 0.75),
-        CORPS => {
-            let semelle = p.y < 0.016;
-            let cuir = Vec3::new(0.115, 0.050, 0.026);
-            let couleur = if semelle { Vec3::splat(0.03) } else { cuir };
-            Material::matte(couleur, if semelle { 0.9 } else { 0.42 })
-        }
+        CORPS => cuir(p),
         TETE_VUE => visage(p, peau),
         COL | PAN => {
             // Le pan est à plat au repos, le col est enroulé.
@@ -403,6 +419,47 @@ fn matiere(piece: usize, p: Vec3) -> Material {
             Material::matte(c, 0.85)
         }
     }
+}
+
+/// Le cuir et la semelle des bottes.
+fn cuir(p: Vec3) -> Material {
+    if p.y < 0.016 {
+        Material::matte(Vec3::splat(0.03), 0.9)
+    } else {
+        Material::matte(Vec3::new(0.115, 0.050, 0.026), 0.42)
+    }
+}
+
+/// Le pull côtelé, le pantalon et les bottines.
+fn ajuste(p: Vec3) -> Material {
+    let (pull, pantalon) = (corps::pull(p), corps::pantalon(p));
+    if corps::bottines(p) < pull.min(pantalon) {
+        return cuir(p);
+    }
+    let fil = |x: f32| 0.5 + 0.5 * x.sin();
+    if pull <= pantalon {
+        // Des mailles fines, et des côtes plus larges à l'ourlet et aux poignets.
+        let tour = 0.14 * f32::atan2(p.x, p.z);
+        let bras = p.x.abs() > 0.2;
+        let u = if bras { p.z } else { tour };
+        let cotes = if bras {
+            p.y < 0.92
+        } else {
+            p.y < corps::OURLET + 0.033
+        };
+        let maille = if cotes {
+            0.72 + 0.34 * fil(u * 900.0)
+        } else {
+            0.90 + 0.14 * fil(u * 1500.0) * fil(p.y * 1300.0)
+        };
+        return Material::matte(Vec3::new(0.27, 0.040, 0.050) * maille, 0.95);
+    }
+    let q = Vec2::new(p.x + p.z, p.y);
+    let usure = fbm2(q * 8.0, 3) - 0.5;
+    let fil = value_noise2(Vec2::new(q.x * 900.0, q.y * 260.0)) - 0.5;
+    let couture = 1.0 - smoothstep(0.0012, 0.0024, p.z.abs());
+    let c = Vec3::new(0.050, 0.072, 0.125) * (1.0 + 0.5 * usure + 0.25 * fil);
+    Material::matte(c * (1.0 - 0.35 * couture), 0.85)
 }
 
 fn visage(p: Vec3, peau: Vec3) -> Material {
@@ -484,14 +541,14 @@ impl Moment {
             }
             i => {
                 let i = i as usize;
-                let maille = self.qui.pieces.get(i);
-                let touche = maille.and_then(|m| m.croiser(i, r, hit.t * 1.0001));
+                let maille = self.qui.pieces.iter().find(|m| m.piece == i);
+                let touche = maille.and_then(|m| m.croiser(r, hit.t * 1.0001));
                 let (Some(maille), Some(touche), Ok(modele)) = (maille, touche, modele()) else {
                     return Material::matte(Vec3::splat(0.5), 0.8);
                 };
                 let mut m = matiere(i, touche.melanger(&modele.qui.pieces[i].repos));
                 // L'envers des tissus est plus terne.
-                if i >= JUPE && i != PAN && maille.de_dos(&touche, r) {
+                if (i == JUPE || i == VESTE) && maille.de_dos(&touche, r) {
                     m.albedo *= 0.6;
                 }
                 m
@@ -527,8 +584,7 @@ impl SceneFrame for Moment {
             surface_id: SOL,
         });
         let max = pres.map_or(f32::INFINITY, |h| h.t);
-        if let Some(h) = self.qui.croiser(r, max) {
-            let maille = &self.qui.pieces[h.piece];
+        if let Some((maille, h)) = self.qui.croiser(r, max) {
             let normale = h.melanger(&maille.normales).normalize_or(-r.dir);
             return Some(Hit {
                 t: h.t,
@@ -538,7 +594,7 @@ impl SceneFrame for Moment {
                 } else {
                     normale
                 },
-                surface_id: h.piece as u16,
+                surface_id: maille.piece as u16,
             });
         }
         if let Some((t, normal)) = architecture(r, self.defile(), max) {
@@ -590,7 +646,7 @@ impl Scene for Promenade {
 
     fn camera(&self, temps: f32) -> Camera {
         // De trois quarts devant au départ, puis un tour complet.
-        let angle = 0.55 + temps / TOUR_S * std::f32::consts::TAU;
+        let angle = 0.55 + self.allure.angle + temps / TOUR_S * std::f32::consts::TAU;
         let cible = Vec3::new(0.0, 0.88, 0.0);
         let recul = Quat::from_rotation_y(angle) * Vec3::new(0.0, 0.10, 4.3);
         Camera::look_at(cible + recul, cible, Vec3::Y, 27.0)
@@ -650,10 +706,14 @@ mod essais {
             fps: 30,
             samples: 1,
         };
-        try_render_dual(&Promenade::new(), &CpuRayonBackend::new(), cfg)
-            .unwrap()
-            .beauty
-            .rgb
+        try_render_dual(
+            &Promenade::new(Allure::default()),
+            &CpuRayonBackend::new(),
+            cfg,
+        )
+        .unwrap()
+        .beauty
+        .rgb
     }
 
     #[test]
@@ -668,15 +728,44 @@ mod essais {
     /// Le bas et le haut du personnage restent dans le cadre pendant tout le tour.
     #[test]
     fn le_personnage_reste_entier_dans_l_image() {
-        let scene = Promenade::new();
-        for i in 0..24 {
-            let temps = TOUR_S * i as f32 / 24.0;
-            let (camera, qui) = (scene.camera(temps), scene.a(temps).unwrap());
-            for p in qui.pieces.iter().flat_map(|m| &m.points) {
-                let v = *p - camera.position;
-                let haut = v.dot(camera.up) / v.dot(camera.forward) / camera.tan_half_fov;
-                assert!(haut.abs() < 0.98, "{p} sort du cadre à {temps} s");
+        let rond = [1.0, 90.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        for allure in [Allure::default(), Allure::depuis(&rond)] {
+            let scene = Promenade::new(allure);
+            for i in 0..24 {
+                let temps = TOUR_S * i as f32 / 24.0;
+                let (camera, qui) = (scene.camera(temps), scene.a(temps).unwrap());
+                for p in qui.pieces.iter().flat_map(|m| &m.points) {
+                    let v = *p - camera.position;
+                    let haut = v.dot(camera.up) / v.dot(camera.forward) / camera.tan_half_fov;
+                    assert!(haut.abs() < 0.98, "{p} sort du cadre à {temps} s");
+                }
             }
         }
+    }
+
+    #[test]
+    fn chaque_reglage_change_la_silhouette() {
+        let corps = |allure: [f32; 10]| {
+            let scene = Promenade::new(Allure::depuis(&allure));
+            let qui = scene.a(0.4).unwrap();
+            qui.pieces[0].points.clone()
+        };
+        let base = corps([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        for i in 2..10 {
+            for v in [-1.0, 1.0] {
+                let mut allure = [0.0; 10];
+                (allure[0], allure[i]) = (1.0, v);
+                let ecarts = corps(allure);
+                let ecarts = ecarts.iter().zip(&base).map(|(a, b)| a.distance(*b));
+                let plus = ecarts.fold(0.0, f32::max);
+                assert!((0.004..0.1).contains(&plus), "réglage {i} à {v} : {plus} m");
+            }
+        }
+        // Un tableau trop court ou absurde ne fait rien planter.
+        assert_eq!(Allure::depuis(&[]), Allure::default());
+        assert_eq!(
+            Allure::depuis(&[0.0, f32::NAN, f32::NAN]),
+            Allure::default()
+        );
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,8 +47,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val echantillonnages = listOf(1, 4, 16, 64).map { it to "$it" }
 private val tailles = Taille.entries.map { it to it.nom }
@@ -84,7 +87,7 @@ fun EcranScenes(a: Atelier) = Column(Modifier.fillMaxSize()) {
         } ?: Button({ a.calculer() }, Modifier.fillMaxWidth()) { Text("Calculer en ${a.taille.nom}") }
         if (a.finale != null) OutlinedButton({ a.enregistrerRendu() }, Modifier.fillMaxWidth()) { Text("Enregistrer les deux images") }
         Choix("Scène", listOf(PROMENADE to "Personnage qui marche", 0 to "Coucher de soleil", 1 to "Rivage enneigé"), a.scene, libre, a::choisirScene)
-        if (a.scene == PROMENADE) Note("Les vêtements ont été simulés d'avance par le moteur. Cette scène se dessine sur le processeur.")
+        if (a.scene == PROMENADE) ReglagesPersonnage(a, libre)
         else {
             Choix("Calcul", if (a.nomGpu != null) listOf(false to "Processeur, référence", true to "GPU, rapide") else listOf(false to "Processeur"), a.gpu, libre, a::choisirGpu)
             if (a.gpu && a.gpuLogiciel) Note("Cette puce graphique est émulée : elle sera lente.")
@@ -105,6 +108,34 @@ fun EcranScenes(a: Atelier) = Column(Modifier.fillMaxSize()) {
             Note(remember { assets.open("licences.txt").bufferedReader().use { it.readText() } })
         }
     }
+}
+
+@Composable
+private fun ReglagesPersonnage(a: Atelier, libre: Boolean) {
+    Choix("Tenue", listOf(0 to "Jupe et veste", 1 to "Pull et pantalon"), a.tenue, libre, a::choisirTenue)
+    Column {
+        Titre("Tourner autour")
+        Slider(
+            a.angle, a::choisirAngle, Modifier.semantics { contentDescription = "Tourner autour" },
+            enabled = libre, valueRange = -180f..180f,
+        )
+    }
+    Choix("Silhouette", Silhouette.modeles, a.silhouette, libre, a::choisirSilhouette)
+    Silhouette.ordre.forEach { i ->
+        val (nom, v) = Silhouette.reglages[i] to a.silhouette.valeurs[i]
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(nom, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                v, { a.choisirSilhouette(a.silhouette.avec(i, it)) },
+                Modifier.weight(1f).semantics { contentDescription = nom }, enabled = libre, valueRange = -1f..1f,
+            )
+            Text(
+                String.format(Locale.FRENCH, "%+d", (v * 100).roundToInt()).replace("+0", "0"),
+                Modifier.width(44.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+    Note("La jupe, la veste et l'écharpe ont été simulées d'avance par le moteur, puis suivent la silhouette. Cette scène se dessine sur le processeur.")
 }
 
 @Composable

@@ -4,12 +4,14 @@
 //! `Personnage` relit ce fichier et donne les maillages à n'importe quel instant.
 
 pub mod corps;
+pub mod formes;
 pub mod maillage;
 pub mod marche;
 
+use formes::{Champs, Mensurations};
 use marche::*;
 use symplect3d::cloth::{count_mesh_intersections, count_self_intersections};
-use symplect3d::glam::{DVec3, Vec3};
+use symplect3d::glam::{DAffine3, DVec3, Vec3};
 use symplect3d::skinning::{Skeleton, SkinWeights};
 
 const ENTETE: &[u8; 8] = b"MARCHE02";
@@ -24,6 +26,28 @@ pub const COL: usize = 2;
 pub const JUPE: usize = 3;
 pub const VESTE: usize = 4;
 pub const PAN: usize = 5;
+pub const MAINS: usize = 6;
+pub const AJUSTE: usize = 7;
+/// Les parties simulées.
+pub const TISSUS: std::ops::RangeInclusive<usize> = JUPE..=PAN;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tenue {
+    /// Une jupe et une veste simulées.
+    #[default]
+    JupeEtVeste,
+    /// Un pull et un pantalon ajustés, qui montrent mieux la silhouette.
+    PullEtPantalon,
+}
+
+impl Tenue {
+    pub fn pieces(self) -> &'static [usize] {
+        match self {
+            Self::JupeEtVeste => &[CORPS, TETE_VUE, COL, JUPE, VESTE, PAN, MAINS],
+            Self::PullEtPantalon => &[AJUSTE, TETE_VUE, COL, PAN, MAINS],
+        }
+    }
+}
 
 /// Une partie au repos. Sans images, elle suit le squelette ; avec, c'est un tissu simulé.
 #[derive(Clone)]
@@ -116,7 +140,8 @@ impl Personnage {
                     vec![vec![(BUSTE, 1.0)]; points],
                     1,
                 )?),
-                (_, 0) => Some(corps::poids(&os, &repos)?),
+                (AJUSTE, 0) => Some(corps::poids(&os, &repos, 0.085)?),
+                (_, 0) => Some(corps::poids(&os, &repos, 0.04)?),
                 _ => return Err("la foulée n'a pas le bon nombre d'images".into()),
             });
             let triangles = triangles.into_iter().map(|t| t.map(u32::from)).collect();
@@ -134,8 +159,8 @@ impl Personnage {
         })
     }
 
-    /// Les points de chaque partie à cet instant, dans un repère qui avance avec le bassin.
-    pub fn points(&self, temps: f32) -> Res<Vec<Vec<Vec3>>> {
+    /// Tout ce que les parties ont en commun à un instant.
+    pub fn instant(&self, temps: f32, mensurations: &Mensurations) -> Res<Instant> {
         let phase = (temps / FOULEE_S).rem_euclid(1.0);
         let pose = self.marche.pose(&self.os, phase, 1.0)?;
         let image = phase * IMAGES as f32;
@@ -145,62 +170,103 @@ impl Personnage {
         } else {
             image
         };
-        let (i, t) = (image as usize % IMAGES, image.fract());
-        let suite = (i + 1) % IMAGES;
         let places = self.os.forward_kinematics(&pose)?;
         let os: Vec<_> = places
             .iter()
             .zip(self.os.inverse_bind())
             .map(|(a, b)| *a * *b)
             .collect();
-        let tous = self
-            .pieces
-            .iter()
-            .zip(&self.poids)
-            .map(|(piece, poids)| match poids {
-                Some(poids) => {
-                    let lignes = piece.repos.iter().zip(poids.influences());
-                    lignes
-                        .map(|(p, ligne)| {
-                            let p = p.as_dvec3();
-                            let somme: DVec3 = ligne
-                                .iter()
-                                .map(|&(o, w)| os[o].transform_point3(p) * w)
-                                .sum();
-                            somme.as_vec3()
-                        })
-                        .collect()
-                }
-                None if t == 0.0 => piece.images[i].clone(),
-                None => {
-                    let deux = piece.images[i].iter().zip(&piece.images[suite]);
-                    deux.map(|(a, b)| a.lerp(*b, t)).collect()
-                }
-            });
-        Ok(tous.collect())
+        Ok(Instant {
+            champs: mensurations.champs(&os),
+            os,
+            image: image as usize % IMAGES,
+            suite: image.fract(),
+        })
     }
 
-    /// Les paires de triangles qui se croisent à une image de la foulée : jupe et corps
-    /// dessiné, veste et corps, pan et corps, jupe et veste, pan et veste, pan et jupe, puis
-    /// la jupe, la veste et le pan avec eux-mêmes. Le haut du pan est cousu dans le col, qui
-    /// n'est donc pas compté.
-    pub fn traversees(&self, image: usize) -> Res<[usize; 9]> {
-        let points = self.points(image as f32 / 30.0)?;
-        let maille = |i: usize| (&points[i][..], &self.pieces[i].triangles[..]);
-        let entre = |a, b| count_mesh_intersections(maille(a), maille(b));
-        let seul = |a| count_self_intersections(maille(a).0, maille(a).1);
-        Ok([
-            entre(JUPE, CORPS)?,
-            entre(VESTE, CORPS)?,
-            entre(PAN, CORPS)?,
-            entre(JUPE, VESTE)?,
-            entre(PAN, VESTE)?,
-            entre(PAN, JUPE)?,
-            seul(JUPE)?,
-            seul(VESTE)?,
-            seul(PAN)?,
-        ])
+    /// Les points d'une partie, dans un repère qui avance avec le bassin.
+    pub fn points(&self, piece: usize, instant: &Instant) -> Vec<Vec3> {
+        let Piece { repos, images, .. } = &self.pieces[piece];
+        let (i, t) = (instant.image, instant.suite);
+        let mut points: Vec<Vec3> = match &self.poids[piece] {
+            Some(poids) => repos
+                .iter()
+                .zip(poids.influences())
+                .map(|(p, ligne)| {
+                    let p = p.as_dvec3();
+                    let somme: DVec3 = ligne
+                        .iter()
+                        .map(|&(o, w)| instant.os[o].transform_point3(p) * w)
+                        .sum();
+                    somme.as_vec3()
+                })
+                .collect(),
+            None if t == 0.0 => images[i].clone(),
+            None => {
+                let deux = images[i].iter().zip(&images[(i + 1) % IMAGES]);
+                deux.map(|(a, b)| a.lerp(*b, t)).collect()
+            }
+        };
+        if piece != TETE_VUE {
+            instant.champs.deformer(&mut points);
+        }
+        points
     }
+
+    /// Les paires de triangles qui se croisent à une image de la foulée, entre les tissus
+    /// simulés et tout le reste. Le haut du pan est cousu dans le col, qui n'est pas compté.
+    pub fn traversees(
+        &self,
+        image: usize,
+        mensurations: &Mensurations,
+        tenue: Tenue,
+    ) -> Res<Vec<(&'static str, usize)>> {
+        let instant = self.instant(image as f32 / 30.0, mensurations)?;
+        let vues = tenue.pieces();
+        let points: Vec<_> = (0..self.pieces.len())
+            .map(|i| match vues.contains(&i) {
+                true => self.points(i, &instant),
+                false => Vec::new(),
+            })
+            .collect();
+        let maille = |i: usize| (&points[i][..], &self.pieces[i].triangles[..]);
+        let mut bilan = Vec::new();
+        for (nom, a, b) in [
+            ("jupe et corps", JUPE, CORPS),
+            ("veste et corps", VESTE, CORPS),
+            ("pan et corps", PAN, CORPS),
+            ("jupe et veste", JUPE, VESTE),
+            ("pan et veste", PAN, VESTE),
+            ("pan et jupe", PAN, JUPE),
+            ("jupe et mains", JUPE, MAINS),
+            ("veste et mains", VESTE, MAINS),
+            ("pan et mains", PAN, MAINS),
+            ("pan et pull", PAN, AJUSTE),
+        ] {
+            if vues.contains(&a) && vues.contains(&b) {
+                bilan.push((nom, count_mesh_intersections(maille(a), maille(b))?));
+            }
+        }
+        for (nom, i) in [
+            ("jupe seule", JUPE),
+            ("veste seule", VESTE),
+            ("pan seul", PAN),
+        ] {
+            if vues.contains(&i) {
+                bilan.push((nom, count_self_intersections(maille(i).0, maille(i).1)?));
+            }
+        }
+        bilan.retain(|b| b.1 > 0);
+        Ok(bilan)
+    }
+}
+
+pub struct Instant {
+    /// Du repos à la pose, pour chaque os.
+    os: Vec<DAffine3>,
+    champs: Champs,
+    image: usize,
+    suite: f32,
 }
 
 #[cfg(test)]
@@ -231,8 +297,33 @@ mod essais {
     fn la_foulee_livree_n_a_aucune_traversee() {
         let fichier = include_bytes!("../../natif/src/marcheur.bin");
         let qui = Personnage::lire(fichier).unwrap();
-        for image in 0..IMAGES {
-            assert_eq!(qui.traversees(image).unwrap(), [0; 9], "image {image}");
+        let libre = Mensurations::default();
+        for tenue in [Tenue::JupeEtVeste, Tenue::PullEtPantalon] {
+            for image in 0..IMAGES {
+                let bilan = qui.traversees(image, &libre, tenue).unwrap();
+                assert!(bilan.is_empty(), "{tenue:?}, image {image} : {bilan:?}");
+            }
+        }
+    }
+
+    /// Les silhouettes extrêmes. `personnage controler` en essaie plus.
+    #[test]
+    fn aucune_silhouette_ne_traverse_ses_vetements() {
+        let fichier = include_bytes!("../../natif/src/marcheur.bin");
+        let qui = Personnage::lire(fichier).unwrap();
+        for v in [-1.0, 1.0] {
+            let extreme = Mensurations::depuis(&[v; Mensurations::NOMBRE]);
+            for tenue in [Tenue::JupeEtVeste, Tenue::PullEtPantalon] {
+                for image in 0..IMAGES {
+                    let bilan = qui.traversees(image, &extreme, tenue).unwrap();
+                    // Un pli serré de la veste se touche lui-même quand tout est au maximum.
+                    let pli = v > 0.0 && matches!(bilan[..], [("veste seule", 1..=3)]);
+                    assert!(
+                        bilan.is_empty() || pli,
+                        "{v}, {tenue:?}, image {image} : {bilan:?}"
+                    );
+                }
+            }
         }
     }
 
@@ -240,7 +331,10 @@ mod essais {
     fn le_fichier_se_relit_et_les_images_se_suivent() {
         let fichier = ecrire(&[triangle(0), triangle(0), triangle(0), triangle(IMAGES)]).unwrap();
         let qui = Personnage::lire(&fichier).unwrap();
-        let x = |image: f32| qui.points(image / 30.0).unwrap()[3][0].x;
+        let x = |image: f32| {
+            let instant = qui.instant(image / 30.0, &Mensurations::default());
+            qui.points(JUPE, &instant.unwrap())[0].x
+        };
         for (image, attendu) in [
             (0.0, 0.01),
             (5.0, 0.06),

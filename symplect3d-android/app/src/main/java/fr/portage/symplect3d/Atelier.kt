@@ -28,6 +28,26 @@ import java.util.Locale
 const val PROMENADE = 2
 private const val IPS = 30
 
+/** Des valeurs de -1 à 1, dans l'ordre de `Mensurations` (`personnage/src/formes.rs`). */
+data class Silhouette(val valeurs: List<Float>) {
+    fun avec(i: Int, v: Float) = Silhouette(valeurs.toMutableList().also { it[i] = v })
+
+    companion object {
+        val reglages = listOf("Poitrine", "Épaules", "Bras", "Taille", "Ventre", "Hanches", "Fesses", "Jambes")
+        /** L'ordre des curseurs à l'écran. */
+        val ordre = listOf("Poitrine", "Fesses", "Ventre", "Hanches", "Taille", "Jambes", "Bras", "Épaules").map(reglages::indexOf)
+        private fun de(vararg v: Float) = Silhouette(v.toList())
+        val moyenne = Silhouette(List(reglages.size) { 0f })
+        val modeles = listOf(
+            moyenne to "Moyenne",
+            de(-.5f, -.2f, -.7f, -.8f, -.7f, -.6f, -.5f, -.8f) to "Mince",
+            de(-.3f, .8f, .5f, -.5f, -.8f, -.2f, .3f, .5f) to "Sportive",
+            de(.6f, 0f, .1f, -.4f, -.1f, .7f, .6f, .3f) to "Galbée",
+            de(.7f, .3f, 1f, .8f, .7f, .8f, .7f, 1f) to "Ronde",
+        )
+    }
+}
+
 data class Paire(val beauty: Bitmap, val clay: Bitmap)
 
 class Exemple(o: JSONObject) {
@@ -67,6 +87,15 @@ class Atelier(application: Application) : AndroidViewModel(application) {
     var seconde by mutableFloatStateOf(0f); private set
     /** La promenade se referme en boucle après 30 foulées, soit 32 secondes. */
     val duree get() = if (scene == PROMENADE) 32f else 30f
+    // Le personnage garde son allure d'une ouverture à l'autre.
+    private val memoire = application.getSharedPreferences("personnage", 0)
+    var silhouette by mutableStateOf(
+        Silhouette(Silhouette.reglages.indices.map { memoire.getFloat("reglage$it", 0f) })
+    ); private set
+    var tenue by mutableIntStateOf(memoire.getInt("tenue", 0)); private set
+    /** En degrés, ajoutés au tour de caméra de la scène. */
+    var angle by mutableFloatStateOf(0f); private set
+    private val allure get() = floatArrayOf(tenue.toFloat(), angle, *silhouette.valeurs.toFloatArray())
     var gpu by mutableStateOf(false); private set
     /** Le personnage n'existe que pour le processeur. */
     private val surGpu get() = gpu && scene != PROMENADE
@@ -112,6 +141,13 @@ class Atelier(application: Application) : AndroidViewModel(application) {
 
     private fun rafraichir() { if (progres == null) demandes.trySend(false) }
     fun choisirScene(i: Int) { scene = i; seconde = seconde.coerceAtMost(duree); rafraichir() }
+    fun choisirSilhouette(s: Silhouette) {
+        silhouette = s
+        memoire.edit().apply { s.valeurs.forEachIndexed { i, v -> putFloat("reglage$i", v) } }.apply()
+        rafraichir()
+    }
+    fun choisirTenue(t: Int) { tenue = t; memoire.edit().putInt("tenue", t).apply(); rafraichir() }
+    fun choisirAngle(a: Float) { angle = a; rafraichir() }
     fun choisirSeconde(s: Float) { seconde = s.coerceIn(0f, duree); rafraichir() }
     fun choisirGpu(oui: Boolean) { gpu = oui; rafraichir() }
     fun choisirFlou(oui: Boolean) { flou = oui; rafraichir() }
@@ -126,8 +162,9 @@ class Atelier(application: Application) : AndroidViewModel(application) {
     private suspend fun lancer(p: Paire, spp: Int, surGpu: Boolean): Result<String> {
         val n = ++numero
         val (s, i, o) = Triple(scene, image, obturateur)
+        val a = allure
         return withContext(Dispatchers.Default) {
-            runCatching { Moteur.rendre(n, s, surGpu, i, spp, o, p.beauty, p.clay) }
+            runCatching { Moteur.rendre(n, s, surGpu, i, spp, o, a, p.beauty, p.clay) }
         }
     }
 

@@ -6,15 +6,23 @@
 //! Deux étapes, car la première est longue :
 //!   personnage simuler SUITE [foulées]   simule et écrit chaque image à la suite
 //!   personnage boucler SUITE SORTIE      choisit la foulée qui se referme le mieux
+//!
+//! Et sans toucher aux vêtements simulés :
+//!   personnage redessiner FICHIER        refait le corps, la tête, les mains et le reste
+//!   personnage controler FICHIER         cherche des traversées pour toutes les silhouettes
 
 use std::f32::consts::PI;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::time::Instant;
 
+use personnage::formes::Mensurations;
 use personnage::maillage::Shape;
 use personnage::marche::*;
-use personnage::{corps, ecrire, Personnage, Piece, JUPE};
+use personnage::{
+    corps, ecrire, Personnage, Piece, Tenue, AJUSTE, COL, CORPS, JUPE, MAINS, PAN as PAN_LIBRE,
+    TETE_VUE, TISSUS,
+};
 use symplect3d::backend::CpuRayonBackend;
 use symplect3d::cloth::{
     BodyCollider, ClothLayer, Fabric, LayeredClothConfig, SkinFollow, SkinnedClothWorld,
@@ -64,15 +72,48 @@ fn pan(uv: Vec2) -> Vec3 {
 const PAN: [usize; 2] = [8, 32];
 const PAN_TAILLE: Vec2 = Vec2::new(0.105, 0.46);
 
-/// Le corps dessiné, plus fin que celui de la simulation, la tête et le col de l'écharpe.
-fn dessinees() -> [Shape; 3] {
-    let cadre = [Vec3::new(-0.5, -0.03, -0.2), Vec3::new(0.5, 1.52, 0.24)];
-    let visible = Shape::new(corps::corps_visible, corps::corps_cache, cadre, 0.0095);
+/// Tout ce qui n'est pas simulé, plus fin que le corps de la simulation.
+fn dessinees() -> [(usize, Shape); 5] {
+    let cadre = [Vec3::new(-0.26, -0.03, -0.2), Vec3::new(0.26, 1.52, 0.24)];
+    let visible = Shape::new(corps::corps_visible, corps::corps_cache, cadre, 0.0105);
     let cadre = [Vec3::new(-0.12, 1.40, -0.15), Vec3::new(0.12, 1.81, 0.14)];
     let tete = Shape::new(corps::tete, |p| 1.445 - p.y, cadre, 0.0055);
     let cadre = [Vec3::new(-0.15, 1.38, -0.15), Vec3::new(0.15, 1.57, 0.17)];
     let col = Shape::new(corps::col, |_| -1.0, cadre, 0.0065);
-    [visible, tete, col]
+    let cadre = [Vec3::new(0.25, 0.68, -0.07), Vec3::new(0.43, 1.06, 0.10)];
+    let mut mains = Shape::new(corps::main_gauche, corps::main_cachee, cadre, 0.0036);
+    // La main droite est le reflet de la gauche, avec des triangles retournés.
+    let n = mains.positions.len() as u32;
+    let reflet: Vec<Vec3> = mains.positions.iter().map(|p| miroir(*p, -1.0)).collect();
+    let retournes: Vec<_> = mains
+        .triangles
+        .iter()
+        .map(|t| [t[0] + n, t[2] + n, t[1] + n])
+        .collect();
+    mains.positions.extend(reflet);
+    mains.triangles.extend(retournes);
+    let cadre = [Vec3::new(-0.42, -0.03, -0.22), Vec3::new(0.42, 1.52, 0.24)];
+    let ajuste = Shape::new(corps::ajuste, |p| p.y - 1.455, cadre, 0.0088);
+    [
+        (CORPS, visible),
+        (TETE_VUE, tete),
+        (COL, col),
+        (MAINS, mains),
+        (AJUSTE, ajuste),
+    ]
+}
+
+fn redessiner(pieces: &mut Vec<Piece>) {
+    let vide = Piece {
+        repos: Vec::new(),
+        triangles: Vec::new(),
+        images: Vec::new(),
+    };
+    pieces.resize(AJUSTE + 1, vide);
+    for (i, forme) in dessinees() {
+        println!("partie {i} : {} points", forme.positions.len());
+        (pieces[i].repos, pieces[i].triangles) = (forme.positions, forme.triangles);
+    }
 }
 
 fn main() -> Res<()> {
@@ -81,7 +122,17 @@ fn main() -> Res<()> {
         ["simuler", suite] => simuler(suite, 6),
         ["simuler", suite, foulees] => simuler(suite, foulees.parse()?),
         ["boucler", suite, sortie] => boucler(suite, sortie),
-        _ => Err("usage : personnage simuler SUITE [foulées] | boucler SUITE SORTIE".into()),
+        ["redessiner", fichier] => {
+            let mut pieces = Personnage::lire(&std::fs::read(fichier)?)?.pieces;
+            redessiner(&mut pieces);
+            Ok(std::fs::write(fichier, ecrire(&pieces)?)?)
+        }
+        ["controler", fichier] => controler(fichier),
+        _ => Err(
+            "usage : personnage simuler SUITE [foulées] | boucler SUITE SORTIE \
+                  | redessiner FICHIER | controler FICHIER"
+                .into(),
+        ),
     }
 }
 
@@ -93,7 +144,7 @@ fn simuler(fichier: &str, foulees: usize) -> Res<()> {
     // Le corps simple qui repousse les vêtements.
     let cadre = [Vec3::new(-0.5, -0.05, -0.2), Vec3::new(0.5, 1.82, 0.24)];
     let corps = Shape::new(corps::corps, |_| -1.0, cadre, 0.018);
-    let poids = corps::poids(&os, &corps.positions)?;
+    let poids = corps::poids(&os, &corps.positions, 0.04)?;
     let normales = corps.normals();
     let peau = surface(&corps, &normales);
     let transfert = |forme: &Shape| -> Res<SkinWeights> {
@@ -155,29 +206,30 @@ fn simuler(fichier: &str, foulees: usize) -> Res<()> {
     let obstacle = BodyCollider::new(&corps.positions, corps.triangles.clone())?;
     let mut monde = SkinnedClothWorld::new(reglages, os.clone(), obstacle, poids.clone(), couches)?;
 
-    let pieces: Vec<Piece> = dessinees()
-        .into_iter()
-        .map(|f| (f.positions, f.triangles))
-        .chain([
-            (jupe.positions.clone(), jupe.triangles.clone()),
-            (veste.positions.clone(), veste.triangles.clone()),
-            (
-                (0..n_pan)
-                    .map(|i| {
-                        let [c, r] = [i % PAN[0], i / PAN[0]].map(|n| n as f32);
-                        let uv = Vec2::new(c / (PAN[0] - 1) as f32, r / (PAN[1] - 1) as f32);
-                        (uv * PAN_TAILLE).extend(0.0) + Vec3::Y * 0.9
-                    })
-                    .collect(),
-                pan_triangles,
-            ),
-        ])
-        .map(|(repos, triangles)| Piece {
-            repos,
-            triangles,
-            images: Vec::new(),
+    // Seules les formes des tissus comptent ici ; `boucler` ajoute les autres.
+    let a_plat = (0..n_pan)
+        .map(|i| {
+            let [c, r] = [i % PAN[0], i / PAN[0]].map(|n| n as f32);
+            let uv = Vec2::new(c / (PAN[0] - 1) as f32, r / (PAN[1] - 1) as f32);
+            (uv * PAN_TAILLE).extend(0.0) + Vec3::Y * 0.9
         })
         .collect();
+    let rien = || (Vec::new(), Vec::new());
+    let pieces: Vec<Piece> = [
+        rien(),
+        rien(),
+        rien(),
+        (jupe.positions.clone(), jupe.triangles.clone()),
+        (veste.positions.clone(), veste.triangles.clone()),
+        (a_plat, pan_triangles),
+    ]
+    .into_iter()
+    .map(|(repos, triangles)| Piece {
+        repos,
+        triangles,
+        images: Vec::new(),
+    })
+    .collect();
     println!("formes prêtes en {:.1} s", debut.elapsed().as_secs_f32());
 
     // Les formes au repos en tête, puis les points des vêtements image par image.
@@ -226,11 +278,8 @@ fn boucler(suite: &str, sortie: &str) -> Res<()> {
     let n = u64::from_le_bytes(n.try_into()?) as usize;
     let (entete, brut) = brut.split_at_checked(n).ok_or("suite tronquée")?;
     let mut formes = Personnage::lire(entete)?.pieces;
-    // Ces formes-là ne comptent pas dans la simulation : autant prendre les plus récentes.
-    for (piece, forme) in formes.iter_mut().zip(dessinees()) {
-        (piece.repos, piece.triangles) = (forme.positions, forme.triangles);
-    }
-    let tailles: Vec<usize> = formes[JUPE..].iter().map(|p| p.repos.len()).collect();
+    redessiner(&mut formes);
+    let tailles: Vec<usize> = TISSUS.map(|i| formes[i].repos.len()).collect();
     let par_image = tailles.iter().sum::<usize>();
     let points: Vec<Vec3> = brut
         .chunks_exact(12)
@@ -268,7 +317,7 @@ fn boucler(suite: &str, sortie: &str) -> Res<()> {
         let boucle = fondre(debut, duree);
         let mut pieces = formes.clone();
         let mut place = 0;
-        for (piece, taille) in pieces[JUPE..].iter_mut().zip(&tailles) {
+        for (piece, taille) in pieces[JUPE..=PAN_LIBRE].iter_mut().zip(&tailles) {
             piece.images = vec![Vec::new(); IMAGES];
             for (i, image) in boucle.iter().enumerate() {
                 piece.images[(debut + i) % IMAGES] = image[place..place + taille].to_vec();
@@ -278,20 +327,19 @@ fn boucler(suite: &str, sortie: &str) -> Res<()> {
         let octets = ecrire(&pieces)?;
         let qui = Personnage::lire(&octets)?;
         // Le raccord d'abord, puis le reste de la foulée, qui ne devrait rien avoir.
-        let mut total = [0; 9];
+        let mut bilan = Vec::new();
         for i in 0..IMAGES {
-            for (t, n) in total.iter_mut().zip(qui.traversees((debut + i) % IMAGES)?) {
-                *t += n;
-            }
-            if i + 1 == duree && total != [0; 9] {
+            let image = (debut + i) % IMAGES;
+            bilan = qui.traversees(image, &Mensurations::default(), Tenue::JupeEtVeste)?;
+            if !bilan.is_empty() {
                 break;
             }
         }
         println!(
-            "image {debut}, fondu de {duree} : écart de {:.1} mm, traversées {total:?}",
+            "image {debut}, fondu de {duree} : écart de {:.1} mm, traversées {bilan:?}",
             ecart * 1000.0
         );
-        if total != [0; 9] {
+        if !bilan.is_empty() {
             continue;
         }
         std::fs::write(sortie, &octets)?;
@@ -299,4 +347,62 @@ fn boucler(suite: &str, sortie: &str) -> Res<()> {
         return Ok(());
     }
     Err("aucun raccord sans traversée : simuler plus de foulées".into())
+}
+
+/// Chaque réglage seul aux deux bouts, tous ensemble, et les silhouettes toutes prêtes.
+fn controler(fichier: &str) -> Res<()> {
+    let qui = Personnage::lire(&std::fs::read(fichier)?)?;
+    let mut essais = vec![[0.0; Mensurations::NOMBRE], [1.0; 8], [-1.0; 8]];
+    for i in 0..Mensurations::NOMBRE {
+        for v in [-1.0, 1.0] {
+            let mut r = [0.0; Mensurations::NOMBRE];
+            r[i] = v;
+            essais.push(r);
+        }
+    }
+    // Les silhouettes toutes prêtes de l'application (`Silhouette.modeles`).
+    essais.extend([
+        [-0.5, -0.2, -0.7, -0.8, -0.7, -0.6, -0.5, -0.8],
+        [-0.3, 0.8, 0.5, -0.5, -0.8, -0.2, 0.3, 0.5],
+        [0.6, 0.0, 0.1, -0.4, -0.1, 0.7, 0.6, 0.3],
+        [0.7, 0.3, 1.0, 0.8, 0.7, 0.8, 0.7, 1.0],
+    ]);
+    let mut pire = 0;
+    for r in essais {
+        for tenue in [Tenue::JupeEtVeste, Tenue::PullEtPantalon] {
+            let m = Mensurations::depuis(&r);
+            let qui = &qui;
+            // Une image sur quatre par fil.
+            let bilans = std::thread::scope(|s| {
+                let fils: Vec<_> = (0..4)
+                    .map(|k| {
+                        s.spawn(move || {
+                            (k..IMAGES)
+                                .step_by(4)
+                                .map(|i| {
+                                    Ok((
+                                        i,
+                                        qui.traversees(i, &m, tenue).map_err(|e| e.to_string())?,
+                                    ))
+                                })
+                                .collect::<Result<Vec<_>, String>>()
+                        })
+                    })
+                    .collect();
+                fils.into_iter()
+                    .map(|f| f.join().expect("un fil a paniqué"))
+                    .collect::<Result<Vec<_>, String>>()
+            })?;
+            let mut detail: Vec<_> = bilans.into_iter().flatten().collect();
+            detail.retain(|d| !d.1.is_empty());
+            detail.sort();
+            let total: usize = detail.iter().flat_map(|d| &d.1).map(|b| b.1).sum();
+            if total > 0 {
+                println!("{r:?} {tenue:?} : {total} {detail:?}");
+            }
+            pire = pire.max(total);
+        }
+    }
+    println!("au plus {pire} paires de triangles croisées par silhouette");
+    Ok(())
 }

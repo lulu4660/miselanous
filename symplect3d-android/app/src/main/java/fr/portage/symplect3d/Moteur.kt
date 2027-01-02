@@ -19,11 +19,14 @@ object Moteur {
     external fun progres(): Int
     /** Annule tous les rendus jusqu'à [numero] compris. */
     external fun annuler(numero: Int)
-    /** Remplit les deux bitmaps bande par bande. Rend le rapport QA, vide si annulé. */
+    /**
+     * Remplit les deux bitmaps bande par bande. Rend le rapport QA, vide si annulé.
+     * [allure] ne sert qu'au personnage : tenue, angle en degrés, puis les huit [Silhouette.valeurs].
+     */
     @Throws(IOException::class)
     external fun rendre(
         numero: Int, scene: Int, gpu: Boolean, image: Int, echantillons: Int, obturateur: Int,
-        beauty: Bitmap, clay: Bitmap,
+        allure: FloatArray, beauty: Bitmap, clay: Bitmap,
     ): String
 }
 

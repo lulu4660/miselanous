@@ -1,6 +1,9 @@
 //! Dessine des images de la promenade sur un ordinateur :
 //! cargo run --release --example promenade -- LARGEUR HAUTEUR ÉCHANTILLONS DOSSIER IMAGE...
-use pont::promenade::Promenade;
+//!
+//! ALLURE="tenue,angle,poitrine,épaules,bras,taille,ventre,hanches,fesses,jambes" change le
+//! personnage : tenue 0 ou 1, angle en degrés, puis des réglages de -1 à 1.
+use pont::promenade::{Allure, Promenade};
 use symplect3d::backend::CpuRayonBackend;
 use symplect3d::render::{try_render_dual, RenderConfig};
 
@@ -10,7 +13,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("LARGEUR HAUTEUR ÉCHANTILLONS DOSSIER IMAGE...".into());
     };
     std::fs::create_dir_all(dossier)?;
-    let scene = Promenade::new();
+    let reglages = std::env::var("ALLURE").unwrap_or_default();
+    let reglages: Vec<f32> = reglages.split(',').map_while(|v| v.parse().ok()).collect();
+    let scene = Promenade::new(Allure::depuis(&reglages));
     for image in images {
         let debut = std::time::Instant::now();
         let cfg = RenderConfig {
