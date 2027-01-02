@@ -8,11 +8,14 @@ use std::sync::Mutex;
 use symplect3d::backend::CpuRayonBackend;
 use symplect3d::gpu::Gpu;
 use symplect3d::qa::QaReport;
+use symplect3d::render::Scene;
 use symplect3d::render::{
     hash_geometry, try_render_with, DualRenderOutput, ImageBuffer, Region, RenderConfig,
     RenderOptions,
 };
 use symplect3d::scenes::BuiltinScene;
+
+use crate::promenade::Promenade;
 
 /// Avancement du rendu en cours, en millièmes.
 pub static PROGRES: AtomicU32 = AtomicU32::new(0);
@@ -26,9 +29,35 @@ const PIXELS_PAR_ENVOI: u32 = 1 << 18;
 /// Une annulation attend la fin de la bande : elle doit rester courte.
 const RAYONS_PAR_BANDE: u32 = 1 << 21;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Decor {
+    /// Une scène fournie avec le moteur.
+    Moteur(BuiltinScene),
+    /// Le personnage qui marche, propre à cette application. Processeur seulement.
+    Promenade,
+}
+
+impl Decor {
+    /// Dans l'ordre des numéros que connaît l'application.
+    pub fn numero(i: usize) -> Option<Self> {
+        let moteur = BuiltinScene::all();
+        match moteur.get(i) {
+            Some(&scene) => Some(Self::Moteur(scene)),
+            None => (i == moteur.len()).then_some(Self::Promenade),
+        }
+    }
+
+    pub fn construire(self) -> Box<dyn Scene> {
+        match self {
+            Self::Moteur(scene) => scene.build(),
+            Self::Promenade => Box::new(Promenade::new()),
+        }
+    }
+}
+
 pub struct Demande {
     pub numero: i32,
-    pub scene: BuiltinScene,
+    pub scene: Decor,
     pub gpu: bool,
     pub cfg: RenderConfig,
     /// 0 : pas de flou ; 2 : obturateur de 180 degrés.
@@ -76,8 +105,15 @@ pub fn rendre(
     PROGRES.store(0, Ordering::Relaxed);
     cfg.validate()?;
     let arriere = CpuRayonBackend::new();
-    let (scene, scene_gpu) = (demande.scene.build(), demande.scene.build_gpu());
-    let hauteur = if demande.gpu {
+    let scene = demande.scene.construire();
+    let scene_gpu = match demande.scene {
+        _ if !demande.gpu => None,
+        Decor::Moteur(scene) => Some(scene.build_gpu()),
+        Decor::Promenade => {
+            return Err(io::Error::other("cette scène se calcule sur le processeur"));
+        }
+    };
+    let hauteur = if scene_gpu.is_some() {
         (PIXELS_PAR_ENVOI / cfg.width).max(8)
     } else {
         let lignes = RAYONS_PAR_BANDE / cfg.width.saturating_mul(cfg.samples).max(1);
@@ -104,8 +140,8 @@ pub fn rendre(
         if let Some(part) = NonZeroU32::new(demande.obturateur) {
             options = options.shutter(part);
         }
-        let morceau = if demande.gpu {
-            avec_gpu(|gpu| gpu.render(scene_gpu.as_ref(), &arriere, cfg, options))?
+        let morceau = if let Some(scene) = &scene_gpu {
+            avec_gpu(|gpu| gpu.render(scene.as_ref(), &arriere, cfg, options))?
         } else {
             try_render_with(scene.as_ref(), &arriere, cfg, options)?
         };
@@ -119,11 +155,7 @@ pub fn rendre(
         PROGRES.store(y * 1000 / cfg.height, Ordering::Relaxed);
     }
     tout.geometry_hash = hash_geometry(&tout.geometry);
-    Ok(Some(QaReport::evaluate(
-        demande.scene.name(),
-        cfg.frame,
-        &tout,
-    )))
+    Ok(Some(QaReport::evaluate(scene.name(), cfg.frame, &tout)))
 }
 
 #[cfg(test)]
@@ -131,7 +163,7 @@ mod essais {
     use super::*;
     use symplect3d::render::try_render_dual;
 
-    fn demande(scene: BuiltinScene, numero: i32, obturateur: u32) -> Demande {
+    fn demande(scene: Decor, numero: i32, obturateur: u32) -> Demande {
         let (width, height) = (160, 90);
         let cfg = RenderConfig {
             width,
@@ -149,12 +181,17 @@ mod essais {
         }
     }
 
+    fn decors() -> Vec<Decor> {
+        (0..).map_while(Decor::numero).collect()
+    }
+
     #[test]
     fn les_bandes_donnent_les_bits_de_l_image_entiere() {
-        for &scene in BuiltinScene::all() {
-            let d = demande(scene, 10, 0);
-            let entier =
-                try_render_dual(scene.build().as_ref(), &CpuRayonBackend::new(), d.cfg).unwrap();
+        assert_eq!(decors().len(), 3);
+        for decor in decors() {
+            let d = demande(decor, 10, 0);
+            let scene = decor.construire();
+            let entier = try_render_dual(scene.as_ref(), &CpuRayonBackend::new(), d.cfg).unwrap();
             let (mut beauty, mut clay) = (Vec::new(), Vec::new());
             let qa = rendre(&d, |y, b, c| {
                 assert_eq!(beauty.len(), (y * d.cfg.width * 3) as usize);
@@ -174,7 +211,7 @@ mod essais {
     #[test]
     fn annulation_et_demande_invalide() {
         ANNULE.store(5, Ordering::Relaxed);
-        let scene = BuiltinScene::SnowShoreMacro;
+        let scene = Decor::Moteur(BuiltinScene::SnowShoreMacro);
         assert!(rendre(&demande(scene, 5, 0), |_, _, _| Ok(()))
             .unwrap()
             .is_none());
@@ -184,6 +221,9 @@ mod essais {
         let mut vide = demande(scene, 7, 0);
         vide.cfg.width = 0;
         assert!(rendre(&vide, |_, _, _| Ok(())).is_err());
+        let mut sans_gpu = demande(Decor::Promenade, 8, 0);
+        sans_gpu.gpu = true;
+        assert!(rendre(&sans_gpu, |_, _, _| Ok(())).is_err());
     }
 
     /// Sans carte ni pilote Vulkan, même logiciel, cet essai ne vérifie rien et le dit.
@@ -194,7 +234,7 @@ mod essais {
         }
         for &scene in BuiltinScene::all() {
             let image = |gpu| {
-                let mut d = demande(scene, 1000, 0);
+                let mut d = demande(Decor::Moteur(scene), 1000, 0);
                 // Assez grand pour que le GPU reçoive plusieurs bandes.
                 (d.gpu, d.cfg.width, d.cfg.height, d.cfg.samples) = (gpu, 960, 540, 1);
                 let (mut rvb, mut bandes) = (Vec::new(), 0);

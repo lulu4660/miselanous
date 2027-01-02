@@ -1,0 +1,15 @@
+[package]
+name = "personnage"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Fabrique la boucle de marche habillée de l'application"
+
+[dependencies]
+symplect3d = { path = "../moteur" }
+
+[profile.release]
+opt-level = 3
+
+[workspace]

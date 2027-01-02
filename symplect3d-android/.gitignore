@@ -1,5 +1,6 @@
 /moteur/
 /natif/target/
+/personnage/target/
 /app/src/main/jniLibs/
 /build/
 /app/build/

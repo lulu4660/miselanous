@@ -24,7 +24,8 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
-const val DUREE = 30f
+/** Le numéro du personnage dans `natif/src/rendu.rs`, après les deux scènes du moteur. */
+const val PROMENADE = 2
 private const val IPS = 30
 
 data class Paire(val beauty: Bitmap, val clay: Bitmap)
@@ -64,7 +65,11 @@ class Atelier(application: Application) : AndroidViewModel(application) {
     // ---- Scènes ----
     var scene by mutableIntStateOf(0); private set
     var seconde by mutableFloatStateOf(0f); private set
+    /** La promenade se referme en boucle après 30 foulées, soit 32 secondes. */
+    val duree get() = if (scene == PROMENADE) 32f else 30f
     var gpu by mutableStateOf(false); private set
+    /** Le personnage n'existe que pour le processeur. */
+    private val surGpu get() = gpu && scene != PROMENADE
     var nomGpu by mutableStateOf<String?>(null); private set
     var erreurGpu by mutableStateOf<String?>(null); private set
     var gpuLogiciel by mutableStateOf(false); private set
@@ -106,8 +111,8 @@ class Atelier(application: Application) : AndroidViewModel(application) {
     }
 
     private fun rafraichir() { if (progres == null) demandes.trySend(false) }
-    fun choisirScene(i: Int) { scene = i; rafraichir() }
-    fun choisirSeconde(s: Float) { seconde = s.coerceIn(0f, DUREE); rafraichir() }
+    fun choisirScene(i: Int) { scene = i; seconde = seconde.coerceAtMost(duree); rafraichir() }
+    fun choisirSeconde(s: Float) { seconde = s.coerceIn(0f, duree); rafraichir() }
     fun choisirGpu(oui: Boolean) { gpu = oui; rafraichir() }
     fun choisirFlou(oui: Boolean) { flou = oui; rafraichir() }
     fun lire(oui: Boolean) { lecture = oui; cadence = 0f; rafraichir() }
@@ -116,7 +121,7 @@ class Atelier(application: Application) : AndroidViewModel(application) {
 
     private val image get() = (seconde * IPS).toInt()
     private val obturateur get() = if (flou) 2 else 0
-    private val nomScene get() = if (scene == 0) "coucher" else "rivage"
+    private val nomScene get() = arrayOf("coucher", "rivage", "promenade")[scene]
 
     private suspend fun lancer(p: Paire, spp: Int, surGpu: Boolean): Result<String> {
         val n = ++numero
@@ -134,7 +139,7 @@ class Atelier(application: Application) : AndroidViewModel(application) {
         val debut = SystemClock.elapsedRealtime()
         // Le flou a besoin de plusieurs instants par pixel pour se voir.
         val p = nouvelle(480, 270)
-        val surGpu = gpu
+        val surGpu = surGpu
         val qa = lancer(p, if (flou) 4 else 1, surGpu).getOrElse { return echec(it, surGpu) }
         if (qa.isEmpty() || progres != null) return
         paire = p; finale = null
@@ -145,13 +150,13 @@ class Atelier(application: Application) : AndroidViewModel(application) {
             val passe = SystemClock.elapsedRealtime() - debut
             cadence = if (cadence == 0f) 1000f / passe else cadence * 0.85f + 150f / passe
             etat = String.format(Locale.FRENCH, "%s, %.0f images/s", if (surGpu) "GPU" else "CPU", cadence)
-            if (lecture) { seconde = (seconde + passe / 1000f) % DUREE; demandes.trySend(false) }
+            if (lecture) { seconde = (seconde + passe / 1000f) % duree; demandes.trySend(false) }
         }
     }
 
     private suspend fun rendreFinal() {
         val debut = SystemClock.elapsedRealtime()
-        val (t, spp, surGpu) = Triple(taille, echantillons, gpu)
+        val (t, spp, surGpu) = Triple(taille, echantillons, surGpu)
         val nom = "${nomScene}_${image}_${t.l}x${t.h}_${spp}spp"
         try {
             val p = nouvelle(t.l, t.h)

@@ -8,7 +8,7 @@ Android 10 ou plus récent, en arm64. Aucune permission demandée, pas d'accès 
 
 | Onglet | Contenu |
 | --- | --- |
-| Scènes | Les deux scènes du moteur, calculées par le processeur ou le GPU (Vulkan ou OpenGL ES). Aperçu animé, comparaison Beauty/Clay au doigt, rendu jusqu'en 3840 × 2160, annulation, enregistrement PNG |
+| Scènes | Un personnage habillé qui marche, ajouté par ce portage et calculé par le processeur. Les deux scènes du moteur, par le processeur ou le GPU (Vulkan ou OpenGL ES). Aperçu animé, comparaison Beauty/Clay au doigt, rendu jusqu'en 3840 × 2160, annulation, enregistrement PNG |
 | Exemples | Les 35 exemples d'origine : eau, rochers, tissus, matières, mesures |
 | Sons | Les 11 bruitages et 4 ambiances, avec leurs réglages |
 | Console | Le programme `symplect3d` d'origine, avec toutes ses commandes |
@@ -34,13 +34,23 @@ L'APK est signé avec la clé de débogage de la machine. Une version compilée 
 ## Comment c'est fait
 
 - `natif/` est le pont JNI des scènes. Il rend l'image par bandes pour montrer la progression et pouvoir annuler. Un essai vérifie que le résultat du processeur a les mêmes bits que l'image d'un seul tenant.
+- `personnage/` fabrique le personnage : formes, squelette, pas et vêtements. Le bassin et le buste suivent le module `gait` du moteur, les jambes sont calculées pour que les pieds ne glissent pas. La jupe, la veste et le pan de l'écharpe sont simulés par `SkinnedClothWorld`, trop lent pour le direct. Une foulée de 32 images est donc gardée dans `natif/src/marcheur.bin`, et `natif/src/promenade.rs` la relit et dessine la scène.
 - `outils/natif.sh` compile aussi les exemples et la ligne de commande. Ils portent des noms `lib*.so`, car Android ne laisse une application lancer que les programmes installés avec ses bibliothèques.
 - `app/src/main/assets/exemples.json` décrit les exemples et leurs arguments. L'application et `outils/essai_exemples.py` lisent le même fichier.
+
+Pour refaire la foulée après un changement dans `personnage/`, compter un quart d'heure sur 4 cœurs :
+
+```bash
+(cd personnage && cargo run --release -- simuler /tmp/suite.bin \
+  && cargo run --release -- boucler /tmp/suite.bin ../natif/src/marcheur.bin)
+(cd natif && cargo run --release --example promenade -- 960 540 4 /tmp/promenade 0 8 16 24)   # pour regarder
+```
 
 ## Essais
 
 ```bash
-(cd natif && cargo test --release)          # bandes, annulation, GPU si un pilote est présent
+(cd natif && cargo test --release)          # bandes, annulation, boucle, GPU si un pilote est présent
+(cd personnage && cargo test --release)     # pieds au sol, fichier de marche, aucune traversée
 (cd moteur && cargo build --release --features wgpu --examples)
 python3 outils/essai_exemples.py moteur/target/release/examples /tmp/exemples [nom…]
 ```

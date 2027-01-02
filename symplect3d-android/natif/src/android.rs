@@ -10,9 +10,8 @@ use jni::objects::{JClass, JObject};
 use jni::sys::{jboolean, jint, jobject, jstring, JNIEnv as BrutEnv};
 use jni::JNIEnv;
 use symplect3d::render::{ImageBuffer, RenderConfig};
-use symplect3d::scenes::BuiltinScene;
 
-use crate::rendu::{decrire_gpu, rendre, Demande, ANNULE, PROGRES};
+use crate::rendu::{decrire_gpu, rendre, Decor, Demande, ANNULE, PROGRES};
 
 #[repr(C)]
 #[derive(Default)]
@@ -113,9 +112,8 @@ extern "system" fn Java_fr_portage_symplect3d_Moteur_rendre(
     clay: JObject,
 ) -> jstring {
     repondre(&mut env, |env| {
-        let scene = *BuiltinScene::all()
-            .get(scene as usize)
-            .ok_or_else(|| io::Error::other("scène inconnue"))?;
+        let scene =
+            Decor::numero(scene as usize).ok_or_else(|| io::Error::other("scène inconnue"))?;
         let mut info = InfoBitmap::default();
         // SAFETY: `env` et `beauty` viennent de cet appel JNI.
         if unsafe { AndroidBitmap_getInfo(env.get_raw(), beauty.as_raw(), &mut info) } != 0 {

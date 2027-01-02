@@ -69,7 +69,7 @@ fun EcranScenes(a: Atelier) = Column(Modifier.fillMaxSize()) {
         }
         Slider(
             a.seconde, { a.choisirSeconde(it) }, Modifier.weight(1f).semantics { contentDescription = "Instant de la scène" },
-            enabled = libre, valueRange = 0f..DUREE,
+            enabled = libre, valueRange = 0f..a.duree,
         )
         Text(String.format(Locale.FRENCH, "%4.1f s", a.seconde), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
     }
@@ -83,10 +83,13 @@ fun EcranScenes(a: Atelier) = Column(Modifier.fillMaxSize()) {
             OutlinedButton({ a.annulerRendu() }, Modifier.fillMaxWidth()) { Text("Annuler le rendu, ${(avance * 100).toInt()} %") }
         } ?: Button({ a.calculer() }, Modifier.fillMaxWidth()) { Text("Calculer en ${a.taille.nom}") }
         if (a.finale != null) OutlinedButton({ a.enregistrerRendu() }, Modifier.fillMaxWidth()) { Text("Enregistrer les deux images") }
-        Choix("Scène", listOf(0 to "Coucher de soleil", 1 to "Rivage enneigé"), a.scene, libre, a::choisirScene)
-        Choix("Calcul", if (a.nomGpu != null) listOf(false to "Processeur, référence", true to "GPU, rapide") else listOf(false to "Processeur"), a.gpu, libre, a::choisirGpu)
-        if (a.gpu && a.gpuLogiciel) Note("Cette puce graphique est émulée : elle sera lente.")
-        if (a.nomGpu == null) Note(a.erreurGpu?.let { "GPU indisponible : $it" } ?: "Vérification du GPU…")
+        Choix("Scène", listOf(PROMENADE to "Personnage qui marche", 0 to "Coucher de soleil", 1 to "Rivage enneigé"), a.scene, libre, a::choisirScene)
+        if (a.scene == PROMENADE) Note("Les vêtements ont été simulés d'avance par le moteur. Cette scène se dessine sur le processeur.")
+        else {
+            Choix("Calcul", if (a.nomGpu != null) listOf(false to "Processeur, référence", true to "GPU, rapide") else listOf(false to "Processeur"), a.gpu, libre, a::choisirGpu)
+            if (a.gpu && a.gpuLogiciel) Note("Cette puce graphique est émulée : elle sera lente.")
+            if (a.nomGpu == null) Note(a.erreurGpu?.let { "GPU indisponible : $it" } ?: "Vérification du GPU…")
+        }
         Choix("Taille finale", tailles, a.taille, libre) { a.taille = it }
         Choix("Échantillons par pixel", echantillonnages, a.echantillons, libre) { a.echantillons = it }
         Row(verticalAlignment = Alignment.CenterVertically) {

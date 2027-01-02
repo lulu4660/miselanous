@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 jni = "0.21"
+personnage = { path = "../personnage" }
 symplect3d = { path = "../moteur", features = ["wgpu"] }
 
 [profile.release]
