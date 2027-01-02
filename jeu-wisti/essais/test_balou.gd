@@ -18,6 +18,9 @@ func _ready() -> void:
 		print("Balou n'est pas là (prive/) : rien à vérifier\nECHECS 0")
 		get_tree().quit()
 		return
+	var graine := OS.get_environment("GRAINE")
+	if graine != "":
+		seed(int(graine))
 	Partie.efface()
 	Meteo.forcee = "nuages"
 	Heure.choix = "jour"
@@ -29,6 +32,9 @@ func _ready() -> void:
 	await _attends(0.5)
 	_son_heure()
 	await _au_jardin()
+	if graine != "":
+		get_tree().quit()
+		return
 	await _a_la_fenetre()
 	await _un_chat_dehors()
 	await _on_change_de_piece()
@@ -82,6 +88,7 @@ func _au_jardin() -> void:
 	var haut := Jardin.hauteurs(salon.piece.salle)
 	var passe := INF  ## la patte la plus basse au-dessus de la clôture
 	var pres := INF
+	var ou := ""
 	var dans_le_mur := 0.0
 	var rentres := -1.0
 	var touche := false
@@ -105,8 +112,9 @@ func _au_jardin() -> void:
 			var q := Vector2(m.x, m.z)
 			dans_le_mur = maxf(dans_le_mur, q.distance_to(q.clamp(r.position, r.end)))
 			for chat: Chat in salon.duo.chats:
-				if chat.visible:
-					pres = minf(pres, chat.position.distance_to(c.position))
+				if chat.visible and chat.position.distance_to(c.position) < pres:
+					pres = chat.position.distance_to(c.position)
+					ou = "%s %s, étape %d à %.1f s" % [chat.qui, chat.etat, b._k, t]
 		if rentres < 0.0 and b.fuite.caches.size() == 2:
 			rentres = t
 		if b._etapes and b._etapes[0] == b._avec_toi and not touche and b._t > 5.0:
@@ -119,8 +127,8 @@ func _au_jardin() -> void:
 			_verifie("à côté, non", not b.touche(Vector2(4, 4)))
 	print(
 		(
-			"    clôture +%.2f, au plus près %.2f, rentrés à %.1f s, parti à %.1f s"
-			% [passe, pres, rentres, t]
+			"    clôture +%.2f, au plus près %.2f (%s), rentrés à %.1f s, parti à %.1f s"
+			% [passe, pres, ou, rentres, t]
 		)
 	)
 	_verifie("ses pattes passent au-dessus de la clôture", passe > 0.0 and passe < 0.6)

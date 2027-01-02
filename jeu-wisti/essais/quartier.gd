@@ -21,6 +21,8 @@ const VUES := {
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	Heure.choix = OS.get_environment("HEURE")  # matin, jour, or, soir ou nuit
+	Meteo.forcee = OS.get_environment("CIEL")  # pluie, neige, brouillard…
+	add_child(Ciel.new(self))
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	var l := Lumieres.new()
 	add_child(l)

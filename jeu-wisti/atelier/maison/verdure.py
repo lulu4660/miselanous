@@ -133,5 +133,9 @@ def cases(k):
 out=np.zeros((4*hh,8*w,4),np.float32); q=cv2.imread(W+"../../decor/quartier/feuilles.png",cv2.IMREAD_UNCHANGED)[...,[2,1,0,3]].astype(np.float32)/255; q[...,2]=0
 for k in range(4): s=q[(k//2)*512:(k//2+1)*512,(k%2)*512:(k%2+1)*512]; out[:hh,k*2*w:(k+1)*2*w]=cv2.resize(s,(2*w,hh),interpolation=cv2.INTER_CUBIC)
 for k in range(24): y,x=1+k//8,k%8; out[y*hh:(y+1)*hh,x*w:(x+1)*w]=cases(k)
+# la pelouse vue de loin : des brins assez fins pour prolonger ceux de gazon.gdshader, assez nombreux pour ne pas disparaître
+garde,rng=rng,np.random.default_rng(5); im=np.zeros((hh,w,4),np.float32)
+for i in range(34): z=i/34; u=((i*13)%34)/33*2-1; brin(im,w*(.5+.34*u),hh*rng.uniform(.50,.97)*(1-.34*z)*(1-.12*abs(u)),u*.26+rng.normal(0,.20),w*rng.uniform(.052,.080),.08+.26*z,rng.uniform(.45,1.))
+out[hh:2*hh,:w]=im; rng=garde
 al=np.clip(out[...,3],0,1); i=dist(~(al>.5),return_distances=False,return_indices=True); c=out[i[0],i[1],:3]; ray=cv2.GaussianBlur(rng.normal(size=al.shape).astype(np.float32),(0,0),sigmaX=2.,sigmaY=9.); c[...,0]*=1+.07*ray/ray.std()
 im=cv2.resize(np.dstack([c,al]),(2048,2048),interpolation=cv2.INTER_AREA); cv2.imwrite(W+"../../maison/verdure.png",(np.clip(im,0,1)[...,[2,1,0,3]]*255+.5).astype(np.uint8),[cv2.IMWRITE_PNG_COMPRESSION,8])

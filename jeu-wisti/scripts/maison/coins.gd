@@ -35,6 +35,7 @@ func _init(habitat: Habitat) -> void:
 	}
 	if salle.a_ciel_ouvert():
 		tous.merge({"eau": _eaux(), "roule": _herbes(), "cloture": _clotures()})
+		tous["flaque"] = _au_bord_des(salle.jardin.terrain.flaques)
 	for nom: String in tous:
 		var bons: Array = tous[nom].filter(_a_la_place)
 		if not bons.is_empty() or nom == "coin":
@@ -217,6 +218,25 @@ func _eaux() -> Array[Dictionary]:
 				mieux = note
 				elu = _au_sol(p, cap(p, m.position))
 				elu.boire = bas
+		if not elu.is_empty():
+			l.append(elu)
+	return l
+
+
+## Les pattes au bord d'une flaque, le nez au-dessus.
+func _au_bord_des(ronds: Array[Vector3]) -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for f in ronds:
+		var milieu := Vector3(f.x, 0, f.y)
+		var elu := {}
+		var mieux := INF
+		for k in 12:
+			var d := Vector2.from_angle(TAU * k / 12.0) * (f.z * 0.72 + 0.16)
+			var p := milieu + Vector3(d.x, 0, d.y)
+			var note := p.distance_to(h.centre)
+			if note < mieux and _sol(p):
+				mieux = note
+				elu = _au_sol(p, cap(p, milieu))
 		if not elu.is_empty():
 			l.append(elu)
 	return l

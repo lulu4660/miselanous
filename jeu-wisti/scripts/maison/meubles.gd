@@ -7,6 +7,8 @@ extends RefCounted
 const MODELES := "res://maison/modeles/%s.glb"
 const ZONES := 8
 const BLANC := Color(1, 1, 1)
+const SANS_ECORCE := ["Arche aux roses", "Treillis fleuri", "Grand palmier"]
+const PEINTES := ["Piquets blancs", "Treillage fleuri"]
 
 static var _tout := {}
 static var _volumes := {}
@@ -110,6 +112,7 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	if m.shader == null or m.shader.resource_path != ombreur:
 		m.shader = load(ombreur)
 		m.set_shader_parameter("matieres", load("res://maison/matieres.webp"))
+		m.set_shader_parameter("ecorce", load("res://maison/ecorce.webp"))
 		m.set_shader_parameter("souple", souple(ce))
 	var l := couleurs(ce, c)
 	if image != "":
@@ -124,7 +127,7 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 	for i in ZONES:
 		var k: Color = l[mini(i, l.size() - 1)].srgb_to_linear() if not l.is_empty() else BLANC
 		var d: Array = zones[i] if i < zones.size() else [0, 0.0]
-		z[i] = Vector4(k.r, k.g, k.b, d[0])
+		z[i] = Vector4(k.r, k.g, k.b, _dehors(ce, i, d[0]))
 		f[i] = Vector4(
 			d[1],
 			d[2] if d.size() > 2 else 0.0,
@@ -136,6 +139,13 @@ static func habille(m: ShaderMaterial, quoi: String, c: Variant) -> void:
 
 
 ## La couleur moyenne d'un revêtement : ce que la lumière en renvoie.
+## Dehors, un tronc a son écorce et une clôture peinte a vécu : les matières 10 et 11 de l'ombreur.
+static func _dehors(ce: Dictionary, zone: int, matiere: int) -> int:
+	if ce.get("rayon", "") == "arbres" and zone == 0 and matiere == 1:
+		return 1 if ce.nom in SANS_ECORCE else 10
+	return 11 if zone < 2 and ce.get("nom", "") in PEINTES else matiere
+
+
 static func moyenne(genre: String, quoi: String, c: Variant) -> Vector3:
 	var ce := revetement(genre, quoi)
 	var l := couleurs(ce, c)

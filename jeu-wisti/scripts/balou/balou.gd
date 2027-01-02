@@ -12,6 +12,7 @@ const PREMIERE := Vector2(140.0, 260.0)  ## sa première visite (s de jeu)
 const ENTRE := Vector2(420.0, 1000.0)  ## et entre deux
 const HEURES := Vector2(7.0, 21.75)
 const PRET := 12.0  ## on le prépare un peu avant, sans que rien ne saute à l'image (s)
+const RETOMBE := 1.1  ## la place qu'il lui faut pour retomber (m)
 const LE_SOL := -0.06  ## l'herbe derrière les vitres
 const TROP := 150.0  ## au bout de ce temps, il rentre quoi qu'il arrive (s)
 const AVEC_TOI := 17.0
@@ -71,6 +72,17 @@ func la() -> bool:
 	return ou != ""
 
 
+## Le sol qu'il occupe au jardin, du nez à la queue : des ronds (x, z, rayon).
+func place_prise() -> PackedVector3Array:
+	var r := PackedVector3Array()
+	if ou != "jardin" or corps == null or course.libre or course.saute_t >= 0.0:
+		return r
+	for z: float in [0.50, 0.12, -0.28]:
+		var p := corps.position + corps.basis.z * z
+		r.append(Vector3(p.x, p.z, 0.34))
+	return r
+
+
 # ---------------------------------------------------------------- quand il vient
 
 
@@ -104,6 +116,7 @@ func _process(delta: float) -> void:
 		_etapes.pop_front()
 		_suivante()
 	if corps:
+		course.eux = salon.duo.chats if ou == "jardin" and _k > 0 else []
 		course.maj(delta)
 		_se_montre(delta)
 	if ou == "jardin" and _k > 0:
@@ -338,6 +351,8 @@ func _tourne_la_vue(delta: float) -> void:
 ## Au jardin : on le voit accourir derrière la clôture.
 func _accourt(_delta: float) -> bool:
 	if _debut():
+		if not _place_nette(1.4):
+			_choisit_la_cloture()
 		var d := (_de - _a).normalized()
 		corps.position = _de + d * 5.5 + d.cross(Vector3.UP) * _cote * 1.4
 		corps.rotation.y = atan2(-d.x, -d.z)
@@ -353,7 +368,20 @@ func _accourt(_delta: float) -> bool:
 	corps.regarde = _a + Vector3(0, 0.5, 0)
 	corps.pose = "ramasse" if course.reste() < 0.55 else "debout"
 	corps.vite_pose = 12.0
-	return course.arrive() or course.reste() < 0.26
+	var la_haut := course.arrive() or course.reste() < 0.26
+	return la_haut and (_t > 6.0 or _place_nette(RETOMBE))
+
+
+## Personne là où il va retomber, ni maintenant ni dans une demi-seconde.
+func _place_nette(loin: float) -> bool:
+	for c: Chat in salon.duo.chats:
+		if not c.visible or c.etage != Lieux.SOL:
+			continue
+		for t: float in [0.0, 0.5, 1.0]:
+			var la := c.position + c.global_basis.z * c.allure.vitesse * t
+			if Vector2(la.x - _a.x, la.z - _a.z).length() < loin:
+				return false
+	return true
 
 
 ## L'appel, le vol par-dessus la clôture, la réception.

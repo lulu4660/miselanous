@@ -28,6 +28,8 @@ var s: Salle
 var passants: Passants
 var a_semer := false  ## un meuble a bougé : l'herbe repousse là où il était
 
+var terrain := Terrain.new()
+
 var _averse: Averse
 var _ciel := ShaderMaterial.new()
 var _pieces: Array[ShaderMaterial] = []  ## ce qu'on voit derrière chaque vitre
@@ -70,6 +72,7 @@ func _ready() -> void:
 	_herbe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_herbe)
 	s.au_sol.append(_brins)
+	add_child(terrain)
 	seme()
 	passants = Passants.new(s)
 	add_child(passants)
@@ -129,6 +132,14 @@ func _plante(quoi: String, k: int, u: float, loin: float, taille: float) -> void
 func dit(heure: HeureDehors, lampes: float) -> void:
 	_ciel.set_shader_parameter("image", load(HeureDehors.D + heure.ciel()))
 	_ciel.set_shader_parameter("clair", heure.vaut("ciel"))
+	var teintes := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color("#d9cfbd")])
+	for k in 3:
+		teintes[k] = Meubles.couleurs(fiche_de(s.plan, k), s.plan.clotures[k].get("c", 0))[0]
+	for m in s.au_sol:
+		m.set_shader_parameter("teintes_clotures", teintes)
+		m.set_shader_parameter("ciel", load(HeureDehors.D + heure.ciel()))
+		m.set_shader_parameter("clair", heure.vaut("ciel"))
+		m.set_shader_parameter("clotures", hauteurs(s))
 	_heure = heure
 	_averse.montre(heure.temps())
 	passants.temps = heure.temps()
@@ -194,6 +205,7 @@ func seme() -> void:
 		ce if not ici.is_empty() else Meubles.revetement("sols", PRES[0]), _c()
 	)
 	_brins.set_shader_parameter("couleurs", PackedColorArray(l))
+	terrain.seme(r, ici, l, gene)
 
 
 func _c() -> Variant:
@@ -201,23 +213,24 @@ func _c() -> Variant:
 	return s.plan.sol.get("c", 0) if ici else PRES[1]
 
 
-## Ce qui empêche l'herbe de pousser : [milieu, demi-tailles, angle, rond].
+## Ce qui empêche l'herbe de pousser : [milieu, demi-tailles, angle, rond, allée].
 func _gene() -> Array:
 	var l := []
 	for t in s.tapis:
 		var o: Dictionary = t.get_meta("o")
 		var rond: bool = Meubles.revetement("tapis", o.t).get("rond", false)
-		l.append([Vector2(o.x, o.z), Salle.taille_du_tapis(o) * 0.5, o.get("a", 0.0), rond])
+		l.append([Vector2(o.x, o.z), Salle.taille_du_tapis(o) * 0.5, o.get("a", 0.0), rond, true])
 	for m in s.meubles:
 		for b in m.boites():
 			if b[0].y - b[1].y < 0.08 and not b[3].get("feuille", false):
-				l.append([Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z), b[2], false])
+				l.append([Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z), b[2], false, false])
 		if m.boites().is_empty() and m.ce.taille[1] < 0.1 and m.ce.get("pose", "") == "sol":
 			l.append(
 				[
 					Vector2(m.o.x, m.o.z),
 					Vector2(m.ce.taille[0], m.ce.taille[2]) * 0.46,
 					m.o.a,
+					false,
 					false
 				]
 			)

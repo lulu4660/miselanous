@@ -159,13 +159,14 @@ func _ciel() -> void:
 
 
 func _bati() -> void:
-	var sols := {"zones": "zones.png", "lumiere": "sol_lumiere.png"}
+	var sols := {"zones": "zones.png", "lumiere": "sol_lumiere.png", "ciel": heure.ciel()}
 	for s: String in ["paves", "dalles", "terre", "terreau", "herbe"]:
 		sols[s] = s + ".png"
 	var la_nuit: bool = heure.vaut("reverberes") > 0.0
 	if la_nuit:
 		sols["lampes"] = "heures/sol_lampes.png"
 	_au_sol = _matiere("sol", sols)
+	_au_sol.set_shader_parameter("clair", heure.vaut("ciel"))
 	_pose(load(D + "sol.res"), _au_sol)
 	var faites := {}
 	for nom: String in MATIERES:

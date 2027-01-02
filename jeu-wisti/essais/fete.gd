@@ -175,6 +175,16 @@ func neige(salon: Node3D) -> void:
 		)
 
 
+## Il pleut : l'un va boire à une flaque et y trempe la patte.
+func flaque(salon: Node3D) -> void:
+	var c: Chat = salon.chat
+	c.allure.stoppe()
+	c.oublie()
+	print("flaques ", Lieux.les("flaque").size(), " envie ", Envies.gouts(c).get("flaque", -1))
+	c._plan.append_array(Envies.vers(c, "flaque", 0.5))
+	salon._recul_voulu = 1.7
+
+
 ## Leur nœud de fête.
 func noeud(salon: Node3D) -> void:
 	for c: Chat in salon.duo.chats:
@@ -243,8 +253,12 @@ func lettre(salon: Node3D) -> void:
 
 
 ## Rien : la vue, telle quelle.
-func rien(_salon: Node3D) -> void:
-	pass
+func rien(salon: Node3D) -> void:
+	if OS.has_environment("CAM"):  # lacet, tangage, recul : tourner la vue
+		var c := OS.get_environment("CAM").split_floats(",")
+		salon._lacet_voulu = c[0]
+		salon._tangage_voulu = c[1]
+		salon._recul_voulu = c[2]
 
 
 ## Son portrait en roi, au mur : [où il est sur le mur du fond], et la vue s'en approche.

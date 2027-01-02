@@ -29,6 +29,7 @@ static func gouts(chat: Chat) -> Dictionary:
 		"eau": 1.3,
 		"roule": 1.1,
 		"cloture": 1.1,
+		"flaque": 2.2 if Meteo.flaques() > 0.4 and Heure.sous_le_ciel() else 0.0,
 	}
 	for quoi: String in endroits:
 		if ASaTaille.a(chat, quoi):
@@ -260,6 +261,16 @@ static func vers(chat: Chat, lieu: String, vitesse: float, l := {}) -> Array[Dic
 				chat.allure.gestes.boit = true
 				suite.append(bois)
 			suite.append(pose("assis", 1.3, randf_range(7, 13)))
+		"flaque":  # il la renifle, boit une gorgée, la touche d'une patte, et s'ébroue
+			suite.append(pose("renifle", 0.7, randf_range(1.2, 2.2)))
+			if randf() < 0.6:
+				chat.allure.gestes.boit = true
+				suite.append(pose("mange", 0.7, randf_range(2.5, 4.5)))
+			suite.append(pose("assis", 1.0, randf_range(0.8, 1.6)))
+			suite.append(pose("patte", 0.3, 1.1))
+			var mouille := pose("assis", 0.5, randf_range(4, 9))
+			mouille.geste = {quoi = "ebroue", dure = 0.7, sens = 1.0}
+			suite.append(mouille)
 		"cloture":  # il surveille le chemin
 			suite.append(pose("assis", 1.3, randf_range(6, 12)))
 			if randf() < 0.4:

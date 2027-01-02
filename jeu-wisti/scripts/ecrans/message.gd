@@ -29,7 +29,7 @@ func pose(taille: Vector2, marge: float) -> void:
 func dit(mots: String, suite := Callable(), question := false, geste := "") -> void:
 	if geste != "" and not Luciano.existe():
 		geste = ""
-	if geste != "":
+	if geste != "" and _file.size() < 2:  # jamais plus d'un dessin d'avance : ils sont grands
 		Luciano.prepare(Luciano.CHEZ_TOI, geste)
 	_file.append({mots = mots, suite = suite, question = question, geste = geste})
 	if _file.size() == 1:
@@ -56,6 +56,8 @@ func passe_tout() -> void:
 
 func _ouvre() -> void:
 	var m: Dictionary = _file[0]
+	if _file.size() > 1 and _file[1].geste != "":
+		Luciano.prepare(Luciano.CHEZ_TOI, _file[1].geste)
 	visible = true
 	_t = 0.0
 	Bruits.joue("message")

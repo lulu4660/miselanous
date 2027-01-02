@@ -133,6 +133,8 @@ func _fait_le_sol() -> void:
 func peint_le_sol() -> void:
 	var m: ShaderMaterial = _sol.material_override
 	Meubles.revet(m, "sols", plan.sol.i, plan.sol.get("c", 0))
+	var herbe := Meubles.revetement("sols", plan.sol.i).has("brins")
+	m.set_shader_parameter("herbeux", 1.0 if herbe else 0.0)
 	m.set_shader_parameter("cire", Meubles.revetement("sols", plan.sol.i).get("cire", 0.4))
 
 

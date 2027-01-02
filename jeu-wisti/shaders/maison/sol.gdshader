@@ -2,14 +2,20 @@ shader_type spatial;
 // Le sol d'une pièce, et les tapis : peint, éclairé par les rayons lancés en direct ; le soleil et l'ombre des chats y tombent, et s'il est ciré,
 // la pièce s'y reflète.
 render_mode cull_back, ambient_light_disabled, specular_disabled;
-#include "res://shaders/lumiere_piece.gdshaderinc"
+#include "res://shaders/dehors/dehors.gdshaderinc"
+#include "res://shaders/dehors/nues.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 #include "res://shaders/maison/recette.gdshaderinc"
+#include "res://shaders/dehors/terrain.gdshaderinc"
+#include "res://shaders/dehors/flaques.gdshaderinc"
 uniform sampler2D poses : filter_linear_mipmap, repeat_disable; // là où un meuble touche le sol
 uniform float cire = 1.0; // combien il brille
 uniform bool tapis = false;
-global uniform vec2 reflet_1; // où lire le reflet de chacun dans le parquet
-global uniform vec2 reflet_2;
+uniform sampler2D ciel : source_color, filter_linear_mipmap, repeat_enable; // au jardin : ce que les flaques reflètent
+uniform float clair = 1.0;
+uniform vec4 clotures = vec4(1.0); // leur hauteur, mur par mur (m)
+uniform vec3 teintes_clotures[4] : source_color;
+uniform float herbeux = 0.0; // 1 : de l'herbe, que la pluie ne fait presque pas briller
 varying vec3 v_monde;
 varying mediump vec3 v_soleil;
 
@@ -38,9 +44,16 @@ void fragment() {
 		c *= mix(vec3(0.93, 0.94, 1.0), vec3(1.05, 1.02, 0.97), texture(coup, m * 0.23).r); // rien ne se répète jamais pareil
 	}
 	mediump float ciree = cire;
+	mediump float eau = 0.0;
 	if (plein_air > 0.5) {
 		c = sous_la_neige(givree(mouille(c), 1.0, g.b), 1.0, m);
-		ciree = max(cire, temps.y * 0.8) * (1.0 - temps.w);
+		ciree = max(cire, temps.y * mix(0.8, 0.14, herbeux)) * (1.0 - temps.w);
+		if (flaque > 0.0) {
+			mediump float creux_ici = terrain(m).g;
+			eau = eau_ici(creux_ici, g.rg) * (1.0 - temps.w) * (1.0 - air_du_temps.w);
+			c *= mix(1.0, 0.55, smoothstep(0.0, 0.45, creux_ici - 1.0 + 0.86 * flaque + 0.35)); // tout autour, la terre est trempée
+			ciree *= 1.0 - eau;
+		}
 	}
 	mediump vec3 chat = ombre_des_chats(v_monde);
 	// sous une lampe, son ombre portée est celle de la lampe : le reste de la pièce ne garde que celle de son corps
@@ -65,14 +78,28 @@ void fragment() {
 		vec3 r = reflect(-vers, normalize(vec3(d.x * 0.014, 1.0, d.y * 0.014)));
 		r.y = max(r.y, 0.01);
 		mediump vec3 vu = piece_vers(v_monde, r, true) * 0.45 + piece_vers(v_monde, normalize(r + vec3(0.0, 0.03, 0.0)), false) * 0.33 + piece_vers(v_monde, normalize(r + vec3(0.0, 0.08, 0.0)), false) * 0.22;
-		// les chats s'y reflètent en sombre
-		vec2 r1 = (m - reflet_1) / CARREAU + 0.5;
-		vec2 r2 = (m - reflet_2) / CARREAU + 0.5;
-		mediump float lui = 0.0;
-		if (ombre_1.z < 0.05 && r1 == clamp(r1, 0.01, 0.99)) lui = textureLod(ombres_ici, (r1 + vec2(0.0, 1.0)) * 0.5, 0.0).r * ombre_1.w;
-		if (ombre_2.z < 0.05 && r2 == clamp(r2, 0.01, 0.99)) lui = max(lui, textureLod(ombres_ici, (r2 + 1.0) * 0.5, 0.0).r * ombre_2.w);
-		vu *= 1.0 - 0.80 * lui;
+		vu *= 1.0 - 0.80 * chat_dans_l_eau(m);
 		EMISSION += min(vu, vec3(1.6)) * fresnel * ciree * pose * mix(0.2, 1.0, touche) * mix(0.35, 1.0, o) * (0.75 + 0.5 * g.b);
+	}
+	if (eau > 0.0) { // une flaque : le ciel, les clôtures et les chats s'y regardent, les gouttes y font des ronds
+		vec3 vers = normalize(CAMERA_POSITION_WORLD - v_monde);
+		vec2 pente = (texture(coup, m * 0.35 + TIME * vec2(0.012, 0.009)).rg - 0.5) * (0.012 + 0.05 * air_du_temps.y);
+		if (temps.y > 0.0) pente += ronds(m) * 0.055 * smoothstep(0.0, 0.3, temps.y);
+		vec3 r = normalize(reflect(-vers, normalize(vec3(pente.x, 1.0, pente.y))));
+		r.y = max(r.y, 0.01);
+		vec2 uv = place_ciel(r);
+		mediump vec3 vu = sous_les_nues(textureLod(ciel, uv, 1.0).rgb * clair, r, uv);
+		vu = mix(vec3(0.085, 0.120, 0.050) * jour_dehors * 0.62, vu, cimes(r, m));
+		// jusqu'à la clôture, dans cette direction-là
+		vec2 pas = mix(salle_ici.xy - m, salle_ici.zw - m, step(0.0, r.xz)) / (r.xz + vec2(0.00001));
+		float loin = min(pas.x, pas.y);
+		int k = pas.x < pas.y ? (r.x > 0.0 ? 2 : 1) : (r.z > 0.0 ? 3 : 0);
+		vu = mix(teintes_clotures[k] * (jour * 0.55 + or_soleil * vers_soleil.y * 0.5 * (1.0 - temps.x)), vu, smoothstep(-0.05, 0.05, r.y * loin - clotures[k]));
+		mediump float reflete = 0.28 + 0.72 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 2.2);
+		vu *= mix(0.35, 1.0, touche) * (1.0 - 0.94 * chat_dans_l_eau(m + pente * 0.5));
+		EMISSION = mix(EMISSION, mix(EMISSION * 0.30, min(vu, vec3(2.2)), reflete), eau);
+		ALBEDO *= 1.0 - eau * 0.80;
+		v_soleil *= 1.0 - 0.6 * eau;
 	}
 	mediump float brume = dans_la_brume(v_monde, CAMERA_POSITION_WORLD);
 	if (brume > 0.0) {

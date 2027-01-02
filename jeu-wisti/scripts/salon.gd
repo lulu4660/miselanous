@@ -106,7 +106,7 @@ func _ready() -> void:
 	ui = Interface.new(self, partie)
 	add_child(ui)
 	await _souffle()
-	camera = Camera3D.new()
+	camera = Objectif.new(func() -> bool: return maison.en_main() != null)
 	camera.fov = 30.0
 	camera.near = 0.05
 	maison.regarde_au_loin.call_deferred()

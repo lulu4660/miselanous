@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/papillon.png-05abad51dd1b6fa06a55647390e44400
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.93
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

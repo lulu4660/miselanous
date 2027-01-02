@@ -15,6 +15,7 @@ var _t_eclair := 6.0
 var _lueur := -1.0
 var _t_gronde := -1.0
 var _pres := 0.0
+var _eau := -1.0
 var _dit := Vector4(-1, 0, 0, 0)
 
 
@@ -54,6 +55,7 @@ func _process(delta: float) -> void:
 		var rafale := maxf(sin(s * 0.31) + sin(s * 0.173 + 2.0) - 0.7, 0.0)
 		_vent = clampf(air.y * (1.0 + 0.35 * rafale), 0.0, 1.0)
 		air.y = snappedf(_vent, 0.0625)
+		_mouille()
 	air.z = 0.0
 	_gronde(delta)
 	if _lueur >= 0.0:
@@ -67,6 +69,14 @@ func _process(delta: float) -> void:
 	if air != _dit:
 		_dit = air
 		RenderingServer.global_shader_parameter_set("air_du_temps", air)
+
+
+## L'eau par terre, au jardin comme en balade. Sous une lumière choisie, il fait toujours sec.
+func _mouille() -> void:
+	var eau := snappedf(Meteo.flaques(), 0.02) if Heure.sous_le_ciel() else 0.0
+	if eau != _eau:
+		_eau = eau
+		RenderingServer.global_shader_parameter_set("flaque", eau)
 
 
 ## Un éclair, puis, le temps que le bruit arrive, le tonnerre. Plus il est près, plus il est fort.

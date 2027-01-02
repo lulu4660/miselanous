@@ -5,6 +5,7 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled, world_vert
 #include "res://shaders/dehors/dehors.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 #include "res://shaders/maison/vert.gdshaderinc"
+#include "res://shaders/dehors/terrain.gdshaderinc"
 uniform sampler2D image : filter_linear_mipmap, repeat_disable;
 uniform vec3 couleurs[4] : source_color; // celles du sol : l'herbe claire, la foncée, puis deux fleurs
 uniform float portee = 7.0;
@@ -22,6 +23,10 @@ void vertex() {
 	float tout = INSTANCE_CUSTOM.z;
 	float d = distance(pied, CAMERA_POSITION_WORLD);
 	float reste = 1.0 - smoothstep(portee * 0.62, portee, d + INSTANCE_CUSTOM.y * 1.5) * (1.0 - INSTANCE_CUSTOM.w);
+	vec4 ici = terrain(pied.xz);
+	// de près, l'herbe rase est faite de vrais brins (gazon.gdshader) : ces touffes-là leur laissent la place
+	reste *= INSTANCE_CUSTOM.x < 0.5 && ici.r > 0.5 ? smoothstep(2.9, 4.2, d + INSTANCE_CUSTOM.y * 0.9) : 1.0;
+	reste *= 1.0 - eau_ici(ici.g, vec2(0.5));
 	vec3 p = pied + (VERTEX - pied) * vec3(1.0, 1.0 - 0.35 * temps.w, 1.0) * step(temps.w * 0.72, fract(INSTANCE_CUSTOM.y * 13.7)) * reste * smoothstep(0.10, 0.28, d);
 	vec2 w = vent(pied, TIME + INSTANCE_CUSTOM.y);
 	v_h = h / max(tout, 0.01);

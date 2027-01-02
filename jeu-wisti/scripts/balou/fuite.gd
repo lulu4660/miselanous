@@ -47,12 +47,28 @@ func rentrez(delta: float) -> void:
 	allees.panique = true
 	var t := Sorties.la_chatiere(allees.maison.foyer.ici())
 	for c: Chat in salon.duo.chats:
-		if not c.visible or not _prenable(c) or _en_fuite(c):
+		if not c.visible or not _prenable(c):
+			continue
+		if _en_fuite(c):
+			_passe_au_large(c)
 			continue
 		if t.is_empty():
 			_se_tapit(c, allees.maison.balou.corps.position)
 		else:
 			_file(c, t)
+
+
+## Balou lui barre la route : il file de l'autre côté.
+func _passe_au_large(c: Chat) -> void:
+	if c.etat != "marche" or c.etage != Lieux.SOL or c.allure.vitesse < 0.3:
+		return
+	var b: PackedVector3Array = allees.maison.balou.place_prise()
+	var nez := c.position + c.global_basis.z * (0.25 + 0.30 * c.allure.vitesse)
+	for v in b:
+		if Vector2(nez.x - v.x, nez.z - v.y).length() < v.z + 0.18:
+			Lieux.voisins = salon.duo.gene_pour(c)
+			c.contourne()
+			return
 
 
 func _prenable(c: Chat) -> bool:

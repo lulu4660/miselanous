@@ -1,7 +1,8 @@
 #include "res://shaders/lumiere_piece.gdshaderinc"
 #include "res://shaders/rayons/lecture.gdshaderinc"
 uniform sampler2D matieres : filter_linear_mipmap_anisotropic, repeat_enable; // fil du bois, trame du tissu, osier, pierre
-uniform vec4 zones[8]; // couleur, et matière : 0 peint, 1 bois, 2 tissu, 3 métal, 4 osier, 5 pierre, 6 verni, 7 peluche, 8 miroir, 9 eau (motif 5 : avec ses poissons)
+uniform sampler2D ecorce : filter_linear_mipmap_anisotropic, repeat_enable; // relief, sa pente, taches, écailles de peinture
+uniform vec4 zones[8]; // couleur, et matière : 0 peint, 1 bois, 2 tissu, 3 métal, 4 osier, 5 pierre, 6 verni, 7 peluche, 8 miroir, 9 eau, 10 écorce, 11 vieille peinture (motif 5 : avec ses poissons)
 uniform vec4 finis[8]; // brillant ; ce qu'il éclaire quand la lampe est allumée ; motif (0 aucun, 1 rayures, 2 carreaux, 3 pois, 4 chevrons) ; couleur du motif (zone)
 uniform float allume = 0.0; // 1 : la lampe est allumée
 uniform float choisi = 0.0; // on est en train de le déplacer : 1 il va là, -1 il ne tient pas
@@ -119,7 +120,25 @@ void fragment() {
 		mediump float ride = r1.x + r2.y;
 		if (fini.z > 4.5) c = poissons(c, m + (r1 - 0.5) * 0.02);
 		c = c * (0.72 + 0.5 * ride) + smoothstep(1.16, 1.30, ride) * vec3(0.20, 0.26, 0.26);
+	} else if (matiere == 10) { // l'écorce : de longues plaques, des crevasses entre elles, et la mousse qui grimpe du pied
+		mediump vec4 e = texture(ecorce, UV * vec2(1.25, 2.1));
+		c = mix(c, vec3(dot(c, vec3(0.34, 0.46, 0.20))) * vec3(1.03, 1.0, 0.95), 0.38);
+		c *= mix(0.30, 1.28, e.r) * (0.90 + 0.20 * g.b);
+		n = normalize(n + cross(vec3(0.0, 1.0, 0.0), n) * (e.g - 0.5) * 2.0);
+		mediump float mousse = smoothstep(0.62, 0.86, e.b * 0.62 + 0.46 * smoothstep(0.9, 0.0, v_monde.y) + 0.10 * (e.r - 0.5) - 0.12 * n.x);
+		c = mix(c, vec3(0.125, 0.170, 0.042) * (0.45 + 0.9 * e.r), mousse * 0.72);
+	} else if (matiere == 11) { // du bois peint il y a longtemps : le fil se devine, la peinture s'écaille, le pied verdit
+		mediump float fil = texture(matieres, UV * vec2(0.55, 1.9)).r - 0.5;
+		mediump vec4 e = texture(ecorce, UV * vec2(1.4, 2.6) + v_monde.xz * 0.37);
+		c *= 0.97 + 0.26 * fil + 0.10 * (g.b - 0.5);
+		mediump float ecaille = e.a + 0.035 * v_peint.b + 0.075 * smoothstep(0.40, 0.0, v_monde.y) + 0.03 * (g.g - 0.5);
+		c *= 1.0 - 0.22 * smoothstep(0.955, 0.985, ecaille); // l'épaisseur de la peinture, autour
+		c = mix(c, vec3(0.265, 0.190, 0.125) * (1.0 + 1.1 * fil), smoothstep(0.985, 0.995, ecaille));
+		mediump float vert = smoothstep(0.30, 0.0, v_monde.y - 0.22 * (e.b - 0.5));
+		c = mix(c, c * vec3(0.56, 0.64, 0.40), vert * 0.75);
 	} else c *= 0.90 + 0.20 * g.b;
+	// dehors, la terre remonte un peu sur tout ce qui est posé
+	if (plein_air > 0.5 && matiere != 9) c *= mix(vec3(0.50, 0.50, 0.42), vec3(1.0), smoothstep(0.0, 0.07 + 0.05 * g.r, v_monde.y));
 	// une arête accroche la lumière : le peintre y passe un filet clair, un peu tremblé
 	c *= 1.0 + 0.22 * v_peint.b * smoothstep(0.25, 0.75, g.g + 0.25);
 #endif

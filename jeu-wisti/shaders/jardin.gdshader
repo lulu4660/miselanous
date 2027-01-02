@@ -42,6 +42,12 @@ void fragment() {
 		c = mix(c, air, min(air_du_temps.x * 1.3, 1.0) * mix(0.62, 0.97, loin));
 	}
 	c += air_du_temps.z * vec3(0.30, 0.34, 0.46) * smoothstep(0.75, 0.2, uv.y * 2.0 - moitie);
+	// la buée, dans les coins et en bas des carreaux, quand il fait froid ou humide dehors
+	mediump float buee = max(max(temps.y * 0.55, temps.z * 0.8), max(temps.w * 0.7, air_du_temps.w));
+	if (buee > 0.0) {
+		vec2 b = abs(UV - 0.5) * 2.0;
+		buee *= smoothstep(0.55, 1.15, max(b.x, UV.y * 1.05) + 0.25 * b.x * UV.y + 0.05 * sin(UV.x * 31.0) * sin(UV.y * 23.0));
+	}
 	if (temps.y > 0.0) { // des gouttes sur le carreau : chacune montre le jardin à l'envers
 		vec2 q = UV * vec2(17.0, 13.0);
 		vec2 id = floor(q);
@@ -49,8 +55,26 @@ void fragment() {
 		vec2 f = (fract(q) - 0.28 - 0.44 * h) * vec2(1.0, 0.82);
 		float gros = 0.06 + 0.17 * h.x * h.y;
 		mediump float a = smoothstep(gros, gros * 0.72, length(f)) * step(fract(h.x * 7.3 + h.y * 3.1), 0.25 + 0.5 * temps.y);
+		// d'autres glissent, s'arrêtent, repartent, et laissent une trace claire derrière elles
+		float col = floor(UV.x * 23.0);
+		float hc = fract(sin(col * 12.9898) * 43758.5453);
+		float y = UV.y * 4.5 - TIME * (0.13 + 0.14 * hc) - 0.10 * sin(TIME * 0.9 + hc * 40.0) + hc * 9.0;
+		float hl = fract(sin(col * 78.233 + floor(y) * 37.7) * 43758.5453);
+		vec2 g = vec2(fract(UV.x * 23.0) - 0.5 - 0.22 * sin(UV.y * 34.0 + hc * 30.0) * hl, (fract(y) - 0.72) * 3.07);
+		float r = 0.11 + 0.11 * hl;
+		mediump float la = step(hl, 0.20 + 0.55 * temps.y);
+		mediump float coule = smoothstep(r, r * 0.7, length(g)) * la;
+		mediump float trace = smoothstep(r * 0.75, r * 0.35, abs(g.x)) * smoothstep(-1.9, -0.1, g.y) * step(g.y, 0.0) * la;
+		buee *= 1.0 - max(trace, coule);
+		if (coule > a) {
+			a = coule;
+			f = g;
+			gros = r;
+		}
+		c = mix(c, textureLod(image, uv, 5.0).rgb * 1.10 + 0.02, buee * 0.72);
+		c = mix(c, texture(image, vec2(uv.x + g.x * 0.03, uv.y - 0.02)).rgb * 1.06, trace * 0.35 * (1.0 - a));
 		c = mix(c, texture(image, vec2(uv.x, uv.y - f.y * 0.55)).rgb * (0.92 - f.y * 1.6), a * 0.75);
 		c += a * vec3(0.55, 0.60, 0.64) * smoothstep(gros * 0.42, 0.0, length(f + gros * vec2(0.30, 0.38))) * 0.8;
-	}
+	} else if (buee > 0.0) c = mix(c, textureLod(image, uv, 5.0).rgb * 1.10 + 0.02, buee * 0.72);
 	ALBEDO = c * eclat;
 }

@@ -6,10 +6,13 @@ const LARGE := 0.24  ## la place qu'il lui faut de chaque côté (m)
 const ACCELERE := 6.5
 const FREINE := 6.0
 const PESANTEUR := 9.8
+const RESPECT := 0.85  ## jamais plus près d'un chat que ça (m)
 
 var corps: CorpsBalou
 var saute_t := -1.0  ## où il en est de son saut, de 0 à 1 ; -1 : par terre
 var libre := false  ## dehors, derrière la clôture : rien à contourner
+
+var eux: Array = []  ## les chats qui courent autour de lui
 
 var _chemin := PackedVector3Array()
 var _i := 0
@@ -97,11 +100,28 @@ func maj(delta: float) -> void:
 			_cap = INF
 	corps.tourne = move_toward(corps.tourne, vire, delta * 16.0)
 	corps.rotation.y += corps.tourne * delta
+	veut = _leur_laisse_la_place(veut, delta)
 	var pousse := ACCELERE if veut > corps.vitesse else FREINE
 	corps.vitesse = move_toward(corps.vitesse, veut, delta * pousse)
 	corps.position += corps.basis.z * corps.vitesse * delta
 	if not libre:
 		_s_ecarte(delta)
+
+
+## Il ne touche jamais un chat : il pile quand l'un lui coupe la route, et fait un pas de côté.
+func _leur_laisse_la_place(veut: float, delta: float) -> float:
+	for c: Chat in eux:
+		if not c.visible or c.etage != Lieux.SOL or c.porter.actif:
+			continue
+		var d := _plat(c.position - corps.position)
+		var loin := d.length()
+		if loin < 0.01:
+			continue
+		if d.dot(corps.basis.z) > -0.1 * loin:
+			veut = minf(veut, maxf(loin - RESPECT, 0.0) * 2.2)
+		if loin < RESPECT:
+			corps.position -= d / loin * minf(RESPECT - loin, 2.6 * delta)
+	return veut
 
 
 ## Il frôle un meuble, un tronc, un mur : il glisse le long.

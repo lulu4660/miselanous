@@ -114,6 +114,8 @@ var _rayons: Node3D
 var _avec_rayons := true  ## ce téléphone peut les dessiner
 var _voiles: Array[MeshInstance3D] = []
 var _air: ShaderMaterial
+var _pose := 1.25
+var _eblouit := 1.0  ## les yeux s'habituent : trop clair en sortant, trop sombre en rentrant
 var _env: Environment
 var _vus := false
 var _vus_le_soir := false
@@ -209,6 +211,7 @@ func habite(salle: Salle) -> void:
 	_au_jardin = salle if salle.a_ciel_ouvert() else null
 	_soleil.directional_shadow_max_distance = OMBRES[int(_au_jardin != null)]
 	if dedans != (_au_jardin == null):
+		_s_habitue(1.55 if dedans else 0.66)
 		_place_les_lucioles()
 	if _lueurs:
 		_lueurs.queue_free()
@@ -270,7 +273,8 @@ func eclaire(m: Dictionary) -> Dictionary:
 		_soleil.look_at_from_position(-vers, Vector3.ZERO)
 	_air.set_shader_parameter("force", entre(m, "air") * (1.0 - couvert(m)))
 	_montre_rayons()
-	_env.tonemap_exposure = (0.98 if _au_jardin else 1.25) * MOMENTS[m.de].get("pose", 1.0)
+	_pose = (0.98 if _au_jardin else 1.25) * MOMENTS[m.de].get("pose", 1.0)
+	_env.tonemap_exposure = _pose * _eblouit
 	var allumees: float = entre(m, "lampes")
 	var ciel := grise(CIELS[m.de].lerp(CIELS[m.vers], m.k), couvert(m))
 	_env.ambient_light_energy = clampf(ciel.y * 0.5 + allumees * 0.25, 0.05, 0.7)
@@ -313,6 +317,18 @@ func luit(c: Vector3) -> void:
 
 static func _nuit(etat: String) -> String:
 	return "nuit" if etat == "noire" else etat
+
+
+## On passe de la maison au jardin, ou l'inverse : la lumière surprend, puis tout redevient normal.
+func _s_habitue(de: float) -> void:
+	if not is_inside_tree() or force < 0.25:
+		return
+	var regle := func(v: float) -> void:
+		_eblouit = v
+		_env.tonemap_exposure = _pose * v
+	regle.call(de)
+	var t := create_tween()
+	t.tween_method(regle, de, 1.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _dit_aux_ombreurs(m: Dictionary, couleur: Vector3, allumees: float) -> void:

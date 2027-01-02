@@ -49,6 +49,7 @@ static func ici() -> Dictionary:
 		_pour = forcee
 		_vu = _direct(t)
 		_vu.au_sol = _au_sol(t)
+		_vu.flaques = _flaques(t)
 	return _vu
 
 
@@ -228,6 +229,24 @@ static func _calcule(quand: float) -> Dictionary:
 
 
 ## La neige tombée ces dernières heures, moins celle qui a fondu ; ou ce qu'on en a mesuré.
+## L'eau qui reste dans les creux : elle monte sous la pluie et sèche en quelques heures.
+static func flaques() -> float:
+	return ici().flaques
+
+
+static func _flaques(t: float) -> float:
+	if forcee != "":
+		return float(FORCES[forcee][1]) * (0.0 if forcee in ["neige", "tempete"] else 1.0)
+	var reste := 0.0
+	for h in range(14, -1, -1):
+		var m := a(t - h * HEURE)
+		var seche: float = 0.05 + 0.10 * (1.0 - m.nuages) + 0.06 * m.vent
+		reste = clampf(reste + m.pluie * 0.45 - seche, 0.0, 1.0)
+		if m.degres < -2.0:  # tout est gelé : plus une flaque
+			reste = 0.0
+	return reste
+
+
 static func _au_sol(t: float) -> float:
 	if forcee != "":
 		return 1.0 if forcee in ["neige", "tempete"] else (0.4 if forcee == "flocons" else 0.0)

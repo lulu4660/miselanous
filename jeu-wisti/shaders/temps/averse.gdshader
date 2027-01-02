@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, world_v
 global uniform vec4 temps; // ciel couvert, pluie, neige qui tombe, neige par terre
 global uniform vec3 jour_dehors;
 global uniform vec4 air_du_temps; // brouillard, vent, éclair, givre
+#include "res://shaders/dehors/terrain.gdshaderinc"
 uniform int quoi = 0; // 0 pluie, 1 neige, 2 ronds dans l'eau
 uniform vec4 bornes = vec4(-3.0, -3.0, 3.0, 3.0); // le jardin, pour les ronds
 uniform vec3 boite = vec3(5.2, 4.2, 5.2);
@@ -23,7 +24,7 @@ void vertex() {
 		vec2 q = fract(h.yz + floor(t) * vec2(0.618034, 0.754878));
 		vec2 la = mix(bornes.xy, bornes.zw, q);
 		VERTEX = vec3(la.x, 0.013, la.y) + vec3(c.x, 0.0, c.y) * (0.03 + 0.13 * f);
-		v_a *= (1.0 - f) * force;
+		v_a *= (1.0 - f) * force * (1.0 - terrain(la).r); // dans l'herbe, on ne les voit pas
 	} else {
 		float w = air_du_temps.y;
 		vec3 vit = quoi == 1 ? vec3(0.02 + 2.4 * w * w, -0.55 - 0.25 * h.w, 0.01 + 0.9 * w * w) : vec3(0.1 + 4.0 * w * w, -7.5 - 1.5 * h.w, 0.05 + 1.8 * w * w);

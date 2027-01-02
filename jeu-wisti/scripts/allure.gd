@@ -1287,9 +1287,10 @@ func _s_ecarte(delta: float) -> void:
 func _bouscule(d: Vector3) -> Vector3:
 	if perche or passage or solide.niche or _ou.y > 0.05 or d.length_squared() < 1e-8:
 		return d
+	var large := 0.12 if nom in ROULES else 0.07  # sur le flanc ou le dos, il tient plus de place
 	for p: Vector3 in [_ou * taille, solide.boules[0]]:
 		var libre := _loin(Lieux.air, Vector2(p.x + d.x, p.z + d.z) / taille)
-		if libre < 0.07 and libre < _loin(Lieux.air, Vector2(p.x, p.z) / taille):
+		if libre < large and libre < _loin(Lieux.air, Vector2(p.x, p.z) / taille):
 			return Vector3.ZERO
 	return d
 

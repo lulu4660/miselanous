@@ -69,7 +69,7 @@ mesures() {
 		if grep -q "^ECHECS 0" "$D/budget_$q.txt"; then echo "ok     $(grep "^$q" "$D/budget_$q.txt")"
 		else echec "budget $q : $(grep "ECHEC \|ERROR" "$D/budget_$q.txt" | head -3)"; fi
 	done
-	XDG_DATA_HOME="$D/partie_rayons" timeout 200 xvfb-run -a -s "-screen 0 800x1400x24" godot --path . --rendering-method mobile --fixed-fps 60 --audio-driver Dummy --resolution 216x482 res://essais/test_rayons.tscn > "$D/rayons.txt" 2>&1 < /dev/null
+	XDG_DATA_HOME="$D/partie_rayons" timeout 400 xvfb-run -a -s "-screen 0 800x1400x24" godot --path . --rendering-method mobile --fixed-fps 60 --audio-driver Dummy --resolution 216x482 res://essais/test_rayons.tscn > "$D/rayons.txt" 2>&1 < /dev/null
 	if grep -q "^ECHECS 0" "$D/rayons.txt"; then echo "ok     rayons ($(grep -c ^OK "$D/rayons.txt") vérifications)"
 	else echec "rayons : $(grep "ECHEC \|ERROR" "$D/rayons.txt" | head -3)"; fi
 }

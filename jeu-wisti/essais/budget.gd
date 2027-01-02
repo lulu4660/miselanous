@@ -117,6 +117,9 @@ func _va(nom: String) -> void:
 			for i in 40:
 				await _image()
 			salon.ui.ouvre_affaires()
+		"jardin":
+			salon.maison._y_va(salon.partie.foyer.rang(Foyer.JARDIN))
+			salon.ui.avec_wisti()
 		"enclos":  # la caméra glisse d'un enclos à l'autre
 			salon.refuge.va(2)
 		"balade":

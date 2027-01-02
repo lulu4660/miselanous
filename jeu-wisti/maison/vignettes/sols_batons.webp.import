@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/sols_batons.webp-58ab8e9c4545190e5362be005d52
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

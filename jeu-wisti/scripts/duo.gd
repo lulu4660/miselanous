@@ -170,6 +170,8 @@ func gene_pour(c: Chat) -> PackedVector3Array:
 	var r := place_prise(c.compagnon)
 	if c != salon.chat and salon.ui.avec and not c.compagnon.porter.actif:
 		r.append_array(_ta_vue())
+	if salon.maison.balou:
+		r.append_array(salon.maison.balou.place_prise())
 	return r
 
 
