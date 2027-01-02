@@ -5,6 +5,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform float force = 1.0;
 uniform vec3 autour = vec3(0.0); // les lucioles restent près de là
 uniform vec3 etendue = vec3(0.0); // et reviennent par l'autre côté
+global uniform vec4 temps; // (ciel couvert, pluie, neige qui tombe, neige par terre)
+global uniform vec4 air_du_temps; // (brouillard, vent, éclair, givre)
 varying float v_vif;
 void vertex() {
 	vec3 c = MODEL_MATRIX[3].xyz;
@@ -18,6 +20,8 @@ void vertex() {
 		// elle s'allume, brille un peu, et s'éteint doucement
 		float vie = fract(TIME * (0.17 + 0.08 * g) + g * 7.0);
 		v_vif = smoothstep(0.0, 0.12, vie) * smoothstep(0.62, 0.22, vie);
+		// ni sous l'averse, ni dans la neige, ni par grand froid
+		v_vif *= (1.0 - smoothstep(0.02, 0.25, temps.y + temps.z)) * (1.0 - temps.w) * (1.0 - air_du_temps.w);
 	} else if (INSTANCE_CUSTOM.z > 0.5) {
 		float s = sin(TIME * 9.0 + 2.0 * sin(TIME * 3.1)) * 0.5 + sin(TIME * 23.0) * 0.18 + sin(TIME * 2.3) * 0.35;
 		v_vif = 1.0 + 0.16 * s;

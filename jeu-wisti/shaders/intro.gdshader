@@ -18,6 +18,7 @@ void fragment() {
 	vec2 p = UV;
 	float haut = 1.0 - UV.y;
 	p.x += glisse + vent * haut * haut * (sin(TIME * 1.3 + UV.x * 9.0 + glisse * 20.0) + 0.4 * sin(TIME * 2.9 + UV.x * 31.0));
+	p.y = clamp(p.y, TEXTURE_PIXEL_SIZE.y, 1.0 - TEXTURE_PIXEL_SIZE.y); // la couche se répète en largeur, jamais en hauteur
 	vec4 c = texture(TEXTURE, p);
 	vec3 vif = c.rgb * teinte;
 	vif = mix(vif, c.rgb, lueur);

@@ -51,6 +51,10 @@ void fragment() {
 		if (flaque > 0.0) {
 			mediump float creux_ici = terrain(m).g;
 			eau = eau_ici(creux_ici, g.rg) * (1.0 - temps.w) * (1.0 - air_du_temps.w);
+			if (eau > 0.0) { // de loin, vue de biais, l'herbe qui est devant en cache une partie
+				float la_bas = smoothstep(2.2, 5.5, distance(CAMERA_POSITION_WORLD, v_monde));
+				eau *= 1.0 - la_bas * smoothstep(0.40, 0.56, texture(coup, m * vec2(1.9, 0.9)).g);
+			}
 			c *= mix(1.0, 0.55, smoothstep(0.0, 0.45, creux_ici - 1.0 + 0.86 * flaque + 0.35)); // tout autour, la terre est trempée
 			ciree *= 1.0 - eau;
 		}
@@ -94,7 +98,10 @@ void fragment() {
 		vec2 pas = mix(salle_ici.xy - m, salle_ici.zw - m, step(0.0, r.xz)) / (r.xz + vec2(0.00001));
 		float loin = min(pas.x, pas.y);
 		int k = pas.x < pas.y ? (r.x > 0.0 ? 2 : 1) : (r.z > 0.0 ? 3 : 0);
-		vu = mix(teintes_clotures[k] * (jour * 0.55 + or_soleil * vers_soleil.y * 0.5 * (1.0 - temps.x)), vu, smoothstep(-0.05, 0.05, r.y * loin - clotures[k]));
+		// ses lattes, et l'herbe d'en face entre deux
+		float latte = abs(fract((k == 1 || k == 2 ? m.y + r.z * loin : m.x + r.x * loin) * 8.0) - 0.5);
+		vec3 planches = mix(teintes_clotures[k], vec3(0.060, 0.085, 0.035), 0.75 * smoothstep(0.30, 0.42, latte));
+		vu = mix(planches * (jour * 0.48 + or_soleil * vers_soleil.y * 0.5 * (1.0 - temps.x)), vu, smoothstep(-0.05, 0.05, r.y * loin - clotures[k]));
 		mediump float reflete = 0.28 + 0.72 * pow(1.0 - clamp(vers.y, 0.0, 1.0), 2.2);
 		vu *= mix(0.35, 1.0, touche) * (1.0 - 0.94 * chat_dans_l_eau(m + pente * 0.5));
 		EMISSION = mix(EMISSION, mix(EMISSION * 0.30, min(vu, vec3(2.2)), reflete), eau);
