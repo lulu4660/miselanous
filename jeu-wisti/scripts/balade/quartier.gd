@@ -412,7 +412,7 @@ func qualite(niveau: int) -> void:
 	_pollen.emitting = n > 0
 	if n > 0:
 		_pollen.amount = n
-	_portee = 5.0 if niveau < 2 else (7.0 if niveau < 4 else 9.5)
+	_portee = 5.0 if niveau < 2 else (7.0 if niveau < 4 else 8.5)
 	_herbe.set_shader_parameter("portee", _portee)
 	_pre.visible = niveau >= 2
 	_touffes = 1.0 if niveau >= 3 else (2 + niveau) / 5.0

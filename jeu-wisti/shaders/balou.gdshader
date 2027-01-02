@@ -42,6 +42,7 @@ void fragment() {
 	mediump vec3 v = normalize(CAMERA_POSITION_WORLD - v_monde);
 	mediump vec3 t = normalize(v_sens.xyz - n * dot(v_sens.xyz, n));
 	mediump float nue = k.r;
+	r.rgb = mix(mix(vec3(dot(r.rgb, vec3(0.30, 0.59, 0.11))), r.rgb, 0.70) * vec3(0.92, 1.0, 0.93), r.rgb, nue); // son fauve, mesuré sur ses photos : du sable doré, jamais rose
 	f_h = mix(clamp(0.5 + (r.a - 0.5) * 1.5, 0.0, 1.0), 0.5, max(loin, nue));
 	n = normalize(n + cross(n, t) * (k.b - 0.5) * 1.1 * (1.0 - nue) * (1.0 - loin));
 	t = normalize(t - n * dot(t, n));

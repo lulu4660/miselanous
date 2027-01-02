@@ -7,6 +7,7 @@ extends Node3D
 const PAS := 0.05  ## un point de la carte (m)
 ## Les deux carrés de brins : combien de touffes, de brins chacune, le côté (m), pliés ou non.
 const CARRES := [[1300, 9, 2.1, true], [1900, 11, 4.8, false]]
+const EN_BALADE := 0.34  ## la part de ces touffes qu'on garde en promenade, où il y a tant d'autres choses
 const FLAQUES := 7
 const TOUFFE := 0.045  ## (m)
 
@@ -29,7 +30,7 @@ func _init(matiere: ShaderMaterial = null) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.mesh = _touffe(c[1], c[3])
-		mm.instance_count = c[0]
+		mm.instance_count = int(c[0] * (EN_BALADE if matiere else 1.0))
 		var g := RandomNumberGenerator.new()
 		g.seed = 11 + c[1]
 		for i in mm.instance_count:
